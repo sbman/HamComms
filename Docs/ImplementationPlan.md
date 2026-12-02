@@ -1,0 +1,412 @@
+# RaceOrg — Implementation Plan
+
+**Version:** 0.1 (Living document)
+**Started:** 2026-12-01
+**Related:** [Requirements.md](Requirements.md) · [TechnicalRequirements.md](TechnicalRequirements.md) · [UIStyleGuide.md](UIStyleGuide.md) · [Hosting.md](Hosting.md) · [CLAUDE.md](../CLAUDE.md)
+
+This plan breaks the RaceOrg build into phases. Each phase ends with working, tested software and a commit. It is a living document: tick tasks off as they're finished and add notes, decisions and new tasks under each phase as the work goes.
+
+---
+
+## How to Use This Plan
+
+- **One phase at a time.** Phases are ordered so each one builds on the last. A phase is finished when every task is ticked and its exit criteria are met.
+- **Commits are made by the project owner** at the end of each phase (see [Phase Workflow](#phase-workflow)). Smaller commits within a phase are fine when the owner wants them.
+- **Requirement IDs** (`FR-x.y`, `NFR-x.y`, `TR-x.y`) link each task to the requirement it satisfies. Must-have (M) requirements are in Phases 0–11. Should-have (S) items are marked **(S)** and may slip to the [backlog](#backlog) if time is short. Could-have (C) items start in the backlog.
+- **Notes:** each phase has a *Notes* section for details discovered during the work. Project-wide decisions go in the decision log in [CLAUDE.md](../CLAUDE.md).
+
+### Status Overview
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Project foundation | Not started |
+| 1 | Backend core | Not started |
+| 2 | Frontend foundation and design system | Not started |
+| 3 | Authentication, invitations and roles | Not started |
+| 4 | Operator profile and gear | Not started |
+| 5 | Races, stations and race roles | Not started |
+| 6 | Calendar and requests to work | Not started |
+| 7 | Staffing, assignment and coverage screen | Not started |
+| 8 | Schedules, printing and export | Not started |
+| 9 | After-action reports and participation history | Not started |
+| 10 | Archiving, audit log and data administration | Not started |
+| 11 | Hardening: security, accessibility and performance | Not started |
+| 12 | Deployment and go-live | Not started |
+
+Status values: *Not started* · *In progress* · *Complete* (with commit hash).
+
+### Phase Workflow
+
+1. Mark the phase *In progress* in the table above.
+2. Work through the tasks, ticking each one when done and tested.
+3. Check the exit criteria: type-check, lint and all tests pass (`pnpm check`, once Phase 0 sets it up).
+4. Update this plan (tasks, notes, status) and record any decisions in [CLAUDE.md](../CLAUDE.md).
+5. **The owner reviews and commits** with a message such as `Phase 3: Authentication, invitations and roles`. Optionally tag it (`git tag phase-3`).
+6. Fill in the commit hash in the status table.
+
+---
+
+## Phase 0 — Project Foundation
+
+**Goal:** an empty but complete project skeleton that anyone can clone, install and run with one command.
+
+**Tasks**
+- [x] Initialize git repository on branch `main`, with `.gitignore` and `.gitattributes`
+- [x] Add `CLAUDE.md` (project notes and decision log)
+- [x] Move the UI asset generator into the repo (`tools/generate_ui_assets.py`)
+- [ ] Set up the pnpm workspace: `apps/web`, `apps/api`, `packages/shared` (TR-1.3)
+- [ ] Shared TypeScript configuration with `strict` enabled (TR-1.2)
+- [ ] ESLint and Prettier configuration, applied to all packages (TR-10.4)
+- [ ] Root scripts: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `pnpm check` (runs all checks)
+- [ ] Docker Compose file for development: PostgreSQL 17 and Mailpit (TR-6.4, TR-12.1)
+- [ ] `.env.example` listing every environment variable, with safe development defaults
+- [ ] Vitest set up in each package, with one sample test passing (TR-10.1)
+- [ ] GitHub Actions CI workflow: install, type-check, lint, test (TR-10.5)
+- [ ] Dependabot (or equivalent) for dependency updates (TR-5.17)
+- [ ] `README.md`: what RaceOrg is, prerequisites, setup, common commands
+- [ ] Choose and add a license file (decision needed: see [CLAUDE.md](../CLAUDE.md) open items)
+
+**Exit criteria**
+- A fresh clone runs `pnpm install && pnpm dev` and starts all services.
+- `pnpm check` passes locally and in CI.
+
+**Notes**
+-
+
+---
+
+## Phase 1 — Backend Core
+
+**Goal:** a running API server with database access, configuration, logging, error handling and a job queue: the plumbing every later feature uses.
+
+**Tasks**
+- [ ] Fastify server in `apps/api`, organized by feature modules (TR-1.4, TR-3.2)
+- [ ] Environment configuration validated with Zod at startup; refuse to start if settings are missing (TR-11.6)
+- [ ] Drizzle ORM connected to PostgreSQL, with migrations under version control (TR-4.2)
+- [ ] Database conventions: UUID v7 primary keys, `timestamptz` columns, `archived_at` where needed (TR-4.3, TR-4.4, TR-4.7)
+- [ ] Separate database roles for migrations and for the running app, with least privilege (TR-4.11)
+- [ ] Request validation using Zod schemas from `packages/shared` (TR-3.3)
+- [ ] Standard JSON error format; no stack traces in production (TR-3.5)
+- [ ] Structured JSON logging with Pino, with secrets redacted (TR-11.11)
+- [ ] OpenAPI description generated from route schemas (TR-3.4)
+- [ ] `/api/health` endpoint reporting app and database status (TR-3.9)
+- [ ] pg-boss job queue set up, with a sample job (TR-3.7)
+- [ ] Email sending through Nodemailer as a queued job; templates with React Email; delivered to Mailpit in development (TR-6.1–6.4)
+- [ ] File storage interface with a local-disk implementation (TR-7.1, TR-7.2)
+- [ ] Organization settings table (name, logo, time-zone default, T-shirt sizes, gear categories) (NFR-3.5)
+- [ ] Integration tests run against a real PostgreSQL (Testcontainers) (TR-10.1)
+
+**Exit criteria**
+- `/api/health` returns OK with the database connected.
+- A test email queued from a script arrives in Mailpit.
+- Migrations run cleanly on an empty database.
+
+**Notes**
+-
+
+---
+
+## Phase 2 — Frontend Foundation and Design System
+
+**Goal:** the React app shell and the full RaceOrg design system from [UIStyleGuide.md](UIStyleGuide.md), so every later screen is built from finished components.
+
+**Tasks**
+- [ ] Vite + React 19 app in `apps/web`, with React Router and TanStack Query (TR-2.1, TR-2.3, TR-2.4)
+- [ ] Tailwind CSS v4 with the `--ro-*` color tokens for dark and light modes (Style Guide §11)
+- [ ] Theme switching: follow the system setting, with a user override (Style Guide §2.5)
+- [ ] Fonts: Chakra Petch, Share Tech Mono, IBM Plex Sans (self-hosted or Google Fonts)
+- [ ] API client with the session cookie and CSRF token handling (TR-1.5, TR-5.13)
+- [ ] Form handling with React Hook Form + shared Zod schemas (TR-2.5)
+- [ ] UI components (Style Guide §11.1), each with tests and an accessibility (axe) check:
+  - [ ] `Button`
+  - [ ] `Softkey`, `SoftkeyBar`
+  - [ ] `RotarySwitch`
+  - [ ] `LedSwitch`
+  - [ ] `DisplayField`, `CallsignInput`, `Select`
+  - [ ] `Stepper`
+  - [ ] `StatusTag`
+  - [ ] `SMeter`, `SlotMeter`
+  - [ ] `Readout`
+  - [ ] `VfoKnob`: mouse wheel (with `passive: false`), drag, keyboard, step buttons (Style Guide §6.9)
+  - [ ] `GearIcon`, using the files in `Docs/ui-assets/icons/`
+- [ ] Page layouts: phone (bottom navigation), tablet, and desktop (top bar + side navigation) (Style Guide §8)
+- [ ] A component gallery page, available in development only, showing every component in both themes
+- [ ] Error page, not-found page, loading and empty states
+- [ ] Playwright set up, with one end-to-end smoke test on desktop and phone sizes (TR-10.3)
+- [ ] axe-core checks in component and end-to-end tests; builds fail on serious violations (TR-9.2)
+
+**Exit criteria**
+- The component gallery shows every component correctly in dark and light modes, at 360 px and at desktop width.
+- All components pass axe checks and work by keyboard alone.
+
+**Notes**
+-
+
+---
+
+## Phase 3 — Authentication, Invitations and Roles
+
+**Goal:** secure login, invitation-only accounts and the complete permission system.
+
+**Tasks**
+- [ ] Database: users, sessions, invitations, role assignments (Administrator, Race Coordinator per race, Race Organizer per race)
+- [ ] Password hashing with Argon2id; password rules (12+ characters, breached-password check) (TR-5.4, TR-5.5)
+- [ ] Login and logout with server-side sessions in secure cookies (FR-2.1, FR-2.2, FR-2.8, TR-5.1, TR-5.3)
+- [ ] Inactivity timeout and maximum session lifetime (FR-2.7, TR-5.2)
+- [ ] CSRF protection and security headers (TR-5.13, TR-5.14)
+- [ ] Rate limiting and temporary lockout on login, password reset and invitation acceptance (NFR-2.5, TR-5.7)
+- [ ] Password reset by email, and change password (FR-2.5, FR-2.6)
+- [ ] CLI command to create the first Administrator (NFR-3.6, TR-3.8)
+- [ ] Invitations (FR-3.1–3.8):
+  - [ ] Administrator invites by email with a role; Race Organizer invitations are linked to races
+  - [ ] Single-use, expiring, hashed tokens (TR-5.6, NFR-2.8)
+  - [ ] Invitation list: resend and revoke
+  - [ ] Acceptance page: set password, complete profile, contact-sharing choice (FR-3.7, FR-7.8)
+  - [ ] Race Coordinators can invite Race Organizers for their own races (FR-3.10)
+  - [ ] Bulk invitations (S) (FR-3.9)
+- [ ] Central authorization module covering all roles and race scopes (TR-5.9, NFR-2.3)
+- [ ] Every route declares its permission; a test fails if one doesn't (TR-5.10)
+- [ ] Account management: deactivate and reactivate users; grant and revoke Administrator; protect the last Administrator (FR-1.3, FR-1.4, FR-2.4)
+- [ ] Permission-matrix tests (TR-5.12)
+- [ ] Screens: login, password reset, accept invitation, invitations list, user list
+
+**Exit criteria**
+- An Administrator created by the CLI can invite an Operator, who accepts, logs in and logs out.
+- Permission-matrix tests pass for every role.
+
+**Notes**
+-
+
+---
+
+## Phase 4 — Operator Profile and Gear
+
+**Goal:** operators can manage their own profile, contact-sharing choice and gear inventory.
+
+**Tasks**
+- [ ] Profile fields: callsign (unique, uppercase), name, contact details, T-shirt size (FR-7.1–7.3)
+- [ ] License class and emergency contact (S) (FR-7.4)
+- [ ] Operators edit their own profile; Administrators edit anyone's (FR-7.5, FR-7.6)
+- [ ] Contact-sharing switch in the profile (FR-7.9)
+- [ ] Contact visibility rules enforced in API responses (FR-7.7, FR-7.10, TR-5.11)
+- [ ] Gear inventory: add, edit, remove; category, description, quantity, notes (FR-8.1, FR-8.2, FR-8.4)
+- [ ] Gear capability details: bands, modes, power (S) (FR-8.3)
+- [ ] Gear category icons (Style Guide §5)
+- [ ] Administrators view everyone's gear and filter operators by gear category (FR-8.5)
+- [ ] Administrators manage gear categories (S) (FR-8.6)
+- [ ] Theme preference saved to the profile (Style Guide §2.5)
+- [ ] Screens: My Profile, My Gear, Operator directory (Administrator view)
+
+**Exit criteria**
+- An operator can complete their profile and gear list on a phone.
+- Contact details are hidden or shown exactly as the visibility rules require (covered by tests).
+
+**Notes**
+-
+
+---
+
+## Phase 5 — Races, Stations and Race Roles
+
+**Goal:** race managers can set up a race completely: details, stations, required gear, documentation, coordinators and organizers.
+
+**Tasks**
+- [ ] Race details: name, dates (including multi-day races), venue, time zone, status, tracking system (FR-4.3, FR-4.4, FR-4.6)
+- [ ] Create, edit, cancel and delete races; delete warns and suggests archiving (FR-4.1, FR-4.2, FR-4.11)
+- [ ] Race organizer contacts, optionally linked to Race Organizer accounts (FR-4.5)
+- [ ] Documentation page and guidelines: rich-text editor (TipTap), sanitized on the server (FR-4.7, FR-4.8, TR-2.9, TR-5.15)
+- [ ] File attachments: type and size checks, downloads only through the API (FR-4.7, NFR-2.7, TR-7.3, TR-7.4)
+- [ ] Stations: number, name, location, coordinates, open and close times, slots, notes (FR-5.1–5.7)
+- [ ] Database rules: unique station number per race; closing time after opening time (TR-4.5)
+- [ ] Station required gear (FR-6.1–6.3)
+- [ ] Assign and remove Race Coordinators for a race, with the contact-visibility notice (FR-1.5–1.7, FR-1.12)
+- [ ] Link and unlink Race Organizer accounts; organizer read-only views (FR-1.8–1.11, FR-3.11)
+- [ ] Copy a race to start next year's event (S) (FR-4.10)
+- [ ] Station map links (C, backlog unless time allows) (FR-5.8)
+- [ ] Screens: race list, race details, race editor, station editor, documentation, guidelines
+
+**Exit criteria**
+- An Administrator can set up a full race; a Coordinator can edit only their own races; an Organizer can only view their linked races (covered by tests).
+
+**Notes**
+-
+
+---
+
+## Phase 6 — Calendar and Requests to Work
+
+**Goal:** operators see the race calendar and ask to work races and stations.
+
+**Tasks**
+- [ ] Race calendar: month view and list view; Race Organizers see only their races (FR-9.1, FR-9.2, TR-2.8)
+- [ ] `RotarySwitch` used to choose the calendar view (Style Guide §6.3)
+- [ ] Calendar shows the operator's own request and assignment status (S) (FR-9.3)
+- [ ] Request to work a race: availability, stations in order of preference, gear to bring (FR-10.1, FR-10.2, FR-10.4)
+- [ ] Partial availability time window (S) (FR-10.5)
+- [ ] Change or withdraw a request until the race starts; requests only when a race is open (FR-10.6, FR-10.7)
+- [ ] My Requests list with status (FR-10.8)
+- [ ] Screens: calendar, race request form, My Requests
+
+**Exit criteria**
+- An operator can find a race on the calendar and submit, change and withdraw a request on a phone.
+
+**Notes**
+-
+
+---
+
+## Phase 7 — Staffing, Assignment and Coverage Screen
+
+**Goal:** race managers staff races using the coverage screen, and operators see their assignments.
+
+**Tasks**
+- [ ] Request review: requested stations, availability and offered gear for each request (FR-11.1)
+- [ ] Assign, move and remove operators, including people who didn't request; transaction locking prevents overfilling (FR-11.2, TR-4.6)
+- [ ] Slots filled against needed, with understaffed stations highlighted (FR-11.3)
+- [ ] Warnings for overlapping assignments and times outside stated availability (S) (FR-11.4, TR-4.9)
+- [ ] Required gear coverage per station, and gear matching in request review (S) (FR-6.4, FR-6.5)
+- [ ] Coverage screen (Style Guide §7.1):
+  - [ ] `CoverageScope`: operators on duty against needed, per hour
+  - [ ] `StationWaterfall`: station open windows, brightness by staffing
+  - [ ] `VfoKnob` time cursor linking scope, waterfall and the open-stations readout
+  - [ ] Table alternative and narrow-screen layout
+- [ ] My Assignment phone screen: station, times, team, required gear checklist, links to documentation (FR-11.5, Style Guide §8)
+- [ ] Team view: names and callsigns of the race team, plus contact details for those who opted in (FR-10.3)
+- [ ] Email notifications for assignment changes and race updates (S) (FR-11.6)
+- [ ] Message all assigned or all requesting operators by email (S) (FR-11.7)
+
+**Exit criteria**
+- A Coordinator can fully staff a sample race from the coverage screen, using the mouse wheel on the VFO knob.
+- An assigned operator sees their assignment and team on a phone.
+
+**Notes**
+-
+
+---
+
+## Phase 8 — Schedules, Printing and Export
+
+**Goal:** printable and exportable race schedules.
+
+**Tasks**
+- [ ] Schedule view: stations, times, assigned operators, organizer and coordinator contacts, tracking system (FR-12.1, FR-12.3)
+- [ ] Phone numbers and emails shown according to viewer role and contact sharing (FR-12.2)
+- [ ] Access for race managers, assigned operators and the race's Organizers (FR-12.5)
+- [ ] Print stylesheet for Letter and A4 (FR-12.4, TR-8.1)
+- [ ] PDF export in the browser with `@react-pdf/renderer` (S) (FR-12.6, TR-8.2)
+- [ ] CSV export with formula-injection protection (S) (FR-12.6, TR-8.3)
+- [ ] Gear summary print (C, backlog unless time allows) (FR-12.7)
+
+**Exit criteria**
+- Printed schedules fit Letter and A4 and match the visibility rules for each role (covered by tests).
+
+**Notes**
+-
+
+---
+
+## Phase 9 — After-Action Reports and Participation History
+
+**Goal:** operators file after-action reports, and everyone can see their race history.
+
+**Tasks**
+- [ ] Submit an after-action report for a race and station, on or after race day, with attachments (FR-13.1–13.3)
+- [ ] Edit window after submission (S) (FR-13.4)
+- [ ] All operators can read reports; browse and filter by race, station, author and date; no access for Race Organizers (FR-13.5, FR-13.6, FR-13.9)
+- [ ] Race-level report by race managers (S) (FR-13.7)
+- [ ] Full-text search of reports (TR-4.8)
+- [ ] Participation history built from completed assignments (FR-14.1)
+- [ ] Mark assignments as worked or no-show; Administrators add historical entries (FR-14.4)
+- [ ] My History screen, and history on the operator directory for Administrators (FR-14.2, FR-14.3)
+
+**Exit criteria**
+- After a sample race is marked complete, operators can file reports and see the race in their history.
+
+**Notes**
+-
+
+---
+
+## Phase 10 — Archiving, Audit Log and Data Administration
+
+**Goal:** Administrators can archive old data, see who changed what, and export data.
+
+**Tasks**
+- [ ] Archive and unarchive races (with their stations, requests, assignments and reports), user accounts and reports (FR-15.1, FR-15.3, FR-15.5)
+- [ ] Archived races are read-only; archived records are hidden from everyday views (FR-15.4, FR-15.6)
+- [ ] Archive view with search and filters (FR-15.4, TR-4.8)
+- [ ] Confirmation prompts; archive actions recorded in the audit log (FR-15.8)
+- [ ] Archive several records at once (S) (FR-15.7)
+- [ ] Audit log: append-only table, recorded for all key actions, with an Administrator view (FR-16.3, TR-4.10)
+- [ ] CSV export of operators, races and assignments, including archived data (S) (FR-16.1)
+- [ ] Organization settings screen (NFR-3.5)
+
+**Exit criteria**
+- Archiving and unarchiving a race restores everything exactly; every key action appears in the audit log.
+
+**Notes**
+-
+
+---
+
+## Phase 11 — Hardening: Security, Accessibility and Performance
+
+**Goal:** confirm the application is secure, accessible and fast before go-live.
+
+**Tasks**
+- [ ] Security review against the OWASP Top 10 (NFR-2.4); fix findings
+- [ ] Dependency audit is clean (TR-5.17)
+- [ ] Multi-factor authentication with TOTP, optionally required for Administrators (S) (FR-2.9, TR-5.8)
+- [ ] Full accessibility audit against WCAG 2.2 AA in both themes, including manual screen-reader testing of key journeys (NFR-1.3, TR-9.5)
+- [ ] Test on phones (iOS Safari, Android Chrome) and desktop browsers (NFR-1.1, NFR-1.2, TR-12.3)
+- [ ] Performance: initial JavaScript under 250 KB gzipped; pages under 3 s on 4G (NFR-3.1, TR-2.12)
+- [ ] Load test: 50 concurrent users (NFR-3.2)
+- [ ] End-to-end tests cover every key journey (TR-10.3)
+- [ ] Seed data for demonstrations (TR-10.6)
+
+**Exit criteria**
+- No open high-severity security or accessibility findings; all tests pass.
+
+**Notes**
+-
+
+---
+
+## Phase 12 — Deployment and Go-Live
+
+**Goal:** RaceOrg running in production with backups and monitoring.
+
+**Tasks**
+- [ ] Production Docker image: API plus built frontend (TR-11.1)
+- [ ] Production Docker Compose file, as the self-hosting option (TR-11.2)
+- [ ] Push the repository to GitHub; set branch protection on `main`
+- [ ] Hosting set up per [Hosting.md](Hosting.md) (planned: Render web service + Render PostgreSQL)
+- [ ] Domain name and DNS on Cloudflare; HTTPS (TR-11.4, NFR-2.1)
+- [ ] Transactional email provider, with SPF, DKIM and DMARC records (TR-6.5)
+- [ ] Uploaded files on S3-compatible storage (Cloudflare R2) (TR-7.1)
+- [ ] Automatic migrations on deploy (TR-11.5)
+- [ ] Daily backups copied off-site; restore procedure written and tested (NFR-3.3, TR-11.7–11.10)
+- [ ] Uptime monitoring and error tracking (TR-11.12, TR-11.13)
+- [ ] Create the first Administrator in production; configure organization settings
+- [ ] Go-live checklist and a short administrator guide
+
+**Exit criteria**
+- The production site is live over HTTPS, a restore from backup has been tested, and monitoring alerts reach an Administrator.
+
+**Notes**
+-
+
+---
+
+## Backlog
+
+Could-have items and anything moved out of a phase. Pull items into a phase when there is time.
+
+- [ ] Station map links (C) (FR-5.8)
+- [ ] iCalendar export and feed (C) (FR-9.4, TR-8.4)
+- [ ] Gear summary print (C) (FR-12.7)
+- [ ] Prior years' reports for recurring stations (C) (FR-13.8)
+- [ ] Summary reports: races per operator, volunteers per race (C) (FR-14.5)
+- [ ] Import operators from CSV, sending invitations (C) (FR-16.2)
+- [ ] Additional icons: GPS/APRS tracker, lantern, first-aid kit, general app icons (Style Guide §5.3)
+- [ ] VFO knob reused for stepping through calendar months

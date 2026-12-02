@@ -1,0 +1,267 @@
+# RaceOrg — Technical Requirements
+
+**Version:** 0.1 (Draft)
+**Date:** 2026-12-01
+**Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+This document defines the technology stack, architecture and engineering standards for building RaceOrg. It complements [Requirements.md](Requirements.md), which defines *what* the system does. This document defines *how* it is built.
+
+### 1.2 Conventions
+- **Shall** means mandatory; **should** means recommended.
+- Each requirement has an ID of the form `TR-x.y`.
+- Where a technical requirement exists to satisfy a functional or non-functional requirement, the related ID is given in the **Traces to** column.
+- Specific library names are the chosen implementation. Replacing one with an equivalent library requires updating this document.
+
+### 1.3 Architecture Summary
+
+```
+  Browser (React SPA)
+        │  HTTPS, JSON, session cookie
+        ▼
+  ┌───────────────┐
+  │ Reverse proxy │  Caddy: TLS, compression, serves static frontend
+  └───────┬───────┘
+          ▼
+  ┌───────────────┐      ┌──────────────┐
+  │  API server   │─────▶│  PostgreSQL  │
+  │ Node/Fastify  │      └──────────────┘
+  └───┬───────┬───┘
+      │       └────────▶ File storage (local disk or S3-compatible)
+      └────────────────▶ SMTP email provider
+```
+
+RaceOrg is a **modular monolith**: one backend application, one database, and one single-page frontend, deployed together. There are no microservices.
+
+---
+
+## 2. Overall Architecture
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-1.1 | The system shall consist of a React single-page application (SPA), a single backend API server, and a PostgreSQL database. | NFR-1.1, NFR-3.4 |
+| TR-1.2 | The frontend and backend shall be written in TypeScript with `strict` mode enabled. | |
+| TR-1.3 | The code shall live in one repository organized as a pnpm workspace with three packages: `apps/web` (frontend), `apps/api` (backend), and `packages/shared` (validation schemas, types and constants used by both). | |
+| TR-1.4 | The backend shall be organized into feature modules (e.g. `auth`, `invitations`, `users`, `races`, `stations`, `requests`, `assignments`, `reports`, `archive`, `audit`). Each module shall own its routes, service logic and database queries. | |
+| TR-1.5 | The frontend and backend shall communicate only through a versioned JSON HTTP API under `/api/v1`. | |
+| TR-1.6 | In production, the frontend and API shall be served from the same origin (domain), so that session cookies do not need cross-site settings. | NFR-2.4 |
+| TR-1.7 | All open-source dependencies shall use licenses that allow free use, modification and redistribution (e.g. MIT, BSD, Apache 2.0, ISC, PostgreSQL License). | NFR-3.4 |
+
+---
+
+## 3. Frontend
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-2.1 | The frontend shall be built with React 19 (or later) and bundled with Vite. | |
+| TR-2.2 | Styling shall use Tailwind CSS v4 (or later). Custom CSS shall be limited to the print stylesheet and cases Tailwind cannot express. | |
+| TR-2.3 | Client-side routing shall use React Router. | |
+| TR-2.4 | Server data fetching and caching shall use TanStack Query. Global client state libraries (e.g. Redux) shall not be used unless a clear need arises. | |
+| TR-2.5 | Forms shall use React Hook Form with Zod schemas from `packages/shared`, so the same validation rules run in the browser and on the server. | FR-5.4 |
+| TR-2.6 | Interactive components (dialogs, menus, tabs, comboboxes, date pickers) shall use an accessible, unstyled component library (Radix UI or React Aria) styled with Tailwind, rather than custom-built widgets. | NFR-1.3 |
+| TR-2.7 | The layout shall be mobile-first and responsive, using Tailwind breakpoints, and fully usable at 360 px width. | NFR-1.2 |
+| TR-2.8 | The race calendar shall use FullCalendar (MIT-licensed core) or an equivalent accessible calendar component, with a list view as an accessible alternative to the month grid. | FR-9.1, NFR-1.3 |
+| TR-2.9 | Rich-text editing for race documentation and guidelines shall use TipTap (or equivalent) and output a restricted HTML subset. | FR-4.7, FR-4.8 |
+| TR-2.10 | The UI shall support light and dark color schemes, with both meeting WCAG 2.2 AA contrast. | NFR-1.3 |
+| TR-2.11 | Dates and times shall be formatted with the race's IANA time zone using the browser `Intl` API (or date-fns-tz). | NFR-1.5 |
+| TR-2.12 | The production bundle should use route-based code splitting, keeping the initial JavaScript load under 250 KB gzipped. | NFR-3.1 |
+| TR-2.13 | The user interface shall follow [UIStyleGuide.md](UIStyleGuide.md): its color tokens (dark and light), typography, icon set and component specifications. | NFR-1.2, NFR-1.3 |
+
+---
+
+## 4. Backend
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-3.1 | The backend shall run on the current Node.js Long-Term Support (LTS) release (24.x or later). | |
+| TR-3.2 | The HTTP server shall use Fastify. | |
+| TR-3.3 | Every request body, query string and route parameter shall be validated with Zod schemas from `packages/shared` before reaching business logic. Invalid input shall return HTTP 400 with field-level error messages. | NFR-2.4 |
+| TR-3.4 | The API shall publish an OpenAPI 3 description generated from the route schemas. | |
+| TR-3.5 | Errors shall be returned in one consistent JSON format: `{ "error": { "code", "message", "fields"? } }`. Stack traces shall never be returned in production. | NFR-2.4 |
+| TR-3.6 | List endpoints shall support pagination, sorting and filtering. | FR-13.6, FR-15.4 |
+| TR-3.7 | Background work (sending email, generating exports) shall run outside the request cycle using a PostgreSQL-backed job queue (pg-boss). No separate queue server (e.g. Redis) shall be required. | FR-11.6, NFR-3.4 |
+| TR-3.8 | The backend shall provide a command-line tool to run database migrations and to create the first Administrator on a new installation. | NFR-3.6 |
+| TR-3.9 | The backend shall expose `/api/health` reporting application and database status, for uptime monitoring. | |
+
+---
+
+## 5. Database
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-4.1 | The database shall be PostgreSQL 17 or later. PostgreSQL is released under the PostgreSQL License, an open-source license with no fees for any use, including commercial use. | NFR-3.4 |
+| TR-4.2 | Database access shall use the Drizzle ORM with SQL migrations kept under version control. Schema changes shall be made only through migrations. | |
+| TR-4.3 | All date-time values shall be stored as `timestamptz` (UTC). Each race shall store its IANA time zone name (e.g. `America/Los_Angeles`). | NFR-1.5 |
+| TR-4.4 | Primary keys shall be UUIDs (v7, for index-friendly ordering). | |
+| TR-4.5 | Data integrity rules shall be enforced in the database as well as the application, including: unique callsigns (case-insensitive), unique station numbers per race, station closing time after opening time, and foreign keys on all relationships. | FR-5.4, FR-5.7, FR-7.2 |
+| TR-4.6 | Assigning operators to slots shall run in a transaction that locks the station, so that two race managers cannot overfill the same station at the same time. | FR-11.2, FR-11.3 |
+| TR-4.7 | Archivable tables (races, users, after-action reports) shall have a nullable `archived_at` column. Default queries shall exclude archived rows. Archiving shall never delete rows. | FR-15.1–FR-15.6 |
+| TR-4.8 | The archive view and report search shall use PostgreSQL full-text search. No external search service shall be required. | FR-13.6, FR-15.4 |
+| TR-4.9 | Overlapping-assignment warnings should use PostgreSQL range types (`tstzrange`) and overlap queries. | FR-11.4 |
+| TR-4.10 | The audit log shall be an append-only table recording actor, action, entity type, entity ID, timestamp, and a JSON summary of changes. The application database user shall not have permission to update or delete audit rows. | FR-16.3 |
+| TR-4.11 | The application shall connect with a database user that has only the permissions it needs. It shall not connect as a superuser. | NFR-2.3 |
+
+---
+
+## 6. Authentication, Authorization and Security
+
+### 6.1 Authentication
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-5.1 | Authentication shall use server-side sessions stored in PostgreSQL, identified by a random session ID in a cookie with `HttpOnly`, `Secure` and `SameSite=Lax` attributes. JSON Web Tokens (JWTs) shall not be used for browser sessions. | FR-2.4, FR-2.7, FR-2.8 |
+| TR-5.2 | Sessions shall expire after the configured inactivity period and after an absolute maximum lifetime (default 7 days). Deactivating, archiving or changing the password of an account shall end all of its sessions immediately. | FR-2.4, FR-2.7 |
+| TR-5.3 | A new session ID shall be issued on login, to prevent session fixation. | NFR-2.4 |
+| TR-5.4 | Passwords shall be hashed with Argon2id (via `@node-rs/argon2`) using OWASP-recommended parameters. | NFR-2.2 |
+| TR-5.5 | Passwords shall be at least 12 characters, with no composition rules, and shall be checked against a list of commonly used and breached passwords. | NFR-2.4 |
+| TR-5.6 | Invitation, password-reset and email tokens shall be generated with a cryptographically secure random generator (at least 128 bits), stored only as SHA-256 hashes, and be single-use and time-limited. | FR-3.3, FR-3.4, NFR-2.8 |
+| TR-5.7 | Login, password reset and invitation acceptance shall be rate-limited per IP address and per account. | NFR-2.5 |
+| TR-5.8 | Multi-factor authentication, when implemented, shall use TOTP (RFC 6238) with one-time recovery codes. | FR-2.9 |
+
+### 6.2 Authorization
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-5.9 | All permission checks shall go through one central authorization module. It shall answer questions of the form "can user *U* perform action *A* on resource *R*?", including race-scoped checks for Race Coordinators and Race Organizers. | NFR-2.3 |
+| TR-5.10 | Every API route shall declare its required permission. Automated tests shall fail if any route lacks a declaration. | NFR-2.3 |
+| TR-5.11 | Contact-information visibility (opt-in sharing, Coordinator and Organizer rules) shall be applied on the server when building API responses. Hidden fields shall be left out of the response, not merely hidden in the UI. | FR-1.11, FR-7.10, FR-10.3, FR-12.2, NFR-2.6 |
+| TR-5.12 | Automated tests shall cover the permission matrix: each role, each race scope, and each contact-sharing setting. | NFR-2.3 |
+
+### 6.3 Web Security
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-5.13 | State-changing requests shall be protected against cross-site request forgery with a CSRF token in addition to `SameSite` cookies. | NFR-2.4 |
+| TR-5.14 | The server shall send security headers: a strict Content-Security-Policy, HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `frame-ancestors 'none'`. | NFR-2.4 |
+| TR-5.15 | Rich-text HTML shall be sanitized on the server against an allow-list (e.g. with `sanitize-html`) before it is stored. | NFR-2.4 |
+| TR-5.16 | All database queries shall be parameterized through the ORM or query builder. SQL shall not be built by joining strings. | NFR-2.4 |
+| TR-5.17 | Dependencies shall be scanned for known vulnerabilities automatically on every build (e.g. `pnpm audit`, GitHub Dependabot). | NFR-2.4 |
+| TR-5.18 | Secrets (database password, session secret, SMTP credentials) shall be supplied through environment variables or a secrets file, and never committed to the repository. | |
+
+---
+
+## 7. Email
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-6.1 | Email shall be sent over SMTP using Nodemailer, so any email provider can be used (see [Hosting.md](Hosting.md) §5). | FR-3.3, FR-2.5, FR-11.6 |
+| TR-6.2 | Emails shall be sent through the background job queue and retried on failure. | TR-3.7 |
+| TR-6.3 | Email templates shall be built with React Email (or equivalent) and include a plain-text version. | |
+| TR-6.4 | In development, email shall be captured by a local test mail server (e.g. Mailpit) instead of being sent. | |
+| TR-6.5 | The sending domain shall be configured with SPF, DKIM and DMARC records so that invitations are not marked as spam. | FR-3.3 |
+
+---
+
+## 8. File Storage
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-7.1 | Uploaded files shall be stored through a storage interface with two implementations: local disk, and S3-compatible object storage. The choice shall be a configuration setting. | FR-4.7, FR-13.2, NFR-3.4 |
+| TR-7.2 | File metadata (owner, original name, type, size, linked record) shall be stored in the database. Files shall be stored under generated names, never the uploaded file name. | NFR-2.7 |
+| TR-7.3 | File type shall be checked from the file's content, not only its extension, against an allow-list (PDF, images, plain text, common office formats). | NFR-2.7 |
+| TR-7.4 | Files shall be downloaded only through the API, which checks permissions before serving them. The storage location shall not be publicly accessible. | NFR-2.3 |
+
+---
+
+## 9. Printing, PDF and Data Export
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-8.1 | Printable schedules shall use a dedicated print stylesheet (`@media print`) that removes navigation, uses black-on-white text, and avoids page breaks inside a station block. | FR-12.1–FR-12.4 |
+| TR-8.2 | PDF schedule export shall be generated in the browser with `@react-pdf/renderer`, so the server does not need a headless browser. | FR-12.6, NFR-3.4 |
+| TR-8.3 | CSV exports shall be generated on the server, encoded as UTF-8 with a byte-order mark so they open correctly in Excel, and shall escape values to prevent spreadsheet formula injection. | FR-12.6, FR-16.1 |
+| TR-8.4 | iCalendar export shall follow RFC 5545 and include the race time zone. | FR-9.4 |
+
+---
+
+## 10. Accessibility Engineering
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-9.1 | Pages shall use semantic HTML (landmarks, headings in order, real `<button>` and `<a>` elements, labelled form fields). | NFR-1.3 |
+| TR-9.2 | Automated accessibility checks (axe-core) shall run in component tests and end-to-end tests. Builds shall fail on serious or critical violations. | NFR-1.3 |
+| TR-9.3 | Every page shall be usable with keyboard only, with a visible focus indicator and a "skip to main content" link. | NFR-1.3 |
+| TR-9.4 | Form errors shall be announced to screen readers and linked to their fields. | NFR-1.3 |
+| TR-9.5 | Key user journeys (accept invitation, request a race, assign operators, print schedule, submit report) should be manually tested with a screen reader (NVDA or VoiceOver) before each major release. | NFR-1.3 |
+| TR-9.6 | Touch targets shall be at least 24 × 24 CSS pixels. | NFR-1.2, NFR-1.3 |
+
+---
+
+## 11. Testing and Code Quality
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-10.1 | Unit and integration tests shall use Vitest. Backend integration tests shall run against a real PostgreSQL database (e.g. via Testcontainers), not mocks. | |
+| TR-10.2 | Frontend component tests shall use React Testing Library. | |
+| TR-10.3 | End-to-end tests shall use Playwright, covering the key journeys in TR-9.5 on desktop and mobile viewport sizes. | NFR-1.1, NFR-1.2 |
+| TR-10.4 | Code shall be checked with ESLint and formatted with Prettier. TypeScript type-checking, linting, and tests shall pass before code is merged. | |
+| TR-10.5 | A continuous integration pipeline (e.g. GitHub Actions) shall run type-checking, linting, tests, accessibility checks and dependency scanning on every pull request. | |
+| TR-10.6 | The repository shall include seed data (sample races, stations, operators and assignments) for development and demonstrations. | |
+
+---
+
+## 12. Deployment and Operations
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-11.1 | The application shall be packaged as a Docker image that contains the API server and the built frontend files. | NFR-3.4 |
+| TR-11.2 | The repository shall include a Docker Compose file that runs the complete production stack (application, PostgreSQL, Caddy) on a single server. | NFR-3.4 |
+| TR-11.3 | The application shall also be deployable to a platform-as-a-service with a managed PostgreSQL database, configured only through environment variables (see [Hosting.md](Hosting.md)). | NFR-3.4 |
+| TR-11.4 | Caddy (or the hosting platform) shall provide HTTPS with automatically renewed certificates, and redirect HTTP to HTTPS. | NFR-2.1 |
+| TR-11.5 | Database migrations shall run automatically, and safely, when a new version starts. | |
+| TR-11.6 | All configuration shall come from environment variables, validated at startup. The application shall refuse to start if required settings are missing. Organization settings editable in the UI (NFR-3.5) shall be stored in the database. | NFR-3.5 |
+
+### 12.1 Backups and Recovery
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-11.7 | The database shall be backed up at least daily. In the self-hosted setup this shall be a scheduled `pg_dump` job. With a managed database, the provider's automated backups may be used. | NFR-3.3 |
+| TR-11.8 | Backups (database and uploaded files) shall be copied to a separate location from the server, e.g. S3-compatible object storage from a different provider. | NFR-3.3 |
+| TR-11.9 | Daily backups shall be kept for 30 days and monthly backups for 12 months (configurable). | NFR-3.3 |
+| TR-11.10 | The repository shall include a written restore procedure, and a restore shall be tested at least once before go-live and then at least yearly. | NFR-3.3 |
+
+### 12.2 Logging and Monitoring
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-11.11 | The application shall write structured JSON logs (Pino) to standard output. Passwords, tokens and session IDs shall never be logged. | NFR-2.4 |
+| TR-11.12 | An external uptime monitor should check `/api/health` and alert an Administrator by email if the system is down. | |
+| TR-11.13 | Unhandled errors should be reported to an error-tracking service (e.g. self-hosted GlitchTip, or Sentry's free tier). | |
+
+---
+
+## 13. Development Environment
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-12.1 | A developer shall be able to start the full system locally with one command (e.g. `pnpm dev`), with PostgreSQL and Mailpit running in Docker. | |
+| TR-12.2 | The repository shall include a README covering setup, running tests, creating the first Administrator, and deployment. | |
+| TR-12.3 | Supported browsers for development and testing shall be the latest two versions of Chrome, Firefox, Safari and Edge. | NFR-1.1 |
+
+---
+
+## 14. Technology Summary
+
+| Area | Choice | License |
+|---|---|---|
+| Language | TypeScript | Apache 2.0 |
+| Frontend framework | React 19 + Vite | MIT |
+| Styling | Tailwind CSS v4 | MIT |
+| UI primitives | Radix UI or React Aria | MIT / Apache 2.0 |
+| Routing / data | React Router, TanStack Query | MIT |
+| Forms / validation | React Hook Form, Zod | MIT |
+| Backend runtime | Node.js LTS | MIT |
+| HTTP server | Fastify | MIT |
+| Database | PostgreSQL 17+ | PostgreSQL License (free, permissive) |
+| ORM / migrations | Drizzle ORM | Apache 2.0 |
+| Job queue | pg-boss | MIT |
+| Password hashing | Argon2id (`@node-rs/argon2`) | MIT |
+| Email | Nodemailer, React Email | MIT |
+| PDF | `@react-pdf/renderer` | MIT |
+| Testing | Vitest, React Testing Library, Playwright, axe-core | MIT / Apache 2.0 / MPL 2.0 |
+| Reverse proxy / TLS | Caddy | Apache 2.0 |
+| Packaging | Docker, Docker Compose | Apache 2.0 |
