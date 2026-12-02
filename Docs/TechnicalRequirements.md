@@ -49,7 +49,7 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 | TR-1.4 | The backend shall be organized into feature modules (e.g. `auth`, `invitations`, `users`, `races`, `stations`, `requests`, `assignments`, `reports`, `archive`, `audit`). Each module shall own its routes, service logic and database queries. | |
 | TR-1.5 | The frontend and backend shall communicate only through a versioned JSON HTTP API under `/api/v1`. | |
 | TR-1.6 | In production, the frontend and API shall be served from the same origin (domain), so that session cookies do not need cross-site settings. | NFR-2.4 |
-| TR-1.7 | All open-source dependencies shall use licenses that allow free use, modification and redistribution (e.g. MIT, BSD, Apache 2.0, ISC, PostgreSQL License). | NFR-3.4 |
+| TR-1.7 | RaceOrg is licensed under AGPL-3.0-or-later. All dependencies shall use licenses compatible with it (e.g. MIT, BSD, Apache 2.0, ISC, MPL 2.0, PostgreSQL License), enforced by an automated license check in CI. | NFR-3.4 |
 
 ---
 
@@ -93,7 +93,7 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| TR-4.1 | The database shall be PostgreSQL 17 or later. PostgreSQL is released under the PostgreSQL License, an open-source license with no fees for any use, including commercial use. | NFR-3.4 |
+| TR-4.1 | The database shall be PostgreSQL 17 or later (development uses 18). PostgreSQL is released under the PostgreSQL License, an open-source license with no fees for any use, including commercial use. | NFR-3.4 |
 | TR-4.2 | Database access shall use the Drizzle ORM with SQL migrations kept under version control. Schema changes shall be made only through migrations. | |
 | TR-4.3 | All date-time values shall be stored as `timestamptz` (UTC). Each race shall store its IANA time zone name (e.g. `America/Los_Angeles`). | NFR-1.5 |
 | TR-4.4 | Primary keys shall be UUIDs (v7, for index-friendly ordering). | |

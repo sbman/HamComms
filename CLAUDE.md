@@ -37,21 +37,35 @@ A secure, web-based platform for coordinating volunteer amateur (ham) radio oper
 ## Repository Layout
 
 ```
-apps/web/          React frontend (Phase 2)
-apps/api/          Fastify backend (Phase 1)
+apps/web/          React frontend (placeholder until Phase 2)
+apps/api/          Fastify backend (placeholder until Phase 1)
 packages/shared/   Zod schemas, types, constants shared by web and api
 Docs/              Requirements, plans, style guide
 Docs/ui-assets/    Icons (production SVGs) and style guide reference images
-tools/             Project scripts
+tools/             Project scripts (license check, UI asset generator)
+.github/           CI workflow and Dependabot configuration
 ```
 
 ## Commands
 
-To be filled in during Phase 0.
-
 | Command | Purpose |
 |---|---|
+| `pnpm dev` | Start PostgreSQL and Mailpit (Docker), then the API (:3000) and web app (:5173) with live reload |
+| `pnpm services:up` / `pnpm services:down` | Start or stop the Docker services only |
+| `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
+| `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
+| `pnpm build` | Build all packages |
+| `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
+| `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
 | `python3 tools/generate_ui_assets.py` | Regenerate the style guide reference images and icon files from the color tokens in the script |
+
+Mailpit web UI (captured email): http://localhost:8025. Database: `postgres://raceorg:raceorg_dev@127.0.0.1:5432/raceorg`.
+
+### Development Machine Notes
+
+- An older Node (v22) at `~/.local/bin/node` comes first on the PATH in non-interactive shells. Prefix commands with `export PATH=$HOME/.nvm/versions/node/v24.23.0/bin:$PATH` (or `nvm use`) so Node 24 and pnpm are used.
+- Shells started before the owner joined the `docker` group can't reach Docker; wrap Docker commands as `sg docker -c "…"` in that case.
+- Don't use `pkill -f` with a pattern that also matches your own command line (it kills the shell running it).
 
 ## Conventions
 
@@ -82,12 +96,17 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-01 | UI design: "Amber Hybrid" (design canvas Direction D), dark mode amber-on-black plus a warm light mode, same tokens | Owner chose this from four directions |
 | 2026-12-01 | The VFO knob tunes a time cursor across race day on the coordinator coverage screen; it supports mouse wheel, drag, keyboard and step buttons | Gives the signature control a real job |
 | 2026-12-01 | The coverage waterfall shows one row per station (open window, brightness by staffing), not week-by-week history | Owner found the history version too much of a stretch |
-| 2026-12-01 | Git repository on branch `main`; to be pushed to the owner's GitHub account later; owner makes the commits at the end of each phase | Owner preference |
+| 2026-12-01 | Git repository on branch `main`; owner makes the commits at the end of each phase | Owner preference |
+| 2026-12-01 | GitHub repository `sbman/RaceOrg` (remote `origin`), private for now; may be made public later | Owner decision. Keep secrets and personal data out of the repo so it can go public safely |
+| 2026-12-01 | License: AGPL-3.0-or-later. Dependencies must be AGPL-compatible, enforced by `pnpm check:licenses` in CI | Owner chose AGPL-3.0; "or later" is the FSF's recommended form. The owner holds copyright and can relicense their own code |
+| 2026-12-01 | TypeScript 6.0, not 7 | typescript-eslint supports TypeScript only up to 6.0; revisit when it supports 7 |
+| 2026-12-01 | PostgreSQL 18 in development (TR-4.1 requires 17+) | Current stable release; longer support window |
+| 2026-12-01 | `packages/shared` exports TypeScript source; no separate build step | Simpler workspace; Vite and tsx compile it directly |
+| 2026-12-01 | Placeholder data never uses real people's details: `N0CALL`-style callsigns, `555-01xx` phone numbers | Privacy; the repo may become public |
 
 ## Open Items
 
-- Choose a software license for the repository (e.g. MIT, Apache 2.0, AGPL-3.0, or keep it private/unlicensed).
-- Confirm the GitHub repository name and whether it is public or private.
+- None.
 
 ## Reference
 

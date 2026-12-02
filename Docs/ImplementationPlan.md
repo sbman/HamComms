@@ -19,7 +19,7 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 
 | Phase | Name | Status |
 |---|---|---|
-| 0 | Project foundation | Not started |
+| 0 | Project foundation | In progress: ready for review and commit |
 | 1 | Backend core | Not started |
 | 2 | Frontend foundation and design system | Not started |
 | 3 | Authentication, invitations and roles | Not started |
@@ -54,24 +54,29 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Initialize git repository on branch `main`, with `.gitignore` and `.gitattributes`
 - [x] Add `CLAUDE.md` (project notes and decision log)
 - [x] Move the UI asset generator into the repo (`tools/generate_ui_assets.py`)
-- [ ] Set up the pnpm workspace: `apps/web`, `apps/api`, `packages/shared` (TR-1.3)
-- [ ] Shared TypeScript configuration with `strict` enabled (TR-1.2)
-- [ ] ESLint and Prettier configuration, applied to all packages (TR-10.4)
-- [ ] Root scripts: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `pnpm check` (runs all checks)
-- [ ] Docker Compose file for development: PostgreSQL 17 and Mailpit (TR-6.4, TR-12.1)
-- [ ] `.env.example` listing every environment variable, with safe development defaults
-- [ ] Vitest set up in each package, with one sample test passing (TR-10.1)
-- [ ] GitHub Actions CI workflow: install, type-check, lint, test (TR-10.5)
-- [ ] Dependabot (or equivalent) for dependency updates (TR-5.17)
-- [ ] `README.md`: what RaceOrg is, prerequisites, setup, common commands
-- [ ] Choose and add a license file (decision needed: see [CLAUDE.md](../CLAUDE.md) open items)
+- [x] Set up the pnpm workspace: `apps/web`, `apps/api`, `packages/shared` (TR-1.3)
+- [x] Shared TypeScript configuration with `strict` enabled (TR-1.2)
+- [x] ESLint and Prettier configuration, applied to all packages (TR-10.4)
+- [x] Root scripts: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `pnpm check` (runs all checks)
+- [x] Docker Compose file for development: PostgreSQL 18 and Mailpit (TR-6.4, TR-12.1)
+- [x] `.env.example` listing every environment variable, with safe development defaults
+- [x] Vitest set up in each package, with one sample test passing (TR-10.1)
+- [x] GitHub Actions CI workflow: install, type-check, lint, formatting, test, license check (TR-10.5)
+- [x] Dependabot for npm packages, GitHub Actions and Docker images (TR-5.17)
+- [x] `README.md`: what RaceOrg is, prerequisites, setup, common commands
+- [x] License: AGPL-3.0-or-later, with a dependency license check (`pnpm check:licenses`) (TR-1.7)
 
 **Exit criteria**
-- A fresh clone runs `pnpm install && pnpm dev` and starts all services.
-- `pnpm check` passes locally and in CI.
+- [x] A fresh clone runs `pnpm install && pnpm dev` and starts all services. (Verified locally: web app, API through the proxy, PostgreSQL 18.7 and Mailpit all respond.)
+- [ ] `pnpm check` passes locally and in CI. (Passes locally; confirm the first CI run on GitHub after pushing.)
 
 **Notes**
--
+- Versions in use: Node 24, pnpm 12.25, TypeScript 6.0, React 19.3, Vite 8.4, Fastify 5.12, Vitest 5.1, ESLint 10, PostgreSQL 18.7, Mailpit 1.34.
+- TypeScript 7 (the new native compiler) is out, but typescript-eslint supports only TypeScript up to 6.0. Move to 7 when typescript-eslint supports it.
+- pnpm blocks dependency install scripts by default. Allowed packages are listed under `allowBuilds` in `pnpm-workspace.yaml` (currently only esbuild).
+- `packages/shared` exports its TypeScript source directly; the apps compile or bundle it. Production bundling of the API is decided in Phase 1 or 12.
+- The API and web app in this phase are placeholders: a health endpoint and a page that displays it. Phases 1 and 2 replace them.
+- The license check allows only licenses compatible with AGPL-3.0. All 170 current packages pass (MIT, Apache-2.0, ISC, BSD, BlueOak, MPL-2.0, CC-BY-4.0 data).
 
 ---
 
