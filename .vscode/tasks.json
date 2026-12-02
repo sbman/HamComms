@@ -32,6 +32,14 @@
       "problemMatcher": ["$tsc"]
     },
     {
+      "label": "Test: browser (Playwright)",
+      "detail": "End-to-end tests at desktop and phone sizes, with accessibility checks",
+      "type": "shell",
+      "command": "pnpm test:e2e",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
       "label": "DB: migrate",
       "type": "shell",
       "command": "pnpm db:migrate",

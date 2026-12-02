@@ -1,0 +1,207 @@
+@import 'tailwindcss';
+
+/*
+ * RaceOrg design tokens (Docs/UIStyleGuide.md §2 and §11).
+ * Components use only these tokens, through the Tailwind colors mapped below.
+ * A data-theme attribute on any element switches that subtree's theme.
+ */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ro-bg: #0b0b0c;
+  --ro-panel: #141416;
+  --ro-lcd: #1c1407;
+  --ro-screen: #120d05;
+  --ro-track: #1a1309;
+  --ro-line: #3a3122;
+  --ro-line-subtle: #2e2a22;
+  --ro-accent: #ffb000;
+  --ro-on-accent: #140e00;
+  --ro-accent-text: #ffb000;
+  --ro-accent-fill: #ffb000;
+  --ro-label: #c99a3a;
+  --ro-text: #f2e6cf;
+  --ro-text-soft: #cdbf9f;
+  --ro-ok: #4fd1e8;
+  --ro-alert: #ff6b5b;
+  --ro-off: #3a3122;
+  --ro-key: #1e1e21;
+  --ro-key-border: #34343a;
+  --ro-key-edge: #050505;
+  --ro-knob-a: #26262b;
+  --ro-knob-b: #141416;
+  --ro-bezel: #1a1a1d;
+  --ro-knob-shadow: rgb(0 0 0 / 0.6);
+  --ro-glow-text: 0 0 10px rgb(255 176 0 / 0.45);
+  --ro-glow-box: 0 0 8px rgb(255 176 0 / 0.35);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --ro-bg: #f3efe6;
+  --ro-panel: #ffffff;
+  --ro-lcd: #fff1cf;
+  --ro-screen: #fff8e8;
+  --ro-track: #f6ebd3;
+  --ro-line: #d6c8a8;
+  --ro-line-subtle: #e4dac4;
+  --ro-accent: #ffb000;
+  --ro-on-accent: #140e00;
+  --ro-accent-text: #8a5200;
+  --ro-accent-fill: #c47a00;
+  --ro-label: #6b4e12;
+  --ro-text: #1c1407;
+  --ro-text-soft: #4a3a1c;
+  --ro-ok: #00718a;
+  --ro-alert: #b3261e;
+  --ro-off: #eaddbf;
+  --ro-key: #fbf8f1;
+  --ro-key-border: #cfc3aa;
+  --ro-key-edge: #bdb09a;
+  --ro-knob-a: #e6dfd0;
+  --ro-knob-b: #cfc5b0;
+  --ro-bezel: #e2dacb;
+  --ro-knob-shadow: rgb(60 40 0 / 0.22);
+  --ro-glow-text: none;
+  --ro-glow-box: none;
+}
+
+/* Follow the operating system when the user hasn't chosen a theme (Style Guide §2.5). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --ro-bg: #f3efe6;
+    --ro-panel: #ffffff;
+    --ro-lcd: #fff1cf;
+    --ro-screen: #fff8e8;
+    --ro-track: #f6ebd3;
+    --ro-line: #d6c8a8;
+    --ro-line-subtle: #e4dac4;
+    --ro-accent: #ffb000;
+    --ro-on-accent: #140e00;
+    --ro-accent-text: #8a5200;
+    --ro-accent-fill: #c47a00;
+    --ro-label: #6b4e12;
+    --ro-text: #1c1407;
+    --ro-text-soft: #4a3a1c;
+    --ro-ok: #00718a;
+    --ro-alert: #b3261e;
+    --ro-off: #eaddbf;
+    --ro-key: #fbf8f1;
+    --ro-key-border: #cfc3aa;
+    --ro-key-edge: #bdb09a;
+    --ro-knob-a: #e6dfd0;
+    --ro-knob-b: #cfc5b0;
+    --ro-bezel: #e2dacb;
+    --ro-knob-shadow: rgb(60 40 0 / 0.22);
+    --ro-glow-text: none;
+    --ro-glow-box: none;
+  }
+}
+
+@theme inline {
+  --font-display: 'Chakra Petch', 'Arial Narrow', sans-serif;
+  --font-readout: 'Share Tech Mono', ui-monospace, monospace;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+
+  --color-bg: var(--ro-bg);
+  --color-panel: var(--ro-panel);
+  --color-lcd: var(--ro-lcd);
+  --color-screen: var(--ro-screen);
+  --color-track: var(--ro-track);
+  --color-line: var(--ro-line);
+  --color-line-subtle: var(--ro-line-subtle);
+  --color-accent: var(--ro-accent);
+  --color-on-accent: var(--ro-on-accent);
+  --color-accent-text: var(--ro-accent-text);
+  --color-accent-fill: var(--ro-accent-fill);
+  --color-label: var(--ro-label);
+  --color-text: var(--ro-text);
+  --color-text-soft: var(--ro-text-soft);
+  --color-ok: var(--ro-ok);
+  --color-alert: var(--ro-alert);
+  --color-off: var(--ro-off);
+  --color-key: var(--ro-key);
+  --color-key-border: var(--ro-key-border);
+  --color-key-edge: var(--ro-key-edge);
+  --color-bezel: var(--ro-bezel);
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--ro-bg);
+    color: var(--ro-text);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  /* Style Guide §9: respect reduced-motion preferences. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Small-caps label (Style Guide §3.1). Write the text in normal case. */
+@utility label-caps {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ro-label);
+}
+
+/* Backlit glow on readouts and lit LEDs; `none` in light mode (Style Guide §2.4). */
+@utility readout-glow {
+  text-shadow: var(--ro-glow-text);
+}
+
+@utility glow-box {
+  box-shadow: var(--ro-glow-box);
+}
+
+/* Visible focus ring for every control (Style Guide §10). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ro-accent-fill);
+    outline-offset: 3px;
+  }
+}
+
+/* Physical-looking key: outline plus a 3px bottom edge that compresses on press (Style Guide §4). */
+@utility key-face {
+  background: var(--ro-key);
+  border: 1px solid var(--ro-key-border);
+  border-bottom: 3px solid var(--ro-key-edge);
+  border-radius: 0.25rem;
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    border-bottom-width: 1px;
+  }
+}
+
+/* LCD window for readouts, inputs and meters (Style Guide §6.5). */
+@utility lcd {
+  background: var(--ro-lcd);
+  border: 1px solid var(--ro-line);
+  border-radius: 0.25rem;
+}
+
+/* Knurled knob ridges. */
+@utility knurl {
+  background: repeating-conic-gradient(var(--ro-knob-a) 0deg 3deg, var(--ro-knob-b) 3deg 6deg);
+}
+
+@utility knob-shadow {
+  box-shadow: 0 6px 16px var(--ro-knob-shadow);
+}

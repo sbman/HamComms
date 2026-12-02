@@ -32,13 +32,14 @@ pnpm dev
 
 `pnpm dev` starts PostgreSQL and Mailpit in Docker, applies database migrations, then runs the API and the web app:
 
-| Service                  | URL                                                                                                                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Web app                  | http://localhost:5173                                                                                                         |
-| API                      | http://localhost:3000 (also proxied at http://localhost:5173/api)                                                             |
-| API docs (Swagger UI)    | http://localhost:3000/api/docs                                                                                                |
-| Mailpit (captured email) | http://localhost:8025                                                                                                         |
-| PostgreSQL               | `localhost:5432`, database `raceorg`; the app uses role `raceorg_app`, migrations use `raceorg` (passwords in `.env.example`) |
+| Service                         | URL                                                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Web app                         | http://localhost:5173                                                                                                         |
+| Component gallery (development) | http://localhost:5173/dev/gallery                                                                                             |
+| API                             | http://localhost:3000 (also proxied at http://localhost:5173/api)                                                             |
+| API docs (Swagger UI)           | http://localhost:3000/api/docs                                                                                                |
+| Mailpit (captured email)        | http://localhost:8025                                                                                                         |
+| PostgreSQL                      | `localhost:5432`, database `raceorg`; the app uses role `raceorg_app`, migrations use `raceorg` (passwords in `.env.example`) |
 
 ## Commands
 

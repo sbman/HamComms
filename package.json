@@ -20,6 +20,7 @@
     "email:test": "pnpm --filter @raceorg/api email:test",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @raceorg/web test:e2e",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",

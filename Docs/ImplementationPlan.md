@@ -20,8 +20,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Project foundation | Complete (`aba2c6d`) |
-| 1 | Backend core | Ready for commit |
-| 2 | Frontend foundation and design system | Not started |
+| 1 | Backend core | Complete (`747fd37`) |
+| 2 | Frontend foundation and design system | Ready for commit |
 | 3 | Authentication, invitations and roles | Not started |
 | 4 | Operator profile and gear | Not started |
 | 5 | Races, stations and race roles | Not started |
@@ -128,36 +128,46 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** the React app shell and the full RaceOrg design system from [UIStyleGuide.md](UIStyleGuide.md), so every later screen is built from finished components.
 
 **Tasks**
-- [ ] Vite + React 19 app in `apps/web`, with React Router and TanStack Query (TR-2.1, TR-2.3, TR-2.4)
-- [ ] Tailwind CSS v4 with the `--ro-*` color tokens for dark and light modes (Style Guide §11)
-- [ ] Theme switching: follow the system setting, with a user override (Style Guide §2.5)
-- [ ] Fonts: Chakra Petch, Share Tech Mono, IBM Plex Sans (self-hosted or Google Fonts)
-- [ ] API client with the session cookie and CSRF token handling (TR-1.5, TR-5.13)
-- [ ] Form handling with React Hook Form + shared Zod schemas (TR-2.5)
-- [ ] UI components (Style Guide §11.1), each with tests and an accessibility (axe) check:
-  - [ ] `Button`
-  - [ ] `Softkey`, `SoftkeyBar`
-  - [ ] `RotarySwitch`
-  - [ ] `LedSwitch`
-  - [ ] `DisplayField`, `CallsignInput`, `Select`
-  - [ ] `Stepper`
-  - [ ] `StatusTag`
-  - [ ] `SMeter`, `SlotMeter`
-  - [ ] `Readout`
-  - [ ] `VfoKnob`: mouse wheel (with `passive: false`), drag, keyboard, step buttons (Style Guide §6.9)
-  - [ ] `GearIcon`, using the files in `Docs/ui-assets/icons/`
-- [ ] Page layouts: phone (bottom navigation), tablet, and desktop (top bar + side navigation) (Style Guide §8)
-- [ ] A component gallery page, available in development only, showing every component in both themes
-- [ ] Error page, not-found page, loading and empty states
-- [ ] Playwright set up, with one end-to-end smoke test on desktop and phone sizes (TR-10.3)
-- [ ] axe-core checks in component and end-to-end tests; builds fail on serious violations (TR-9.2)
+- [x] Vite + React 19 app in `apps/web`, with React Router and TanStack Query (TR-2.1, TR-2.3, TR-2.4)
+- [x] Tailwind CSS v4 with the `--ro-*` color tokens for dark and light modes (Style Guide §11)
+- [x] Theme switching: follow the system setting, with a user override (Style Guide §2.5)
+- [x] Fonts: Chakra Petch, Share Tech Mono, IBM Plex Sans, self-hosted via Fontsource
+- [x] API client with the session cookie and CSRF token handling (TR-1.5, TR-5.13)
+- [x] Form handling: React Hook Form and the Zod resolver installed; field components work with `register()`. First real form in Phase 3 (TR-2.5)
+- [x] UI components (Style Guide §11.1), each with tests and an accessibility (axe) check:
+  - [x] `Button`
+  - [x] `Softkey`, `SoftkeyLink`, `SoftkeyBar`
+  - [x] `RotarySwitch`
+  - [x] `LedSwitch`
+  - [x] `DisplayField`, `CallsignInput`, `Select`
+  - [x] `Stepper`
+  - [x] `StatusTag`
+  - [x] `SMeter`, `SlotMeter`
+  - [x] `Readout`, `ReadoutItem`
+  - [x] `VfoKnob`: mouse wheel (with `passive: false`), drag, keyboard, step buttons (Style Guide §6.9)
+  - [x] `GearIcon`, using the files in `Docs/ui-assets/icons/`
+  - [x] `EmptyState`, `LoadingState`, `ErrorState`, `Led`
+- [x] Page layouts: phone and tablet (bottom navigation), desktop (top bar + side navigation) (Style Guide §8)
+- [x] A component gallery page, available in development only, showing every component in both themes
+- [x] Error page, not-found page, loading and empty states
+- [x] Playwright set up, with smoke tests on desktop and phone sizes (TR-10.3)
+- [x] axe-core checks in component and end-to-end tests; builds fail on serious violations (TR-9.2)
 
 **Exit criteria**
-- The component gallery shows every component correctly in dark and light modes, at 360 px and at desktop width.
-- All components pass axe checks and work by keyboard alone.
+- [x] The component gallery shows every component correctly in dark and light modes, at 360 px and at desktop width. (Verified by screenshots and by a Playwright check for horizontal overflow at 360 px.)
+- [x] All components pass axe checks and work by keyboard alone. (axe passes in unit tests and in a real browser, including color contrast in both themes; keyboard behavior is covered by tests.)
 
 **Notes**
--
+- Versions: React 19.3, React Router 8.5 (same API as 7), TanStack Query 5, Tailwind CSS 4.3, Playwright 1.65.
+- **Component gallery:** http://localhost:5173/dev/gallery (link in the side navigation in development). It is loaded on demand and left out of production builds.
+- **Bundle size:** the production JavaScript is 114 KB gzipped, well under the 250 KB budget (TR-2.12).
+- **Fonts are self-hosted** with the Fontsource packages (OFL-1.1) instead of loading from Google Fonts: no third-party requests, and it fits the strict Content-Security-Policy planned for Phase 3.
+- **Icons:** `GearIcon` loads the SVGs straight from `Docs/ui-assets/icons/` (one source of truth), converted to React components by vite-plugin-svgr. Vite resolves their React imports from the web app (`resolve.dedupe` in `vite.config.ts`).
+- **Theme:** stored in the browser (`localStorage`) for now; Phase 4 also saves it to the user's profile. A small inline script in `index.html` applies the theme before the page paints. **Phase 3's Content-Security-Policy must allow this script by hash.**
+- **Accessibility fix from the browser tests:** the VFO knob's step keys now keep their visible text ("−1H") in their accessible name, with the longer description ("one hour earlier") added for screen readers (WCAG 2.5.3, label in name).
+- **Unit tests vs browser tests:** axe in unit tests (jsdom) can't measure color contrast, so contrast is checked by the Playwright tests in a real browser, in both themes.
+- **Radix UI / React Aria** (TR-2.6) aren't installed yet: no component so far needs one (native elements cover them). Add one with the first dialog or menu, likely in Phase 3.
+- The pages for Races, Calendar and Profile are placeholders pointing to the phase that builds them. "Mine" shows the system status (API and database health) until assignments arrive in Phase 7.
 
 ---
 

@@ -1,10 +1,74 @@
-export interface Health {
-  status: string;
-  app: string;
+/** An error response from the API, in the standard format (TR-3.5). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fields?: Record<string, string>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
 }
 
-export async function fetchHealth(): Promise<Health> {
-  const res = await fetch('/api/health');
-  if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
-  return (await res.json()) as Health;
+// Phase 3 sets this cookie; state-changing requests echo it in a header (TR-5.13).
+const CSRF_COOKIE = 'raceorg_csrf';
+const CSRF_HEADER = 'x-csrf-token';
+
+function readCookie(name: string): string | undefined {
+  return document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
 }
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+/**
+ * Calls the RaceOrg API on the same origin with the session cookie, and turns
+ * error responses into ApiError.
+ */
+export async function api<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}) {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET') {
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers[CSRF_HEADER] = csrf;
+  }
+
+  const res = await fetch(path, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => null)) as {
+      error?: { code: string; message: string; fields?: Record<string, string> };
+    } | null;
+    const error = payload?.error;
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'HTTP_ERROR',
+      error?.message ?? `Request failed (${res.status}).`,
+      error?.fields,
+    );
+  }
+
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export interface Health {
+  status: 'ok' | 'degraded';
+  app: string;
+  database: 'ok' | 'unavailable';
+}
+
+export const fetchHealth = (signal?: AbortSignal) => api<Health>('/api/health', { signal });

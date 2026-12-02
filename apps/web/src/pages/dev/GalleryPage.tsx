@@ -1,0 +1,212 @@
+import { useState, type ReactNode } from 'react';
+import {
+  Button,
+  CallsignInput,
+  DisplayField,
+  EmptyState,
+  ErrorState,
+  GEAR_ICONS,
+  GearIcon,
+  LedSwitch,
+  LoadingState,
+  Readout,
+  ReadoutItem,
+  RotarySwitch,
+  Select,
+  SlotMeter,
+  SMeter,
+  Softkey,
+  SoftkeyBar,
+  StatusTag,
+  Stepper,
+  VfoKnob,
+} from '../../components/ui/index.ts';
+import { PageHeader } from '../PageHeader.tsx';
+
+// Development only: every shared component, side by side in both themes
+// (Phase 2 exit criterion). Not included in production builds.
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const hourLabel = (index: number) => `${pad(4 + index)}:00`;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 border-t border-line-subtle pt-5">
+      <h3 className="label-caps">{title}</h3>
+      <div className="flex flex-wrap items-start gap-4">{children}</div>
+    </section>
+  );
+}
+
+function Specimens({ themeName }: { themeName: string }) {
+  const [view, setView] = useState<'month' | 'list' | 'mine'>('month');
+  const [share, setShare] = useState(true);
+  const [slots, setSlots] = useState(3);
+  const [hour, setHour] = useState(6);
+  const [key, setKey] = useState(0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Buttons">
+        <Button>Request</Button>
+        <Button variant="secondary">View docs</Button>
+        <Button variant="danger">Withdraw</Button>
+        <Button disabled>Submit AAR</Button>
+      </Section>
+
+      <Section title="Softkeys">
+        <SoftkeyBar label={`Example softkeys (${themeName})`}>
+          {['Roster', 'Gear', 'Print'].map((label, i) => (
+            <Softkey
+              key={label}
+              fkey={`F${i + 1}`}
+              label={label}
+              active={key === i}
+              onClick={() => setKey(i)}
+            />
+          ))}
+        </SoftkeyBar>
+      </Section>
+
+      <Section title="Rotary band switch">
+        <RotarySwitch
+          label={`Calendar view (${themeName})`}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'month', label: 'Month' },
+            { value: 'list', label: 'List' },
+            { value: 'mine', label: 'Mine' },
+          ]}
+        />
+      </Section>
+
+      <Section title="LED switch">
+        <LedSwitch
+          label="Share my contact info with my race team"
+          checked={share}
+          onChange={setShare}
+        />
+      </Section>
+
+      <Section title="Fields">
+        <div className="grid w-full gap-4 sm:grid-cols-2">
+          <CallsignInput label="Callsign" defaultValue="N0CALL" />
+          <Select
+            label="T-shirt size"
+            defaultValue="L"
+            options={['S', 'M', 'L', 'XL', '2XL'].map((s) => ({ value: s, label: s }))}
+          />
+          <DisplayField
+            label="Mobile phone"
+            defaultValue="(555) 010-0100"
+            hint="Shared only if you opt in."
+          />
+          <DisplayField label="Station name" defaultValue="" error="Enter a station name." />
+        </div>
+      </Section>
+
+      <Section title="Stepper">
+        <Stepper
+          label="Slots needed"
+          value={slots}
+          onChange={setSlots}
+          min={1}
+          max={20}
+          decreaseLabel="Fewer slots"
+          increaseLabel="More slots"
+        />
+      </Section>
+
+      <Section title="Status tags">
+        <StatusTag status="staffed" />
+        <StatusTag status="short" missing={1} />
+        <StatusTag status="unstaffed" />
+        <StatusTag status="assigned" />
+        <StatusTag status="archived" />
+      </Section>
+
+      <Section title="Meters">
+        <div className="w-full max-w-sm">
+          <SMeter filled={8} total={13} label="Slots filled" />
+        </div>
+        <SlotMeter filled={2} needed={3} />
+        <SlotMeter filled={2} needed={2} />
+        <SlotMeter filled={0} needed={3} />
+      </Section>
+
+      <Section title="Readout and VFO knob">
+        <div className="flex w-full flex-col items-center gap-4">
+          <div className="w-full max-w-sm">
+            <Readout label="Time cursor" value={hourLabel(hour)}>
+              <ReadoutItem label="On duty" value="6 / 11" />
+            </Readout>
+          </div>
+          <VfoKnob
+            label={`Time cursor (${themeName})`}
+            value={hour}
+            onChange={setHour}
+            max={19}
+            valueText={hourLabel}
+            stepButtons={{
+              decrease: '−1H',
+              increase: '+1H',
+              decreaseDescription: 'one hour earlier',
+              increaseDescription: 'one hour later',
+            }}
+          />
+        </div>
+      </Section>
+
+      <Section title="Gear icons">
+        <div className="grid w-full grid-cols-4 gap-2 sm:grid-cols-8">
+          {GEAR_ICONS.map((icon) => (
+            <div
+              key={icon.name}
+              className="lcd flex flex-col items-center gap-2 px-1 py-3 text-accent-text"
+            >
+              <GearIcon name={icon.name} size={36} />
+              <span className="text-center font-display text-[10px] font-semibold tracking-[0.04em] text-text uppercase">
+                {icon.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="States">
+        <div className="flex w-full flex-col gap-3">
+          <LoadingState />
+          <EmptyState title="No requests yet">
+            Requests appear here when operators ask to work this race.
+          </EmptyState>
+          <ErrorState message="The server didn't respond." onRetry={() => {}} />
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+export function GalleryPage() {
+  return (
+    <>
+      <PageHeader title="Component gallery">
+        Every shared component in dark and light mode. Development builds only.
+      </PageHeader>
+      <div className="grid gap-6 xl:grid-cols-2">
+        {(['dark', 'light'] as const).map((theme) => (
+          <div
+            key={theme}
+            data-theme={theme}
+            className="rounded-md border border-line bg-bg p-5 text-text"
+          >
+            <h2 className="mb-4 font-display text-xl font-bold tracking-[0.06em] text-accent-text uppercase">
+              {theme} mode
+            </h2>
+            <Specimens themeName={theme} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

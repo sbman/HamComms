@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RaceOrg</title>
+    <script>
+      // Apply the saved theme before the page paints, to avoid a flash of the wrong theme.
+      // Keep in sync with src/theme/theme.tsx.
+      try {
+        var t = localStorage.getItem('raceorg-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

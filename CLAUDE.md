@@ -37,7 +37,7 @@ A secure, web-based platform for coordinating volunteer amateur (ham) radio oper
 ## Repository Layout
 
 ```
-apps/web/          React frontend (placeholder until Phase 2)
+apps/web/          React frontend: src/components/ui/ (design system), layout/, pages/, theme/, lib/api.ts; e2e/ holds Playwright tests
 apps/api/          Fastify backend: src/{config,app,server}.ts, db/, modules/<feature>/, email/, jobs/, storage/, scripts/; drizzle/ holds migrations
 packages/shared/   Zod schemas, types, constants shared by web and api
 Docs/              Requirements, plans, style guide
@@ -57,6 +57,7 @@ docker/            Development database init script
 | `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
 | `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
 | `pnpm build` | Build all packages |
+| `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Runs Vite on port 5180, so it works alongside `pnpm dev` |
 | `pnpm db:migrate` | Apply migrations as the owner role, install job-queue tables, grant the app role |
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
 | `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
@@ -66,7 +67,7 @@ docker/            Development database init script
 | `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
 | `python3 tools/generate_ui_assets.py` | Regenerate the style guide reference images and icon files from the color tokens in the script |
 
-Mailpit web UI (captured email): http://localhost:8025. API docs: http://localhost:3000/api/docs. Database: app role `postgres://raceorg_app:raceorg_app_dev@127.0.0.1:5432/raceorg`, owner `postgres://raceorg:raceorg_dev@…`.
+Component gallery: http://localhost:5173/dev/gallery (dev only). Mailpit web UI (captured email): http://localhost:8025. API docs: http://localhost:3000/api/docs. Database: app role `postgres://raceorg_app:raceorg_app_dev@127.0.0.1:5432/raceorg`, owner `postgres://raceorg:raceorg_dev@…`.
 
 VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json` and `tasks.json` working as phases add apps or scripts.
 
@@ -90,6 +91,9 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Tables:** use the helpers in `apps/api/src/db/columns.ts` (`id()`, `timestamps`, `archivedAt()`, `timestamptz()`). After changing a schema file, run `pnpm db:generate --name <name>` and commit the generated SQL.
 - **New tables need no grant changes:** `pnpm db:migrate` grants the app role DML on all tables. Tables that need *fewer* privileges (e.g. the append-only audit log) must REVOKE in `grantAppPrivileges()` in `apps/api/src/db/migrate.ts`.
 - **Background work:** add the queue name to `QUEUES` in `apps/api/src/jobs/queue.ts`; send email with `enqueueEmail()`, never directly.
+- **Frontend components:** build screens from `apps/web/src/components/ui/` (import from its `index.ts`). New shared components go there, get a test with `expectNoAxeViolations()` (`src/test/axe.ts`), and a specimen in the dev gallery (`src/pages/dev/GalleryPage.tsx`).
+- **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`.
+- **API calls** from the web app go through `api()` in `src/lib/api.ts` (errors become `ApiError` with `code` and `fields`), wrapped in TanStack Query hooks.
 
 ## Decision Log
 
@@ -128,6 +132,11 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Swagger UI at `/api/docs` outside production only | Handy for development; no need to expose in production |
 | 2026-12-02 | VS Code launch configs and tasks are committed (`.vscode/`) | Owner wants one-click run and debug in the editor |
 | 2026-12-02 | Development role switcher (TR-12.4–12.7), built in Phase 3: logs in as seeded test users through real sessions; dev builds only, behind `DEV_ROLE_SWITCHER=true` | Owner needs to test each role easily; real sessions keep permission checks honest; must never reach production |
+| 2026-12-02 | Fonts self-hosted with Fontsource (OFL-1.1), not loaded from Google Fonts | No third-party requests; works with a strict Content-Security-Policy |
+| 2026-12-02 | Gear icons loaded from `Docs/ui-assets/icons/` via vite-plugin-svgr | One source of truth for the icon files |
+| 2026-12-02 | Theme preference in `localStorage` until Phase 4 adds it to the profile; inline script in `index.html` prevents a flash of the wrong theme | Must be allowed by hash in Phase 3's CSP |
+| 2026-12-02 | Native `<select>` and number inputs instead of custom widgets; Radix UI / React Aria deferred until a dialog or menu is needed | Native controls are accessible on every device with no extra code |
+| 2026-12-02 | Playwright runs against Vite with the API mocked per test until full-stack journeys arrive in Phase 3; it checks color contrast (jsdom can't) | Fast, reliable browser tests now; contrast verified in both themes |
 
 ## Open Items
 
