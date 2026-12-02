@@ -1,0 +1,151 @@
+import type { UserSummary } from '@raceorg/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { api, ApiError } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
+import { PageHeader } from '../PageHeader.tsx';
+
+const USERS_KEY = ['users'];
+
+const roleText = (u: UserSummary) =>
+  u.isAdmin ? 'Administrator' : u.kind === 'organizer' ? 'Race Organizer' : 'Operator';
+
+const th = 'label-caps border-b border-line px-3 py-2.5 text-left font-semibold';
+const td = 'border-b border-line-subtle px-3 py-3 align-middle';
+const action =
+  'focus-ring h-11 rounded border px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase';
+
+/** FR-1.3, FR-1.4, FR-2.4: Administrators manage accounts and the Administrator role. */
+export function UsersPage() {
+  const { data: me } = useSession();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const users = useQuery({
+    queryKey: USERS_KEY,
+    queryFn: ({ signal }) => api<{ users: UserSummary[] }>('/api/v1/users', { signal }),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; active?: boolean; isAdmin?: boolean }) =>
+      api(`/api/v1/users/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
+    onError: (error) =>
+      setMessage(error instanceof ApiError ? error.message : 'The change could not be saved.'),
+  });
+
+  const change = (
+    user: UserSummary,
+    body: { active?: boolean; isAdmin?: boolean },
+    question?: string,
+  ) => {
+    if (question && !window.confirm(question)) return;
+    setMessage(null);
+    update.mutate({ id: user.id, ...body });
+  };
+
+  return (
+    <>
+      <PageHeader title="Users">
+        Everyone with an account. Deactivated accounts can't sign in. New people join by invitation.
+      </PageHeader>
+      {message && (
+        <div className="mb-4">
+          <FormMessage tone="error">{message}</FormMessage>
+        </div>
+      )}
+      {users.isPending ? (
+        <LoadingState />
+      ) : users.isError ? (
+        <ErrorState message="Couldn't load the user list." onRetry={() => void users.refetch()} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse">
+            <caption className="sr-only">Accounts</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={th}>
+                  Callsign
+                </th>
+                <th scope="col" className={th}>
+                  Name
+                </th>
+                <th scope="col" className={th}>
+                  Role
+                </th>
+                <th scope="col" className={th}>
+                  Status
+                </th>
+                <th scope="col" className={th}>
+                  Last sign-in
+                </th>
+                <th scope="col" className={th}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.data.users.map((u) => (
+                <tr key={u.id}>
+                  <td className={`${td} font-readout text-accent-text`}>{u.callsign ?? '—'}</td>
+                  <td className={td}>
+                    <span className="block">{u.fullName}</span>
+                    <span className="block text-sm text-text-soft">{u.email}</span>
+                  </td>
+                  <td className={td}>{roleText(u)}</td>
+                  <td className={`${td} font-readout text-sm uppercase`}>
+                    <span className={u.active ? 'text-ok' : 'text-alert'}>
+                      {u.active ? 'Active' : 'Deactivated'}
+                    </span>
+                  </td>
+                  <td className={`${td} font-readout text-sm`}>
+                    {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
+                  </td>
+                  <td className={`${td} whitespace-nowrap text-right`}>
+                    <div className="flex justify-end gap-2">
+                      {u.kind === 'operator' && (
+                        <button
+                          type="button"
+                          className={`${action} border-accent-text text-accent-text`}
+                          disabled={update.isPending}
+                          onClick={() =>
+                            change(
+                              u,
+                              { isAdmin: !u.isAdmin },
+                              u.isAdmin
+                                ? `Remove the Administrator role from ${u.fullName}?`
+                                : undefined,
+                            )
+                          }
+                        >
+                          {u.isAdmin ? 'Remove admin' : 'Make admin'}
+                          <span className="sr-only"> ({u.fullName})</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`${action} ${u.active ? 'border-alert text-alert' : 'border-ok text-ok'}`}
+                        disabled={update.isPending}
+                        onClick={() =>
+                          change(
+                            u,
+                            { active: !u.active },
+                            u.active
+                              ? `Deactivate ${u.fullName}? They'll be signed out and can't sign in until reactivated.${u.id === me?.id ? ' This is your own account.' : ''}`
+                              : undefined,
+                          )
+                        }
+                      >
+                        {u.active ? 'Deactivate' : 'Reactivate'}
+                        <span className="sr-only"> ({u.fullName})</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

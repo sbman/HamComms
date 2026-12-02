@@ -11,11 +11,17 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
-    "email:test": "tsx src/scripts/send-test-email.ts"
+    "email:test": "tsx src/scripts/send-test-email.ts",
+    "db:seed": "tsx src/scripts/seed.ts",
+    "admin:invite": "tsx src/scripts/invite-admin.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
+    "@node-rs/argon2": "^2.2.2",
     "@raceorg/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",

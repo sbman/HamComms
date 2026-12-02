@@ -1,0 +1,63 @@
+import { withArticle } from '@raceorg/shared';
+import { escapeHtml, layout, type RenderedEmail } from './layout.ts';
+
+const button = (href: string, label: string) =>
+  `<p style="margin:20px 0"><a href="${escapeHtml(href)}" style="display:inline-block;background:#FFB000;color:#140E00;font-family:'Chakra Petch',Arial,sans-serif;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-decoration:none;padding:12px 20px;border-radius:4px">${escapeHtml(label)}</a></p>`;
+
+const formatDate = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+
+interface InvitationEmailData {
+  organizationName: string;
+  roleLabel: string;
+  inviterName: string | null;
+  acceptUrl: string;
+  expiresAt: Date;
+}
+
+/** FR-3.3: the invitation, with a single-use link. */
+export function invitationEmail(data: InvitationEmailData): RenderedEmail {
+  const who = data.inviterName ? `${data.inviterName} has invited you` : 'You have been invited';
+  const subject = `You're invited to ${data.organizationName} on RaceOrg`;
+  const intro = `${who} to join ${data.organizationName} on RaceOrg as ${withArticle(data.roleLabel)}.`;
+  const expiry = `This link works once and expires on ${formatDate(data.expiresAt)}.`;
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      bodyHtml: `<p style="margin:0 0 12px">${escapeHtml(intro)}</p>
+<p style="margin:0">Use the button below to set your password and complete your profile.</p>
+${button(data.acceptUrl, 'Accept invitation')}
+<p style="margin:0;font-size:14px;color:#4A3A1C">${escapeHtml(expiry)} If you weren't expecting this, you can ignore it.</p>`,
+    }),
+    text: `${intro}\n\nAccept the invitation and set your password:\n${data.acceptUrl}\n\n${expiry} If you weren't expecting this, you can ignore it.\n`,
+  };
+}
+
+/** FR-2.5: password reset link. */
+export function passwordResetEmail({
+  resetUrl,
+  expiresInMinutes,
+}: {
+  resetUrl: string;
+  expiresInMinutes: number;
+}): RenderedEmail {
+  const subject = 'Reset your RaceOrg password';
+  const expiry = `The link works once and expires in ${expiresInMinutes} minutes.`;
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      bodyHtml: `<p style="margin:0">Someone asked to reset the password for your RaceOrg account. If it was you, choose a new password:</p>
+${button(resetUrl, 'Reset password')}
+<p style="margin:0;font-size:14px;color:#4A3A1C">${escapeHtml(expiry)} If you didn't ask for this, ignore this email; your password won't change.</p>`,
+    }),
+    text: `Someone asked to reset the password for your RaceOrg account. If it was you, choose a new password:\n${resetUrl}\n\n${expiry} If you didn't ask for this, ignore this email; your password won't change.\n`,
+  };
+}

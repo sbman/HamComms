@@ -1,0 +1,365 @@
+import {
+  acceptInvitationSchema,
+  createInvitationsSchema,
+  INVITATION_ROLES,
+  ROLE_LABELS,
+} from '@raceorg/shared';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { requireActor } from '../../auth/auth.hooks.ts';
+import { sessionResponseSchema } from '../../auth/auth.schemas.ts';
+import { signIn } from '../../auth/auth.service.ts';
+import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
+import { can, type Actor } from '../../auth/permissions.ts';
+import { invitationRaces, invitations, raceRoles, races, users } from '../../db/schema/index.ts';
+import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
+import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
+import { getSettings } from '../settings/settings.repository.ts';
+import {
+  conflictingEmails,
+  createInvitation,
+  findOpenInvitation,
+  invitationStatus,
+  racesForInvitations,
+  refreshInvitationToken,
+  sendInvitationEmail,
+} from './invitations.service.ts';
+
+const invitationSummarySchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: z.enum(INVITATION_ROLES),
+  status: z.enum(['pending', 'accepted', 'expired', 'revoked']),
+  races: z.array(z.object({ id: z.string(), name: z.string() })),
+  invitedBy: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+
+const idParams = z.object({ id: z.uuid() });
+
+const invalidLink = () =>
+  new AppError(
+    404,
+    'INVITATION_INVALID',
+    'This invitation link is invalid or has expired. Ask the person who invited you to send a new one.',
+  );
+
+/** Invitations (FR-3). */
+export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) => {
+  const { db, config, breachCheck } = deps;
+
+  async function loadForManagement(actor: Actor, id: string) {
+    const [invitation] = await db.select().from(invitations).where(eq(invitations.id, id));
+    if (!invitation) throw notFound('Invitation not found.');
+    if (!can.manageInvitation(actor, invitation)) throw forbidden();
+    if (invitationStatus(invitation) === 'accepted' || invitation.revokedAt) {
+      throw conflict('This invitation has already been accepted or revoked.');
+    }
+    return invitation;
+  }
+
+  app.get(
+    '/',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['invitations'],
+        summary: 'List invitations (FR-3.6, FR-3.10)',
+        response: { 200: z.object({ invitations: z.array(invitationSummarySchema) }) },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      if (!can.viewInvitations(actor)) throw forbidden();
+
+      const inviter = sql<
+        string | null
+      >`(select full_name from users where users.id = ${invitations.invitedBy})`;
+      const rows = await db
+        .select({ invitation: invitations, inviterName: inviter })
+        .from(invitations)
+        .where(actor.isAdmin ? undefined : eq(invitations.invitedBy, actor.userId))
+        .orderBy(desc(invitations.createdAt));
+      const racesById = await racesForInvitations(
+        db,
+        rows.map((r) => r.invitation.id),
+      );
+
+      return {
+        invitations: rows.map(({ invitation, inviterName }) => ({
+          id: invitation.id,
+          email: invitation.email,
+          role: invitation.role,
+          status: invitationStatus(invitation),
+          races: racesById.get(invitation.id) ?? [],
+          invitedBy: inviterName,
+          createdAt: invitation.createdAt.toISOString(),
+          expiresAt: invitation.expiresAt.toISOString(),
+        })),
+      };
+    },
+  );
+
+  app.post(
+    '/',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['invitations'],
+        summary: 'Invite one or more people (FR-3.1, FR-3.9, FR-3.10)',
+        body: createInvitationsSchema,
+        response: {
+          201: z.object({ created: z.number() }),
+          400: errorResponseSchema,
+          403: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      const { role } = request.body;
+      const emails = [...new Set(request.body.emails)];
+      const raceIds = role === 'organizer' ? [...new Set(request.body.raceIds)] : [];
+
+      if (!can.invite(actor, role, raceIds)) {
+        throw forbidden(
+          actor.isAdmin || actor.coordinatorRaceIds.size === 0
+            ? undefined
+            : 'Race Coordinators can invite only Race Organizers, for the races they coordinate.',
+        );
+      }
+      if (role === 'organizer') {
+        if (raceIds.length === 0) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Choose at least one race.', {
+            raceIds: 'Choose at least one race for this Race Organizer.',
+          });
+        }
+        const found = await db
+          .select({ id: races.id })
+          .from(races)
+          .where(and(inArray(races.id, raceIds), isNull(races.archivedAt)));
+        if (found.length !== raceIds.length) throw notFound('One or more races were not found.');
+      }
+
+      // FR-3.5: no invitations to existing accounts, and one open invitation per address.
+      const { withAccount, alreadyInvited } = await conflictingEmails(db, emails);
+      const fields: Record<string, string> = {};
+      emails.forEach((email, i) => {
+        if (withAccount.has(email)) fields[`emails.${i}`] = `${email} already has an account.`;
+        else if (alreadyInvited.has(email)) {
+          fields[`emails.${i}`] = `${email} already has an open invitation; resend it instead.`;
+        }
+      });
+      if (Object.keys(fields).length > 0) {
+        throw new AppError(409, 'ALREADY_INVITED', 'Some addresses can’t be invited.', fields);
+      }
+
+      for (const email of emails) {
+        const { invitation, token } = await createInvitation(db, {
+          email,
+          role,
+          raceIds,
+          invitedBy: actor.userId,
+        });
+        await sendInvitationEmail(deps, invitation, token);
+      }
+      return reply.status(201).send({ created: emails.length });
+    },
+  );
+
+  app.post(
+    '/:id/resend',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['invitations'],
+        summary: 'Send a new link; the old one stops working (FR-3.6)',
+        params: idParams,
+        response: {
+          200: z.object({ ok: z.literal(true) }),
+          403: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await loadForManagement(actor, request.params.id);
+      const { invitation, token } = await refreshInvitationToken(db, request.params.id);
+      await sendInvitationEmail(deps, invitation, token);
+      return { ok: true as const };
+    },
+  );
+
+  app.post(
+    '/:id/revoke',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['invitations'],
+        summary: 'Revoke an invitation (FR-3.6)',
+        params: idParams,
+        response: {
+          200: z.object({ ok: z.literal(true) }),
+          403: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await loadForManagement(actor, request.params.id);
+      await db
+        .update(invitations)
+        .set({ revokedAt: new Date() })
+        .where(eq(invitations.id, request.params.id));
+      return { ok: true as const };
+    },
+  );
+
+  app.get(
+    '/lookup',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['invitations'],
+        summary: 'Details for an invitation link, shown on the acceptance page',
+        querystring: z.object({ token: z.string().min(1) }),
+        response: {
+          200: z.object({
+            email: z.string(),
+            role: z.enum(INVITATION_ROLES),
+            roleLabel: z.string(),
+            organizationName: z.string(),
+            races: z.array(z.object({ id: z.string(), name: z.string() })),
+            expiresAt: z.string(),
+          }),
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const invitation = await findOpenInvitation(db, request.query.token);
+      if (!invitation) throw invalidLink();
+      const { organizationName } = await getSettings(db);
+      const racesById = await racesForInvitations(db, [invitation.id]);
+      return {
+        email: invitation.email,
+        role: invitation.role,
+        roleLabel: ROLE_LABELS[invitation.role],
+        organizationName,
+        races: racesById.get(invitation.id) ?? [],
+        expiresAt: invitation.expiresAt.toISOString(),
+      };
+    },
+  );
+
+  app.post(
+    '/accept',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['invitations'],
+        summary: 'Accept an invitation and create the account (FR-3.7, FR-3.8)',
+        body: acceptInvitationSchema,
+        response: {
+          201: sessionResponseSchema,
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { token, password, fullName, callsign, mobilePhone, contactSharing } = request.body;
+      const invitation = await findOpenInvitation(db, token);
+      if (!invitation) throw invalidLink();
+
+      const isOperator = invitation.role !== 'organizer';
+      if (isOperator) {
+        const missing: Record<string, string> = {};
+        if (!callsign) missing.callsign = 'Enter your callsign.';
+        if (!mobilePhone) missing.mobilePhone = 'Enter your mobile phone number.';
+        if (Object.keys(missing).length > 0) {
+          throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Some values are missing or invalid.',
+            missing,
+          );
+        }
+      }
+
+      const [taken] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(sql`lower(${users.email})`, invitation.email.toLowerCase()));
+      if (taken)
+        throw conflict('An account with this email address already exists. Sign in instead.');
+      if (isOperator && callsign) {
+        const [sameCallsign] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.callsign, callsign));
+        if (sameCallsign) {
+          throw new AppError(409, 'CALLSIGN_TAKEN', 'That callsign is already registered.', {
+            callsign: 'That callsign is already registered to another account.',
+          });
+        }
+      }
+
+      const problem = await passwordProblem(
+        password,
+        { email: invitation.email, fullName, callsign },
+        breachCheck,
+      );
+      if (problem) throw new AppError(400, 'WEAK_PASSWORD', problem, { password: problem });
+
+      const passwordHash = await hashPassword(password);
+      const user = await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(users)
+          .values({
+            email: invitation.email.toLowerCase(),
+            passwordHash,
+            kind: isOperator ? 'operator' : 'organizer',
+            isAdmin: invitation.role === 'administrator',
+            fullName,
+            callsign: isOperator ? callsign : null,
+            mobilePhone: isOperator ? mobilePhone : null,
+            contactSharing: isOperator ? (contactSharing ?? false) : false,
+          })
+          .returning();
+        if (!created) throw new Error('Account was not created.');
+
+        if (invitation.role === 'organizer') {
+          const linked = await tx
+            .select({ raceId: invitationRaces.raceId })
+            .from(invitationRaces)
+            .where(eq(invitationRaces.invitationId, invitation.id));
+          if (linked.length > 0) {
+            await tx.insert(raceRoles).values(
+              linked.map(({ raceId }) => ({
+                userId: created.id,
+                raceId,
+                role: 'organizer' as const,
+              })),
+            );
+          }
+        }
+        await tx
+          .update(invitations)
+          .set({ acceptedAt: new Date(), acceptedUserId: created.id })
+          .where(eq(invitations.id, invitation.id));
+        return created;
+      });
+
+      // FR-3.8: active immediately; sign the new user in.
+      const sessionUser = await signIn(db, config, request, reply, user);
+      return reply.status(201).send({ user: sessionUser });
+    },
+  );
+};

@@ -9,6 +9,15 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    rules: {
+      // Allow deliberately discarded values: `const { confirm: _confirm, ...rest } = values`.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { ignoreRestSiblings: true, argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
     files: ['apps/api/**/*.ts', 'packages/**/*.ts', 'tools/**/*.{js,mjs}', '*.{js,mjs,ts}'],
     languageOptions: { globals: globals.node },
   },

@@ -53,6 +53,20 @@
       "problemMatcher": []
     },
     {
+      "label": "DB: seed test users",
+      "detail": "Create the development test users and sample race (password: radio-check-one-two)",
+      "type": "shell",
+      "command": "pnpm db:seed",
+      "problemMatcher": []
+    },
+    {
+      "label": "Admin: invite an Administrator",
+      "detail": "Create an Administrator invitation and print its link",
+      "type": "shell",
+      "command": "pnpm admin:invite ${input:adminEmail}",
+      "problemMatcher": []
+    },
+    {
       "label": "DB: reset (deletes all local data)",
       "type": "shell",
       "command": "pnpm db:reset",
@@ -75,6 +89,11 @@
     }
   ],
   "inputs": [
+    {
+      "id": "adminEmail",
+      "type": "promptString",
+      "description": "Email address of the new Administrator"
+    },
     {
       "id": "migrationName",
       "type": "promptString",

@@ -1,13 +1,25 @@
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { registerAuth } from './auth/auth.hooks.ts';
+import { authRoutes } from './auth/auth.routes.ts';
+import { createHibpBreachCheck, noBreachCheck, type BreachCheck } from './auth/passwords.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db/client.ts';
+import { enqueueEmail } from './email/email.jobs.ts';
+import type { EmailMessage } from './email/mailer.ts';
 import type { Queue } from './jobs/queue.ts';
+import type { RouteDeps } from './lib/deps.ts';
+import { devRoutes } from './modules/dev/dev.routes.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
+import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
+import { raceRoutes } from './modules/races/races.routes.ts';
+import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
 import { registerOpenApi } from './plugins/openapi.ts';
 import type { FileStorage } from './storage/storage.ts';
@@ -19,10 +31,18 @@ export interface AppDeps {
   logger?: FastifyBaseLogger;
   queue?: Queue;
   storage?: FileStorage;
+  /** Overrides how email is sent (default: queue it). Tests record messages instead. */
+  sendEmail?: (message: EmailMessage) => Promise<unknown>;
+  /** Overrides the breached-password check (default: Have I Been Pwned, if enabled). */
+  breachCheck?: BreachCheck;
 }
 
+/** True when the development role switcher should be available (TR-12.7). */
+export const devSwitcherEnabled = (config: Config) =>
+  config.NODE_ENV === 'development' && config.DEV_ROLE_SWITCHER;
+
 export async function buildApp(deps: AppDeps) {
-  const { config, db, logger } = deps;
+  const { config, db, logger, queue } = deps;
   const app = Fastify(
     logger ? { loggerInstance: logger } : { logger: false },
   ).withTypeProvider<ZodTypeProvider>();
@@ -30,12 +50,55 @@ export async function buildApp(deps: AppDeps) {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
+
+  // TR-5.14: security headers. API responses are data, never pages, so the
+  // policy forbids loading anything; the docs page sets its own policy.
+  await app.register(helmet, {
+    frameguard: { action: 'deny' },
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+      },
+    },
+  });
+  await app.register(rateLimit, { global: false });
   await registerOpenApi(app, config.NODE_ENV !== 'production');
+  await registerAuth(app, { db });
+
+  const routeDeps: RouteDeps = {
+    config,
+    db,
+    sendEmail:
+      deps.sendEmail ??
+      ((message) => {
+        if (!queue) throw new Error('No email queue configured.');
+        return enqueueEmail(queue, message);
+      }),
+    breachCheck:
+      deps.breachCheck ??
+      (config.PASSWORD_BREACH_CHECK ? createHibpBreachCheck(app.log) : noBreachCheck),
+  };
 
   await app.register(healthRoutes, { db });
 
-  // Versioned API (TR-1.5). Feature modules are registered here from Phase 3 on.
-  await app.register(async () => {}, { prefix: '/api/v1' });
+  // Versioned API (TR-1.5).
+  await app.register(
+    async (v1) => {
+      await v1.register(authRoutes, { ...routeDeps, prefix: '/auth' });
+      await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
+      await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
+      await v1.register(raceRoutes, { ...routeDeps, prefix: '/races' });
+    },
+    { prefix: '/api/v1' },
+  );
+
+  if (devSwitcherEnabled(config)) {
+    await app.register(devRoutes, { ...routeDeps, prefix: '/api/dev' });
+  }
 
   return app;
 }

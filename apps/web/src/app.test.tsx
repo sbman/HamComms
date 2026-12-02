@@ -1,39 +1,27 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { routes } from './router.tsx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from './test/axe.ts';
-import { ThemeProvider } from './theme/theme.tsx';
+import { fakeApi, signedInAs, testUser } from './test/fake-api.ts';
+import { renderApp } from './test/render-app.tsx';
 
-function renderApp(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </ThemeProvider>,
-  );
-}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+});
 
 describe('app shell', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ status: 'ok', app: 'RaceOrg', database: 'ok' })),
-    );
+  it('FR-2.1 sends signed-out visitors to sign in, remembering where they were going', async () => {
+    fakeApi(signedInAs(null));
+    const { router } = renderApp('/profile');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?next=%2Fprofile');
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    localStorage.clear();
-    document.documentElement.removeAttribute('data-theme');
-  });
-
-  it('opens on My assignments and shows the API status', async () => {
+  it('opens on My assignments for a signed-in user and shows the API status', async () => {
+    fakeApi(signedInAs(testUser()));
     const { container } = renderApp('/');
 
     expect(
@@ -43,47 +31,74 @@ describe('app shell', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('has a skip link and main navigation', () => {
-    renderApp('/mine');
+  it('has a skip link and marks the current section', async () => {
+    fakeApi(signedInAs(testUser()));
+    renderApp('/calendar');
 
-    expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
       'href',
       '#main',
     );
-    expect(screen.getAllByRole('navigation', { name: 'Main' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /Races/i }).length).toBeGreaterThan(0);
-  });
-
-  it('marks the current section in the navigation', () => {
-    renderApp('/calendar');
-
     for (const link of screen.getAllByRole('link', { name: /Calendar/i })) {
       expect(link).toHaveAttribute('aria-current', 'page');
     }
   });
 
-  it('shows a not-found page for unknown addresses', async () => {
-    renderApp('/no/such/page');
+  it('shows the user, their role, and administration links only to those who may use them', async () => {
+    fakeApi(signedInAs(testUser({ isAdmin: true, fullName: 'Avery Admin', callsign: 'N0ADM' })));
+    renderApp('/mine');
 
-    expect(await screen.findByRole('heading', { name: 'No signal' })).toBeInTheDocument();
+    const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
+    expect(within(nav).getByText('N0ADM')).toBeInTheDocument();
+    expect(within(nav).getByText('Administrator')).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: /Users/ })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
+  });
+
+  it('Race Coordinators see Invitations but not Users; operators see neither', async () => {
+    fakeApi(signedInAs(testUser({ coordinatorRaceIds: ['race-1'] })));
+    const { unmount } = renderApp('/mine');
+    const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
+    expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
+    unmount();
+
+    fakeApi(signedInAs(testUser()));
+    renderApp('/mine');
+    const operatorNav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
+    expect(within(operatorNav).queryByText('Administration')).not.toBeInTheDocument();
+  });
+
+  it('does not show administration pages to other roles', async () => {
+    fakeApi(signedInAs(testUser()));
+    renderApp('/admin/users');
+
+    expect(await screen.findByText('Not available')).toBeInTheDocument();
   });
 
   it('switches theme and remembers the choice (Style Guide §2.5)', async () => {
+    fakeApi(signedInAs(testUser()));
     renderApp('/mine');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Light' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Light' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
     expect(localStorage.getItem('raceorg-theme')).toBe('light');
 
     await userEvent.click(screen.getByRole('button', { name: 'Auto' }));
     expect(document.documentElement).not.toHaveAttribute('data-theme');
-    expect(localStorage.getItem('raceorg-theme')).toBeNull();
+  });
+
+  it('shows a not-found page for unknown addresses', async () => {
+    fakeApi(signedInAs(null));
+    renderApp('/no/such/page');
+
+    expect(await screen.findByRole('heading', { name: 'No signal' })).toBeInTheDocument();
   });
 
   it('reports an unreachable API without crashing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     renderApp('/mine');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('API unreachable');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach RaceOrg");
   });
 });

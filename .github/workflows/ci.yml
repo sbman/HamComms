@@ -26,7 +26,11 @@ jobs:
       # Type-check, lint, formatting, tests and license check (TR-10.5)
       - run: pnpm check
 
-      # Browser tests at desktop and phone sizes, with accessibility checks (TR-10.3, TR-9.2)
+      # Browser tests at desktop and phone sizes, with accessibility checks (TR-10.3, TR-9.2).
+      # Full-stack tests need PostgreSQL and Mailpit; Playwright starts the API and web app.
+      - run: cp .env.example .env
+      - run: pnpm services:up
+      - run: pnpm db:migrate
       - run: pnpm --filter @raceorg/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
 

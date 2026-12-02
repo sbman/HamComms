@@ -28,7 +28,24 @@ const configSchema = z.object({
 
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_PATH: z.string().default('uploads'),
+
+  /** Absolute session lifetime, regardless of activity (TR-5.2). */
+  SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  /** Requests per minute per IP address to login, reset and invitation endpoints (TR-5.7). */
+  AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  /** Check new passwords against Have I Been Pwned (TR-5.5). */
+  PASSWORD_BREACH_CHECK: z.stringbool().default(true),
+  /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
+  DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });
+
+const refinedConfigSchema = configSchema.refine(
+  (c) => !(c.NODE_ENV === 'production' && c.DEV_ROLE_SWITCHER),
+  {
+    path: ['DEV_ROLE_SWITCHER'],
+    message: 'must not be enabled in production (TR-12.7)',
+  },
+);
 
 export type Config = z.infer<typeof configSchema>;
 
@@ -42,7 +59,7 @@ export class ConfigError extends Error {}
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Treat empty strings (e.g. `SMTP_USER=` in .env) as unset.
   const cleaned = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
-  const result = configSchema.safeParse(cleaned);
+  const result = refinedConfigSchema.safeParse(cleaned);
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) => `  ${issue.path.join('.') || '(root)'}: ${issue.message}`,

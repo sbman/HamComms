@@ -41,6 +41,21 @@ pnpm dev
 | Mailpit (captured email)        | http://localhost:8025                                                                                                         |
 | PostgreSQL                      | `localhost:5432`, database `raceorg`; the app uses role `raceorg_app`, migrations use `raceorg` (passwords in `.env.example`) |
 
+## Signing In During Development
+
+Run `pnpm db:seed` once (and again any time) to create test users for every role, all with the password `radio-check-one-two`:
+
+| Email                                           | Role                                                 |
+| ----------------------------------------------- | ---------------------------------------------------- |
+| admin@raceorg.test                              | Administrator                                        |
+| coordinator@raceorg.test                        | Race Coordinator of the "Ridgeline 100K" sample race |
+| organizer@raceorg.test                          | Race Organizer linked to that race                   |
+| operator1@raceorg.test – operator3@raceorg.test | Operators (operator2 has contact sharing off)        |
+
+With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click. It exists only in development builds.
+
+To create a real first Administrator on a new installation, run `pnpm admin:invite you@example.org` and open the printed link.
+
 ## Commands
 
 | Command                                        | Purpose                                                                                     |
@@ -53,6 +68,8 @@ pnpm dev
 | `pnpm build`                                   | Build all packages                                                                          |
 | `pnpm db:migrate`                              | Apply database migrations                                                                   |
 | `pnpm db:generate --name <name>`               | Create a migration from changes in `apps/api/src/db/schema/`                                |
+| `pnpm db:seed`                                 | Create the development test users and sample race (see above)                               |
+| `pnpm admin:invite <email>`                    | Create an Administrator invitation and print its link                                       |
 | `pnpm db:studio`                               | Browse and edit the local database in Drizzle Studio                                        |
 | `pnpm db:reset`                                | Delete the local database and recreate it from migrations                                   |
 | `pnpm email:test [address]`                    | Send a test email (appears in Mailpit)                                                      |

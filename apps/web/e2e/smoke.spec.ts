@@ -1,25 +1,31 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessible } from './helpers.ts';
 
-async function mockHealthyApi(page: Page) {
-  await page.route('**/api/health', (route) =>
-    route.fulfill({ json: { status: 'ok', app: 'RaceOrg', database: 'ok' } }),
-  );
-}
+// Layout and accessibility checks with the API faked, so they run without a database.
+// Full-stack journeys are in fullstack.spec.ts.
 
-/** WCAG 2.2 AA checks, including color contrast, in a real browser (NFR-1.3, TR-9.2). */
-async function expectAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const serious = results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
-  expect(serious).toEqual([]);
+const OPERATOR = {
+  id: 'user-1',
+  email: 'parker@example.org',
+  fullName: 'Parker Operator',
+  callsign: 'N2OPA',
+  kind: 'operator',
+  isAdmin: false,
+  coordinatorRaceIds: [],
+  organizerRaceIds: [],
+  contactSharing: true,
+};
+
+async function fakeSession(page: Page, user: object | null) {
+  await page.route('**/api/v1/auth/session', (route) => route.fulfill({ json: { user } }));
 }
 
 test.beforeEach(async ({ page }) => {
-  await mockHealthyApi(page);
+  await page.route('**/api/health', (route) =>
+    route.fulfill({ json: { status: 'ok', app: 'RaceOrg', database: 'ok' } }),
+  );
+  await page.route('**/api/dev/personas', (route) => route.fulfill({ status: 404, json: {} }));
+  await fakeSession(page, OPERATOR);
 });
 
 for (const theme of ['dark', 'light'] as const) {
@@ -29,6 +35,15 @@ for (const theme of ['dark', 'light'] as const) {
 
     await expect(page.getByRole('heading', { level: 1, name: 'My assignments' })).toBeVisible();
     await expect(page.getByText('ONLINE')).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test(`sign-in page is accessible in ${theme} mode`, async ({ page }) => {
+    await fakeSession(page, null);
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/login');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -85,7 +100,7 @@ test('the VFO knob turns with the mouse wheel without scrolling the page', async
 
 test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ['/mine', '/dev/gallery']) {
+  for (const path of ['/mine', '/dev/gallery', '/profile']) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

@@ -1,10 +1,17 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { LoadingState } from './components/ui/index.ts';
 import { AppShell } from './layout/AppShell.tsx';
+import { AuthLayout } from './layout/AuthLayout.tsx';
+import { canSeeInvitations } from './layout/nav.ts';
+import { RequireAuth, RequireRole } from './layout/RequireAuth.tsx';
+import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.tsx';
+import { LoginPage } from './pages/auth/LoginPage.tsx';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordResetPages.tsx';
 import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.tsx';
+import { ProfilePage } from './pages/ProfilePage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -20,45 +27,83 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 
 export const routes: RouteObject[] = [
   {
-    element: <AppShell />,
     errorElement: <ErrorPage />,
     // Shown while a lazily loaded page (e.g. the dev gallery) loads on first visit.
     hydrateFallbackElement: <LoadingState />,
     children: [
-      { index: true, element: <Navigate to="/mine" replace /> },
-      { path: 'mine', element: <MinePage /> },
+      // Public pages (FR-2.1): sign-in, password reset, accepting an invitation.
       {
-        path: 'races',
-        element: (
-          <PlaceholderPage
-            title="Races"
-            phase={5}
-            description="Race details, stations and documentation."
-          />
-        ),
+        element: <AuthLayout />,
+        children: [
+          { path: 'login', element: <LoginPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'reset-password', element: <ResetPasswordPage /> },
+          { path: 'accept-invitation', element: <AcceptInvitationPage /> },
+        ],
       },
+      // Everything else requires sign-in.
       {
-        path: 'calendar',
-        element: (
-          <PlaceholderPage
-            title="Calendar"
-            phase={6}
-            description="The race calendar and requests to work."
-          />
-        ),
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <Navigate to="/mine" replace /> },
+              { path: 'mine', element: <MinePage /> },
+              {
+                path: 'races',
+                element: (
+                  <PlaceholderPage
+                    title="Races"
+                    phase={5}
+                    description="Race details, stations and documentation."
+                  />
+                ),
+              },
+              {
+                path: 'calendar',
+                element: (
+                  <PlaceholderPage
+                    title="Calendar"
+                    phase={6}
+                    description="The race calendar and requests to work."
+                  />
+                ),
+              },
+              { path: 'profile', element: <ProfilePage /> },
+              // Administration pages load on demand: most users never open them (TR-2.12).
+              {
+                path: 'admin/users',
+                lazy: async () => {
+                  const { UsersPage } = await import('./pages/admin/UsersPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <UsersPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/invitations',
+                lazy: async () => {
+                  const { InvitationsPage } = await import('./pages/admin/InvitationsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={canSeeInvitations}>
+                        <InvitationsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+            ],
+          },
+        ],
       },
-      {
-        path: 'profile',
-        element: (
-          <PlaceholderPage
-            title="Profile"
-            phase={4}
-            description="Your contact details, gear and preferences."
-          />
-        ),
-      },
-      ...devRoutes,
-      { path: '*', element: <NotFoundPage /> },
+      // Development tools and the not-found page work signed in or out.
+      { element: <AppShell />, children: [...devRoutes, { path: '*', element: <NotFoundPage /> }] },
     ],
   },
 ];

@@ -21,8 +21,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 |---|---|---|
 | 0 | Project foundation | Complete (`aba2c6d`) |
 | 1 | Backend core | Complete (`747fd37`) |
-| 2 | Frontend foundation and design system | Ready for commit |
-| 3 | Authentication, invitations and roles | Not started |
+| 2 | Frontend foundation and design system | Complete (`689eddc`) |
+| 3 | Authentication, invitations and roles | Ready for commit |
 | 4 | Operator profile and gear | Not started |
 | 5 | Races, stations and race roles | Not started |
 | 6 | Calendar and requests to work | Not started |
@@ -176,39 +176,51 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** secure login, invitation-only accounts and the complete permission system.
 
 **Tasks**
-- [ ] Database: users, sessions, invitations, role assignments (Administrator, Race Coordinator per race, Race Organizer per race)
-- [ ] Password hashing with Argon2id; password rules (12+ characters, breached-password check) (TR-5.4, TR-5.5)
-- [ ] Login and logout with server-side sessions in secure cookies (FR-2.1, FR-2.2, FR-2.8, TR-5.1, TR-5.3)
-- [ ] Inactivity timeout and maximum session lifetime (FR-2.7, TR-5.2)
-- [ ] CSRF protection and security headers (TR-5.13, TR-5.14)
-- [ ] Rate limiting and temporary lockout on login, password reset and invitation acceptance (NFR-2.5, TR-5.7)
-- [ ] Password reset by email, and change password (FR-2.5, FR-2.6)
-- [ ] CLI command to create the first Administrator (NFR-3.6, TR-3.8)
-- [ ] Invitations (FR-3.1–3.8):
-  - [ ] Administrator invites by email with a role; Race Organizer invitations are linked to races
-  - [ ] Single-use, expiring, hashed tokens (TR-5.6, NFR-2.8)
-  - [ ] Invitation list: resend and revoke
-  - [ ] Acceptance page: set password, complete profile, contact-sharing choice (FR-3.7, FR-7.8)
-  - [ ] Race Coordinators can invite Race Organizers for their own races (FR-3.10)
-  - [ ] Bulk invitations (S) (FR-3.9)
-- [ ] Central authorization module covering all roles and race scopes (TR-5.9, NFR-2.3)
-- [ ] Every route declares its permission; a test fails if one doesn't (TR-5.10)
-- [ ] Account management: deactivate and reactivate users; grant and revoke Administrator; protect the last Administrator (FR-1.3, FR-1.4, FR-2.4)
-- [ ] Permission-matrix tests (TR-5.12)
-- [ ] Screens: login, password reset, accept invitation, invitations list, user list
-- [ ] Development role switcher (TR-12.4–12.7):
-  - [ ] `pnpm db:seed` creates test users for every role and race scope, plus a sample race to scope them to (extended with more sample data in later phases)
-  - [ ] Dev-only endpoint to log in as a seeded user, registered only when `NODE_ENV=development` and `DEV_ROLE_SWITCHER=true`; server refuses to start with the flag in production
-  - [ ] Role switcher in the web app (dev builds only), showing the active user and role
-  - [ ] Tests: endpoint absent in production configuration; switched sessions go through normal permission checks
-  - [ ] VS Code task for seeding
+- [x] Database: users, sessions, invitations, role assignments (Administrator, Race Coordinator per race, Race Organizer per race)
+- [x] Password hashing with Argon2id; password rules (12+ characters, breached-password check) (TR-5.4, TR-5.5)
+- [x] Login and logout with server-side sessions in secure cookies (FR-2.1, FR-2.2, FR-2.8, TR-5.1, TR-5.3)
+- [x] Inactivity timeout and maximum session lifetime (FR-2.7, TR-5.2)
+- [x] CSRF protection and security headers (TR-5.13, TR-5.14)
+- [x] Rate limiting and temporary lockout on login, password reset and invitation acceptance (NFR-2.5, TR-5.7)
+- [x] Password reset by email, and change password (FR-2.5, FR-2.6)
+- [x] CLI command to create the first Administrator: `pnpm admin:invite <email>` (NFR-3.6, TR-3.8)
+- [x] Invitations (FR-3.1–3.8):
+  - [x] Administrator invites by email with a role; Race Organizer invitations are linked to races
+  - [x] Single-use, expiring, hashed tokens (TR-5.6, NFR-2.8)
+  - [x] Invitation list: resend and revoke
+  - [x] Acceptance page: set password, complete profile, contact-sharing choice (FR-3.7, FR-7.8)
+  - [x] Race Coordinators can invite Race Organizers for their own races (FR-3.10)
+  - [x] Bulk invitations (S) (FR-3.9)
+  - [ ] Race Coordinators link existing Race Organizer accounts to their races (S) (FR-3.11): moved to Phase 5 with race management
+- [x] Central authorization module covering all roles and race scopes (TR-5.9, NFR-2.3)
+- [x] Every route declares its permission; the server refuses to start if one doesn't (TR-5.10)
+- [x] Account management: deactivate and reactivate users; grant and revoke Administrator; protect the last Administrator (FR-1.3, FR-1.4, FR-2.4)
+- [x] Permission-matrix tests (TR-5.12)
+- [x] Screens: login, forgot/reset password, accept invitation, invitations, users, profile (account, change password, sign out)
+- [x] Development role switcher (TR-12.4–12.7):
+  - [x] `pnpm db:seed` creates test users for every role and race scope, plus a sample race to scope them to (extended with more sample data in later phases)
+  - [x] Dev-only endpoint to log in as a seeded user, registered only when `NODE_ENV=development` and `DEV_ROLE_SWITCHER=true`; server refuses to start with the flag in production
+  - [x] Role switcher in the web app (dev builds only), showing the active user and role
+  - [x] Tests: endpoint absent in production configuration; switched sessions go through normal permission checks
+  - [x] VS Code task for seeding
+- [x] Full-stack browser tests: sign in/out, invite → email → accept, role switcher (with real API, database and Mailpit)
 
 **Exit criteria**
-- An Administrator created by the CLI can invite an Operator, who accepts, logs in and logs out.
-- Permission-matrix tests pass for every role.
+- [x] An Administrator created by the CLI can invite an Operator, who accepts, logs in and logs out. (Covered by the full-stack Playwright test and the invitation API tests; `pnpm admin:invite` verified against the dev database.)
+- [x] Permission-matrix tests pass for every role. (72 matrix cases plus route-level tests.)
 
 **Notes**
--
+- **Seeded test users** (`pnpm db:seed`, development only; password `radio-check-one-two`): admin@, coordinator@ (coordinates the "Ridgeline 100K" sample race), organizer@ (linked to it), operator1@–operator3@ (operator2 has contact sharing off), all `@raceorg.test`. The role switcher signs in only as `@raceorg.test` users.
+- **Sessions:** the cookie holds a random token; the database stores only its SHA-256 hash. Inactivity timeout comes from the organization settings (default 30 minutes); absolute lifetime `SESSION_MAX_AGE_DAYS` (default 7). Changing a password or resetting it ends all sessions; deactivation does too.
+- **CSRF:** each session has its own token, sent in a readable `raceorg_csrf` cookie and echoed by the web app in the `x-csrf-token` header on every state-changing request. Public endpoints (sign-in, reset, invitation acceptance) accept only JSON bodies, which browsers can't send cross-site without permission, plus `SameSite=Lax` cookies.
+- **Lockout:** 5 wrong passwords pause sign-in for that account for 15 minutes; the message is the same for unknown emails, so it doesn't reveal which addresses have accounts. Rate limit: `AUTH_RATE_LIMIT_PER_MINUTE` per IP (default 10), in memory (fine for one server; revisit if we run several).
+- **Breached passwords (TR-5.5):** checked with Have I Been Pwned's range API (only a 5-character SHA-1 prefix is sent). If unreachable, the check is skipped and logged. Also rejects passwords containing the user's name, email or callsign. Bundled password lists were rejected: the common one is 8.5 MB under a CC BY-SA license that may not suit AGPL.
+- **Security headers:** API responses get a strict policy (`default-src 'none'`, no framing). The HTML page's policy (including the hash for the theme script in `index.html`) is set where the web app is served, which happens in Phase 12.
+- **Races table:** a minimal `races` table (name, dates, time zone, status) exists so roles can be scoped to races; Phase 5 extends it.
+- **Callsigns** are only trimmed, upper-cased and length-limited (1–12): no format check, per the owner's decision.
+- **Browser tests** now run the real API: `pnpm test:e2e` needs the Docker services up and migrated, and re-seeds the test users first. People the tests invite use `@e2e.raceorg.test`, which the seed removes.
+- **Bundle:** 158 KB gzipped for the main bundle (validation and form libraries added ~45 KB); admin pages load on demand.
+- **Confirmations** for deactivate/revoke use the browser's built-in `confirm()` for now; replace with an accessible dialog component when Radix/React Aria is added.
 
 ---
 
@@ -255,7 +267,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Database rules: unique station number per race; closing time after opening time (TR-4.5)
 - [ ] Station required gear (FR-6.1–6.3)
 - [ ] Assign and remove Race Coordinators for a race, with the contact-visibility notice (FR-1.5–1.7, FR-1.12)
-- [ ] Link and unlink Race Organizer accounts; organizer read-only views (FR-1.8–1.11, FR-3.11)
+- [ ] Link and unlink Race Organizer accounts, by Administrators and the race's Coordinators; organizer read-only views (FR-1.8–1.11, FR-3.11)
 - [ ] Copy a race to start next year's event (S) (FR-4.10)
 - [ ] Station map links (C, backlog unless time allows) (FR-5.8)
 - [ ] Screens: race list, race details, race editor, station editor, documentation, guidelines

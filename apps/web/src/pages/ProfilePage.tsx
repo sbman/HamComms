@@ -1,0 +1,150 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { passwordChangeSchema, primaryRoleLabel, type SessionUser } from '@raceorg/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useNavigate } from 'react-router';
+import { z } from 'zod';
+import { Button, DisplayField, EmptyState, FormMessage } from '../components/ui/index.ts';
+import { adminNav } from '../layout/nav.ts';
+import { api } from '../lib/api.ts';
+import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../lib/auth.ts';
+import { PageHeader } from './PageHeader.tsx';
+
+const changeSchema = passwordChangeSchema
+  .extend({ confirm: z.string() })
+  .refine((v) => v.newPassword === v.confirm, {
+    path: ['confirm'],
+    error: 'The passwords don’t match.',
+  });
+
+/** FR-2.6: change your password. Ends your other sessions (TR-5.2). */
+function ChangePassword() {
+  const setUser = useSetSignedInUser();
+  const [result, setResult] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const form = useForm<z.infer<typeof changeSchema>>({
+    resolver: zodResolver(changeSchema),
+    defaultValues: { currentPassword: '', newPassword: '', confirm: '' },
+  });
+  const change = useMutation({
+    mutationFn: ({ currentPassword, newPassword }: z.infer<typeof changeSchema>) =>
+      api<{ user: SessionUser }>('/api/v1/auth/password/change', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      }),
+    onSuccess: ({ user }) => {
+      setUser(user);
+      form.reset();
+      setResult({
+        tone: 'success',
+        text: 'Password changed. You’ve been signed out on your other devices.',
+      });
+    },
+    onError: (error) => setResult({ tone: 'error', text: applyServerErrors(error, form.setError) }),
+  });
+  const { errors } = form.formState;
+
+  return (
+    <section aria-labelledby="password-heading" className="flex flex-col gap-4">
+      <h2 id="password-heading" className="label-caps">
+        Change password
+      </h2>
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((values) => {
+          setResult(null);
+          change.mutate(values);
+        })}
+        className="flex flex-col gap-5"
+      >
+        {result && <FormMessage tone={result.tone}>{result.text}</FormMessage>}
+        <DisplayField
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          error={errors.currentPassword?.message}
+          {...form.register('currentPassword')}
+        />
+        <DisplayField
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 12 characters."
+          error={errors.newPassword?.message}
+          {...form.register('newPassword')}
+        />
+        <DisplayField
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          error={errors.confirm?.message}
+          {...form.register('confirm')}
+        />
+        <div>
+          <Button type="submit" variant="secondary" disabled={change.isPending}>
+            Change password
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+export function ProfilePage() {
+  const { data: user } = useSession();
+  const signOut = useSignOut();
+  const navigate = useNavigate();
+  if (!user) return null;
+  const admin = adminNav(user);
+
+  return (
+    <>
+      <PageHeader title="Profile" />
+      <div className="flex max-w-xl flex-col gap-8">
+        <section aria-labelledby="account-heading" className="lcd flex flex-col gap-1 p-5">
+          <h2 id="account-heading" className="label-caps mb-1">
+            Account
+          </h2>
+          {user.callsign && (
+            <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
+          )}
+          <p className="text-lg">{user.fullName}</p>
+          <p className="text-text-soft">{user.email}</p>
+          <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
+        </section>
+
+        {admin.length > 0 && (
+          <nav aria-labelledby="admin-heading" className="flex flex-col gap-2 lg:hidden">
+            <h2 id="admin-heading" className="label-caps">
+              Administration
+            </h2>
+            {admin.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="focus-ring key-face flex h-12 items-center px-4 font-display text-sm font-semibold tracking-[0.08em] uppercase"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        <EmptyState title="More profile settings coming">
+          Contact details, gear and preferences are added in Phase 4.
+        </EmptyState>
+
+        <ChangePassword />
+
+        <div>
+          <Button
+            variant="danger"
+            onClick={() => signOut.mutate(undefined, { onSuccess: () => void navigate('/login') })}
+          >
+            Sign out
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}

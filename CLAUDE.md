@@ -57,11 +57,13 @@ docker/            Development database init script
 | `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
 | `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
 | `pnpm build` | Build all packages |
-| `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Runs Vite on port 5180, so it works alongside `pnpm dev` |
+| `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Needs Docker services up and migrated; re-seeds test users; starts Vite on :5180 and the API (or reuses a running one) |
 | `pnpm db:migrate` | Apply migrations as the owner role, install job-queue tables, grant the app role |
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
 | `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
 | `pnpm db:studio` | Browse the local database |
+| `pnpm db:seed` | Development test users (all `@raceorg.test`, password `radio-check-one-two`) and the "Ridgeline 100K" sample race. Re-run any time; refuses in production |
+| `pnpm admin:invite <email>` | Create an Administrator invitation and print its link (first Administrator on a new install) |
 | `pnpm email:test [address]` | Queue and deliver a test email (view in Mailpit) |
 | `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
 | `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
@@ -94,6 +96,10 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Frontend components:** build screens from `apps/web/src/components/ui/` (import from its `index.ts`). New shared components go there, get a test with `expectNoAxeViolations()` (`src/test/axe.ts`), and a specimen in the dev gallery (`src/pages/dev/GalleryPage.tsx`).
 - **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`.
 - **API calls** from the web app go through `api()` in `src/lib/api.ts` (errors become `ApiError` with `code` and `fields`), wrapped in TanStack Query hooks.
+- **Route access (TR-5.10):** every route under `/api/v1` and `/api/dev` must set `config: { access: 'public' | 'authenticated' | 'admin' }`, or the server won't start. Inside handlers use `requireActor(request)` and the checks in `can` (`apps/api/src/auth/permissions.ts`); add new rules there and to the permission-matrix test.
+- **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
+- **Forms:** react-hook-form with `zodResolver` and the shared schemas; show server field errors with `applyServerErrors()`.
+- **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
 
 ## Decision Log
 
@@ -136,7 +142,15 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Gear icons loaded from `Docs/ui-assets/icons/` via vite-plugin-svgr | One source of truth for the icon files |
 | 2026-12-02 | Theme preference in `localStorage` until Phase 4 adds it to the profile; inline script in `index.html` prevents a flash of the wrong theme | Must be allowed by hash in Phase 3's CSP |
 | 2026-12-02 | Native `<select>` and number inputs instead of custom widgets; Radix UI / React Aria deferred until a dialog or menu is needed | Native controls are accessible on every device with no extra code |
-| 2026-12-02 | Playwright runs against Vite with the API mocked per test until full-stack journeys arrive in Phase 3; it checks color contrast (jsdom can't) | Fast, reliable browser tests now; contrast verified in both themes |
+| 2026-12-02 | Playwright layout/accessibility tests fake the API; full-stack journeys (from Phase 3) use the real one. Playwright checks color contrast (jsdom can't) | Fast, reliable browser tests; contrast verified in both themes |
+| 2026-12-02 | Breached-password check uses Have I Been Pwned's range API (k-anonymity), failing open; no bundled password list | Checks real breaches; the common bundled list is 8.5 MB under a license that may not suit AGPL |
+| 2026-12-02 | Session token stored only as a SHA-256 hash; per-session CSRF token in a readable cookie, echoed in `x-csrf-token` | TR-5.6, TR-5.13; a database leak can't be used to hijack sessions |
+| 2026-12-02 | Sign-in lockout: 5 failures → 15 minutes; same error message whether or not the email exists | NFR-2.5 without revealing which addresses have accounts |
+| 2026-12-02 | First Administrator created by `pnpm admin:invite <email>`, which prints an invitation link (reuses the normal acceptance flow) | NFR-3.6 with no separate password-handling code |
+| 2026-12-02 | Minimal `races` table created in Phase 3 (name, dates, time zone, status); Phase 5 extends it | Coordinator and Organizer roles are scoped to races |
+| 2026-12-02 | Callsign field: trimmed, upper-cased, 1–12 characters, no format check | Owner decision: no callsign validation |
+| 2026-12-02 | API responses get a strict CSP (`default-src 'none'`); the web page's CSP (with the theme-script hash) is set when the API serves the web app in Phase 12 | API responses are data, not documents |
+| 2026-12-02 | Full-stack browser tests run against the dev database and Mailpit; invited test accounts use `@e2e.raceorg.test`, cleaned by `pnpm db:seed` | Real end-to-end journeys without polluting the dev data |
 
 ## Open Items
 

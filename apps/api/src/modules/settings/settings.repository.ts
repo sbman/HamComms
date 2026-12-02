@@ -24,10 +24,22 @@ export async function getSettings(db: Database): Promise<OrganizationSettings> {
   return created;
 }
 
+const CACHE_MS = 60_000;
+let cached: { value: OrganizationSettings; at: number } | undefined;
+
+/** Settings read on every request (e.g. the session timeout), cached for a minute. */
+export async function getSettingsCached(db: Database): Promise<OrganizationSettings> {
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+  const value = await getSettings(db);
+  cached = { value, at: Date.now() };
+  return value;
+}
+
 export async function updateSettings(
   db: Database,
   changes: SettingsUpdate,
 ): Promise<OrganizationSettings> {
+  cached = undefined;
   const current = await getSettings(db);
   const [updated] = await db
     .update(organizationSettings)

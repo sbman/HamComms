@@ -13,3 +13,4 @@ export { EmptyState, ErrorState, LoadingState } from './states.tsx';
 export { StatusTag, type StationStatus } from './StatusTag.tsx';
 export { Stepper } from './Stepper.tsx';
 export { VfoKnob } from './VfoKnob.tsx';
+export { FormMessage } from './FormMessage.tsx';

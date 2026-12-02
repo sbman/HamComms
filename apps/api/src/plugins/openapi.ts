@@ -20,6 +20,6 @@ export async function registerOpenApi(app: FastifyInstance, showDocs: boolean): 
   });
 
   if (showDocs) {
-    await app.register(swaggerUi, { routePrefix: '/api/docs' });
+    await app.register(swaggerUi, { routePrefix: '/api/docs', staticCSP: true });
   }
 }

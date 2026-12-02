@@ -1,0 +1,21 @@
+import type { SessionUser } from '@raceorg/shared';
+
+// Main sections (Style Guide §8), shown to everyone signed in.
+export const MAIN_NAV = [
+  { to: '/races', label: 'Races' },
+  { to: '/calendar', label: 'Calendar' },
+  { to: '/mine', label: 'Mine' },
+  { to: '/profile', label: 'Profile' },
+];
+
+export const canSeeInvitations = (user: SessionUser) =>
+  user.isAdmin || user.coordinatorRaceIds.length > 0;
+
+/** Administration pages this user may open. The API enforces the same rules. */
+export function adminNav(user: SessionUser | null | undefined) {
+  if (!user) return [];
+  return [
+    ...(canSeeInvitations(user) ? [{ to: '/admin/invitations', label: 'Invitations' }] : []),
+    ...(user.isAdmin ? [{ to: '/admin/users', label: 'Users' }] : []),
+  ];
+}
