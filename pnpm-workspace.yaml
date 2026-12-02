@@ -2,6 +2,11 @@ packages:
   - apps/*
   - packages/*
 
-# Packages allowed to run install scripts (pnpm blocks them by default).
+# Packages allowed (true) or refused (false) to run install scripts.
+# pnpm blocks them by default and fails on any package not listed here.
 allowBuilds:
   esbuild: true
+  # Optional native add-ons pulled in by Testcontainers (SSH to remote Docker); not needed.
+  cpu-features: false
+  ssh2: false
+  protobufjs: false

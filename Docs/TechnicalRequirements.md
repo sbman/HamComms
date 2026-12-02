@@ -150,7 +150,7 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 |---|---|---|
 | TR-6.1 | Email shall be sent over SMTP using Nodemailer, so any email provider can be used (see [Hosting.md](Hosting.md) §5). | FR-3.3, FR-2.5, FR-11.6 |
 | TR-6.2 | Emails shall be sent through the background job queue and retried on failure. | TR-3.7 |
-| TR-6.3 | Email templates shall be built with React Email (or equivalent) and include a plain-text version. | |
+| TR-6.3 | Email templates shall be TypeScript functions that return an HTML version (inline styles, shared layout, all inserted values escaped) and a plain-text version. | |
 | TR-6.4 | In development, email shall be captured by a local test mail server (e.g. Mailpit) instead of being sent. | |
 | TR-6.5 | The sending domain shall be configured with SPF, DKIM and DMARC records so that invitations are not marked as spam. | FR-3.3 |
 
@@ -241,6 +241,17 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 | TR-12.1 | A developer shall be able to start the full system locally with one command (e.g. `pnpm dev`), with PostgreSQL and Mailpit running in Docker. | |
 | TR-12.2 | The repository shall include a README covering setup, running tests, creating the first Administrator, and deployment. | |
 | TR-12.3 | Supported browsers for development and testing shall be the latest two versions of Chrome, Firefox, Safari and Edge. | NFR-1.1 |
+
+### 13.1 Development Role Switcher
+
+A development-only tool for testing the application as each role without creating accounts or logging in and out by hand.
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-12.4 | A development seed command shall create one test user per role and race scope: an Administrator, a Race Coordinator of a sample race, a Race Organizer linked to that race, and several Operators with different contact-sharing choices. Test users shall use placeholder details (`N0CALL`-style callsigns, `555-01xx` phone numbers). | FR-1.1 |
+| TR-12.5 | In development builds, the web app shall show a role switcher that logs the developer in as any seeded test user with one click, and shows which user and role are active. | FR-1.1 |
+| TR-12.6 | The switcher shall create a normal session for the chosen test user, so that every request passes through the real authentication and authorization code. It shall not override roles or skip permission checks. | NFR-2.3 |
+| TR-12.7 | The switcher shall exist only in development: its API endpoint shall be registered only when `NODE_ENV` is `development` and `DEV_ROLE_SWITCHER=true`; the server shall refuse to start if `DEV_ROLE_SWITCHER` is set while `NODE_ENV` is `production`; and the web component shall be excluded from production bundles. Automated tests shall confirm the endpoint does not exist in a production configuration. | NFR-2.3, NFR-2.4 |
 
 ---
 

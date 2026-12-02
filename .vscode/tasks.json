@@ -1,0 +1,76 @@
+{
+  // Terminal > Run Task… (or Ctrl+Shift+P, "Tasks: Run Task").
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Services: start and migrate",
+      "detail": "Start PostgreSQL and Mailpit in Docker, then apply database migrations",
+      "type": "shell",
+      "command": "pnpm services:up && pnpm db:migrate",
+      "problemMatcher": []
+    },
+    {
+      "label": "Services: stop",
+      "type": "shell",
+      "command": "pnpm services:down",
+      "problemMatcher": []
+    },
+    {
+      "label": "Web: Vite dev server",
+      "detail": "Run the web app dev server without the debugger",
+      "type": "shell",
+      "command": "pnpm --filter @raceorg/web dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Check: everything CI runs",
+      "detail": "Type-check, lint, formatting, tests and license check",
+      "type": "shell",
+      "command": "pnpm check",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "DB: migrate",
+      "type": "shell",
+      "command": "pnpm db:migrate",
+      "problemMatcher": []
+    },
+    {
+      "label": "DB: generate migration",
+      "detail": "Create a migration from schema changes in apps/api/src/db/schema",
+      "type": "shell",
+      "command": "pnpm db:generate --name ${input:migrationName}",
+      "problemMatcher": []
+    },
+    {
+      "label": "DB: reset (deletes all local data)",
+      "type": "shell",
+      "command": "pnpm db:reset",
+      "problemMatcher": []
+    },
+    {
+      "label": "DB: open Drizzle Studio",
+      "detail": "Browse and edit the local database in the browser",
+      "type": "shell",
+      "command": "pnpm db:studio",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Email: send test",
+      "detail": "Queue a test email; view it in Mailpit at http://localhost:8025",
+      "type": "shell",
+      "command": "pnpm email:test",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "Migration name (e.g. add_users)"
+    }
+  ]
+}

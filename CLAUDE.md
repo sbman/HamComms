@@ -29,7 +29,7 @@ A secure, web-based platform for coordinating volunteer amateur (ham) radio oper
 
 - **Monorepo:** pnpm workspace with `apps/web`, `apps/api`, `packages/shared`. TypeScript with `strict` mode throughout.
 - **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, TanStack Query, React Hook Form, Zod, and Radix UI or React Aria for accessible primitives.
-- **Backend:** Node.js LTS, Fastify, Drizzle ORM, PostgreSQL 17+, pg-boss (job queue in PostgreSQL), Nodemailer with React Email, Pino logging.
+- **Backend:** Node.js LTS, Fastify, Drizzle ORM, PostgreSQL 17+, pg-boss (job queue in PostgreSQL), Nodemailer with plain TypeScript email templates, Pino logging, Swagger UI for API docs.
 - **Auth:** server-side sessions in HttpOnly cookies (no JWTs), Argon2id password hashing, invitation-only accounts.
 - **Testing:** Vitest, React Testing Library, Testcontainers (real PostgreSQL), Playwright, axe-core.
 - **Deployment:** Docker image; planned hosting on Render (web service + PostgreSQL) with Cloudflare for DNS and R2 storage.
@@ -38,34 +38,45 @@ A secure, web-based platform for coordinating volunteer amateur (ham) radio oper
 
 ```
 apps/web/          React frontend (placeholder until Phase 2)
-apps/api/          Fastify backend (placeholder until Phase 1)
+apps/api/          Fastify backend: src/{config,app,server}.ts, db/, modules/<feature>/, email/, jobs/, storage/, scripts/; drizzle/ holds migrations
 packages/shared/   Zod schemas, types, constants shared by web and api
 Docs/              Requirements, plans, style guide
 Docs/ui-assets/    Icons (production SVGs) and style guide reference images
 tools/             Project scripts (license check, UI asset generator)
+docker/            Development database init script
 .github/           CI workflow and Dependabot configuration
+.vscode/           Launch configurations, tasks, recommended extensions
 ```
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Start PostgreSQL and Mailpit (Docker), then the API (:3000) and web app (:5173) with live reload |
+| `pnpm dev` | Start PostgreSQL and Mailpit (Docker), migrate, then the API (:3000) and web app (:5173) with live reload |
 | `pnpm services:up` / `pnpm services:down` | Start or stop the Docker services only |
 | `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
 | `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
 | `pnpm build` | Build all packages |
+| `pnpm db:migrate` | Apply migrations as the owner role, install job-queue tables, grant the app role |
+| `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
+| `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
+| `pnpm db:studio` | Browse the local database |
+| `pnpm email:test [address]` | Queue and deliver a test email (view in Mailpit) |
 | `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
 | `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
 | `python3 tools/generate_ui_assets.py` | Regenerate the style guide reference images and icon files from the color tokens in the script |
 
-Mailpit web UI (captured email): http://localhost:8025. Database: `postgres://raceorg:raceorg_dev@127.0.0.1:5432/raceorg`.
+Mailpit web UI (captured email): http://localhost:8025. API docs: http://localhost:3000/api/docs. Database: app role `postgres://raceorg_app:raceorg_app_dev@127.0.0.1:5432/raceorg`, owner `postgres://raceorg:raceorg_dev@…`.
+
+VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json` and `tasks.json` working as phases add apps or scripts.
 
 ### Development Machine Notes
 
 - An older Node (v22) at `~/.local/bin/node` comes first on the PATH in non-interactive shells. Prefix commands with `export PATH=$HOME/.nvm/versions/node/v24.23.0/bin:$PATH` (or `nvm use`) so Node 24 and pnpm are used.
 - Shells started before the owner joined the `docker` group can't reach Docker; wrap Docker commands as `sg docker -c "…"` in that case.
 - Don't use `pkill -f` with a pattern that also matches your own command line (it kills the shell running it).
+- API tests need Docker (Testcontainers). In a shell without the docker group, run them as `sg docker -c "…pnpm test"`.
+- VS Code: debug configs that need a server to be ready use `serverReadyAction`, not a background `preLaunchTask` with a problem matcher (that approach was unreliable with Vite). A leftover Vite process blocks a new one; ask the owner to stop it (killing their processes is blocked for Claude).
 
 ## Conventions
 
@@ -74,6 +85,11 @@ Mailpit web UI (captured email): http://localhost:8025. Database: `postgres://ra
 - Store times as `timestamptz` (UTC); every race has an IANA time zone; display in the race's local time.
 - Callsigns are stored and displayed in uppercase.
 - Placeholder data uses `N0CALL`-style callsigns and `555-01xx` phone numbers, never real people's details.
+- **API modules:** each feature lives in `apps/api/src/modules/<feature>/` with `<feature>.routes.ts` (Fastify plugin using `FastifyPluginAsyncZod`, Zod schemas for body/params/response) and `<feature>.repository.ts` (Drizzle queries). Dependencies (db, queue, storage) are passed in as plugin options from `buildApp`, not imported globally.
+- **Errors:** throw `AppError` (or `notFound`/`forbidden`/`conflict`) from `apps/api/src/lib/errors.ts`; the error handler produces `{ error: { code, message, fields? } }`.
+- **Tables:** use the helpers in `apps/api/src/db/columns.ts` (`id()`, `timestamps`, `archivedAt()`, `timestamptz()`). After changing a schema file, run `pnpm db:generate --name <name>` and commit the generated SQL.
+- **New tables need no grant changes:** `pnpm db:migrate` grants the app role DML on all tables. Tables that need *fewer* privileges (e.g. the append-only audit log) must REVOKE in `grantAppPrivileges()` in `apps/api/src/db/migrate.ts`.
+- **Background work:** add the queue name to `QUEUES` in `apps/api/src/jobs/queue.ts`; send email with `enqueueEmail()`, never directly.
 
 ## Decision Log
 
@@ -104,6 +120,14 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-01 | `packages/shared` exports TypeScript source; no separate build step | Simpler workspace; Vite and tsx compile it directly |
 | 2026-12-01 | Placeholder data never uses real people's details: `N0CALL`-style callsigns, `555-01xx` phone numbers | Privacy; the repo may become public |
 | 2026-12-02 | Dependabot does not propose major upgrades of `@types/node`, TypeScript or PostgreSQL; those are upgraded deliberately | `@types/node` must match the Node version we run (24); TypeScript 7 breaks typescript-eslint; PostgreSQL majors need data migration and hosting support. Declined PRs #1–#3 |
+| 2026-12-02 | Two database roles: owner (`raceorg`) runs migrations; app (`raceorg_app`) has data access only. `pnpm db:migrate` applies the grants | TR-4.11 least privilege; a compromised app can't alter the schema |
+| 2026-12-02 | pg-boss tables in their own `pgboss` schema, installed by `pnpm db:migrate`; the app role has full use of that schema | pg-boss manages its own tables (e.g. per-queue partitions) |
+| 2026-12-02 | Email templates are plain TypeScript functions (HTML + text), not React Email | React Email's packages were folded into one that bundles its CLI and preview server; too heavy for a few emails |
+| 2026-12-02 | UUID v7 primary keys generated in the app (`uuid` package) | Keeps PostgreSQL 17 supported (built-in `uuidv7()` is 18+) |
+| 2026-12-02 | API tests use Testcontainers (one PostgreSQL 18.7 container per run) and connect as the restricted app role | Real database behavior; privilege problems show up in tests |
+| 2026-12-02 | Swagger UI at `/api/docs` outside production only | Handy for development; no need to expose in production |
+| 2026-12-02 | VS Code launch configs and tasks are committed (`.vscode/`) | Owner wants one-click run and debug in the editor |
+| 2026-12-02 | Development role switcher (TR-12.4–12.7), built in Phase 3: logs in as seeded test users through real sessions; dev builds only, behind `DEV_ROLE_SWITCHER=true` | Owner needs to test each role easily; real sessions keep permission checks honest; must never reach production |
 
 ## Open Items
 

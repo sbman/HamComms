@@ -1,0 +1,65 @@
+{
+  // Run and Debug panel (Ctrl+Shift+D). See README "Debugging in VS Code".
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API: Debug",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/api",
+      "program": "${workspaceFolder}/apps/api/src/server.ts",
+      "runtimeArgs": ["--watch", "--import", "tsx"],
+      "preLaunchTask": "Services: start and migrate",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // Runs the Vite dev server; when it prints its URL, VS Code opens Chrome
+      // with the debugger attached (serverReadyAction).
+      "name": "Web: Debug in Chrome",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/web",
+      "program": "${workspaceFolder}/apps/web/node_modules/vite/bin/vite.js",
+      "console": "integratedTerminal",
+      "env": { "NO_COLOR": "1" },
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "debugWithChrome",
+        "webRoot": "${workspaceFolder}/apps/web",
+        "killOnServerStop": true
+      },
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "Tests: Debug current file",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "${relativeFile}"],
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "Script: Debug current file",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${fileDirname}",
+      "program": "${file}",
+      "runtimeArgs": ["--import", "tsx"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack: API + Web",
+      "configurations": ["API: Debug", "Web: Debug in Chrome"],
+      "stopAll": true
+    }
+  ]
+}

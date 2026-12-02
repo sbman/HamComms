@@ -30,28 +30,50 @@ cp .env.example .env
 pnpm dev
 ```
 
-`pnpm dev` starts PostgreSQL and Mailpit in Docker, then runs the API and the web app:
+`pnpm dev` starts PostgreSQL and Mailpit in Docker, applies database migrations, then runs the API and the web app:
 
-| Service                  | URL                                                               |
-| ------------------------ | ----------------------------------------------------------------- |
-| Web app                  | http://localhost:5173                                             |
-| API                      | http://localhost:3000 (also proxied at http://localhost:5173/api) |
-| Mailpit (captured email) | http://localhost:8025                                             |
-| PostgreSQL               | `localhost:5432`, user `raceorg`, password `raceorg_dev`          |
+| Service                  | URL                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Web app                  | http://localhost:5173                                                                                                         |
+| API                      | http://localhost:3000 (also proxied at http://localhost:5173/api)                                                             |
+| API docs (Swagger UI)    | http://localhost:3000/api/docs                                                                                                |
+| Mailpit (captured email) | http://localhost:8025                                                                                                         |
+| PostgreSQL               | `localhost:5432`, database `raceorg`; the app uses role `raceorg_app`, migrations use `raceorg` (passwords in `.env.example`) |
 
 ## Commands
 
-| Command                                   | Purpose                                                                    |
-| ----------------------------------------- | -------------------------------------------------------------------------- |
-| `pnpm dev`                                | Start Docker services and run the API and web app with live reload         |
-| `pnpm services:up` / `pnpm services:down` | Start or stop the Docker services only                                     |
-| `pnpm check`                              | Run everything CI runs: type-check, lint, formatting, tests, license check |
-| `pnpm test`                               | Run all tests                                                              |
-| `pnpm typecheck`                          | Type-check all packages                                                    |
-| `pnpm lint`                               | Lint all code                                                              |
-| `pnpm format`                             | Format all code with Prettier                                              |
-| `pnpm build`                              | Build all packages                                                         |
-| `pnpm check:licenses`                     | Confirm every dependency's license is compatible with AGPL-3.0             |
+| Command                                        | Purpose                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                     | Start Docker services, migrate the database, and run the API and web app with live reload   |
+| `pnpm services:up` / `pnpm services:down`      | Start or stop the Docker services only                                                      |
+| `pnpm check`                                   | Run everything CI runs: type-check, lint, formatting, tests, license check                  |
+| `pnpm test`                                    | Run all tests (API tests start a temporary PostgreSQL container, so Docker must be running) |
+| `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting                                           |
+| `pnpm build`                                   | Build all packages                                                                          |
+| `pnpm db:migrate`                              | Apply database migrations                                                                   |
+| `pnpm db:generate --name <name>`               | Create a migration from changes in `apps/api/src/db/schema/`                                |
+| `pnpm db:studio`                               | Browse and edit the local database in Drizzle Studio                                        |
+| `pnpm db:reset`                                | Delete the local database and recreate it from migrations                                   |
+| `pnpm email:test [address]`                    | Send a test email (appears in Mailpit)                                                      |
+| `pnpm check:licenses`                          | Confirm every dependency's license is compatible with AGPL-3.0                              |
+
+## Debugging in VS Code
+
+Open the repository folder in VS Code and install the recommended extensions when prompted (ESLint, Prettier, Vitest, Tailwind CSS, Container Tools).
+
+**Run and Debug** panel (Ctrl+Shift+D):
+
+| Configuration                  | What it does                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Full stack: API + Web**      | Starts everything below together. Breakpoints work in both API and browser code.                      |
+| **API: Debug**                 | Starts Docker services, migrates, and runs the API under the debugger. Restarts when you save a file. |
+| **Web: Debug in Chrome**       | Starts the Vite dev server and opens Chrome with the debugger attached.                               |
+| **Tests: Debug current file**  | Runs the test file open in the editor under the debugger.                                             |
+| **Script: Debug current file** | Runs the TypeScript file open in the editor (e.g. a script in `apps/api/src/scripts/`).               |
+
+The **Testing** panel (beaker icon, from the Vitest extension) lists every test; click to run or debug one.
+
+**Tasks** (Terminal → Run Task…): start/stop services, migrate, generate a migration, reset the database, open Drizzle Studio, send a test email, and run the full check.
 
 ## Repository Layout
 
@@ -59,6 +81,7 @@ pnpm dev
 apps/web/          React frontend
 apps/api/          Fastify API server
 packages/shared/   Validation schemas, types and constants shared by web and api
+docker/            Development database setup
 Docs/              Requirements, plans and the UI style guide
 tools/             Project scripts
 ```
