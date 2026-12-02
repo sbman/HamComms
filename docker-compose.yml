@@ -2,7 +2,7 @@
 # Ports are bound to localhost only.
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: raceorg
       POSTGRES_PASSWORD: raceorg_dev
