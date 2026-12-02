@@ -8,6 +8,14 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Major upgrades of these are deliberate decisions (see CLAUDE.md), not automatic PRs.
+    ignore:
+      # Must match the Node.js major version we run (.nvmrc).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint supports TypeScript only up to 6.0.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -18,3 +26,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Major PostgreSQL upgrades need a data migration and hosting support.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

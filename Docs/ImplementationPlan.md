@@ -19,7 +19,7 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 
 | Phase | Name | Status |
 |---|---|---|
-| 0 | Project foundation | In progress: ready for review and commit |
+| 0 | Project foundation | Complete (`aba2c6d`) |
 | 1 | Backend core | Not started |
 | 2 | Frontend foundation and design system | Not started |
 | 3 | Authentication, invitations and roles | Not started |
@@ -68,7 +68,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Exit criteria**
 - [x] A fresh clone runs `pnpm install && pnpm dev` and starts all services. (Verified locally: web app, API through the proxy, PostgreSQL 18.7 and Mailpit all respond.)
-- [ ] `pnpm check` passes locally and in CI. (Passes locally; confirm the first CI run on GitHub after pushing.)
+- [x] `pnpm check` passes locally and in CI. (First CI run on `main` passed, 2026-12-02.)
 
 **Notes**
 - Versions in use: Node 24, pnpm 12.25, TypeScript 6.0, React 19.3, Vite 8.4, Fastify 5.12, Vitest 5.1, ESLint 10, PostgreSQL 18.7, Mailpit 1.34.
@@ -77,6 +77,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - `packages/shared` exports its TypeScript source directly; the apps compile or bundle it. Production bundling of the API is decided in Phase 1 or 12.
 - The API and web app in this phase are placeholders: a health endpoint and a page that displays it. Phases 1 and 2 replace them.
 - The license check allows only licenses compatible with AGPL-3.0. All 170 current packages pass (MIT, Apache-2.0, ISC, BSD, BlueOak, MPL-2.0, CC-BY-4.0 data).
+- Dependabot's first run proposed three major upgrades: `@types/node` 26, TypeScript 7 (failed CI) and PostgreSQL 19. All were declined, and Dependabot now skips major versions of these three (see `.github/dependabot.yml`).
 
 ---
 

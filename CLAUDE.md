@@ -103,6 +103,7 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-01 | PostgreSQL 18 in development (TR-4.1 requires 17+) | Current stable release; longer support window |
 | 2026-12-01 | `packages/shared` exports TypeScript source; no separate build step | Simpler workspace; Vite and tsx compile it directly |
 | 2026-12-01 | Placeholder data never uses real people's details: `N0CALL`-style callsigns, `555-01xx` phone numbers | Privacy; the repo may become public |
+| 2026-12-02 | Dependabot does not propose major upgrades of `@types/node`, TypeScript or PostgreSQL; those are upgraded deliberately | `@types/node` must match the Node version we run (24); TypeScript 7 breaks typescript-eslint; PostgreSQL majors need data migration and hosting support. Declined PRs #1–#3 |
 
 ## Open Items
 
