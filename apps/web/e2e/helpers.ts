@@ -19,6 +19,8 @@ export const SEEDED = {
   coordinator: 'coordinator@raceorg.test',
   organizer: 'organizer@raceorg.test',
   operator: 'operator1@raceorg.test',
+  /** Has no request for the sample race; used by the request journey. */
+  requester: 'operator3@raceorg.test',
 };
 
 export async function signInWithForm(page: Page, email: string, password = SEED_PASSWORD) {
@@ -26,7 +28,7 @@ export async function signInWithForm(page: Page, email: string, password = SEED_
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'My assignments' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
 }
 
 const MAILPIT = 'http://127.0.0.1:8025';

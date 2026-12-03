@@ -99,6 +99,7 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Route access (TR-5.10):** every route under `/api/v1` and `/api/dev` must set `config: { access: 'public' | 'authenticated' | 'admin' }`, or the server won't start. Inside handlers use `requireActor(request)` and the checks in `can` (`apps/api/src/auth/permissions.ts`); add new rules there and to the permission-matrix test.
 - **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
 - **Forms:** react-hook-form with `zodResolver` and the shared schemas; show server field errors with `applyServerErrors()`.
+- **Requests to work:** API in `apps/api/src/modules/requests/` (`requestWindow()` decides what's allowed); web hooks in `src/lib/requests.ts` (`useMyRequest`, `useMyRequests`, `useRequestChange`), form in `src/pages/requests/RequestForm.tsx`. Calendar date math is in `src/lib/calendar.ts` (plain `YYYY-MM-DD` strings, UTC arithmetic).
 - **Race pages** live under `apps/web/src/pages/races/`; pages inside a race get it from `useCurrentRace()` (`race-context.ts`). Changes go through `useRaceChange()` (`src/lib/races.ts`), which refreshes the race and the race list. Race-local times: `utcToZoned`/`zonedToUtc` from `@raceorg/shared`; display with `src/lib/format.ts`.
 - **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table.
 - **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
@@ -173,6 +174,14 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Station map links (FR-5.8, a Could) built now as a plain OpenStreetMap link | Costs one line; no map library or third-party requests |
 | 2026-12-02 | One station per race can be Net Control (FR-5.9); marking another moves it rather than failing. New station numbers default to the lowest free number from 00 (FR-5.10) | Owner request; moving avoids an extra step when the plan changes; lowest-free fills the gap left by a removed station |
 | 2026-12-02 | License check runs `pnpm licenses list --recursive` | Without it only the root package was checked (200 of 586 packages) |
+| 2026-12-02 | Race calendar is our own month grid (an HTML table) plus list view, not FullCalendar | TR-2.8 allows an equivalent; a plain table is accessible and small, and we only need month and list |
+| 2026-12-02 | New requests (and re-sending a withdrawn one) only while a race is Open for Requests; existing requests can be changed or withdrawn until the race starts, even after requests close. A race starts at its first station opening, or midnight on its first day | Reconciles FR-10.6 with FR-10.7; operators' plans change after staffing begins |
+| 2026-12-02 | One request per operator per race; "Not available" is recorded as a request with no stations, gear or time window | FR-10.1 treats availability as the request; the Coordinator sees who declined |
+| 2026-12-02 | The home page heading is "Mine" (assignments and requests), matching its navigation label | It now holds more than assignments |
+| 2026-12-02 | Calendar view chosen with softkeys, not the rotary switch; `RotarySwitch` stays in the component library, unused | Owner: the knob didn't match the other screens' selection keys |
+| 2026-12-02 | Requests have an explicit "Any station" choice (`anyStation`), alone or after listed preferences; a request needs a station or Any station. Station open hours are shown while choosing. FR-10.2 updated | Owner request: operators willing to work wherever needed say so, and need station times to check availability |
+| 2026-12-02 | New station numbers stay lowest-free from 00 | Owner confirmed |
+| 2026-12-02 | Race frequencies (FR-4.12) are their own list per race, edited by race managers (Administrators and that race's Coordinators), like stations; stored in Hz as integers; a repeater's frequency is its output plus a signed offset | Owner request. Coordinators already manage their race's details; integer Hz avoids rounding errors in MHz decimals |
 
 ## Open Items
 

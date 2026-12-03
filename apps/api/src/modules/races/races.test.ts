@@ -294,6 +294,19 @@ describe('races (FR-4)', () => {
       isNetControl: true,
       requiredGear: [{ categoryId: battery.id, quantity: 2, notes: null }],
     });
+    await request(admin, 'POST', `/races/${race.id}/frequencies`, {
+      name: 'Course net',
+      priority: 'primary',
+      kind: 'simplex',
+      mode: 'fm',
+      frequency: '146.520',
+      offset: null,
+      toneMode: 'none',
+      ctcss: null,
+      dcsCode: null,
+      callsign: null,
+      notes: null,
+    });
 
     const res = await request(admin, 'POST', `/races/${race.id}/copy`, {
       name: 'Ridgeline 100K 2028',
@@ -312,6 +325,9 @@ describe('races (FR-4)', () => {
     });
     // Contacts are copied without their account link: organizer access is granted per race.
     expect(copy.contacts).toEqual([expect.objectContaining({ name: 'Riley Race-Director' })]);
+    expect((await request(admin, 'GET', `/races/${id}/frequencies`)).json().frequencies).toEqual([
+      expect.objectContaining({ name: 'Course net', frequencyHz: 146_520_000 }),
+    ]);
     const [station] = (await request(admin, 'GET', `/races/${id}/stations`)).json().stations;
     expect(station).toMatchObject({
       number: 4,

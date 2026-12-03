@@ -1,3 +1,10 @@
+import {
+  CTCSS_TONES,
+  FREQUENCY_KINDS,
+  FREQUENCY_MODES,
+  FREQUENCY_PRIORITIES,
+  TONE_MODES,
+} from '@raceorg/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -116,3 +123,46 @@ export const files = pgTable(
 
 export type StationRow = typeof stations.$inferSelect;
 export type FileRow = typeof files.$inferSelect;
+
+const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
+
+/** Radio frequencies in the race's communications plan (FR-4.12). Stored in Hz. */
+export const raceFrequencies = pgTable(
+  'race_frequencies',
+  {
+    id: id(),
+    raceId: uuid()
+      .notNull()
+      .references(() => races.id, { onDelete: 'cascade' }),
+    name: text(),
+    priority: text({ enum: FREQUENCY_PRIORITIES }).notNull(),
+    kind: text({ enum: FREQUENCY_KINDS }).notNull(),
+    mode: text({ enum: FREQUENCY_MODES }).notNull(),
+    /** For a repeater, its output: what operators listen on. */
+    frequencyHz: bigint({ mode: 'number' }).notNull(),
+    /** Repeater shift: input = frequency + offset. Null for simplex. */
+    offsetHz: bigint({ mode: 'number' }),
+    toneMode: text({ enum: TONE_MODES }).notNull().default('none'),
+    ctcss: text({ enum: CTCSS_TONES }),
+    dcsCode: text(),
+    /** The repeater's callsign. */
+    callsign: text(),
+    notes: text(),
+    ...timestamps,
+  },
+  (t) => [
+    index('race_frequencies_race_id').on(t.raceId),
+    check('race_frequencies_priority', sql`${t.priority} IN (${inList(FREQUENCY_PRIORITIES)})`),
+    check('race_frequencies_kind', sql`${t.kind} IN (${inList(FREQUENCY_KINDS)})`),
+    check('race_frequencies_mode', sql`${t.mode} IN (${inList(FREQUENCY_MODES)})`),
+    check('race_frequencies_tone_mode', sql`${t.toneMode} IN (${inList(TONE_MODES)})`),
+    check('race_frequencies_positive', sql`${t.frequencyHz} > 0`),
+    check(
+      'race_frequencies_offset',
+      sql`(${t.kind} = 'simplex' AND ${t.offsetHz} IS NULL)
+        OR (${t.kind} = 'repeater' AND ${t.offsetHz} IS NOT NULL AND ${t.offsetHz} <> 0)`,
+    ),
+  ],
+);
+
+export type RaceFrequencyRow = typeof raceFrequencies.$inferSelect;

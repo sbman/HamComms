@@ -16,6 +16,7 @@ import type { Database } from '../../db/client.ts';
 import {
   files,
   raceContacts,
+  raceFrequencies,
   raceRoles,
   races,
   stationGear,
@@ -244,6 +245,18 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 phone,
                 email,
                 notes,
+              })),
+            );
+
+          const frequencies = await tx
+            .select()
+            .from(raceFrequencies)
+            .where(eq(raceFrequencies.raceId, source.id));
+          if (frequencies.length > 0)
+            await tx.insert(raceFrequencies).values(
+              frequencies.map(({ id: _, createdAt: _c, updatedAt: _u, ...f }) => ({
+                ...f,
+                raceId,
               })),
             );
 

@@ -10,13 +10,15 @@ import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordRese
 import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
-import { PlaceholderPage } from './pages/PlaceholderPage.tsx';
+import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
 import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 import { RaceDocumentPage } from './pages/races/RaceDocumentPage.tsx';
 import { RaceLayout } from './pages/races/RaceLayout.tsx';
+import { FrequenciesPage } from './pages/races/FrequenciesPage.tsx';
 import { RaceOverviewPage } from './pages/races/RaceOverviewPage.tsx';
+import { RaceRequestPage } from './pages/races/RaceRequestPage.tsx';
 import { RacesPage } from './pages/races/RacesPage.tsx';
 import { StationsPage } from './pages/races/StationsPage.tsx';
 
@@ -77,19 +79,15 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <RaceOverviewPage /> },
                   { path: 'stations', element: <StationsPage /> },
+                  { path: 'frequencies', element: <FrequenciesPage /> },
                   { path: 'documentation', element: <RaceDocumentPage kind="documentation" /> },
                   { path: 'guidelines', element: <RaceDocumentPage kind="guidelines" /> },
+                  { path: 'request', element: <RaceRequestPage /> },
                 ],
               },
               {
                 path: 'calendar',
-                element: (
-                  <PlaceholderPage
-                    title="Calendar"
-                    phase={6}
-                    description="The race calendar and requests to work."
-                  />
-                ),
+                element: <CalendarPage />,
               },
               {
                 path: 'profile',

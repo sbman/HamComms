@@ -62,6 +62,9 @@ export const can = {
   linkOrganizers: (actor: Actor, raceId: string) =>
     actor.isAdmin || actor.coordinatorRaceIds.has(raceId),
 
+  /** FR-10, FR-1.8: operators (including Coordinators and Administrators) request to work races. */
+  requestToWork: (actor: Actor) => actor.kind === 'operator',
+
   /** FR-7.6, FR-8.5: see and edit anyone's profile and gear. */
   manageProfiles: (actor: Actor) => actor.isAdmin,
 

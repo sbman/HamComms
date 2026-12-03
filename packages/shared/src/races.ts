@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.ts';
 import { optionalPhone, optionalText, type GearIconName } from './profile.ts';
+import type { Availability, RequestStatus } from './requests.ts';
 import { isLocalDateTime, isValidTimeZone } from './time.ts';
 
 /** Race status (FR-4.3). Only Administrators cancel a race or bring it back (FR-4.1). */
@@ -166,6 +167,8 @@ export interface RaceSummary {
   slotCount: number;
   /** The viewer's roles in this race. */
   myRoles: ('coordinator' | 'organizer')[];
+  /** The viewer's request status for this race, if they made one (FR-9.3). */
+  myRequest: { status: RequestStatus; availability: Availability } | null;
 }
 
 export interface RaceDetail extends RaceSummary {

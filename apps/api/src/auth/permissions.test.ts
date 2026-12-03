@@ -90,6 +90,11 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
+      'request to work races',
+      (a) => can.requestToWork(a),
+      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
+    ],
+    [
       'manage race B',
       (a) => can.manageRace(a, RACE_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },

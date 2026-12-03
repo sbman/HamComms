@@ -1,4 +1,11 @@
-import type { RaceDetail, RaceDocuments, RaceFile, RaceSummary, Station } from '@raceorg/shared';
+import type {
+  RaceDetail,
+  RaceDocuments,
+  RaceFile,
+  RaceFrequency,
+  RaceSummary,
+  Station,
+} from '@raceorg/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 
@@ -26,6 +33,19 @@ export function useStations(raceId: string) {
     queryKey: [...raceKey(raceId), 'stations'],
     queryFn: async ({ signal }) =>
       (await api<{ stations: Station[] }>(`/api/v1/races/${raceId}/stations`, { signal })).stations,
+  });
+}
+
+/** The race's radio frequencies, primary first (FR-4.12). */
+export function useFrequencies(raceId: string) {
+  return useQuery({
+    queryKey: [...raceKey(raceId), 'frequencies'],
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ frequencies: RaceFrequency[] }>(`/api/v1/races/${raceId}/frequencies`, {
+          signal,
+        })
+      ).frequencies,
   });
 }
 

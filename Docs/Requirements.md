@@ -121,6 +121,7 @@ The system is first used for races within a single county, but shall not contain
 | FR-4.9 | All Operators shall be able to view race details, documentation and guidelines for all non-archived races. Race Organizers shall see only their linked races. | M |
 | FR-4.10 | An Administrator shall be able to copy an existing race (including its stations, required gear and documentation) as the starting point for a new race, e.g. the same event in a following year. | S |
 | FR-4.11 | Deleting a race that has assignments or after-action reports shall require confirmation. The system shall suggest archiving instead, so that history is kept. | M |
+| FR-4.12 | Race managers shall be able to keep a list of any number of radio frequencies for a race, added when the race is created or later. Each entry shall record whether it is simplex or a repeater; for a repeater its offset (shift), tone (CTCSS/PL or DCS) and callsign; its mode; whether it is a primary, secondary or backup frequency (or other); and notes for operators. Everyone who can see the race shall be able to see its frequencies. | M |
 
 ### 4.2 Station Details
 
@@ -193,7 +194,7 @@ The system is first used for races within a single county, but shall not contain
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-10.1 | An operator shall be able to set their availability for a race (Available, Not Available, Maybe), creating a request to work that race. | M |
-| FR-10.2 | When requesting to work a race, an operator shall be able to request one or more specific stations, in order of preference. A request without a station shall mean "any station". | M |
+| FR-10.2 | When requesting to work a race, an operator shall be able to request one or more specific stations, in order of preference, and/or say they will work any station (after their preferences, or anywhere if they list none). Each station's open hours shall be shown while choosing. | M |
 | FR-10.3 | Operators assigned to a race shall be able to see the names and callsigns of the other operators assigned to the same race, and the mobile phone numbers and email addresses of those who have opted in to contact sharing. | M |
 | FR-10.4 | When requesting to work a race, an operator shall be able to select which items from their gear inventory they can bring to that race. | M |
 | FR-10.5 | An operator shall be able to state partial availability for a race (e.g. available only from a given time to a given time). | S |

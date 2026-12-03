@@ -26,6 +26,7 @@ const summary: RaceSummary = {
   stationCount: 1,
   slotCount: 2,
   myRoles: [],
+  myRequest: null,
 };
 
 function race(overrides: Partial<RaceDetail> = {}): RaceDetail {

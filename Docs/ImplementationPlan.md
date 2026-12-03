@@ -24,8 +24,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 2 | Frontend foundation and design system | Complete (`689eddc`) |
 | 3 | Authentication, invitations and roles | Complete (`3fd6592`) |
 | 4 | Operator profile and gear | Complete (`6a37b8e`) |
-| 5 | Races, stations and race roles | Ready for commit |
-| 6 | Calendar and requests to work | Not started |
+| 5 | Races, stations and race roles | Complete (`24a8c50`) |
+| 6 | Calendar and requests to work | Ready for commit |
 | 7 | Staffing, assignment and coverage screen | Not started |
 | 8 | Schedules, printing and export | Not started |
 | 9 | After-action reports and participation history | Not started |
@@ -311,20 +311,30 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** operators see the race calendar and ask to work races and stations.
 
 **Tasks**
-- [ ] Race calendar: month view and list view; Race Organizers see only their races (FR-9.1, FR-9.2, TR-2.8)
-- [ ] `RotarySwitch` used to choose the calendar view (Style Guide §6.3)
-- [ ] Calendar shows the operator's own request and assignment status (S) (FR-9.3)
-- [ ] Request to work a race: availability, stations in order of preference, gear to bring (FR-10.1, FR-10.2, FR-10.4)
-- [ ] Partial availability time window (S) (FR-10.5)
-- [ ] Change or withdraw a request until the race starts; requests only when a race is open (FR-10.6, FR-10.7)
-- [ ] My Requests list with status (FR-10.8)
-- [ ] Screens: calendar, race request form, My Requests
+- [x] Race calendar: month view and list view; Race Organizers see only their races (FR-9.1, FR-9.2, TR-2.8)
+- [x] ~~`RotarySwitch`~~ Softkeys used to choose the calendar view (owner preferred softkeys, matching the other screens; Style Guide §6.2)
+- [x] Calendar shows the operator's own request and assignment status (S) (FR-9.3)
+- [x] Request to work a race: availability, stations in order of preference, gear to bring (FR-10.1, FR-10.2, FR-10.4)
+- [x] Partial availability time window (S) (FR-10.5)
+- [x] Change or withdraw a request until the race starts; requests only when a race is open (FR-10.6, FR-10.7)
+- [x] My Requests list with status (FR-10.8)
+- [x] Screens: calendar, race request form, My Requests
+- [x] Race frequencies: simplex and repeater, offset, tone, mode, priority and notes, any number per race (FR-4.12; owner request during Phase 6)
 
 **Exit criteria**
 - An operator can find a race on the calendar and submit, change and withdraw a request on a phone.
 
 **Notes**
--
+- **Calendar** (`/calendar`) is our own accessible month grid (a table with a caption, weekday headers, `aria-current="date"` on today, week start from the browser's locale) plus a list view, instead of FullCalendar (TR-2.8 allows an equivalent). Softkeys (F1 Month, F2 List, F3 Mine) choose the view, as on the race and profile screens (the owner found the rotary knob out of place); the view and month are kept in the address (`?view=month&month=2027-06`). Phones open on the list. Multi-day races appear on each of their days. Your races are filled amber in the grid (with the request status in screen-reader text) and show a status tag in the list; open races you haven't requested show a "Request to work" link. *Mine* lists races you have an active request for, coordinate or organize.
+- **Requests** (`/races/:id/request`, softkey F5 "Request", operators only): availability (Available / Maybe / Not available), stations in order of preference (add from a list, move up/down, remove), each shown with its open hours in race time so operators can check they're free, an "Any station" switch (alone, or after the listed stations; a request needs one or the other), gear chips from the operator's inventory, an optional "only part of the race" time window in race time (defaults to the first station opening and last closing), and notes. One request per operator per race (unique index); "Not available" keeps no stations, gear or window.
+- **When requests can change:** a new request (including re-sending a withdrawn one) needs the race to be Open for Requests and not started (FR-10.7). An existing request can be changed or withdrawn until the race starts, even after requests close (FR-10.6), unless the race is cancelled or completed. The race "starts" at its first station opening, or at midnight (race time) on its first day if it has no stations. Withdrawing after requests close asks for confirmation, since it can't be undone.
+- **Statuses:** Pending, Assigned, Not Assigned, Withdrawn (FR-10.8). Phase 7 sets Assigned and Not Assigned; changing an assigned request keeps its status, so Phase 7 must decide whether a change should alert the Coordinator.
+- **Mine page** heading is now "Mine", with *My assignments* (filled in Phase 7) and *My requests* (operators only; each links to the race's request page).
+- **Race Organizers** can't make requests (403), and aren't offered the Request softkey or calendar links.
+- **Any station** is stored as `race_requests.any_station` (migration 0010, which marks earlier requests with no stations as Any station).
+- **Seed:** operator2 (Quinn) has a pending request for Ridgeline 100K (Ridge Top, then Lookout, then any station). operator3 (Riley) is used by the browser journey, which runs at phone size: find the race on the calendar, request two stations and gear, change availability, withdraw, and see it on Mine.
+- **Frequencies** (owner request during Phase 6, FR-4.12): a race section (softkey F3 "Frequencies"; Docs, Guidelines and Request moved to F4–F6). Each entry has a priority (Primary, Secondary, Backup, Other), an optional name or use, simplex or repeater, the frequency in MHz (a repeater's output), a repeater's offset (any split, e.g. +0.600 or −5; the form shows the transmit frequency), mode (FM, narrow FM, AM, USB, LSB, DMR, D-STAR, Fusion, P25, other), tone (none, PL on transmit, tone squelch, or DCS with a code), a repeater callsign and notes for operators. Stored in Hz (`bigint`) so there are no rounding errors; listed primary first, then by frequency. Race managers (Administrators and the race's Coordinators) edit; everyone who can see the race reads them. Copying a race copies its frequencies. The sample race's frequencies moved from its documentation into the list. Phase 8's printable schedules should include them.
+- **Browser tests and the sign-in rate limit:** the full-stack suite now signs in about 10 times per run, which is the API's limit of 10 sign-ins per minute per address (`AUTH_RATE_LIMIT_PER_MINUTE`). Running the suite twice within a minute fails with "Rate limit exceeded". Wait a minute between runs; a lasting fix is still to be decided.
 
 ---
 

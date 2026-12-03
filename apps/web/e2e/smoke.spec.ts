@@ -41,6 +41,7 @@ test.beforeEach(async ({ page }) => {
             stationCount: 6,
             slotCount: 12,
             myRoles: ['coordinator'],
+            myRequest: null,
           },
         ],
       },
@@ -54,7 +55,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'My assignments' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
     await expect(page.getByText('ONLINE')).toBeVisible();
     await expectAccessible(page);
   });
@@ -129,7 +130,14 @@ test('the VFO knob turns with the mouse wheel without scrolling the page', async
 
 test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ['/mine', '/dev/gallery', '/profile', '/races']) {
+  for (const path of [
+    '/mine',
+    '/dev/gallery',
+    '/profile',
+    '/races',
+    '/calendar?view=list',
+    '/calendar?view=month&month=2027-06',
+  ]) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

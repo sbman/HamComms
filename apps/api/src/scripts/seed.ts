@@ -11,8 +11,11 @@ import {
   gearItems,
   invitations,
   raceContacts,
+  raceFrequencies,
+  raceRequests,
   raceRoles,
   races,
+  requestStations,
   stationGear,
   stations,
   users,
@@ -65,7 +68,7 @@ try {
       venue: 'Ridgeline Trailhead and county forest roads',
       trackingSystem: 'Paper bib logs, relayed to net control by voice',
       documentation:
-        '<h2>Course</h2><p>A 100 km loop on forest roads and single-track, with seven aid stations. Net control is at the start/finish.</p><h3>Frequencies</h3><ul><li><strong>Primary:</strong> 146.520 MHz simplex</li><li><strong>Backup:</strong> 446.000 MHz simplex</li></ul>',
+        '<h2>Course</h2><p>A 100 km loop on forest roads and single-track, with seven aid stations. Net control is at the start/finish.</p><p>Frequencies are listed under Frequencies.</p>',
       guidelines:
         '<h2>Check-in</h2><p>Check in with net control by voice when you arrive and when you leave your station.</p><h3>What to wear</h3><p>Bright clothing and the safety vest from your kit.</p><ul><li>Log every runner’s bib number and time.</li><li>Report drops and medical issues to net control at once.</li></ul>',
     })
@@ -252,6 +255,7 @@ try {
       gear: [['First aid kit', 1]],
     },
   ] as const;
+  const stationIds = new Map<string, string>();
   for (const st of sampleStations) {
     const [row] = await db
       .insert(stations)
@@ -268,6 +272,7 @@ try {
         isNetControl: st.number === 0,
       })
       .returning();
+    stationIds.set(st.name, row!.id);
     if (st.gear.length > 0)
       await db.insert(stationGear).values(
         st.gear.map(([category, quantity], sortOrder) => ({
@@ -286,6 +291,61 @@ try {
     notes: 'Race director',
     userId: byEmail.get(email('organizer'))!,
   });
+
+  // The communications plan (FR-4.12).
+  await db.insert(raceFrequencies).values([
+    {
+      raceId: race.id,
+      name: 'Course net',
+      priority: 'primary',
+      kind: 'simplex',
+      mode: 'fm',
+      frequencyHz: 146_520_000,
+      notes: 'All stations. Check in with net control on arrival and departure.',
+    },
+    {
+      raceId: race.id,
+      name: 'County repeater',
+      priority: 'secondary',
+      kind: 'repeater',
+      mode: 'fm',
+      frequencyHz: 147_240_000,
+      offsetHz: 600_000,
+      toneMode: 'tone',
+      ctcss: '100.0',
+      callsign: 'N0RPT',
+      notes: 'For stations that can’t reach net control on simplex (Ridge Top, Lookout).',
+    },
+    {
+      raceId: race.id,
+      name: 'Backup simplex',
+      priority: 'backup',
+      kind: 'simplex',
+      mode: 'fm',
+      frequencyHz: 446_000_000,
+      notes: 'If the course net is busy or lost.',
+    },
+  ]);
+
+  // A sample request to work (FR-10), so Coordinators have something to staff in Phase 7.
+  // operator1 is left without one for the browser tests.
+  const [request] = await db
+    .insert(raceRequests)
+    .values({
+      raceId: race.id,
+      userId: byEmail.get(email('operator2'))!,
+      availability: 'available',
+      anyStation: true,
+      notes: 'Happy to take a high station; I have a 4x4.',
+    })
+    .returning();
+  await db.insert(requestStations).values(
+    ['Ridge Top', 'Lookout'].map((name, rank) => ({
+      requestId: request!.id,
+      stationId: stationIds.get(name)!,
+      rank,
+    })),
+  );
 
   for (const [who, size] of [
     ['operator1', 'L'],

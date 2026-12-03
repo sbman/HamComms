@@ -20,13 +20,11 @@ describe('app shell', () => {
     expect(router.state.location.search).toBe('?next=%2Fprofile');
   });
 
-  it('opens on My assignments for a signed-in user and shows the API status', async () => {
+  it('opens on Mine for a signed-in user and shows the API status', async () => {
     fakeApi(signedInAs(testUser()));
     const { container } = renderApp('/');
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'My assignments' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
     expect(await screen.findByText('ONLINE')).toBeInTheDocument();
     await expectNoAxeViolations(container);
   });

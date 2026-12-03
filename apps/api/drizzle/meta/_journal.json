@@ -64,6 +64,27 @@
       "when": 1796265342624,
       "tag": "0008_station_net_control",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796265708666,
+      "tag": "0009_race_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796267047716,
+      "tag": "0010_request_any_station",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796267679508,
+      "tag": "0011_race_frequencies",
+      "breakpoints": true
     }
   ]
 }

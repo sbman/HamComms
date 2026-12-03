@@ -1,10 +1,18 @@
-import { RACE_STATUSES, type RaceDetail, type RacePerson, type RaceSummary } from '@raceorg/shared';
+import {
+  AVAILABILITIES,
+  RACE_STATUSES,
+  REQUEST_STATUSES,
+  type RaceDetail,
+  type RacePerson,
+  type RaceSummary,
+} from '@raceorg/shared';
 import { and, asc, count, eq, inArray, isNull, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { can, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   raceContacts,
+  raceRequests,
   raceRoles,
   races,
   stations,
@@ -34,6 +42,9 @@ export const raceSummarySchema = z.object({
   stationCount: z.number(),
   slotCount: z.number(),
   myRoles: z.array(z.enum(['coordinator', 'organizer'])),
+  myRequest: z
+    .object({ status: z.enum(REQUEST_STATUSES), availability: z.enum(AVAILABILITIES) })
+    .nullable(),
 });
 
 export const raceDetailSchema = raceSummarySchema.extend({
@@ -84,24 +95,36 @@ function myRoles(actor: Actor, raceId: string): RaceSummary['myRoles'] {
   ];
 }
 
-async function stationTotals(db: Database, raceIds: string[]) {
-  if (raceIds.length === 0) return new Map<string, { stations: number; slots: number }>();
-  const rows = await db
+interface Extras {
+  totals: Map<string, { stations: number; slots: number }>;
+  requests: Map<string, NonNullable<RaceSummary['myRequest']>>;
+}
+
+/** Station totals for each race, and the actor's own request for each (FR-9.3). */
+async function summaryExtras(db: Database, actor: Actor, raceIds: string[]): Promise<Extras> {
+  const extras: Extras = { totals: new Map(), requests: new Map() };
+  if (raceIds.length === 0) return extras;
+  const totals = await db
     .select({ raceId: stations.raceId, stations: count(), slots: sum(stations.slots) })
     .from(stations)
     .where(inArray(stations.raceId, raceIds))
     .groupBy(stations.raceId);
-  return new Map(
-    rows.map((r) => [r.raceId, { stations: r.stations, slots: Number(r.slots ?? 0) }]),
-  );
+  for (const r of totals)
+    extras.totals.set(r.raceId, { stations: r.stations, slots: Number(r.slots ?? 0) });
+  const requests = await db
+    .select({
+      raceId: raceRequests.raceId,
+      status: raceRequests.status,
+      availability: raceRequests.availability,
+    })
+    .from(raceRequests)
+    .where(and(eq(raceRequests.userId, actor.userId), inArray(raceRequests.raceId, raceIds)));
+  for (const { raceId, ...r } of requests) extras.requests.set(raceId, r);
+  return extras;
 }
 
-function toSummary(
-  actor: Actor,
-  race: Race,
-  totals: Map<string, { stations: number; slots: number }>,
-): RaceSummary {
-  const t = totals.get(race.id);
+function toSummary(actor: Actor, race: Race, extras: Extras): RaceSummary {
+  const t = extras.totals.get(race.id);
   return {
     id: race.id,
     name: race.name,
@@ -113,6 +136,7 @@ function toSummary(
     stationCount: t?.stations ?? 0,
     slotCount: t?.slots ?? 0,
     myRoles: myRoles(actor, race.id),
+    myRequest: extras.requests.get(race.id) ?? null,
   };
 }
 
@@ -130,11 +154,12 @@ export async function listRaces(db: Database, actor: Actor): Promise<RaceSummary
       ),
     )
     .orderBy(asc(races.startDate), asc(races.name));
-  const totals = await stationTotals(
+  const extras = await summaryExtras(
     db,
+    actor,
     rows.map((r) => r.id),
   );
-  return rows.map((race) => toSummary(actor, race, totals));
+  return rows.map((race) => toSummary(actor, race, extras));
 }
 
 /** People holding a role in the race, with contact details as the viewer may see them. */
@@ -188,7 +213,7 @@ async function racePeople(
 
 /** Everything on the race page except stations and documents (FR-4.3–4.6, FR-1.5–1.11). */
 export async function raceDetail(db: Database, actor: Actor, race: Race): Promise<RaceDetail> {
-  const totals = await stationTotals(db, [race.id]);
+  const extras = await summaryExtras(db, actor, [race.id]);
   const manage = can.manageRace(actor, race.id);
   const contacts = await db
     .select({
@@ -203,7 +228,7 @@ export async function raceDetail(db: Database, actor: Actor, race: Race): Promis
     .where(eq(raceContacts.raceId, race.id))
     .orderBy(asc(raceContacts.createdAt));
   return {
-    ...toSummary(actor, race, totals),
+    ...toSummary(actor, race, extras),
     trackingSystem: race.trackingSystem,
     contacts,
     coordinators: await racePeople(db, actor, race.id, 'coordinator'),

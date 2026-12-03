@@ -1,6 +1,7 @@
 import { Link, Outlet, useParams } from 'react-router';
 import { ErrorState, LoadingState, SoftkeyBar, SoftkeyLink } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
 import { formatRaceDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useRace } from '../../lib/races.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
@@ -11,6 +12,7 @@ import { RaceStatusTag } from './race-parts.tsx';
 export function RaceLayout() {
   const { id = '' } = useParams();
   const race = useRace(id);
+  const { data: user } = useSession();
 
   if (race.isPending) return <LoadingState />;
   if (race.isError) {
@@ -40,8 +42,12 @@ export function RaceLayout() {
         <SoftkeyBar label="Race sections" wrap>
           <SoftkeyLink to={base} end fkey="F1" label="Overview" />
           <SoftkeyLink to={`${base}/stations`} fkey="F2" label="Stations" />
-          <SoftkeyLink to={`${base}/documentation`} fkey="F3" label="Docs" />
-          <SoftkeyLink to={`${base}/guidelines`} fkey="F4" label="Guidelines" />
+          <SoftkeyLink to={`${base}/frequencies`} fkey="F3" label="Frequencies" />
+          <SoftkeyLink to={`${base}/documentation`} fkey="F4" label="Docs" />
+          <SoftkeyLink to={`${base}/guidelines`} fkey="F5" label="Guidelines" />
+          {user?.kind === 'operator' && (
+            <SoftkeyLink to={`${base}/request`} fkey="F6" label="Request" />
+          )}
         </SoftkeyBar>
       </nav>
       <Outlet context={r} />

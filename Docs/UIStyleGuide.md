@@ -200,7 +200,7 @@ Text is Chakra Petch 600–700, 14 px, uppercase, +0.1em spacing. Height is 44 p
 
 ### 6.2 Softkeys
 
-Physical-looking keys with an indicator LED and a function label (`F1`, `F2`…). They are used for primary navigation within a screen, such as the coverage screen's COVERAGE / ROSTER / GEAR / DOCS / PRINT / AAR row.
+Physical-looking keys with an indicator LED and a function label (`F1`, `F2`…). They are used for primary navigation within a screen, such as the coverage screen's COVERAGE / ROSTER / GEAR / DOCS / PRINT / AAR row, and to choose the calendar view (MONTH / LIST / MINE).
 
 - **Markup:** a `<button>` with `aria-pressed`, or a link with `aria-current="page"` when it navigates.
 - **Active key:** the LED is lit (`--ro-accent-fill`, with glow in dark mode). Inactive LEDs use `--ro-off`.
@@ -209,7 +209,7 @@ Physical-looking keys with an indicator LED and a function label (`F1`, `F2`…)
 
 ### 6.3 Rotary Band Switch
 
-A small knurled knob whose pointer turns to one of up to five positions, next to a vertical list of labelled options. It's used to choose the calendar view (Month / List / Mine).
+A small knurled knob whose pointer turns to one of up to five positions, next to a vertical list of labelled options. It is in the component library but not currently used on any screen: the calendar view uses softkeys (§6.2) to match the other screens.
 
 - The knob is decorative (`aria-hidden`). The options are real buttons in a `role="group"` with `aria-pressed`.
 - Pointer angles: positions are spaced 45° apart, centered on the middle option.

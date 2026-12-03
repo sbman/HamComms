@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { expectAccessible, SEEDED, signInWithForm, waitForEmail } from './helpers.ts';
 
 // Full-stack journeys against the real API, database and Mailpit. They need the
@@ -60,7 +60,7 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   await page.getByLabel('Confirm password').fill('a-long-radio-phrase');
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'My assignments' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
   await page.goto('/profile');
   await expect(page.getByRole('main').getByText(callsign, { exact: true })).toBeVisible();
 });
@@ -234,4 +234,102 @@ test('FR-1.6 a Coordinator manages only the race they coordinate', async ({ page
   await expect(page.getByRole('region', { name: 'Race Organizer logins' })).toContainText(
     'Oakley Organizer',
   );
+});
+
+test('FR-4.12 a Coordinator adds a repeater frequency', async ({ page }) => {
+  await signInWithForm(page, SEEDED.coordinator);
+  await page.goto('/races');
+  await page
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Ridgeline 100K' })
+    .click();
+  await page.getByRole('link', { name: /Frequencies/ }).click();
+  const list = page.getByRole('list', { name: 'Frequencies' });
+  await expect(list.getByRole('listitem').first()).toContainText('Course net');
+
+  await page.getByRole('button', { name: 'Add frequency' }).click();
+  const form = page.getByRole('form', { name: 'Add a frequency' });
+  await form.getByLabel('Priority').selectOption('Backup');
+  await form.getByLabel('Name or use (optional)').fill('E2E medical repeater');
+  await form.getByRole('radio', { name: 'Repeater' }).check();
+  await form.getByLabel('Output frequency (MHz)').fill('444.975');
+  await form.getByLabel('Offset (MHz)').fill('+5');
+  await form.getByLabel('Tone').selectOption('Tone squelch (transmit and receive)');
+  await form.getByLabel('CTCSS (PL) tone, Hz').selectOption('131.8');
+  await form.getByLabel('Notes for operators (optional)').fill('Medical traffic only.');
+  await expectAccessible(page);
+  await form.getByRole('button', { name: 'Add frequency' }).click();
+
+  const added = list.getByRole('listitem').filter({ hasText: 'E2E medical repeater' });
+  await expect(added).toContainText('transmit on 449.975');
+  await expect(added).toContainText('TSQL 131.8');
+  await expectAccessible(page);
+});
+
+test.describe('on a phone', () => {
+  const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
+  test.use(pixel);
+
+  test('FR-9.1 FR-10.1 FR-10.6 an operator finds a race, then requests, changes and withdraws', async ({
+    page,
+  }) => {
+    await signInWithForm(page, SEEDED.requester);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Calendar' })
+      .click();
+    // Phones start on the list view.
+    await expect(page.getByRole('button', { name: 'List' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expectAccessible(page);
+    await page.getByRole('link', { name: 'Request to work Ridgeline 100K' }).click();
+
+    const form = page.getByRole('form', { name: 'Request to work' });
+    await form
+      .getByLabel('Add a station')
+      .selectOption({ label: '04 Lookout · Mon 14 Jun 11:00 – 22:00' });
+    await form
+      .getByLabel('Add a station')
+      .selectOption({ label: '02 Ridge Top · Mon 14 Jun 07:00 – 14:00' });
+    await form.getByRole('button', { name: 'Move Ridge Top up' }).click();
+    await form.getByRole('switch', { name: 'Or any other station where I’m needed' }).click();
+    await form.getByRole('button', { name: 'Dual-band handheld' }).click();
+    await expectAccessible(page);
+    await form.getByRole('button', { name: 'Send request' }).click();
+
+    const mine = page.getByRole('region', { name: 'Your request' });
+    await expect(page.getByText('Request sent.')).toBeVisible();
+    await expect(mine).toContainText('Then any other station');
+    // Station choices in order, with their open hours in race time.
+    await expect(mine.getByRole('listitem')).toHaveText([
+      /^02 Ridge Top.*07:00 – 14:00$/,
+      /^04 Lookout.*11:00 – 22:00$/,
+      'Dual-band handheld',
+    ]);
+    await expectAccessible(page);
+
+    await page.getByRole('button', { name: 'Change request' }).click();
+    await page.getByRole('radio', { name: 'Maybe' }).check();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Request updated.')).toBeVisible();
+    await expect(mine).toContainText('Maybe');
+
+    await page.getByRole('button', { name: 'Withdraw' }).click();
+    await expect(page.getByText('Request withdrawn.')).toBeVisible();
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Mine' })
+      .click();
+    const requests = page.getByRole('list', { name: 'My requests' });
+    await expect(
+      requests.getByRole('listitem').filter({ hasText: 'Ridgeline 100K' }),
+    ).toContainText('Withdrawn');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });

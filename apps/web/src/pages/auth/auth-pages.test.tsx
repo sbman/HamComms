@@ -120,9 +120,7 @@ describe('accept invitation page (FR-3.7)', () => {
     await userEvent.click(screen.getByRole('switch'));
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'My assignments' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
     const call = api.mock.calls.find(([url]) => String(url).includes('/accept'));
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({
       token: 'abc',
@@ -177,9 +175,7 @@ describe('development role switcher (TR-12.5)', () => {
     await userEvent.click(await screen.findByText('Signed out'));
     await userEvent.click(screen.getByRole('button', { name: /Avery Admin/ }));
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'My assignments' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
     const call = api.mock.calls.find(([url]) => String(url).includes('/login-as'));
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ userId: 'p1' });
   });
