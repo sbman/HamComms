@@ -24,6 +24,7 @@ function readCookie(name: string): string | undefined {
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** JSON, or FormData for a file upload. */
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -34,7 +35,9 @@ interface RequestOptions {
  */
 export async function api<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}) {
   const headers: Record<string, string> = { accept: 'application/json' };
-  if (body !== undefined) headers['content-type'] = 'application/json';
+  const isForm = body instanceof FormData;
+  // The browser sets the multipart content type, with its boundary, for FormData.
+  if (body !== undefined && !isForm) headers['content-type'] = 'application/json';
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE);
     if (csrf) headers[CSRF_HEADER] = csrf;
@@ -44,7 +47,7 @@ export async function api<T>(path: string, { method = 'GET', body, signal }: Req
     method,
     headers,
     credentials: 'same-origin',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     signal,
   });
 

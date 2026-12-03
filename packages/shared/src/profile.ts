@@ -80,7 +80,7 @@ export const GEAR_MODE_LABELS: Record<GearMode, string> = {
 };
 
 /** Optional text: trimmed, and empty means "not set". */
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -88,7 +88,7 @@ const optionalText = (max: number) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
-const optionalPhone = z
+export const optionalPhone = z
   .string()
   .trim()
   .transform((v) => (v === '' ? null : v))

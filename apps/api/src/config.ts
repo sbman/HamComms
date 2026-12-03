@@ -28,6 +28,8 @@ const configSchema = z.object({
 
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_PATH: z.string().default('uploads'),
+  /** Largest file that can be uploaded, in megabytes (NFR-2.7). */
+  UPLOAD_MAX_MB: z.coerce.number().min(1).max(200).default(20),
 
   /** Absolute session lifetime, regardless of activity (TR-5.2). */
   SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(90).default(7),

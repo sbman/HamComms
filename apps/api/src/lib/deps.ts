@@ -2,6 +2,7 @@ import type { BreachCheck } from '../auth/passwords.ts';
 import type { Config } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import type { EmailMessage } from '../email/mailer.ts';
+import type { FileStorage } from '../storage/storage.ts';
 
 /** Dependencies passed to feature route plugins (see CLAUDE.md conventions). */
 export interface RouteDeps {
@@ -10,6 +11,8 @@ export interface RouteDeps {
   /** Queues an email for delivery; tests substitute a recorder. */
   sendEmail: (message: EmailMessage) => Promise<unknown>;
   breachCheck: BreachCheck;
+  /** Uploaded files (TR-7.1). */
+  storage: FileStorage;
 }
 
 /** Rate limit for login, reset and invitation endpoints (TR-5.7). */

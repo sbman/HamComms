@@ -134,6 +134,8 @@ The system is first used for races within a single county, but shall not contain
 | FR-5.6 | Each station should allow optional notes, such as access directions and power availability. | S |
 | FR-5.7 | Station numbers shall be unique within a race. | M |
 | FR-5.8 | The system should show a map link for stations that have coordinates. | C |
+| FR-5.9 | A race manager shall be able to mark one station in a race as Net Control, the station that coordinates the race's communications. Marking another station moves the designation. | M |
+| FR-5.10 | A new station's number shall default to the lowest number not yet used in the race, starting at 00. | M |
 
 ### 4.3 Station Required Gear
 

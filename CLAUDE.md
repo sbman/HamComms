@@ -62,7 +62,7 @@ docker/            Development database init script
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
 | `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
 | `pnpm db:studio` | Browse the local database |
-| `pnpm db:seed` | Development test users (all `@raceorg.test`, password `radio-check-one-two`) and the "Ridgeline 100K" sample race. Re-run any time; refuses in production |
+| `pnpm db:seed` | Development test users (all `@raceorg.test`, password `radio-check-one-two`) and two sample races, "Ridgeline 100K" (stations, docs, Coordinator and Organizer) and "Canyon Rim 50". Re-run any time; refuses in production |
 | `pnpm admin:invite <email>` | Create an Administrator invitation and print its link (first Administrator on a new install) |
 | `pnpm email:test [address]` | Queue and deliver a test email (view in Mailpit) |
 | `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
@@ -94,12 +94,15 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **New tables need no grant changes:** `pnpm db:migrate` grants the app role DML on all tables. Tables that need *fewer* privileges (e.g. the append-only audit log) must REVOKE in `grantAppPrivileges()` in `apps/api/src/db/migrate.ts`.
 - **Background work:** add the queue name to `QUEUES` in `apps/api/src/jobs/queue.ts`; send email with `enqueueEmail()`, never directly.
 - **Frontend components:** build screens from `apps/web/src/components/ui/` (import from its `index.ts`). New shared components go there, get a test with `expectNoAxeViolations()` (`src/test/axe.ts`), and a specimen in the dev gallery (`src/pages/dev/GalleryPage.tsx`).
-- **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`. Put the separating space *outside* the hidden span (`Edit <span className="sr-only">{name}</span>`), or names run together ("EditRadio"); hide decorative symbols like ▲ with `aria-hidden`.
+- **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`, `rich-text`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`. Put the separating space *outside* the hidden span (`Edit <span className="sr-only">{name}</span>`), or names run together ("EditRadio"); hide decorative symbols like ▲ with `aria-hidden`.
 - **API calls** from the web app go through `api()` in `src/lib/api.ts` (errors become `ApiError` with `code` and `fields`), wrapped in TanStack Query hooks.
 - **Route access (TR-5.10):** every route under `/api/v1` and `/api/dev` must set `config: { access: 'public' | 'authenticated' | 'admin' }`, or the server won't start. Inside handlers use `requireActor(request)` and the checks in `can` (`apps/api/src/auth/permissions.ts`); add new rules there and to the permission-matrix test.
 - **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
 - **Forms:** react-hook-form with `zodResolver` and the shared schemas; show server field errors with `applyServerErrors()`.
-- **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
+- **Race pages** live under `apps/web/src/pages/races/`; pages inside a race get it from `useCurrentRace()` (`race-context.ts`). Changes go through `useRaceChange()` (`src/lib/races.ts`), which refreshes the race and the race list. Race-local times: `utcToZoned`/`zonedToUtc` from `@raceorg/shared`; display with `src/lib/format.ts`.
+- **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table.
+- **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
+- **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `createStation`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
 
 ## Decision Log
 
@@ -161,6 +164,15 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Bands are toggle chips from a fixed list (`GEAR_BANDS` in shared) stored as codes, plus a free-text "other bands" field | Owner request; consistent data that can be searched later, with room for anything unusual |
 | 2026-12-02 | Added GMRS repeater (radio) and First aid kit gear categories with new icons | Owner request |
 | 2026-12-02 | Gear description is optional; an item without one is named by its category (`gearItemName`). FR-8.2 updated | Owner request; for many items (a first aid kit, a canopy) the category says enough |
+| 2026-12-02 | Station times are entered and shown in the race's time zone and converted with our own `Intl`-based helpers (`packages/shared/src/time.ts`), not a date library | Small and dependency-free; tested across daylight-saving changes |
+| 2026-12-02 | Only Administrators cancel a race or un-cancel it; Coordinators change the other statuses | FR-4.1 gives cancelling to Administrators; FR-4.2 lets Coordinators edit details |
+| 2026-12-02 | Race organizer contacts (FR-4.5) are visible to everyone who can see the race; linked Race Organizer logins are listed to race managers only | Operators in the field may need to reach the race director; logins are an access matter |
+| 2026-12-02 | Copying a race copies contacts without their account links, and gives files their own stored copies; Coordinators and Organizer links are not copied | Access is granted per race on purpose; deleting one race's file must not affect another |
+| 2026-12-02 | Rich text: TipTap in the browser (loaded on demand), `sanitize-html` on the server with a small allow-list | TR-2.9, TR-5.15; keeps the editor out of the initial bundle |
+| 2026-12-02 | Uploads: type from content (`file-type`), plain text by extension only when the content is UTF-8 text; limit `UPLOAD_MAX_MB` (default 20); legacy .doc/.xls refused | TR-7.3, NFR-2.7; old binary Office formats can't be told apart reliably |
+| 2026-12-02 | Station map links (FR-5.8, a Could) built now as a plain OpenStreetMap link | Costs one line; no map library or third-party requests |
+| 2026-12-02 | One station per race can be Net Control (FR-5.9); marking another moves it rather than failing. New station numbers default to the lowest free number from 00 (FR-5.10) | Owner request; moving avoids an extra step when the plan changes; lowest-free fills the gap left by a removed station |
+| 2026-12-02 | License check runs `pnpm licenses list --recursive` | Without it only the root package was checked (200 of 586 packages) |
 
 ## Open Items
 

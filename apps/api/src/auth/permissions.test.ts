@@ -75,6 +75,21 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
+      'create, cancel, copy and delete races; appoint coordinators',
+      (a) => can.administerRaces(a),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
+      'link organizers to race A',
+      (a) => can.linkOrganizers(a, RACE_A),
+      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
+    ],
+    [
+      'link organizers to race B',
+      (a) => can.linkOrganizers(a, RACE_B),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
       'manage race B',
       (a) => can.manageRace(a, RACE_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },

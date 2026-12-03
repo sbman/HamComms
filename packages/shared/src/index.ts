@@ -1,5 +1,7 @@
 export * from './auth.ts';
 export * from './profile.ts';
+export * from './races.ts';
+export * from './time.ts';
 
 export const APP_NAME = 'RaceOrg';
 

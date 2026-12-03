@@ -23,8 +23,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 1 | Backend core | Complete (`747fd37`) |
 | 2 | Frontend foundation and design system | Complete (`689eddc`) |
 | 3 | Authentication, invitations and roles | Complete (`3fd6592`) |
-| 4 | Operator profile and gear | Ready for commit |
-| 5 | Races, stations and race roles | Not started |
+| 4 | Operator profile and gear | Complete (`6a37b8e`) |
+| 5 | Races, stations and race roles | Ready for commit |
 | 6 | Calendar and requests to work | Not started |
 | 7 | Staffing, assignment and coverage screen | Not started |
 | 8 | Schedules, printing and export | Not started |
@@ -271,26 +271,38 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** race managers can set up a race completely: details, stations, required gear, documentation, coordinators and organizers.
 
 **Tasks**
-- [ ] Race details: name, dates (including multi-day races), venue, time zone, status, tracking system (FR-4.3, FR-4.4, FR-4.6)
-- [ ] Create, edit, cancel and delete races; delete warns and suggests archiving (FR-4.1, FR-4.2, FR-4.11)
-- [ ] Race organizer contacts, optionally linked to Race Organizer accounts (FR-4.5)
-- [ ] Documentation page and guidelines: rich-text editor (TipTap), sanitized on the server (FR-4.7, FR-4.8, TR-2.9, TR-5.15)
-- [ ] File metadata table: owner, original name, type, size, storage key (TR-7.2)
-- [ ] File attachments: type and size checks, downloads only through the API (FR-4.7, NFR-2.7, TR-7.3, TR-7.4)
-- [ ] Stations: number, name, location, coordinates, open and close times, slots, notes (FR-5.1–5.7)
-- [ ] Database rules: unique station number per race; closing time after opening time (TR-4.5)
-- [ ] Station required gear (FR-6.1–6.3)
-- [ ] Assign and remove Race Coordinators for a race, with the contact-visibility notice (FR-1.5–1.7, FR-1.12)
-- [ ] Link and unlink Race Organizer accounts, by Administrators and the race's Coordinators; organizer read-only views (FR-1.8–1.11, FR-3.11)
-- [ ] Copy a race to start next year's event (S) (FR-4.10)
-- [ ] Station map links (C, backlog unless time allows) (FR-5.8)
-- [ ] Screens: race list, race details, race editor, station editor, documentation, guidelines
+- [x] Race details: name, dates (including multi-day races), venue, time zone, status, tracking system (FR-4.3, FR-4.4, FR-4.6)
+- [x] Create, edit, cancel and delete races; delete warns and suggests archiving (FR-4.1, FR-4.2, FR-4.11)
+- [x] Race organizer contacts, optionally linked to Race Organizer accounts (FR-4.5)
+- [x] Documentation page and guidelines: rich-text editor (TipTap), sanitized on the server (FR-4.7, FR-4.8, TR-2.9, TR-5.15)
+- [x] File metadata table: owner, original name, type, size, storage key (TR-7.2)
+- [x] File attachments: type and size checks, downloads only through the API (FR-4.7, NFR-2.7, TR-7.3, TR-7.4)
+- [x] Stations: number, name, location, coordinates, open and close times, slots, notes (FR-5.1–5.7)
+- [x] Database rules: unique station number per race; closing time after opening time (TR-4.5)
+- [x] Station required gear (FR-6.1–6.3)
+- [x] Assign and remove Race Coordinators for a race, with the contact-visibility notice (FR-1.5–1.7, FR-1.12)
+- [x] Link and unlink Race Organizer accounts, by Administrators and the race's Coordinators; organizer read-only views (FR-1.8–1.11, FR-3.11)
+- [x] Copy a race to start next year's event (S) (FR-4.10)
+- [x] Station map links (C, pulled forward: a simple link) (FR-5.8)
+- [x] Net Control station, one per race; new stations numbered from 00 (FR-5.9, FR-5.10; added by the owner)
+- [x] Screens: race list, race details, race editor, station editor, documentation, guidelines
 
 **Exit criteria**
-- An Administrator can set up a full race; a Coordinator can edit only their own races; an Organizer can only view their linked races (covered by tests).
+- [x] An Administrator can set up a full race; a Coordinator can edit only their own races; an Organizer can only view their linked races (covered by tests). (API tests per role; full-stack browser tests for all three.)
 
 **Notes**
--
+- **Race page** has four softkey sections: Overview (details, organizer contacts, Coordinators, Organizer logins, Administration), Stations, Docs (documentation and files) and Guidelines. On phones the softkeys wrap to two columns (`SoftkeyBar wrap`).
+- **Times:** station times are entered and shown as wall-clock times in the race's time zone; the API converts them to UTC (`zonedToUtc` / `utcToZoned` in `packages/shared/src/time.ts`, built on `Intl`, tested across daylight-saving changes). A time skipped by the clocks going forward moves to just after the change.
+- **Cancelling** a race (setting or clearing the Cancelled status) is Administrator-only (FR-4.1); Coordinators can change the other statuses.
+- **Deleting** a race checks a history count (assignments and reports) and refuses without confirmation when there is any (FR-4.11). There is no history to count until Phases 7 and 9, so for now the UI always asks for confirmation; Phase 10 adds archiving as the alternative.
+- **Copying** moves stations to the new dates keeping the same race-local times, and copies required gear, contacts (without their account links), documentation, guidelines and files (each file gets its own stored copy). Coordinators and Organizer links are not copied.
+- **Rich text** is sanitized with `sanitize-html` to headings (h2–h4), paragraphs, emphasis, lists, quotes, code, rules and http/https/mailto/tel links (given `rel="noopener noreferrer nofollow"`). The TipTap editor loads only when someone edits (separate 129 KB gzip chunk; initial bundle 174 KB gzip).
+- **Files:** type detected from content with `file-type` (PDF, PNG, JPEG, GIF, WebP, Office Open XML and OpenDocument); plain text (.txt, .csv, .md) accepted when the content is valid UTF-8 text. Size limit `UPLOAD_MAX_MB` (default 20). Downloads are attachments with `nosniff` and `no-store`. Legacy .doc/.xls files are refused.
+- **Organizer contacts** are visible to everyone who can see the race. Linked Race Organizer logins are listed only to race managers.
+- **Coordinator appointment** sends an email that says their contact details will be visible to the race's Race Organizers (FR-1.12); the same notice is shown next to the "Add a Race Coordinator" list.
+- **Net Control** is a flag on a station, at most one per race (partial unique index). Saving a station as Net Control clears it from the previous one in the same transaction; the form says which station it replaces. Copying a race keeps it. A new station's number is the lowest free one from 00 (`nextStationNumber` in shared), shown two digits wide.
+- **License check fix:** `pnpm licenses list` covered only the root package, so the check had been seeing 200 of the project's 586 packages. It now runs with `--recursive`; all pass.
+- **Seed data:** Ridgeline 100K now has details, six stations (with required gear and one with coordinates), an organizer contact, documentation and guidelines; a second race, Canyon Rim 50, has no Coordinator or Organizer. The seed also removes races the browser tests create (`E2E …`) and their files.
 
 ---
 

@@ -26,6 +26,26 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { status: 'ok', app: 'RaceOrg', database: 'ok' } }),
   );
   await page.route('**/api/dev/personas', (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route('**/api/v1/races', (route) =>
+    route.fulfill({
+      json: {
+        races: [
+          {
+            id: '0198a000-0000-7000-8000-0000000000a1',
+            name: 'Ridgeline 100K Trail Ultramarathon',
+            startDate: '2027-06-14',
+            endDate: '2027-06-15',
+            timeZone: 'America/Denver',
+            venue: 'Ridgeline Trailhead and county forest roads',
+            status: 'open',
+            stationCount: 6,
+            slotCount: 12,
+            myRoles: ['coordinator'],
+          },
+        ],
+      },
+    }),
+  );
   await fakeSession(page, OPERATOR);
 });
 
@@ -109,7 +129,7 @@ test('the VFO knob turns with the mouse wheel without scrolling the page', async
 
 test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ['/mine', '/dev/gallery', '/profile']) {
+  for (const path of ['/mine', '/dev/gallery', '/profile', '/races']) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

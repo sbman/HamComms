@@ -52,6 +52,16 @@ export const can = {
   manageRace: (actor: Actor, raceId: string) =>
     actor.isAdmin || actor.coordinatorRaceIds.has(raceId),
 
+  /**
+   * FR-4.1, FR-4.10, FR-1.5, FR-1.7: create, cancel, copy and delete races, and
+   * appoint Race Coordinators. Coordinators can't.
+   */
+  administerRaces: (actor: Actor) => actor.isAdmin,
+
+  /** FR-1.8, FR-3.11: link Race Organizer accounts to a race. */
+  linkOrganizers: (actor: Actor, raceId: string) =>
+    actor.isAdmin || actor.coordinatorRaceIds.has(raceId),
+
   /** FR-7.6, FR-8.5: see and edit anyone's profile and gear. */
   manageProfiles: (actor: Actor) => actor.isAdmin,
 

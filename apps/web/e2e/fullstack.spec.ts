@@ -138,3 +138,100 @@ test('FR-8.5 an Administrator finds operators by gear', async ({ page }) => {
   await expect(page.getByRole('list', { name: /Gear of/ })).toContainText('HF transceiver, 100 W');
   await expect(page.getByLabel('Email (sign-in)')).toHaveValue('operator2@raceorg.test');
 });
+
+test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up a race with stations, documentation and a file', async ({
+  page,
+}, testInfo) => {
+  const name = `E2E Race ${testInfo.project.name} ${Date.now()}`;
+  await signInWithForm(page, SEEDED.admin);
+  await page.goto('/races');
+  await page.getByRole('link', { name: 'New race' }).click();
+  await page.getByLabel('Race name').fill(name);
+  await page.getByLabel('First day').fill('2027-08-21');
+  await page.getByLabel('Last day').fill('2027-08-22');
+  await page.getByLabel('Time zone').selectOption('America/Denver');
+  await page.getByRole('button', { name: 'Create race' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+  // A station open overnight, with required gear (FR-4.4, FR-6.1).
+  await page.getByRole('link', { name: /Stations/ }).click();
+  await page.getByRole('button', { name: 'Add station' }).click();
+  const form = page.getByRole('form', { name: 'Add station' });
+  await expect(form.getByLabel('Number')).toHaveValue('00');
+  await form.getByLabel('Name').fill('Summit');
+  await form.getByRole('switch', { name: /Net Control/ }).click();
+  await form.getByLabel('Opens').fill('2027-08-21T18:00');
+  await form.getByLabel('Closes').fill('2027-08-22T06:00');
+  await form.getByRole('button', { name: 'Add required gear' }).click();
+  await form.getByLabel('Category').selectOption('Battery');
+  await expectAccessible(page);
+  await form.getByRole('button', { name: 'Add station' }).click();
+  const stations = page.getByRole('list', { name: 'Stations' });
+  await expect(stations).toContainText('Sat 21 Aug 18:00 – Sun 22 Aug 06:00');
+  await expect(stations).toContainText('1 × Battery');
+  await expect(stations).toContainText('Net Control');
+
+  // Documentation in the rich-text editor (FR-4.7, TR-2.9).
+  await page.getByRole('link', { name: /Docs/ }).click();
+  await page.getByRole('button', { name: 'Edit documentation' }).click();
+  const editor = page.getByRole('textbox', { name: 'Documentation' });
+  await editor.click();
+  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+  await page.keyboard.type('Frequencies');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Primary 146.520 MHz simplex.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Frequencies' })).toBeVisible();
+
+  // A file, downloaded through the API (TR-7.4).
+  await page.getByLabel('Attach a file').setInputFiles({
+    name: 'Frequency plan.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await expect(page.getByText('Frequency plan.pdf attached.')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Frequency plan.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('Frequency plan.pdf');
+  await expectAccessible(page);
+});
+
+test('FR-1.9 FR-4.9 a Race Organizer sees only their race, read-only', async ({ page }) => {
+  await signInWithForm(page, SEEDED.organizer);
+  await page.getByRole('link', { name: 'Races' }).first().click();
+  const races = page.getByRole('list', { name: 'Races' });
+  await expect(races.getByRole('listitem')).toHaveCount(1);
+  await races.getByRole('link', { name: 'Ridgeline 100K' }).click();
+
+  // FR-1.11: the Coordinator's contact details are shown.
+  await expect(page.getByRole('region', { name: 'Race Coordinators' })).toContainText(
+    'coordinator@raceorg.test',
+  );
+  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: /Stations/ }).click();
+  await expect(page.getByRole('heading', { name: 'Station 2: Ridge Top' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add station' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: /Guidelines/ }).click();
+  await expect(page.getByRole('heading', { name: 'Check-in' })).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('FR-1.6 a Coordinator manages only the race they coordinate', async ({ page }) => {
+  await signInWithForm(page, SEEDED.coordinator);
+  await page.goto('/races');
+  const races = page.getByRole('list', { name: 'Races' });
+  await expect(races).toContainText('You coordinate');
+  await races.getByRole('link', { name: 'Canyon Rim 50' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Canyon Rim 50' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+
+  await page.goto('/races');
+  await races.getByRole('link', { name: 'Ridgeline 100K' }).click();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Race Organizer logins' })).toContainText(
+    'Oakley Organizer',
+  );
+});

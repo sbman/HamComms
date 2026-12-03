@@ -39,7 +39,7 @@ function isAllowed(expression) {
     .some((option) => option.split(/\s+AND\s+/).every((id) => ALLOWED.has(id.trim())));
 }
 
-const output = execFileSync('pnpm', ['licenses', 'list', '--json'], {
+const output = execFileSync('pnpm', ['licenses', 'list', '--json', '--recursive'], {
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
 });

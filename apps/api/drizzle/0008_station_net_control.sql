@@ -1,0 +1,2 @@
+ALTER TABLE "stations" ADD COLUMN "is_net_control" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "stations_one_net_control" ON "stations" USING btree ("race_id") WHERE "stations"."is_net_control";

@@ -144,10 +144,3 @@ export interface UserSummary {
   active: boolean;
   lastLoginAt: string | null;
 }
-
-export interface RaceSummary {
-  id: string;
-  name: string;
-  startDate: string;
-  timeZone: string;
-}

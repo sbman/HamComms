@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
@@ -8,7 +9,7 @@ import { hashPassword, noBreachCheck, type BreachCheck } from '../src/auth/passw
 import { CSRF_COOKIE, SESSION_COOKIE } from '../src/auth/sessions.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { closeDb, createDb, type Database } from '../src/db/client.ts';
-import { raceRoles, races, users, type User } from '../src/db/schema/index.ts';
+import { raceRoles, races, stations, users, type User } from '../src/db/schema/index.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
 
 /**
@@ -25,6 +26,10 @@ export async function dbErrorMessage(query: PromiseLike<unknown>): Promise<strin
   throw new Error('Expected the query to fail, but it succeeded.');
 }
 
+let storageDir: string | undefined;
+/** One temporary upload folder per test file. */
+const testStorageDir = () => (storageDir ??= mkdtempSync(path.join(tmpdir(), 'raceorg-test-')));
+
 /** A valid configuration for tests, pointing at the test database. */
 export function testConfig(overrides: Record<string, string> = {}): Config {
   return loadConfig({
@@ -36,6 +41,7 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     SMTP_FROM: 'RaceOrg <no-reply@raceorg.test>',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000',
     PASSWORD_BREACH_CHECK: 'false',
+    STORAGE_LOCAL_PATH: testStorageDir(),
     ...overrides,
   });
 }
@@ -77,7 +83,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, race_roles, invitations, invitation_races, password_reset_tokens, races, organization_settings, gear_items, gear_categories CASCADE`,
+    sql`TRUNCATE users, sessions, race_roles, invitations, invitation_races, password_reset_tokens, races, race_contacts, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
   );
   // Restore the default gear categories the migrations install.
   for (const file of GEAR_CATEGORY_SEEDS) {
@@ -126,6 +132,28 @@ export async function createRace(db: Database, name = 'Test Race') {
     .returning();
   if (!race) throw new Error('Race was not created.');
   return race;
+}
+
+/** A station on a race, open 06:00–14:00 race time on the race's first day. */
+export async function createStation(
+  db: Database,
+  raceId: string,
+  overrides: Partial<typeof stations.$inferInsert> = {},
+) {
+  const [station] = await db
+    .insert(stations)
+    .values({
+      raceId,
+      number: 1,
+      name: 'Ridge Top',
+      opensAt: new Date('2027-06-14T12:00:00Z'),
+      closesAt: new Date('2027-06-14T20:00:00Z'),
+      slots: 2,
+      ...overrides,
+    })
+    .returning();
+  if (!station) throw new Error('Station was not created.');
+  return station;
 }
 
 export async function giveRaceRole(

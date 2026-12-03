@@ -21,11 +21,13 @@ import { healthRoutes } from './modules/health/health.routes.ts';
 import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
 import { operatorRoutes } from './modules/operators/operators.routes.ts';
 import { profileRoutes } from './modules/profile/profile.routes.ts';
+import { raceFileRoutes } from './modules/races/files.routes.ts';
 import { raceRoutes } from './modules/races/races.routes.ts';
+import { stationRoutes } from './modules/stations/stations.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
 import { registerOpenApi } from './plugins/openapi.ts';
-import type { FileStorage } from './storage/storage.ts';
+import { createStorage, type FileStorage } from './storage/storage.ts';
 
 export interface AppDeps {
   config: Config;
@@ -75,6 +77,7 @@ export async function buildApp(deps: AppDeps) {
   const routeDeps: RouteDeps = {
     config,
     db,
+    storage: deps.storage ?? createStorage(config),
     sendEmail:
       deps.sendEmail ??
       ((message) => {
@@ -95,6 +98,8 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(raceRoutes, { ...routeDeps, prefix: '/races' });
+      await v1.register(stationRoutes, { ...routeDeps, prefix: '/races' });
+      await v1.register(raceFileRoutes, { ...routeDeps, prefix: '/races' });
       await v1.register(profileRoutes, routeDeps);
       await v1.register(gearRoutes, routeDeps);
       await v1.register(operatorRoutes, { ...routeDeps, prefix: '/operators' });

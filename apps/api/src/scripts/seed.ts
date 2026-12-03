@@ -1,22 +1,30 @@
 // `pnpm db:seed`: development test data (TR-12.4). Safe to run repeatedly: it
 // replaces the seeded users and sample race each time. Refuses to run in production.
-import { eq, like } from 'drizzle-orm';
+import { zonedToUtc } from '@raceorg/shared';
+import { eq, inArray, like, or } from 'drizzle-orm';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import {
+  files,
   gearCategories,
   gearItems,
   invitations,
+  raceContacts,
   raceRoles,
   races,
+  stationGear,
+  stations,
   users,
 } from '../db/schema/index.ts';
 import { SEED_EMAIL_DOMAIN } from '../modules/dev/dev.routes.ts';
+import { createStorage } from '../storage/storage.ts';
 
 /** Every seeded user signs in with this password (development only). */
 export const SEED_PASSWORD = 'radio-check-one-two';
 const SAMPLE_RACE = 'Ridgeline 100K';
+/** A second race with no Coordinator or Organizer, to show how race roles limit access. */
+const SECOND_RACE = 'Canyon Rim 50';
 /** Email domain the browser tests use for the people they invite. */
 const E2E_EMAIL_DOMAIN = 'e2e.raceorg.test';
 
@@ -35,7 +43,16 @@ try {
   await db.delete(users).where(like(users.email, `%@${SEED_EMAIL_DOMAIN}`));
   await db.delete(users).where(like(users.email, `%@${E2E_EMAIL_DOMAIN}`));
   await db.delete(invitations).where(like(invitations.email, `%@${E2E_EMAIL_DOMAIN}`));
-  await db.delete(races).where(eq(races.name, SAMPLE_RACE));
+  // The sample races, and races the browser tests create (named "E2E …"), with their files.
+  const replaced = or(inArray(races.name, [SAMPLE_RACE, SECOND_RACE]), like(races.name, 'E2E %'));
+  const stored = await db
+    .select({ key: files.storageKey })
+    .from(files)
+    .innerJoin(races, eq(races.id, files.raceId))
+    .where(replaced);
+  await db.delete(races).where(replaced);
+  const storage = createStorage(config);
+  for (const { key } of stored) await storage.delete(key);
 
   const [race] = await db
     .insert(races)
@@ -45,9 +62,23 @@ try {
       endDate: '2027-06-14',
       timeZone: 'America/Denver',
       status: 'open',
+      venue: 'Ridgeline Trailhead and county forest roads',
+      trackingSystem: 'Paper bib logs, relayed to net control by voice',
+      documentation:
+        '<h2>Course</h2><p>A 100 km loop on forest roads and single-track, with seven aid stations. Net control is at the start/finish.</p><h3>Frequencies</h3><ul><li><strong>Primary:</strong> 146.520 MHz simplex</li><li><strong>Backup:</strong> 446.000 MHz simplex</li></ul>',
+      guidelines:
+        '<h2>Check-in</h2><p>Check in with net control by voice when you arrive and when you leave your station.</p><h3>What to wear</h3><p>Bright clothing and the safety vest from your kit.</p><ul><li>Log every runner’s bib number and time.</li><li>Report drops and medical issues to net control at once.</li></ul>',
     })
     .returning();
   if (!race) throw new Error('Sample race was not created.');
+  await db.insert(races).values({
+    name: SECOND_RACE,
+    startDate: '2027-09-18',
+    endDate: '2027-09-18',
+    timeZone: 'America/Denver',
+    status: 'planned',
+    venue: 'Canyon Rim State Park',
+  });
 
   const passwordHash = await hashPassword(SEED_PASSWORD);
   const people = [
@@ -155,6 +186,107 @@ try {
       powerWatts: g.powerWatts ?? null,
     })),
   );
+  // Stations and their required gear (FR-5, FR-6) for the sample race, in race-local time.
+  const at = (time: string) => zonedToUtc(time, race.timeZone);
+  const sampleStations = [
+    {
+      number: 0,
+      name: 'Net Control',
+      location: 'Start/finish, trailhead pavilion',
+      open: '2027-06-14T04:30',
+      close: '2027-06-15T02:00',
+      slots: 2,
+      gear: [
+        ['HF radio', 1],
+        ['Generator', 1],
+      ],
+    },
+    {
+      number: 1,
+      name: 'Aspen Flats',
+      location: 'Mile 6, forest road 120',
+      open: '2027-06-14T05:30',
+      close: '2027-06-14T09:00',
+      slots: 1,
+      gear: [],
+    },
+    {
+      number: 2,
+      name: 'Ridge Top',
+      location: 'Mile 18, end of forest road 42',
+      lat: 39.5501,
+      lon: -105.7821,
+      open: '2027-06-14T07:00',
+      close: '2027-06-14T14:00',
+      slots: 2,
+      gear: [
+        ['VHF/UHF mobile radio', 1],
+        ['Battery', 2],
+      ],
+    },
+    {
+      number: 3,
+      name: 'Beaver Pond',
+      location: 'Mile 31',
+      open: '2027-06-14T09:00',
+      close: '2027-06-14T18:00',
+      slots: 2,
+      gear: [['Tent / shelter', 1]],
+    },
+    {
+      number: 4,
+      name: 'Lookout',
+      location: 'Mile 45, fire lookout tower',
+      open: '2027-06-14T11:00',
+      close: '2027-06-14T22:00',
+      slots: 3,
+      gear: [],
+    },
+    {
+      number: 5,
+      name: 'Last Chance',
+      location: 'Mile 56',
+      open: '2027-06-14T13:00',
+      close: '2027-06-15T01:00',
+      slots: 2,
+      gear: [['First aid kit', 1]],
+    },
+  ] as const;
+  for (const st of sampleStations) {
+    const [row] = await db
+      .insert(stations)
+      .values({
+        raceId: race.id,
+        number: st.number,
+        name: st.name,
+        location: st.location,
+        latitude: 'lat' in st ? st.lat : null,
+        longitude: 'lon' in st ? st.lon : null,
+        opensAt: at(st.open),
+        closesAt: at(st.close),
+        slots: st.slots,
+        isNetControl: st.number === 0,
+      })
+      .returning();
+    if (st.gear.length > 0)
+      await db.insert(stationGear).values(
+        st.gear.map(([category, quantity], sortOrder) => ({
+          stationId: row!.id,
+          categoryId: categoryId(category),
+          quantity,
+          sortOrder,
+        })),
+      );
+  }
+  await db.insert(raceContacts).values({
+    raceId: race.id,
+    name: 'Oakley Organizer',
+    phone: '(555) 010-0190',
+    email: email('organizer'),
+    notes: 'Race director',
+    userId: byEmail.get(email('organizer'))!,
+  });
+
   for (const [who, size] of [
     ['operator1', 'L'],
     ['operator2', 'XL'],
@@ -168,7 +300,9 @@ try {
       .where(eq(users.id, byEmail.get(email(who!))!));
   }
 
-  console.log(`Seeded ${created.length} test users and the "${SAMPLE_RACE}" sample race.`);
+  console.log(
+    `Seeded ${created.length} test users and the "${SAMPLE_RACE}" and "${SECOND_RACE}" sample races.`,
+  );
   console.log(`Sign in as any of them with password "${SEED_PASSWORD}":`);
   for (const u of created) console.log(`  ${u.email.padEnd(28)} ${u.fullName}`);
 } finally {

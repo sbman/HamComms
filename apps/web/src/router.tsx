@@ -14,6 +14,11 @@ import { PlaceholderPage } from './pages/PlaceholderPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
 import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
+import { RaceDocumentPage } from './pages/races/RaceDocumentPage.tsx';
+import { RaceLayout } from './pages/races/RaceLayout.tsx';
+import { RaceOverviewPage } from './pages/races/RaceOverviewPage.tsx';
+import { RacesPage } from './pages/races/RacesPage.tsx';
+import { StationsPage } from './pages/races/StationsPage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -52,15 +57,29 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate to="/mine" replace /> },
               { path: 'mine', element: <MinePage /> },
+              { path: 'races', element: <RacesPage /> },
               {
-                path: 'races',
-                element: (
-                  <PlaceholderPage
-                    title="Races"
-                    phase={5}
-                    description="Race details, stations and documentation."
-                  />
-                ),
+                path: 'races/new',
+                lazy: async () => {
+                  const { RaceCreatePage } = await import('./pages/races/RaceCreatePage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <RaceCreatePage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'races/:id',
+                element: <RaceLayout />,
+                children: [
+                  { index: true, element: <RaceOverviewPage /> },
+                  { path: 'stations', element: <StationsPage /> },
+                  { path: 'documentation', element: <RaceDocumentPage kind="documentation" /> },
+                  { path: 'guidelines', element: <RaceDocumentPage kind="guidelines" /> },
+                ],
               },
               {
                 path: 'calendar',
