@@ -14,7 +14,7 @@ export interface Actor {
   themePreference: 'system' | 'dark' | 'light';
   coordinatorRaceIds: ReadonlySet<string>;
   organizerRaceIds: ReadonlySet<string>;
-  /** Races the viewer is assigned to work; filled in from Phase 7. */
+  /** Races the viewer is assigned to work. */
   assignedRaceIds?: readonly string[];
 }
 
@@ -64,6 +64,14 @@ export const can = {
 
   /** FR-10, FR-1.8: operators (including Coordinators and Administrators) request to work races. */
   requestToWork: (actor: Actor) => actor.kind === 'operator',
+
+  /** Race Organizers can view staffing (read-only); race managers manage it (FR-11). */
+  viewStaffing: (actor: Actor, raceId: string) =>
+    can.manageRace(actor, raceId) || actor.organizerRaceIds.has(raceId),
+
+  /** FR-10.3: the race team is visible to its assigned operators, race managers and organizers. */
+  viewTeam: (actor: Actor, raceId: string) =>
+    can.viewStaffing(actor, raceId) || (actor.assignedRaceIds ?? []).includes(raceId),
 
   /** FR-7.6, FR-8.5: see and edit anyone's profile and gear. */
   manageProfiles: (actor: Actor) => actor.isAdmin,

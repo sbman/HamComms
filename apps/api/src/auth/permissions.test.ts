@@ -95,6 +95,21 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
     ],
     [
+      'view staffing for race A',
+      (a) => can.viewStaffing(a, RACE_A),
+      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
+    ],
+    [
+      'view the race A team (operator not assigned)',
+      (a) => can.viewTeam(a, RACE_A),
+      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
+    ],
+    [
+      'view the race B team',
+      (a) => can.viewTeam(a, RACE_B),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
       'manage race B',
       (a) => can.manageRace(a, RACE_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
@@ -157,6 +172,11 @@ describe('permission matrix (TR-5.12)', () => {
 });
 
 describe('route access declarations (TR-5.10)', () => {
+  it('FR-10.3 operators assigned to a race see its team', () => {
+    expect(can.viewTeam(actor({ assignedRaceIds: [RACE_A] }), RACE_A)).toBe(true);
+    expect(can.viewTeam(actor({ assignedRaceIds: [RACE_A] }), RACE_B)).toBe(false);
+  });
+
   it('refuses to start if an API route does not declare who may call it', async () => {
     const config = testConfig();
     const db = createDb(config.DATABASE_URL);

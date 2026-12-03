@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   EmptyState,
@@ -10,8 +11,10 @@ import { Link } from 'react-router';
 import { fetchHealth } from '../lib/api.ts';
 import { useSession } from '../lib/auth.ts';
 import { todayIso } from '../lib/calendar.ts';
-import { formatRaceDates } from '../lib/format.ts';
+import { formatOpenHours, formatRaceDates } from '../lib/format.ts';
 import { useMyRequests } from '../lib/requests.ts';
+import { useMyAssignments } from '../lib/staffing.ts';
+import { AssignmentDisplay } from './assignments/AssignmentDisplay.tsx';
 import { PageHeader } from './PageHeader.tsx';
 import { RequestStatusTag } from './requests/request-parts.tsx';
 
@@ -41,6 +44,68 @@ function SystemStatus() {
       <ReadoutItem label="API" value={health.data.status.toUpperCase()} />
       <ReadoutItem label="Database" value={health.data.database.toUpperCase()} />
     </Readout>
+  );
+}
+
+/** Your next assignment in full, then the others (FR-11.5, Style Guide §8). */
+function MyAssignments() {
+  const assignments = useMyAssignments();
+  const [now] = useState(() => Date.now());
+  if (assignments.isPending) return <LoadingState label="Loading your assignments" />;
+  if (assignments.isError)
+    return (
+      <ErrorState
+        message="Couldn't load your assignments."
+        onRetry={() => void assignments.refetch()}
+      />
+    );
+  const upcoming = assignments.data.filter((a) => Date.parse(a.station.closesAt) >= now);
+  const past = assignments.data.filter((a) => Date.parse(a.station.closesAt) < now).reverse();
+  if (assignments.data.length === 0)
+    return (
+      <EmptyState title="No assignments yet">
+        Your stations, times and team appear here once you're assigned to a race.
+      </EmptyState>
+    );
+  const [next, ...later] = upcoming;
+  const line = (a: (typeof assignments.data)[number]) => (
+    <li key={a.id}>
+      <Link
+        to={`/mine/assignments/${a.id}`}
+        className="focus-ring flex flex-col rounded border border-line-subtle bg-lcd p-3 underline-offset-4 hover:underline"
+      >
+        <span className="font-display font-bold tracking-[0.04em] text-accent-text uppercase">
+          {a.race.name}: {String(a.station.number).padStart(2, '0')} {a.station.name}
+        </span>
+        <span className="font-readout text-sm">
+          {formatOpenHours(a.station.opensAt, a.station.closesAt, a.race.timeZone)}
+        </span>
+      </Link>
+    </li>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      {next ? (
+        <AssignmentDisplay assignment={next} />
+      ) : (
+        <p className="text-text-soft">No upcoming assignments.</p>
+      )}
+      {later.length > 0 && (
+        <ul aria-label="Later assignments" className="flex flex-col gap-2">
+          {later.map(line)}
+        </ul>
+      )}
+      {past.length > 0 && (
+        <details>
+          <summary className="focus-ring label-caps cursor-pointer">
+            Past assignments ({past.length})
+          </summary>
+          <ul aria-label="Past assignments" className="mt-2 flex flex-col gap-2">
+            {past.map(line)}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -109,9 +174,7 @@ export function MinePage() {
           <h2 id="assignments-heading" className="label-caps">
             My assignments
           </h2>
-          <EmptyState title="No assignments yet">
-            Your stations, times and team appear here once you're assigned to a race.
-          </EmptyState>
+          <MyAssignments />
         </section>
         {user?.kind === 'operator' && (
           <section aria-labelledby="requests-heading" className="flex flex-col gap-3">

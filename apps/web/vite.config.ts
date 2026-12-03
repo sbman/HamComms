@@ -13,7 +13,8 @@ export default defineConfig({
     strictPort: true,
     // Same-origin API in development, matching production (TR-1.6).
     proxy: {
-      '/api': 'http://127.0.0.1:3000',
+      // The browser tests point this at their own API server (playwright.config.ts).
+      '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
     },
   },
   test: {

@@ -1,12 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5180;
+// The tests' own API, so they don't share the development server's sign-in rate limit.
+const API_PORT = 3100;
 
 // End-to-end tests in a real browser (TR-10.3), run with `pnpm test:e2e`.
 // - smoke.spec.ts fakes the API: layout and accessibility at desktop and phone sizes.
 // - fullstack.spec.ts uses the real API, database and Mailpit. It needs the
 //   Docker services running and migrated (`pnpm dev` does both); global setup
-//   re-seeds the test users.
+//   re-seeds the test users. It starts its own API on port 3100 (with a high
+//   sign-in rate limit, since the suite signs in many times a minute) and a
+//   Vite server on 5180 that sends /api there, so `pnpm dev` can keep running.
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/global-setup.ts',
@@ -28,13 +32,15 @@ export default defineConfig({
       command: `pnpm exec vite --port ${PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !process.env.CI,
+      env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
     },
     {
-      // The API, reading the repository's .env. Reused if `pnpm dev` already runs it.
+      // The API, reading the repository's .env; these variables take precedence.
       command: 'pnpm --filter @raceorg/api exec tsx src/server.ts',
-      url: 'http://127.0.0.1:3000/api/health',
-      reuseExistingServer: true,
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      reuseExistingServer: !process.env.CI,
       cwd: '../..',
+      env: { API_PORT: String(API_PORT), AUTH_RATE_LIMIT_PER_MINUTE: '1000' },
     },
   ],
 });

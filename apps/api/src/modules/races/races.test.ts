@@ -137,6 +137,9 @@ describe('races (FR-4)', () => {
         manage: false,
         administer: false,
         linkOrganizers: false,
+        // Organizers see staffing and the team, read-only (FR-11, FR-12.2).
+        viewStaffing: true,
+        viewTeam: true,
       });
     });
 

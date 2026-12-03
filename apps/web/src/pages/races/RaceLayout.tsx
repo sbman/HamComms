@@ -21,6 +21,18 @@ export function RaceLayout() {
   }
   const r = race.data;
   const base = `/races/${r.id}`;
+  // Everyone sees the first five; the rest depend on the viewer's part in the race.
+  const sections = [
+    { path: '', label: 'Overview' },
+    { path: '/stations', label: 'Stations' },
+    { path: '/frequencies', label: 'Frequencies' },
+    { path: '/documentation', label: 'Docs' },
+    { path: '/guidelines', label: 'Guidelines' },
+    ...(r.permissions.viewStaffing ? [{ path: '/coverage', label: 'Coverage' }] : []),
+    ...(r.permissions.manage ? [{ path: '/requests', label: 'Requests' }] : []),
+    ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
+    ...(user?.kind === 'operator' ? [{ path: '/request', label: 'My request' }] : []),
+  ];
 
   return (
     <>
@@ -38,16 +50,17 @@ export function RaceLayout() {
           <RaceStatusTag status={r.status} />
         </span>
       </PageHeader>
-      <nav aria-label="Race sections" className="mb-6 max-w-3xl">
+      <nav aria-label="Race sections" className="mb-6 max-w-5xl">
         <SoftkeyBar label="Race sections" wrap>
-          <SoftkeyLink to={base} end fkey="F1" label="Overview" />
-          <SoftkeyLink to={`${base}/stations`} fkey="F2" label="Stations" />
-          <SoftkeyLink to={`${base}/frequencies`} fkey="F3" label="Frequencies" />
-          <SoftkeyLink to={`${base}/documentation`} fkey="F4" label="Docs" />
-          <SoftkeyLink to={`${base}/guidelines`} fkey="F5" label="Guidelines" />
-          {user?.kind === 'operator' && (
-            <SoftkeyLink to={`${base}/request`} fkey="F6" label="Request" />
-          )}
+          {sections.map((section, i) => (
+            <SoftkeyLink
+              key={section.path}
+              to={`${base}${section.path}`}
+              end={section.path === ''}
+              fkey={`F${i + 1}`}
+              label={section.label}
+            />
+          ))}
         </SoftkeyBar>
       </nav>
       <Outlet context={r} />

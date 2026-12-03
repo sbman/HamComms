@@ -22,12 +22,15 @@ import {
   stationGear,
   stations,
   users,
+  type Race,
 } from '../../db/schema/index.ts';
 import { coordinatorAppointedEmail } from '../../email/templates/race-emails.ts';
+import { raceUpdateEmail } from '../../email/templates/staffing-emails.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { sanitizeRichText } from '../../lib/sanitize.ts';
 import { getSettings } from '../settings/settings.repository.ts';
+import { assignedPeople } from '../staffing/staffing.service.ts';
 import {
   idParams,
   listRaces,
@@ -54,6 +57,26 @@ const onlyAdminsCancel = () =>
   new AppError(403, 'FORBIDDEN', 'Only an Administrator can cancel a race or bring it back.', {
     status: 'Only an Administrator can cancel a race or bring it back.',
   });
+
+/** Race details that matter to assigned operators, described when they change (FR-11.6). */
+function raceChanges(before: Race, after: z.output<typeof raceSchema>): string[] {
+  const changes: string[] = [];
+  if (before.name !== after.name) changes.push(`The race is now called ${after.name}.`);
+  if (before.startDate !== after.startDate || before.endDate !== after.endDate)
+    changes.push(
+      after.startDate === after.endDate
+        ? `The race date is now ${after.startDate}.`
+        : `The race dates are now ${after.startDate} to ${after.endDate}.`,
+    );
+  if (before.timeZone !== after.timeZone)
+    changes.push(`The race time zone is now ${after.timeZone}.`);
+  if (before.venue !== after.venue) changes.push(`The venue is now ${after.venue ?? 'not given'}.`);
+  if (before.status !== after.status && after.status === 'cancelled')
+    changes.push('The race has been cancelled.');
+  if (before.status === 'cancelled' && after.status !== 'cancelled')
+    changes.push('The race is no longer cancelled.');
+  return changes;
+}
 
 /** Moves a UTC instant by whole days on the race's wall clock (keeps 06:00 at 06:00). */
 function shiftDays(instant: Date, days: number, timeZone: string): Date {
@@ -160,6 +183,18 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       if (cancelling && race.status !== request.body.status && !can.administerRaces(actor))
         throw onlyAdminsCancel();
       await db.update(races).set(request.body).where(eq(races.id, race.id));
+      // FR-11.6: tell assigned operators about changes that affect them.
+      const changes = raceChanges(race, request.body);
+      if (changes.length > 0)
+        for (const person of await assignedPeople(db, race.id))
+          await sendEmail({
+            to: person.email,
+            ...raceUpdateEmail({
+              raceName: request.body.name,
+              url: new URL(`/races/${race.id}`, config.APP_URL).toString(),
+              changes,
+            }),
+          });
       return { ok: true as const };
     },
   );

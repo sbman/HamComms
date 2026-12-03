@@ -266,6 +266,64 @@ test('FR-4.12 a Coordinator adds a repeater frequency', async ({ page }) => {
   await expectAccessible(page);
 });
 
+test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample race from the coverage screen', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.coordinator);
+  await page.goto('/races');
+  await page
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Ridgeline 100K' })
+    .click();
+  await page.getByRole('link', { name: /Coverage/ }).click();
+  await expect(page.getByText(/3 of 12 slots filled/)).toBeVisible();
+  await expectAccessible(page);
+
+  // Turn the VFO knob with the mouse wheel until Lookout (open from 11:00) is on the air.
+  const knob = page.getByRole('slider', { name: 'Time cursor' });
+  const open = page.getByRole('list', { name: 'Stations open at the cursor' });
+  await knob.hover();
+  for (let i = 0; i < 40 && !(await open.getByRole('button', { name: /04 Lookout/ }).count()); i++)
+    await page.mouse.wheel(0, -100);
+  await expect(knob).toHaveAttribute('aria-valuetext', /^11:00/);
+  await open.getByRole('button', { name: /04 Lookout/ }).click();
+
+  const panel = page.getByRole('region', { name: '04 Lookout' });
+  const assign = async (name: string, search?: string) => {
+    if (search) await panel.getByLabel('Find an operator').fill(search);
+    await panel.getByRole('button', { name: `Assign ${name}` }).click();
+    await expect(panel.getByText(`${name} assigned.`)).toBeVisible();
+  };
+  await assign('Cameron Volunteer');
+  await assign('Finley Volunteer');
+  await assign('Devon Volunteer');
+  await expect(panel.getByText('This station is fully staffed.')).toBeVisible();
+
+  // The rest from the waterfall.
+  const waterfall = page.getByRole('list', { name: 'Waterfall: station open windows' });
+  const staff = async (station: string, people: [string, string?][]) => {
+    await waterfall.getByRole('button', { name: new RegExp(`^${station},`) }).click();
+    const p = page.getByRole('region', { name: station });
+    for (const [name, search] of people) {
+      if (search) await p.getByLabel('Find an operator').fill(search);
+      await p.getByRole('button', { name: `Assign ${name}` }).click();
+      await expect(p.getByText(`${name} assigned.`)).toBeVisible();
+    }
+    await expect(p.getByText('This station is fully staffed.')).toBeVisible();
+  };
+  await staff('03 Beaver Pond', [['Harper Volunteer'], ['Emerson Volunteer']]);
+  await staff('05 Last Chance', [['Jordan Volunteer'], ['Parker Operator', 'Parker']]);
+  await staff('00 Net Control', [['Kendall Volunteer']]);
+  await staff('02 Ridge Top', [['Casey Coordinator', 'Casey']]);
+
+  await expect(page.getByText(/12 of 12 slots filled/)).toBeVisible();
+  await page.getByRole('button', { name: 'Show as table' }).click();
+  // Every station is staffed (gear can still be short: the sample volunteers offered none).
+  const table = page.getByRole('table', { name: 'Stations, hours and staffing' });
+  await expect(table.getByText('Staffed', { exact: true })).toHaveCount(6);
+  await expectAccessible(page);
+});
+
 test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
   test.use(pixel);
@@ -327,6 +385,27 @@ test.describe('on a phone', () => {
     await expect(
       requests.getByRole('listitem').filter({ hasText: 'Ridgeline 100K' }),
     ).toContainText('Withdrawn');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('FR-11.5 FR-10.3 an assigned operator sees their assignment and team', async ({ page }) => {
+    await signInWithForm(page, SEEDED.assigned);
+    const panel = page.getByRole('region', { name: 'Assignment: Ridgeline 100K' });
+    await expect(panel.getByRole('heading', { name: '02 · Ridge Top' })).toBeVisible();
+    await expect(panel).toContainText('07:00–14:00');
+    await page.getByRole('checkbox', { name: /VHF\/UHF mobile radio/ }).check();
+    await expectAccessible(page);
+
+    await page.getByRole('link', { name: /My team/ }).click();
+    const team = page.getByRole('list', { name: 'Team at Ridge Top' });
+    await expect(team).toContainText('Quinn Operator');
+    await expect(page.getByRole('list', { name: 'Team at Net Control' })).toContainText(
+      'Avery Volunteer',
+    );
+    await expectAccessible(page);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

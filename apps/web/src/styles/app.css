@@ -35,6 +35,13 @@
   --ro-knob-shadow: rgb(0 0 0 / 0.6);
   --ro-glow-text: 0 0 10px rgb(255 176 0 / 0.45);
   --ro-glow-box: 0 0 8px rgb(255 176 0 / 0.35);
+  /* Coverage waterfall bars: brightness by staffing (Style Guide §7.1). */
+  --ro-wf-full: #ffe7a8;
+  --ro-wf-full-text: #140e00;
+  --ro-wf-short: #c68800;
+  --ro-wf-short-text: #140e00;
+  --ro-wf-empty: #302005;
+  --ro-wf-empty-text: #f2e6cf;
 }
 
 [data-theme='light'] {
@@ -65,6 +72,12 @@
   --ro-knob-shadow: rgb(60 40 0 / 0.22);
   --ro-glow-text: none;
   --ro-glow-box: none;
+  --ro-wf-full: #5c3400;
+  --ro-wf-full-text: #fff8e8;
+  --ro-wf-short: #e6ab3c;
+  --ro-wf-short-text: #1c1407;
+  --ro-wf-empty: #fcedcb;
+  --ro-wf-empty-text: #1c1407;
 }
 
 /* Follow the operating system when the user hasn't chosen a theme (Style Guide §2.5). */
@@ -97,6 +110,12 @@
     --ro-knob-shadow: rgb(60 40 0 / 0.22);
     --ro-glow-text: none;
     --ro-glow-box: none;
+    --ro-wf-full: #5c3400;
+    --ro-wf-full-text: #fff8e8;
+    --ro-wf-short: #e6ab3c;
+    --ro-wf-short-text: #1c1407;
+    --ro-wf-empty: #fcedcb;
+    --ro-wf-empty-text: #1c1407;
   }
 }
 
@@ -126,6 +145,12 @@
   --color-key-border: var(--ro-key-border);
   --color-key-edge: var(--ro-key-edge);
   --color-bezel: var(--ro-bezel);
+  --color-wf-full: var(--ro-wf-full);
+  --color-wf-full-text: var(--ro-wf-full-text);
+  --color-wf-short: var(--ro-wf-short);
+  --color-wf-short-text: var(--ro-wf-short-text);
+  --color-wf-empty: var(--ro-wf-empty);
+  --color-wf-empty-text: var(--ro-wf-empty-text);
 }
 
 @layer base {

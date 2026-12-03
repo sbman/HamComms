@@ -178,7 +178,15 @@ export interface RaceDetail extends RaceSummary {
   /** Linked Race Organizer accounts; listed for race managers only. */
   organizers: RacePerson[];
   /** What the viewer may do (the API enforces the same rules). */
-  permissions: { manage: boolean; administer: boolean; linkOrganizers: boolean };
+  permissions: {
+    manage: boolean;
+    administer: boolean;
+    linkOrganizers: boolean;
+    /** See the coverage screen (race managers; Race Organizers read-only). */
+    viewStaffing: boolean;
+    /** See the race team (FR-10.3). */
+    viewTeam: boolean;
+  };
 }
 
 export interface RequiredGear {

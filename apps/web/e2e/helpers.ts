@@ -21,6 +21,8 @@ export const SEEDED = {
   operator: 'operator1@raceorg.test',
   /** Has no request for the sample race; used by the request journey. */
   requester: 'operator3@raceorg.test',
+  /** Assigned to Ridge Top in the sample race. */
+  assigned: 'operator2@raceorg.test',
 };
 
 export async function signInWithForm(page: Page, email: string, password = SEED_PASSWORD) {

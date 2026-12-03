@@ -57,7 +57,7 @@ docker/            Development database init script
 | `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
 | `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
 | `pnpm build` | Build all packages |
-| `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Needs Docker services up and migrated; re-seeds test users; starts Vite on :5180 and the API (or reuses a running one) |
+| `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Needs Docker services up and migrated; re-seeds test users; starts its own API on :3100 (high sign-in rate limit) and Vite on :5180 proxying to it, so `pnpm dev` can keep running |
 | `pnpm db:migrate` | Apply migrations as the owner role, install job-queue tables, grant the app role |
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
 | `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
@@ -100,6 +100,7 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
 - **Forms:** react-hook-form with `zodResolver` and the shared schemas; show server field errors with `applyServerErrors()`.
 - **Requests to work:** API in `apps/api/src/modules/requests/` (`requestWindow()` decides what's allowed); web hooks in `src/lib/requests.ts` (`useMyRequest`, `useMyRequests`, `useRequestChange`), form in `src/pages/requests/RequestForm.tsx`. Calendar date math is in `src/lib/calendar.ts` (plain `YYYY-MM-DD` strings, UTC arithmetic).
+- **Staffing:** API in `apps/api/src/modules/staffing/` (`staffing.service.ts` has warnings, gear coverage, `syncRequestStatus` and `lockStation`). Any change to assignments locks the station row first (TR-4.6) and calls `syncRequestStatus`. Web hooks in `src/lib/staffing.ts`; wrap assign/move in `withWarnings()` so FR-11.4 warnings get a confirmation. Coverage arithmetic (`hourlyCoverage`, `staffingLevel`) is in `packages/shared/src/staffing.ts`.
 - **Race pages** live under `apps/web/src/pages/races/`; pages inside a race get it from `useCurrentRace()` (`race-context.ts`). Changes go through `useRaceChange()` (`src/lib/races.ts`), which refreshes the race and the race list. Race-local times: `utcToZoned`/`zonedToUtc` from `@raceorg/shared`; display with `src/lib/format.ts`.
 - **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table.
 - **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
@@ -182,6 +183,15 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Requests have an explicit "Any station" choice (`anyStation`), alone or after listed preferences; a request needs a station or Any station. Station open hours are shown while choosing. FR-10.2 updated | Owner request: operators willing to work wherever needed say so, and need station times to check availability |
 | 2026-12-02 | New station numbers stay lowest-free from 00 | Owner confirmed |
 | 2026-12-02 | Race frequencies (FR-4.12) are their own list per race, edited by race managers (Administrators and that race's Coordinators), like stations; stored in Hz as integers; a repeater's frequency is its output plus a signed offset | Owner request. Coordinators already manage their race's details; integer Hz avoids rounding errors in MHz decimals |
+| 2026-12-02 | An assignment covers the station's whole open window; no shifts within a station | Matches FR-11.2 ("a slot at a station") and keeps the scope and overlap checks simple; shifts can be added later if long stations need them |
+| 2026-12-02 | Request status follows assignments: Assigned while the operator has one in the race, back to Pending when the last is removed; managers can mark a pending request Not Assigned (and undo) | FR-10.8 needs something to set Assigned and Not Assigned |
+| 2026-12-02 | Assignment warnings (FR-11.4) are shown in the candidate list and enforced by the API: assigning with warnings needs `confirmWarnings`. Warnings: overlapping stations (any race, `tstzrange`), outside the stated time window, "not available", withdrawn | The manager sees why before choosing, and nothing slips through another client |
+| 2026-12-02 | Withdrawing a request removes the operator's assignments in that race and emails the race's Coordinators | Otherwise a station would look staffed by someone who isn't coming |
+| 2026-12-02 | Gear coverage (FR-6.4) counts the gear assigned operators offered in their request, by category and quantity; operators assigned without a request count as offering none | The request is where an operator says what they'll bring to that race |
+| 2026-12-02 | Assignment emails (FR-11.6) go on assign, move and remove, and when station name, number, hours or location change, or race name, dates, time zone, venue or cancellation change. Documentation edits don't send email | Tells people what affects them without an email for every small edit |
+| 2026-12-02 | Race Organizers see the coverage screen and the team read-only, with contacts by the usual rules; they don't see requests | Decision of 2026-12-01 ("organizers can view staffing"); requests are a staffing tool for managers |
+| 2026-12-02 | Browser tests run their own API on port 3100 with a high sign-in rate limit; the Vite test server proxies to it (`API_PROXY_TARGET`) | The suite signs in more than 10 times a minute; the development and production limits stay at 10 |
+| 2026-12-02 | Race softkeys are numbered in order of what the viewer can see; the operator's own request key is now "My request" (managers also have "Requests") | Up to nine sections; avoids two keys both called Request |
 
 ## Open Items
 

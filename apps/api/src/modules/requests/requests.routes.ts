@@ -14,6 +14,7 @@ import type { Actor } from '../../auth/permissions.ts';
 import { can } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
+  assignments,
   gearItems,
   raceRequests,
   races,
@@ -24,7 +25,9 @@ import {
 } from '../../db/schema/index.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden } from '../../lib/errors.ts';
+import { withdrawnEmail } from '../../email/templates/staffing-emails.ts';
 import { loadRace } from '../races/races.service.ts';
+import { coordinatorEmails } from '../staffing/staffing.service.ts';
 import { describeRequest, findRequest, raceStart, requestWindow } from './requests.service.ts';
 
 const myRequestSchema = z.object({
@@ -94,7 +97,10 @@ async function checkChoices(db: Database, race: Race, userId: string, input: Req
 }
 
 /** Requests to work races (FR-10). */
-export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
+  app,
+  { db, config, sendEmail },
+) => {
   async function context(actor: Actor, raceId: string) {
     const race = await loadRace(db, actor, raceId);
     const window = requestWindow(race, await raceStart(db, race));
@@ -204,16 +210,46 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     async (request) => {
       const actor = requireActor(request);
       requireOperator(actor);
-      const { window, existing } = await context(actor, request.params.id);
+      const { race, window, existing } = await context(actor, request.params.id);
       if (!existing || existing.status === 'withdrawn')
         throw new AppError(404, 'NOT_FOUND', 'You have no request for this race.');
       if (!window.canChange) throw closed(window.reason);
-      const [withdrawn] = await db
-        .update(raceRequests)
-        .set({ status: 'withdrawn' })
-        .where(eq(raceRequests.id, existing.id))
-        .returning();
-      return { request: await describeRequest(db, withdrawn!), window };
+      // Withdrawing frees any stations they were assigned to; the Coordinators are told.
+      const { withdrawn, removed } = await db.transaction(async (tx) => {
+        const removed = await tx
+          .delete(assignments)
+          .where(and(eq(assignments.raceId, race.id), eq(assignments.userId, actor.userId)))
+          .returning({ stationId: assignments.stationId });
+        const [withdrawn] = await tx
+          .update(raceRequests)
+          .set({ status: 'withdrawn' })
+          .where(eq(raceRequests.id, existing.id))
+          .returning();
+        return { withdrawn: withdrawn!, removed };
+      });
+      if (removed.length > 0) {
+        const freed = await db
+          .select({ number: stations.number, name: stations.name })
+          .from(stations)
+          .where(
+            inArray(
+              stations.id,
+              removed.map((r) => r.stationId),
+            ),
+          );
+        const operator = actor.callsign ? `${actor.fullName} (${actor.callsign})` : actor.fullName;
+        for (const to of await coordinatorEmails(db, race.id))
+          await sendEmail({
+            to,
+            ...withdrawnEmail({
+              raceName: race.name,
+              operator,
+              stations: freed.map((f) => `${String(f.number).padStart(2, '0')} ${f.name}`),
+              url: new URL(`/races/${race.id}/coverage`, config.APP_URL).toString(),
+            }),
+          });
+      }
+      return { request: await describeRequest(db, withdrawn), window };
     },
   );
 

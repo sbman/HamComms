@@ -60,6 +60,9 @@ All colors are defined as CSS custom properties prefixed `--ro-`. Components use
 | `--ro-key-edge` | `#050505` | `#BDB09A` | 3 px bottom edge that gives keys depth |
 | `--ro-knob-a` / `--ro-knob-b` | `#26262B` / `#141416` | `#E6DFD0` / `#CFC5B0` | Alternating knurl ridges on knobs |
 | `--ro-bezel` | `#1A1A1D` | `#E2DACB` | Device bezel around the coverage screen; softkey bar |
+| `--ro-wf-full` / `-text` | `#FFE7A8` / `#140E00` | `#5C3400` / `#FFF8E8` | Waterfall bar, fully staffed (§7.1) |
+| `--ro-wf-short` / `-text` | `#C68800` / `#140E00` | `#E6AB3C` / `#1C1407` | Waterfall bar, short (§7.1) |
+| `--ro-wf-empty` / `-text` | `#302005` / `#F2E6CF` | `#FCEDCB` / `#1C1407` | Waterfall bar, unstaffed (§7.1) |
 
 **Why amber is split into three tokens:** In dark mode one amber works everywhere. On a light background, bright amber `#FFB000` has too little contrast for text or thin graphics. So light mode uses `--ro-accent-text` (deep amber, 6.4:1 on white) for text and `--ro-accent-fill` (mid amber, about 3.3:1) for meter segments and bars. Bright amber stays as a *fill* behind dark text, for example on primary buttons.
 
@@ -304,8 +307,9 @@ The main staffing screen for Administrators and Race Coordinators. It is shown i
 **Shared rules:**
 - The time cursor is a 2 px `--ro-ok` vertical line through both the scope and the waterfall.
 - The time axis runs from 1 hour before the first station opens to 1 hour after the last station closes, labelled every 2 hours.
-- The scope and waterfall each have `role="img"` with a text summary. A table version of the same data (station, times, filled/needed) must be available, for example behind a "Show as table" toggle, so screen-reader and keyboard users get the same information.
-- **On narrow screens (under 768 px):** the scope scrolls sideways in its own container, the waterfall becomes a stacked list of station cards, and the knob is replaced by step buttons.
+- The scope has `role="img"` with a text summary. The waterfall is a list whose bars are buttons (each named with the station, times, count and status) that open the station's staffing; the chips in the tuner row do the same. A table version of the same data (station, times, filled/needed) must be available, for example behind a "Show as table" toggle, so screen-reader and keyboard users get the same information.
+- **On narrow screens (under 768 px):** the scope scrolls sideways in its own container, the waterfall becomes a stacked list of station cards, and the knob is replaced by step buttons (−1H, −15M, +15M, +1H).
+- **Cursor:** moves in 15-minute steps. Selecting a station (bar, chip, card or table row) opens a staffing panel below the screen: who's assigned (move, remove), required gear against what they offered, and operators who could be assigned, best matches first, with warnings.
 
 **Waterfall bar fills:** Brightness comes from an amber ramp. Text color is chosen per step so labels stay readable:
 

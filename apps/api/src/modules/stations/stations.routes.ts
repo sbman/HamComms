@@ -4,15 +4,32 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import type { Database } from '../../db/client.ts';
-import { gearCategories, stationGear, stations, type Race } from '../../db/schema/index.ts';
+import {
+  gearCategories,
+  stationGear,
+  stations,
+  type Race,
+  type StationRow,
+} from '../../db/schema/index.ts';
+import {
+  raceUpdateEmail,
+  stationHours,
+  unassignedEmail,
+} from '../../email/templates/staffing-emails.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { knownIcon } from '../gear/gear.service.ts';
 import { loadManagedRace, loadRace } from '../races/races.service.ts';
+import {
+  assignedPeople,
+  lockStation,
+  stationFilled,
+  syncRequestStatus,
+} from '../staffing/staffing.service.ts';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-const stationResponseSchema = z.object({
+export const stationResponseSchema = z.object({
   id: z.string(),
   number: z.number(),
   name: z.string(),
@@ -158,7 +175,36 @@ function gearRows(stationId: string, input: StationInput) {
 }
 
 /** Stations (FR-5) and their required gear (FR-6.1–6.3). */
-export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+/** What changed about a station, in words, for the operators assigned to it (FR-11.6). */
+function stationChanges(before: StationRow, after: StationRow, timeZone: string): string[] {
+  const label = `${String(after.number).padStart(2, '0')} ${after.name}`;
+  const changes: string[] = [];
+  if (before.name !== after.name || before.number !== after.number)
+    changes.push(
+      `Station ${String(before.number).padStart(2, '0')} ${before.name} is now ${label}.`,
+    );
+  if (
+    before.opensAt.getTime() !== after.opensAt.getTime() ||
+    before.closesAt.getTime() !== after.closesAt.getTime()
+  )
+    changes.push(
+      `${label} hours are now ${stationHours(after.opensAt, after.closesAt, timeZone)}.`,
+    );
+  if (
+    before.location !== after.location ||
+    before.latitude !== after.latitude ||
+    before.longitude !== after.longitude
+  )
+    changes.push(`${label} location is now ${after.location ?? 'not given'}.`);
+  return changes;
+}
+
+export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
+  app,
+  { db, config, sendEmail },
+) => {
+  const raceUrl = (race: Race) => new URL(`/races/${race.id}`, config.APP_URL).toString();
+
   app.get(
     '/:id/stations',
     {
@@ -221,18 +267,36 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       const race = await loadManagedRace(db, requireActor(request), request.params.id);
       const { stationId } = request.params;
       await checkStation(db, race.id, request.body, stationId);
-      await db.transaction(async (tx) => {
+      const { before, after } = await db.transaction(async (tx) => {
+        const before = await lockStation(tx, race.id, stationId);
+        if (!before) throw notFound('Station not found.');
+        const filled = await stationFilled(tx, stationId);
+        if (request.body.slots < filled)
+          throw fieldError(
+            409,
+            'SLOTS_BELOW_ASSIGNED',
+            'slots',
+            `${filled} operators are assigned here. Remove some before reducing the slots.`,
+          );
         if (request.body.isNetControl) await clearNetControl(tx, race.id, stationId);
-        const updated = await tx
+        const [after] = await tx
           .update(stations)
           .set(columns(race, request.body))
-          .where(and(eq(stations.id, stationId), eq(stations.raceId, race.id)))
-          .returning({ id: stations.id });
-        if (updated.length === 0) throw notFound('Station not found.');
+          .where(eq(stations.id, stationId))
+          .returning();
         await tx.delete(stationGear).where(eq(stationGear.stationId, stationId));
         const gear = gearRows(stationId, request.body);
         if (gear.length > 0) await tx.insert(stationGear).values(gear);
+        return { before, after: after! };
       });
+      // FR-11.6: tell the operators assigned here what changed.
+      const changes = stationChanges(before, after, race.timeZone);
+      if (changes.length > 0)
+        for (const person of await assignedPeople(db, race.id, stationId))
+          await sendEmail({
+            to: person.email,
+            ...raceUpdateEmail({ raceName: race.name, url: raceUrl(race), changes }),
+          });
       return { ok: true as const };
     },
   );
@@ -250,11 +314,26 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     },
     async (request) => {
       const race = await loadManagedRace(db, requireActor(request), request.params.id);
-      const removed = await db
-        .delete(stations)
-        .where(and(eq(stations.id, request.params.stationId), eq(stations.raceId, race.id)))
-        .returning({ id: stations.id });
-      if (removed.length === 0) throw notFound('Station not found.');
+      const { station, people } = await db.transaction(async (tx) => {
+        const station = await lockStation(tx, race.id, request.params.stationId);
+        if (!station) throw notFound('Station not found.');
+        const people = await assignedPeople(tx, race.id, station.id);
+        // Assignments go with the station (cascade); their requests return to Pending.
+        await tx.delete(stations).where(eq(stations.id, station.id));
+        for (const person of people) await syncRequestStatus(tx, race.id, person.id);
+        return { station, people };
+      });
+      for (const person of people)
+        await sendEmail({
+          to: person.email,
+          ...unassignedEmail({
+            raceName: race.name,
+            timeZone: race.timeZone,
+            url: raceUrl(race),
+            station: station,
+            reason: 'The station was removed from the race.',
+          }),
+        });
       return { ok: true as const };
     },
   );

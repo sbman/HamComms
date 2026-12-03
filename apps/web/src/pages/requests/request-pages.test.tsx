@@ -53,7 +53,13 @@ const detail: RaceDetail = {
   contacts: [],
   coordinators: [],
   organizers: [],
-  permissions: { manage: false, administer: false, linkOrganizers: false },
+  permissions: {
+    manage: false,
+    administer: false,
+    linkOrganizers: false,
+    viewStaffing: false,
+    viewTeam: false,
+  },
 };
 
 const station = (id: string, number: number, name: string): Station => ({

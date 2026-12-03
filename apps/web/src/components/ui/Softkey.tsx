@@ -58,7 +58,8 @@ export function SoftkeyLink({ to, label, fkey, end }: SoftkeyLinkProps) {
 
 /**
  * A row of softkeys, styled like the key strip under a radio's display. With
- * `wrap`, the keys form two columns on phones instead of scrolling sideways.
+ * `wrap`, the keys wrap onto more rows (two columns on phones) instead of
+ * scrolling sideways.
  */
 export function SoftkeyBar({
   label,
@@ -70,7 +71,7 @@ export function SoftkeyBar({
   children: ReactNode;
 }) {
   const layout = wrap
-    ? 'grid-cols-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none'
+    ? 'grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'
     : 'auto-cols-fr grid-flow-col overflow-x-auto';
   return (
     <div role="group" aria-label={label} className={`grid gap-2 bg-bezel p-3 ${layout}`}>

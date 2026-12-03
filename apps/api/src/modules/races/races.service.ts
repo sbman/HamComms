@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { can, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
+  assignments,
   raceContacts,
   raceRequests,
   raceRoles,
@@ -62,6 +63,8 @@ export const raceDetailSchema = raceSummarySchema.extend({
   coordinators: z.array(racePersonSchema),
   organizers: z.array(racePersonSchema),
   permissions: z.object({
+    viewStaffing: z.boolean(),
+    viewTeam: z.boolean(),
     manage: z.boolean(),
     administer: z.boolean(),
     linkOrganizers: z.boolean(),
@@ -237,14 +240,20 @@ export async function raceDetail(db: Database, actor: Actor, race: Race): Promis
       manage,
       administer: can.administerRaces(actor),
       linkOrganizers: can.linkOrganizers(actor, race.id),
+      viewStaffing: can.viewStaffing(actor, race.id),
+      viewTeam: can.viewTeam(actor, race.id),
     },
   };
 }
 
 /**
- * Records that would be lost by deleting a race (FR-4.11). Assignments
- * (Phase 7) and after-action reports (Phase 9) add to this count.
+ * Records that would be lost by deleting a race (FR-4.11): assignments, and
+ * after-action reports from Phase 9.
  */
-export async function raceHistoryCount(_db: Database, _raceId: string): Promise<number> {
-  return 0;
+export async function raceHistoryCount(db: Database, raceId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(assignments)
+    .where(eq(assignments.raceId, raceId));
+  return row?.total ?? 0;
 }

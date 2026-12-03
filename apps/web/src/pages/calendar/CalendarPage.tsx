@@ -185,7 +185,12 @@ function MonthView({
                   >
                     <div className={`font-readout text-sm ${isToday ? 'text-accent-text' : ''}`}>
                       {Number(day.slice(8))}
-                      {isToday && <span className="sr-only"> (today)</span>}
+                      {isToday && (
+                        <>
+                          {' '}
+                          <span className="sr-only">(today)</span>
+                        </>
+                      )}
                     </div>
                     <ul className="flex flex-col gap-1">
                       {onDay.map((race) => {
@@ -202,15 +207,17 @@ function MonthView({
                             >
                               {race.name}
                               {mine && (
-                                <span className="sr-only">
+                                <>
                                   {' '}
-                                  (your request:{' '}
-                                  {mine.availability === 'not_available' &&
-                                  mine.status === 'pending'
-                                    ? 'not available'
-                                    : mine.status.replace('_', ' ')}
-                                  )
-                                </span>
+                                  <span className="sr-only">
+                                    (your request:{' '}
+                                    {mine.availability === 'not_available' &&
+                                    mine.status === 'pending'
+                                      ? 'not available'
+                                      : mine.status.replace('_', ' ')}
+                                    )
+                                  </span>
+                                </>
                               )}
                             </Link>
                           </li>

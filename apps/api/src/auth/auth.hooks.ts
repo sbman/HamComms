@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../db/client.ts';
-import { raceRoles, sessions, users } from '../db/schema/index.ts';
+import { assignments, raceRoles, sessions, users } from '../db/schema/index.ts';
 import { AppError } from '../lib/errors.ts';
 import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import type { Actor } from './permissions.ts';
@@ -62,6 +62,10 @@ async function loadActor(db: Database, token: string): Promise<Actor | null> {
     .select({ raceId: raceRoles.raceId, role: raceRoles.role })
     .from(raceRoles)
     .where(eq(raceRoles.userId, user.id));
+  const assigned = await db
+    .selectDistinct({ raceId: assignments.raceId })
+    .from(assignments)
+    .where(eq(assignments.userId, user.id));
 
   return {
     userId: user.id,
@@ -76,6 +80,7 @@ async function loadActor(db: Database, token: string): Promise<Actor | null> {
     themePreference: user.themePreference,
     coordinatorRaceIds: new Set(roles.filter((r) => r.role === 'coordinator').map((r) => r.raceId)),
     organizerRaceIds: new Set(roles.filter((r) => r.role === 'organizer').map((r) => r.raceId)),
+    assignedRaceIds: assigned.map((a) => a.raceId),
   };
 }
 

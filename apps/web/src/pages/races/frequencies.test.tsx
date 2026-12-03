@@ -28,7 +28,13 @@ const race = (manage: boolean): RaceDetail => ({
   contacts: [],
   coordinators: [],
   organizers: [],
-  permissions: { manage, administer: false, linkOrganizers: false },
+  permissions: {
+    manage,
+    administer: false,
+    linkOrganizers: false,
+    viewStaffing: false,
+    viewTeam: false,
+  },
 });
 const repeater: RaceFrequency = {
   id: 'f1',

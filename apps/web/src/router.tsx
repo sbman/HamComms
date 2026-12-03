@@ -17,6 +17,10 @@ import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 import { RaceDocumentPage } from './pages/races/RaceDocumentPage.tsx';
 import { RaceLayout } from './pages/races/RaceLayout.tsx';
 import { FrequenciesPage } from './pages/races/FrequenciesPage.tsx';
+import { CoveragePage } from './pages/races/CoveragePage.tsx';
+import { RequestsReviewPage } from './pages/races/RequestsReviewPage.tsx';
+import { TeamPage } from './pages/races/TeamPage.tsx';
+import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
 import { RaceOverviewPage } from './pages/races/RaceOverviewPage.tsx';
 import { RaceRequestPage } from './pages/races/RaceRequestPage.tsx';
 import { RacesPage } from './pages/races/RacesPage.tsx';
@@ -59,6 +63,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate to="/mine" replace /> },
               { path: 'mine', element: <MinePage /> },
+              { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
               { path: 'races', element: <RacesPage /> },
               {
                 path: 'races/new',
@@ -83,6 +88,9 @@ export const routes: RouteObject[] = [
                   { path: 'documentation', element: <RaceDocumentPage kind="documentation" /> },
                   { path: 'guidelines', element: <RaceDocumentPage kind="guidelines" /> },
                   { path: 'request', element: <RaceRequestPage /> },
+                  { path: 'coverage', element: <CoveragePage /> },
+                  { path: 'requests', element: <RequestsReviewPage /> },
+                  { path: 'team', element: <TeamPage /> },
                 ],
               },
               {

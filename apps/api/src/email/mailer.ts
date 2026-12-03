@@ -4,6 +4,8 @@ import type { RenderedEmail } from './templates/layout.ts';
 
 export interface EmailMessage extends RenderedEmail {
   to: string;
+  /** Where replies go, e.g. the Coordinator who wrote a race message. */
+  replyTo?: string;
 }
 
 export interface Mailer {

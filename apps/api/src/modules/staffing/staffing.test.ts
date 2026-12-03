@@ -1,0 +1,375 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createRace,
+  createStation,
+  createTestApp,
+  createUser,
+  giveRaceRole,
+  resetDatabase,
+  signIn,
+  type SignedIn,
+  type TestContext,
+} from '../../../test/helpers.ts';
+import {
+  gearCategories,
+  gearItems,
+  raceRequests,
+  races,
+  stationGear,
+  type Race,
+  type StationRow,
+  type User,
+} from '../../db/schema/index.ts';
+
+describe('staffing (FR-11)', () => {
+  let t: TestContext;
+  let race: Race;
+  let ridgeTop: StationRow; // 12:00–20:00 UTC, 2 slots
+  let lookout: StationRow; // 14:00–22:00 UTC, 1 slot (overlaps Ridge Top)
+  let dawn: StationRow; // 04:00–08:00 UTC, 1 slot (no overlap)
+  let coordinator: SignedIn;
+  let parker: User;
+  let quinn: User;
+  let asParker: SignedIn;
+  let asQuinn: SignedIn;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(async () => t.close());
+  beforeEach(async () => {
+    await resetDatabase();
+    race = await createRace(t.db, 'Ridgeline 100K');
+    await t.db.update(races).set({ status: 'open' }).where(eq(races.id, race.id));
+    ridgeTop = await createStation(t.db, race.id, { number: 2, name: 'Ridge Top', slots: 2 });
+    lookout = await createStation(t.db, race.id, {
+      number: 4,
+      name: 'Lookout',
+      slots: 1,
+      opensAt: new Date('2027-06-14T14:00:00Z'),
+      closesAt: new Date('2027-06-14T22:00:00Z'),
+    });
+    dawn = await createStation(t.db, race.id, {
+      number: 1,
+      name: 'Aspen Flats',
+      slots: 1,
+      opensAt: new Date('2027-06-14T04:00:00Z'),
+      closesAt: new Date('2027-06-14T08:00:00Z'),
+    });
+    const c = await createUser(t.db, { fullName: 'Casey Coordinator' });
+    await giveRaceRole(t.db, c.id, race.id, 'coordinator');
+    coordinator = await signIn(t.app, c.email);
+    parker = await createUser(t.db, { fullName: 'Parker Operator', mobilePhone: '555-0101' });
+    quinn = await createUser(t.db, { fullName: 'Quinn Operator', contactSharing: true });
+    asParker = await signIn(t.app, parker.email);
+    asQuinn = await signIn(t.app, quinn.email);
+    t.emails.length = 0;
+  });
+
+  const call = (
+    as: SignedIn,
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    payload?: object,
+  ) => t.app.inject({ method, url: `/api/v1${url}`, headers: as.headers, payload });
+  const assign = (stationId: string, userId: string, confirmWarnings = false) =>
+    call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId,
+      userId,
+      confirmWarnings,
+    });
+  const staffing = async (as = coordinator) =>
+    (await call(as, 'GET', `/races/${race.id}/staffing`)).json();
+  const request = (as: SignedIn, overrides: object = {}) =>
+    call(as, 'PUT', `/races/${race.id}/my-request`, {
+      availability: 'available',
+      stationIds: [lookout.id],
+      anyStation: true,
+      gearItemIds: [],
+      availableFrom: null,
+      availableUntil: null,
+      notes: null,
+      ...overrides,
+    });
+
+  it('FR-11.2 FR-11.3 assigns operators, counts filled slots and emails them', async () => {
+    expect((await assign(ridgeTop.id, parker.id)).statusCode).toBe(201);
+    const data = await staffing();
+    const station = data.stations.find((s: { id: string }) => s.id === ridgeTop.id);
+    expect(station.assignments).toEqual([
+      expect.objectContaining({ fullName: 'Parker Operator', phone: '555-0101' }),
+    ]);
+    expect(t.emails).toEqual([
+      expect.objectContaining({ to: parker.email, subject: "You're assigned to Ridgeline 100K" }),
+    ]);
+    expect(t.emails[0]!.text).toContain('02 Ridge Top');
+  });
+
+  it('FR-11.2 assigns someone who didn’t request, and their request status follows', async () => {
+    await request(asQuinn);
+    expect((await assign(dawn.id, parker.id)).statusCode).toBe(201);
+    const { id } = (await assign(lookout.id, quinn.id)).json();
+    let reviews = (await staffing()).requests;
+    expect(reviews).toEqual([
+      expect.objectContaining({ fullName: 'Quinn Operator', status: 'assigned' }),
+    ]);
+
+    expect(
+      (await call(coordinator, 'DELETE', `/races/${race.id}/assignments/${id}`)).statusCode,
+    ).toBe(200);
+    reviews = (await staffing()).requests;
+    expect(reviews[0].status).toBe('pending');
+    expect(t.emails.at(-1)).toMatchObject({ to: quinn.email });
+    expect(t.emails.at(-1)!.subject).toContain('removed');
+  });
+
+  it('TR-4.6 never overfills a station, even when two managers assign at once', async () => {
+    const results = await Promise.all([
+      assign(lookout.id, parker.id),
+      assign(lookout.id, quinn.id),
+    ]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.statusCode === 409)!.json().error.code).toBe('STATION_FULL');
+  });
+
+  it('FR-11.4 warns about overlapping stations and times outside availability', async () => {
+    await request(asParker, {
+      availableFrom: '2027-06-14T08:00',
+      availableUntil: '2027-06-14T12:00',
+    });
+    await assign(ridgeTop.id, parker.id, true);
+    const res = await assign(lookout.id, parker.id);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('ASSIGNMENT_WARNINGS');
+
+    const { candidates } = (
+      await call(coordinator, 'GET', `/races/${race.id}/stations/${lookout.id}/candidates`)
+    ).json();
+    const p = candidates.find((c: { userId: string }) => c.userId === parker.id);
+    expect(p.warnings.map((w: { kind: string }) => w.kind).sort()).toEqual([
+      'outside_availability',
+      'overlap',
+    ]);
+    expect(p.warnings.find((w: { kind: string }) => w.kind === 'overlap').message).toContain(
+      '02 Ridge Top',
+    );
+    // Confirmed, it goes ahead.
+    expect((await assign(lookout.id, parker.id, true)).statusCode).toBe(201);
+  });
+
+  it('FR-11.2 moves an assignment, telling the operator both stations', async () => {
+    const { id } = (await assign(dawn.id, parker.id)).json();
+    const moved = await call(coordinator, 'PUT', `/races/${race.id}/assignments/${id}`, {
+      stationId: ridgeTop.id,
+    });
+    expect(moved.statusCode).toBe(200);
+    const data = await staffing();
+    expect(
+      data.stations.find((s: { id: string }) => s.id === ridgeTop.id).assignments,
+    ).toHaveLength(1);
+    expect(data.stations.find((s: { id: string }) => s.id === dawn.id).assignments).toHaveLength(0);
+    expect(t.emails.at(-1)!.text).toMatch(/Now: 02 Ridge Top[\s\S]*Before: 01 Aspen Flats/);
+  });
+
+  it('FR-6.4 FR-6.5 compares required gear with what assigned operators offered', async () => {
+    const [battery] = await t.db
+      .select()
+      .from(gearCategories)
+      .where(eq(gearCategories.name, 'Battery'));
+    await t.db
+      .insert(stationGear)
+      .values({ stationId: lookout.id, categoryId: battery!.id, quantity: 2 });
+    const [item] = await t.db
+      .insert(gearItems)
+      .values({ userId: parker.id, categoryId: battery!.id, quantity: 1 })
+      .returning();
+    await request(asParker, { gearItemIds: [item!.id] });
+
+    const { candidates } = (
+      await call(coordinator, 'GET', `/races/${race.id}/stations/${lookout.id}/candidates`)
+    ).json();
+    expect(candidates[0]).toMatchObject({
+      userId: parker.id,
+      gearMatches: ['Battery'],
+      request: { rank: 1 },
+    });
+
+    await assign(lookout.id, parker.id);
+    const station = (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id);
+    expect(station.gearCoverage).toEqual([
+      expect.objectContaining({ categoryName: 'Battery', required: 2, offered: 1 }),
+    ]);
+  });
+
+  it('FR-10.8 a manager marks a request Not Assigned, but not while it is assigned', async () => {
+    const { request: mine } = (await request(asQuinn)).json();
+    const decide = (status: string) =>
+      call(coordinator, 'PUT', `/races/${race.id}/requests/${mine.id}/decision`, { status });
+    expect((await decide('not_assigned')).statusCode).toBe(200);
+    expect((await call(asQuinn, 'GET', `/races/${race.id}/my-request`)).json().request.status).toBe(
+      'not_assigned',
+    );
+    await assign(lookout.id, quinn.id);
+    expect((await decide('pending')).statusCode).toBe(409);
+  });
+
+  it('withdrawing frees the operator’s stations and tells the Coordinators', async () => {
+    await request(asQuinn);
+    await assign(lookout.id, quinn.id);
+    t.emails.length = 0;
+    expect((await call(asQuinn, 'DELETE', `/races/${race.id}/my-request`)).statusCode).toBe(200);
+    expect(
+      (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id).assignments,
+    ).toEqual([]);
+    expect(t.emails).toEqual([
+      expect.objectContaining({
+        subject: expect.stringMatching(/^Quinn Operator .*withdrew from Ridgeline 100K$/),
+      }),
+    ]);
+  });
+
+  it('FR-11.6 emails assigned operators when their station or race changes', async () => {
+    await assign(ridgeTop.id, parker.id);
+    t.emails.length = 0;
+    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+      number: 2,
+      name: 'Ridge Top',
+      location: 'Mile 18',
+      latitude: null,
+      longitude: null,
+      opensAt: '2027-06-14T07:00',
+      closesAt: '2027-06-14T14:00',
+      slots: 2,
+      notes: null,
+      isNetControl: false,
+      requiredGear: [],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(t.emails).toEqual([expect.objectContaining({ to: parker.email })]);
+    expect(t.emails[0]!.text).toContain('hours are now Mon 14 Jun 07:00 – 14:00 MDT');
+    expect(t.emails[0]!.text).toContain('location is now Mile 18');
+  });
+
+  it('refuses to reduce slots below the operators assigned', async () => {
+    await assign(ridgeTop.id, parker.id);
+    await assign(ridgeTop.id, quinn.id);
+    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+      number: 2,
+      name: 'Ridge Top',
+      location: null,
+      latitude: null,
+      longitude: null,
+      opensAt: '2027-06-14T06:00',
+      closesAt: '2027-06-14T14:00',
+      slots: 1,
+      notes: null,
+      isNetControl: false,
+      requiredGear: [],
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.fields).toHaveProperty('slots');
+  });
+
+  it('FR-11.7 emails everyone assigned, replying to the sender', async () => {
+    await assign(ridgeTop.id, parker.id);
+    await request(asQuinn);
+    t.emails.length = 0;
+    const res = await call(coordinator, 'POST', `/races/${race.id}/messages`, {
+      audience: 'assigned',
+      subject: 'Radio check',
+      body: 'Net opens at 05:00.',
+    });
+    expect(res.json()).toEqual({ sent: 1 });
+    expect(t.emails).toEqual([
+      expect.objectContaining({ to: parker.email, subject: 'Ridgeline 100K: Radio check' }),
+    ]);
+    expect(t.emails[0]!.replyTo).toBeTruthy();
+    const requested = await call(coordinator, 'POST', `/races/${race.id}/messages`, {
+      audience: 'requested',
+      subject: 'Thanks',
+      body: 'Thanks for offering.',
+    });
+    expect(requested.json()).toEqual({ sent: 1 });
+  });
+
+  it('FR-11.5 FR-10.3 an operator sees their assignment and the team, with shared contacts only', async () => {
+    await assign(ridgeTop.id, parker.id);
+    await assign(ridgeTop.id, quinn.id);
+    const parkerAgain = await signIn(t.app, parker.email); // the session now knows the assignment
+    const mine = (await call(parkerAgain, 'GET', '/assignments/mine')).json().assignments;
+    expect(mine).toEqual([
+      expect.objectContaining({
+        race: expect.objectContaining({ name: 'Ridgeline 100K' }),
+        station: expect.objectContaining({ name: 'Ridge Top' }),
+        filled: 2,
+      }),
+    ]);
+    const team = (await call(parkerAgain, 'GET', `/races/${race.id}/team`)).json();
+    const members = team.stations.find((s: { id: string }) => s.id === ridgeTop.id).members;
+    // Quinn shares contact details; Parker sees their own.
+    expect(members).toEqual([
+      expect.objectContaining({ fullName: 'Parker Operator', phone: '555-0101' }),
+      expect.objectContaining({ fullName: 'Quinn Operator', email: quinn.email }),
+    ]);
+  });
+
+  it('FR-10.3 hides contacts of operators who don’t share them, from other operators', async () => {
+    await assign(ridgeTop.id, parker.id);
+    await assign(lookout.id, quinn.id, true);
+    const quinnAgain = await signIn(t.app, quinn.email);
+    const team = (await call(quinnAgain, 'GET', `/races/${race.id}/team`)).json();
+    const p = team.stations.find((s: { id: string }) => s.id === ridgeTop.id).members[0];
+    expect(p).toMatchObject({ fullName: 'Parker Operator', phone: null, email: null });
+  });
+
+  it('only race managers staff; organizers see staffing read-only; unassigned operators see no team', async () => {
+    expect((await assign(ridgeTop.id, parker.id)).statusCode).toBe(201);
+    const asOther = await signIn(t.app, (await createUser(t.db)).email);
+    expect(
+      (
+        await call(asOther, 'POST', `/races/${race.id}/assignments`, {
+          stationId: dawn.id,
+          userId: quinn.id,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await call(asOther, 'GET', `/races/${race.id}/staffing`)).statusCode).toBe(403);
+    expect((await call(asOther, 'GET', `/races/${race.id}/team`)).statusCode).toBe(403);
+
+    const org = await createUser(t.db, { kind: 'organizer' });
+    await giveRaceRole(t.db, org.id, race.id, 'organizer');
+    const asOrg = await signIn(t.app, org.email);
+    const seen = await staffing(asOrg);
+    expect(seen.canManage).toBe(false);
+    expect(seen.requests).toBeNull();
+    // Parker doesn't share contact details, so the organizer doesn't see them.
+    expect(
+      seen.stations.find((s: { id: string }) => s.id === ridgeTop.id).assignments[0],
+    ).toMatchObject({
+      phone: null,
+    });
+  });
+
+  it('FR-4.11 assignments count as history when deleting a race', async () => {
+    await assign(ridgeTop.id, parker.id);
+    const admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
+    const res = await call(admin, 'DELETE', `/races/${race.id}`);
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('the request list includes availability windows and offered gear for review (FR-11.1)', async () => {
+    await request(asParker, {
+      availableFrom: '2027-06-14T06:00',
+      availableUntil: '2027-06-14T12:00',
+    });
+    const [review] = (await staffing()).requests;
+    expect(review).toMatchObject({
+      fullName: 'Parker Operator',
+      availableFrom: '2027-06-14T12:00:00.000Z',
+      stations: [{ id: lookout.id, number: 4, name: 'Lookout' }],
+      anyStation: true,
+    });
+    expect(await t.db.select().from(raceRequests)).toHaveLength(1);
+  });
+});

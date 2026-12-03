@@ -11,3 +11,4 @@ export function normalizeCallsign(callsign: string): string {
   return callsign.trim().toUpperCase();
 }
 export * from './frequencies.ts';
+export * from './staffing.ts';

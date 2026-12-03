@@ -1,11 +1,12 @@
 // `pnpm db:seed`: development test data (TR-12.4). Safe to run repeatedly: it
 // replaces the seeded users and sample race each time. Refuses to run in production.
 import { zonedToUtc } from '@raceorg/shared';
-import { eq, inArray, like, or } from 'drizzle-orm';
+import { and, eq, inArray, like, or } from 'drizzle-orm';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import {
+  assignments,
   files,
   gearCategories,
   gearItems,
@@ -84,7 +85,14 @@ try {
   });
 
   const passwordHash = await hashPassword(SEED_PASSWORD);
-  const people = [
+  const people: {
+    email: string;
+    fullName: string;
+    callsign?: string;
+    kind?: 'operator' | 'organizer';
+    isAdmin?: boolean;
+    contactSharing?: boolean;
+  }[] = [
     {
       email: email('admin'),
       fullName: 'Avery Admin',
@@ -117,6 +125,24 @@ try {
       callsign: 'N4OPC',
       contactSharing: true,
     },
+    // More volunteers, so the sample race can be fully staffed (Phase 7).
+    ...[
+      ['Avery', 'N5OPD'],
+      ['Blake', 'N6OPE'],
+      ['Cameron', 'N7OPF'],
+      ['Devon', 'N8OPG'],
+      ['Emerson', 'N9OPH'],
+      ['Finley', 'N0OPI'],
+      ['Harper', 'K0OPJ'],
+      ['Jordan', 'K1OPK'],
+      ['Kendall', 'K2OPL'],
+      ['Morgan', 'K3OPM'],
+    ].map(([first, callsign], i) => ({
+      email: email(`operator${i + 4}`),
+      fullName: `${first} Volunteer`,
+      callsign: callsign!,
+      contactSharing: i % 2 === 0,
+    })),
   ];
 
   const created = await db
@@ -327,25 +353,76 @@ try {
     },
   ]);
 
-  // A sample request to work (FR-10), so Coordinators have something to staff in Phase 7.
-  // operator1 is left without one for the browser tests.
-  const [request] = await db
-    .insert(raceRequests)
-    .values({
-      raceId: race.id,
-      userId: byEmail.get(email('operator2'))!,
-      availability: 'available',
+  // Requests to work (FR-10) and a few assignments (FR-11), so the coverage screen has
+  // something to show and the race can be fully staffed. operator1 and operator3 are
+  // left without a request for the browser tests.
+  const at24 = (time: string) => zonedToUtc(`2027-06-14T${time}`, race.timeZone);
+  const sampleRequests: {
+    who: string;
+    stations: string[];
+    anyStation?: boolean;
+    availability?: 'available' | 'maybe' | 'not_available';
+    window?: [string, string];
+    notes?: string;
+  }[] = [
+    {
+      who: 'operator2',
+      stations: ['Ridge Top', 'Lookout'],
       anyStation: true,
       notes: 'Happy to take a high station; I have a 4x4.',
-    })
-    .returning();
-  await db.insert(requestStations).values(
-    ['Ridge Top', 'Lookout'].map((name, rank) => ({
-      requestId: request!.id,
-      stationId: stationIds.get(name)!,
-      rank,
-    })),
-  );
+    },
+    { who: 'operator4', stations: ['Net Control'] },
+    { who: 'operator5', stations: ['Aspen Flats'], window: ['05:00', '10:00'] },
+    { who: 'operator6', stations: ['Lookout', 'Last Chance'] },
+    { who: 'operator7', stations: [], anyStation: true },
+    { who: 'operator8', stations: ['Beaver Pond'], availability: 'maybe' },
+    { who: 'operator9', stations: ['Lookout'], window: ['10:00', '23:00'] },
+    { who: 'operator10', stations: ['Beaver Pond', 'Lookout'] },
+    { who: 'operator11', stations: ['Last Chance'], anyStation: true },
+    { who: 'operator12', stations: ['Net Control', 'Ridge Top'] },
+    { who: 'operator13', stations: [], availability: 'not_available' },
+  ];
+  for (const r of sampleRequests) {
+    const declined = r.availability === 'not_available';
+    const [row] = await db
+      .insert(raceRequests)
+      .values({
+        raceId: race.id,
+        userId: byEmail.get(email(r.who))!,
+        availability: r.availability ?? 'available',
+        anyStation: !declined && (r.anyStation ?? false),
+        availableFrom: r.window ? at24(r.window[0]) : null,
+        availableUntil: r.window ? at24(r.window[1]) : null,
+        notes: r.notes ?? null,
+      })
+      .returning();
+    if (!declined && r.stations.length > 0)
+      await db.insert(requestStations).values(
+        r.stations.map((name, rank) => ({
+          requestId: row!.id,
+          stationId: stationIds.get(name)!,
+          rank,
+        })),
+      );
+  }
+  const coordinatorId = byEmail.get(email('coordinator'))!;
+  for (const [who, station] of [
+    ['operator2', 'Ridge Top'],
+    ['operator4', 'Net Control'],
+    ['operator5', 'Aspen Flats'],
+  ] as const) {
+    const userId = byEmail.get(email(who))!;
+    await db.insert(assignments).values({
+      raceId: race.id,
+      stationId: stationIds.get(station)!,
+      userId,
+      assignedBy: coordinatorId,
+    });
+    await db
+      .update(raceRequests)
+      .set({ status: 'assigned' })
+      .where(and(eq(raceRequests.raceId, race.id), eq(raceRequests.userId, userId)));
+  }
 
   for (const [who, size] of [
     ['operator1', 'L'],

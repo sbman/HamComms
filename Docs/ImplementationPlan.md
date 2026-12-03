@@ -25,8 +25,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 3 | Authentication, invitations and roles | Complete (`3fd6592`) |
 | 4 | Operator profile and gear | Complete (`6a37b8e`) |
 | 5 | Races, stations and race roles | Complete (`24a8c50`) |
-| 6 | Calendar and requests to work | Ready for commit |
-| 7 | Staffing, assignment and coverage screen | Not started |
+| 6 | Calendar and requests to work | Complete (`c19fa17`) |
+| 7 | Staffing, assignment and coverage screen | Ready for commit |
 | 8 | Schedules, printing and export | Not started |
 | 9 | After-action reports and participation history | Not started |
 | 10 | Archiving, audit log and data administration | Not started |
@@ -334,7 +334,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Any station** is stored as `race_requests.any_station` (migration 0010, which marks earlier requests with no stations as Any station).
 - **Seed:** operator2 (Quinn) has a pending request for Ridgeline 100K (Ridge Top, then Lookout, then any station). operator3 (Riley) is used by the browser journey, which runs at phone size: find the race on the calendar, request two stations and gear, change availability, withdraw, and see it on Mine.
 - **Frequencies** (owner request during Phase 6, FR-4.12): a race section (softkey F3 "Frequencies"; Docs, Guidelines and Request moved to F4–F6). Each entry has a priority (Primary, Secondary, Backup, Other), an optional name or use, simplex or repeater, the frequency in MHz (a repeater's output), a repeater's offset (any split, e.g. +0.600 or −5; the form shows the transmit frequency), mode (FM, narrow FM, AM, USB, LSB, DMR, D-STAR, Fusion, P25, other), tone (none, PL on transmit, tone squelch, or DCS with a code), a repeater callsign and notes for operators. Stored in Hz (`bigint`) so there are no rounding errors; listed primary first, then by frequency. Race managers (Administrators and the race's Coordinators) edit; everyone who can see the race reads them. Copying a race copies its frequencies. The sample race's frequencies moved from its documentation into the list. Phase 8's printable schedules should include them.
-- **Browser tests and the sign-in rate limit:** the full-stack suite now signs in about 10 times per run, which is the API's limit of 10 sign-ins per minute per address (`AUTH_RATE_LIMIT_PER_MINUTE`). Running the suite twice within a minute fails with "Rate limit exceeded". Wait a minute between runs; a lasting fix is still to be decided.
+- **Browser tests and the sign-in rate limit:** the full-stack suite signs in about 10 times per run, the API's limit per minute. Resolved in Phase 7: the tests run their own API with a higher limit.
 
 ---
 
@@ -343,27 +343,35 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** race managers staff races using the coverage screen, and operators see their assignments.
 
 **Tasks**
-- [ ] Request review: requested stations, availability and offered gear for each request (FR-11.1)
-- [ ] Assign, move and remove operators, including people who didn't request; transaction locking prevents overfilling (FR-11.2, TR-4.6)
-- [ ] Slots filled against needed, with understaffed stations highlighted (FR-11.3)
-- [ ] Warnings for overlapping assignments and times outside stated availability (S) (FR-11.4, TR-4.9)
-- [ ] Required gear coverage per station, and gear matching in request review (S) (FR-6.4, FR-6.5)
-- [ ] Coverage screen (Style Guide §7.1):
-  - [ ] `CoverageScope`: operators on duty against needed, per hour
-  - [ ] `StationWaterfall`: station open windows, brightness by staffing
-  - [ ] `VfoKnob` time cursor linking scope, waterfall and the open-stations readout
-  - [ ] Table alternative and narrow-screen layout
-- [ ] My Assignment phone screen: station, times, team, required gear checklist, links to documentation (FR-11.5, Style Guide §8)
-- [ ] Team view: names and callsigns of the race team, plus contact details for those who opted in (FR-10.3)
-- [ ] Email notifications for assignment changes and race updates (S) (FR-11.6)
-- [ ] Message all assigned or all requesting operators by email (S) (FR-11.7)
+- [x] Request review: requested stations, availability and offered gear for each request (FR-11.1)
+- [x] Assign, move and remove operators, including people who didn't request; transaction locking prevents overfilling (FR-11.2, TR-4.6)
+- [x] Slots filled against needed, with understaffed stations highlighted (FR-11.3)
+- [x] Warnings for overlapping assignments and times outside stated availability (S) (FR-11.4, TR-4.9)
+- [x] Required gear coverage per station, and gear matching in request review (S) (FR-6.4, FR-6.5)
+- [x] Coverage screen (Style Guide §7.1):
+  - [x] `CoverageScope`: operators on duty against needed, per hour
+  - [x] `StationWaterfall`: station open windows, brightness by staffing
+  - [x] `VfoKnob` time cursor linking scope, waterfall and the open-stations readout
+  - [x] Table alternative and narrow-screen layout
+- [x] My Assignment phone screen: station, times, team, required gear checklist, links to documentation (FR-11.5, Style Guide §8)
+- [x] Team view: names and callsigns of the race team, plus contact details for those who opted in (FR-10.3)
+- [x] Email notifications for assignment changes and race updates (S) (FR-11.6)
+- [x] Message all assigned or all requesting operators by email (S) (FR-11.7)
 
 **Exit criteria**
 - A Coordinator can fully staff a sample race from the coverage screen, using the mouse wheel on the VFO knob.
 - An assigned operator sees their assignment and team on a phone.
 
 **Notes**
--
+- **Assignments** (`assignments` table, migration 0012): one row per operator per station, covering the station's whole window. Assigning, moving and removing lock the station row (`SELECT … FOR UPDATE`) so two managers can't overfill it (TR-4.6, tested with simultaneous requests). Stations can't drop their slots below the number assigned. Removing a station removes its assignments and emails those operators. Deleting a race with assignments now asks for confirmation (FR-4.11).
+- **Coverage screen** (`/races/:id/coverage`, managers and the race's Organizers): header (dates, tracking system, countdown, slots filled), tuner row (cursor time, on duty / needed, open-station chips, 132 px VFO knob in 15-minute steps), scope (needed outline vs on-duty bar per hour, cursor hour in the ok color), waterfall (bars by staffing using the new `--ro-wf-*` tokens; bars are buttons), "Show as table", and on phones step buttons and stacked station cards. Selecting a station opens its staffing panel: assigned operators (move, remove), gear coverage with shortfalls (FR-6.4), and candidates: this station's requesters by preference, then "any station", other requesters, and (on search or "Show everyone") every active operator, with warnings and matching gear (FR-6.5, FR-11.4).
+- **Requests** (`/races/:id/requests`, managers): every request grouped by status with availability window, station choices, gear and notes; one-click "Assign to <station>" for requested stations with room; "Not needed" / "Back to pending"; and "Email operators" to everyone assigned or everyone who requested (FR-11.7; replies go to the sender).
+- **Team** (`/races/:id/team`): assigned operators by station, with phone and email only as `can.seeContact` allows (FR-10.3). The session actor now carries the races a user is assigned to.
+- **My Assignment** (Mine page, and `/mine/assignments/:id`): the next assignment in full, per Style Guide §8: LCD panel (race, station, times, date, countdown, team meter, location, notes), 2×2 keys (Directions = map link when the station has coordinates; Station docs; My team; Submit AAR disabled until Phase 9), and the bring list as checkboxes saved in the browser. Later and past assignments are listed below.
+- **Emails** (FR-11.6): assigned, moved (both stations), removed, station or race changes for assigned operators, and a note to Coordinators when an assigned operator withdraws.
+- **Seed:** ten more sample volunteers (`operator4`–`operator13`, `N5OPD`-style callsigns), eleven requests with a mix of choices, windows, Maybe and Not available, and three assignments, so the sample race starts 3 of 12 filled and can be fully staffed. The browser journey does exactly that, turning the knob with the mouse wheel.
+- **Browser tests** now start their own API on port 3100 with a high sign-in limit (Phase 6's rate-limit note is resolved).
+- **Not done here:** shifts within a station; notifying a Coordinator when an assigned operator changes (rather than withdraws) their request.
 
 ---
 

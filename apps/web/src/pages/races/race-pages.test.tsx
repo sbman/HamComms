@@ -45,7 +45,13 @@ function race(overrides: Partial<RaceDetail> = {}): RaceDetail {
     ],
     coordinators: [{ id: 'c1', fullName: 'Casey Coordinator', callsign: 'N1CRD' }],
     organizers: [],
-    permissions: { manage: false, administer: false, linkOrganizers: false },
+    permissions: {
+      manage: false,
+      administer: false,
+      linkOrganizers: false,
+      viewStaffing: false,
+      viewTeam: false,
+    },
     ...overrides,
   };
 }
@@ -172,7 +178,15 @@ describe('race page', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: false, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: false,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/organizer-accounts`]: json({ accounts: [] }),
       [`PUT /api/v1/races/${RACE_ID}`]: json({ ok: true }),
@@ -202,7 +216,15 @@ describe('race page', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ isAdmin: true })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: true, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: true,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/organizer-accounts`]: json({ accounts: [] }),
       'GET /api/v1/operators': json({
@@ -243,7 +265,13 @@ describe('race page', () => {
       [`GET /api/v1/races/${RACE_ID}`]: json({
         race: race({
           contacts: [],
-          permissions: { manage: true, administer: false, linkOrganizers: true },
+          permissions: {
+            manage: true,
+            administer: false,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
         }),
       }),
       [`GET /api/v1/races/${RACE_ID}/organizer-accounts`]: json({
@@ -304,7 +332,15 @@ describe('stations (FR-5, FR-6)', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: false, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: false,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/stations`]: json({ stations: [] }),
       'GET /api/v1/gear-categories': categories,
@@ -347,7 +383,15 @@ describe('stations (FR-5, FR-6)', () => {
     fakeApi({
       ...signedInAs(testUser({ isAdmin: true })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: true, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: true,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/stations`]: json({
         stations: [
@@ -374,7 +418,15 @@ describe('stations (FR-5, FR-6)', () => {
     fakeApi({
       ...signedInAs(testUser({ isAdmin: true })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: true, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: true,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/stations`]: json({ stations: [] }),
       'GET /api/v1/gear-categories': categories,
@@ -434,7 +486,15 @@ describe('documentation (FR-4.7, FR-4.8)', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: false, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: false,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/documents`]: json({
         documentation: '',
@@ -462,7 +522,15 @@ describe('documentation (FR-4.7, FR-4.8)', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
-        race: race({ permissions: { manage: true, administer: false, linkOrganizers: true } }),
+        race: race({
+          permissions: {
+            manage: true,
+            administer: false,
+            linkOrganizers: true,
+            viewStaffing: false,
+            viewTeam: false,
+          },
+        }),
       }),
       [`GET /api/v1/races/${RACE_ID}/documents`]: json({ documentation: '', guidelines: '' }),
       [`GET /api/v1/races/${RACE_ID}/files`]: json({ files: [] }),
