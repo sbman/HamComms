@@ -48,7 +48,7 @@ export function AppShell() {
         Skip to main content
       </a>
 
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6 print:hidden">
         <span className="font-display text-lg font-bold tracking-[0.12em] text-accent-text">
           RACEORG
         </span>
@@ -61,7 +61,7 @@ export function AppShell() {
       <div className="flex flex-1">
         <nav
           aria-label="Main"
-          className="hidden w-56 shrink-0 flex-col gap-6 border-r border-line bg-panel p-4 lg:flex"
+          className="hidden w-56 shrink-0 flex-col gap-6 border-r border-line bg-panel p-4 lg:flex print:hidden"
         >
           <ul className="flex flex-col gap-2">
             {MAIN_NAV.map((item) => (
@@ -116,7 +116,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 flex-1 px-4 py-6 pb-24 outline-none lg:px-8 lg:pb-8"
+          className="min-w-0 flex-1 px-4 py-6 pb-24 outline-none lg:px-8 lg:pb-8 print:p-0"
         >
           <Outlet />
         </main>
@@ -125,7 +125,7 @@ export function AppShell() {
       {user && (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-line bg-panel lg:hidden"
+          className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-line bg-panel lg:hidden print:hidden"
         >
           {MAIN_NAV.map((item) => (
             <NavLink

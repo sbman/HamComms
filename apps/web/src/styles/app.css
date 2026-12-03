@@ -119,6 +119,36 @@
   }
 }
 
+/*
+ * Printing (FR-12.4, TR-8.1): black on white whatever the theme, and no page
+ * size, so the same layout fits Letter and A4.
+ */
+@media print {
+  /* As specific as the theme rules above (and later), so printing always wins. */
+  :root:not([data-theme]),
+  :root[data-theme],
+  [data-theme] {
+    color-scheme: light;
+    --ro-bg: #ffffff;
+    --ro-panel: #ffffff;
+    --ro-lcd: #ffffff;
+    --ro-screen: #ffffff;
+    --ro-track: #ffffff;
+    --ro-line: #808080;
+    --ro-line-subtle: #b0b0b0;
+    --ro-accent-text: #000000;
+    --ro-label: #333333;
+    --ro-text: #000000;
+    --ro-text-soft: #222222;
+    --ro-glow-text: none;
+    --ro-glow-box: none;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+}
+
 @theme inline {
   --font-display: 'Chakra Petch', 'Arial Narrow', sans-serif;
   --font-readout: 'Share Tech Mono', ui-monospace, monospace;

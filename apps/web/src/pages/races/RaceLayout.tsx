@@ -31,12 +31,13 @@ export function RaceLayout() {
     ...(r.permissions.viewStaffing ? [{ path: '/coverage', label: 'Coverage' }] : []),
     ...(r.permissions.manage ? [{ path: '/requests', label: 'Requests' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
+    ...(r.permissions.viewTeam ? [{ path: '/schedule', label: 'Schedule' }] : []),
     ...(user?.kind === 'operator' ? [{ path: '/request', label: 'My request' }] : []),
   ];
 
   return (
     <>
-      <p className="mb-2">
+      <p className="mb-2 print:hidden">
         <Link to="/races" className="focus-ring text-sm text-accent-text underline">
           ← All races
         </Link>
@@ -50,7 +51,7 @@ export function RaceLayout() {
           <RaceStatusTag status={r.status} />
         </span>
       </PageHeader>
-      <nav aria-label="Race sections" className="mb-6 max-w-5xl">
+      <nav aria-label="Race sections" className="mb-6 max-w-5xl print:hidden">
         <SoftkeyBar label="Race sections" wrap>
           {sections.map((section, i) => (
             <SoftkeyLink

@@ -412,10 +412,13 @@ try {
     ['operator5', 'Aspen Flats'],
   ] as const) {
     const userId = byEmail.get(email(who))!;
+    const st = sampleStations.find((x) => x.name === station)!;
     await db.insert(assignments).values({
       raceId: race.id,
       stationId: stationIds.get(station)!,
       userId,
+      startsAt: at(st.open),
+      endsAt: at(st.close),
       assignedBy: coordinatorId,
     });
     await db

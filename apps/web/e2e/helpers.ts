@@ -37,7 +37,8 @@ const MAILPIT = 'http://127.0.0.1:8025';
 
 /** Waits for an email to arrive in Mailpit and returns its plain-text body. */
 export async function waitForEmail(request: APIRequestContext, to: string): Promise<string> {
-  for (let attempt = 0; attempt < 40; attempt++) {
+  // Up to 20 s: other tests may have queued many emails ahead of this one.
+  for (let attempt = 0; attempt < 80; attempt++) {
     const search = await request.get(`${MAILPIT}/api/v1/search`, {
       params: { query: `to:"${to}"` },
     });

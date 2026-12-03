@@ -59,7 +59,7 @@ export function assignedEmail(data: AssignmentEmailData & { station: StationInfo
   return simpleEmail(
     `You're assigned to ${data.raceName}`,
     [
-      `You're assigned to work ${data.raceName}:`,
+      `You're assigned to work ${data.raceName} (your hours):`,
       stationLine(data.station, data.timeZone),
       'Your assignment, team and the station’s required gear are on the Mine page.',
     ],
@@ -67,14 +67,14 @@ export function assignedEmail(data: AssignmentEmailData & { station: StationInfo
   );
 }
 
-/** FR-11.6: you've been moved to another station. */
+/** FR-11.6: you've been moved to another station, or your hours changed. */
 export function movedEmail(
   data: AssignmentEmailData & { from: StationInfo; to: StationInfo },
 ): RenderedEmail {
   return simpleEmail(
-    `Your station for ${data.raceName} has changed`,
+    `Your assignment for ${data.raceName} has changed`,
     [
-      `You've been moved to a different station for ${data.raceName}.`,
+      `Your assignment for ${data.raceName} has changed.`,
       `Now: ${stationLine(data.to, data.timeZone)}`,
       `Before: ${stationLine(data.from, data.timeZone)}`,
     ],

@@ -17,6 +17,7 @@ import {
   StationWaterfall,
   type Axis,
 } from './coverage-parts.tsx';
+import { coveredShare, levelOf, onDutyNow } from './coverage-utils.ts';
 import { useCurrentRace } from './race-context.ts';
 import { StationStaffing } from './StationStaffing.tsx';
 
@@ -78,16 +79,16 @@ export function CoveragePage() {
   const step = cursorStep ?? defaultStep;
   const cursor = axis.start + step * STEP;
   const open = stations.filter((s) => isOpenAt(s, cursor));
-  const onDuty = open.reduce((n, s) => n + Math.min(s.assignments.length, s.slots), 0);
+  const onDuty = open.reduce((n, s) => n + onDutyNow(s, cursor), 0);
   const needed = open.reduce((n, s) => n + s.slots, 0);
-  const filled = stations.reduce((n, s) => n + Math.min(s.assignments.length, s.slots), 0);
-  const slots = stations.reduce((n, s) => n + s.slots, 0);
+  const staffed = stations.filter((s) => levelOf(s) === 'staffed').length;
+  const covered = Math.floor(coveredShare(stations) * 100);
   const multiDay = race.startDate !== race.endDate;
   const cursorIso = new Date(cursor).toISOString();
   const cursorText = (at: number) => {
     const iso = new Date(at).toISOString();
     const o = stations.filter((s) => isOpenAt(s, at));
-    return `${multiDay ? `${formatDay(iso, tz)} ` : ''}${formatTime(iso, tz)}, ${o.reduce((n, s) => n + Math.min(s.assignments.length, s.slots), 0)} of ${o.reduce((n, s) => n + s.slots, 0)} on duty, ${o.length} stations open`;
+    return `${multiDay ? `${formatDay(iso, tz)} ` : ''}${formatTime(iso, tz)}, ${o.reduce((n, s) => n + onDutyNow(s, at), 0)} of ${o.reduce((n, s) => n + s.slots, 0)} on duty, ${o.length} stations open`;
   };
   const selected = stations.find((s) => s.id === selectedId) ?? null;
   const setStep = (v: number) => setCursorStep(Math.min(maxStep, Math.max(0, v)));
@@ -103,7 +104,7 @@ export function CoveragePage() {
             <p className="font-readout text-sm text-label uppercase">
               {formatRaceDates(race.startDate, race.endDate)}
               {race.trackingSystem && ` · ${race.trackingSystem}`} · {countdown(stations, now)} ·{' '}
-              {filled} of {slots} slots filled
+              {staffed} of {stations.length} stations fully staffed · {covered}% of hours covered
             </p>
           </header>
 
@@ -200,7 +201,7 @@ export function CoveragePage() {
                     selectedId={selectedId}
                     onSelect={setSelectedId}
                   />
-                  <p className="label-caps mt-2 text-right">Brighter = more slots filled</p>
+                  <p className="label-caps mt-2 text-right">Brighter = more operators on duty</p>
                 </div>
                 <div className="md:hidden">
                   <StationStack

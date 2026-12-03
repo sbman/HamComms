@@ -73,6 +73,8 @@ const station = (overrides: Partial<StaffedStation>): StaffedStation => ({
       callsign: 'N5OPD',
       phone: '555-0105',
       email: null,
+      startsAt: '2099-06-14T10:30:00.000Z',
+      endsAt: '2099-06-15T02:00:00.000Z',
     },
   ],
   gearCoverage: [],
@@ -122,6 +124,7 @@ const candidates: AssignmentCandidate[] = [
     email: null,
     request: { id: 'r1', status: 'pending', availability: 'available', rank: 1, anyStation: true },
     warnings: [],
+    suggested: { startsAt: '2099-06-14T13:00:00.000Z', endsAt: '2099-06-14T20:00:00.000Z' },
     gearMatches: ['Battery'],
     assignedHere: false,
   },
@@ -139,6 +142,7 @@ const candidates: AssignmentCandidate[] = [
       anyStation: false,
     },
     warnings: [{ kind: 'overlap', message: 'Already at 00 Net Control.' }],
+    suggested: { startsAt: '2099-06-14T13:00:00.000Z', endsAt: '2099-06-14T20:00:00.000Z' },
     gearMatches: [],
     assignedHere: false,
   },
@@ -164,14 +168,16 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     fakeApi(handlers(true));
     const { container } = renderApp(`/races/${RACE_ID}/coverage`);
 
-    expect(await screen.findByText(/1 of 3 slots filled/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/1 of 2 stations fully staffed · \d+% of hours covered/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: /Scope: operators on duty against needed/ }),
     ).toBeInTheDocument();
     const waterfall = screen.getByRole('list', { name: 'Waterfall: station open windows' });
     expect(
       within(waterfall).getByRole('button', {
-        name: /02 Ridge Top, 07:00–14:00 · 0\/2 · UNSTAFFED/,
+        name: /02 Ridge Top, 07:00–14:00 · UNSTAFFED/,
       }),
     ).toBeInTheDocument();
     // The cursor starts at the first opening: 04:30, when only Net Control is open.
@@ -218,8 +224,91 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     await expectNoAxeViolations(container);
 
     await user.click(within(list).getByRole('button', { name: 'Assign Quinn Operator' }));
-    expect(await within(panel).findByText('Quinn Operator assigned.')).toBeInTheDocument();
-    expect(sent).toEqual([{ stationId: RIDGE, userId: QUINN, confirmWarnings: false }]);
+    expect(
+      await within(panel).findByText('Quinn Operator assigned, 07:00–14:00.'),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        stationId: RIDGE,
+        userId: QUINN,
+        startsAt: '2099-06-14T07:00',
+        endsAt: '2099-06-14T14:00',
+        confirmWarnings: false,
+      },
+    ]);
+  });
+
+  it('FR-11.3 shows the hours still needed and fills them with someone’s limited hours', async () => {
+    // Ridge Top (07:00–14:00, 1 slot): Avery covers 07:00–10:00; Quinn can work 10:00–12:00.
+    const partly = {
+      ...ridge,
+      slots: 1,
+      assignments: [
+        {
+          id: 'a9',
+          userId: AVERY,
+          fullName: 'Avery Volunteer',
+          callsign: 'N5OPD',
+          phone: null,
+          email: null,
+          startsAt: '2099-06-14T13:00:00.000Z',
+          endsAt: '2099-06-14T16:00:00.000Z',
+        },
+      ],
+    };
+    const sent: unknown[] = [];
+    fakeApi({
+      ...handlers(true),
+      [`GET /api/v1/races/${RACE_ID}/staffing`]: json({
+        canManage: true,
+        stations: [station({}), partly],
+        requests: [],
+      }),
+      [`GET /api/v1/races/${RACE_ID}/stations/${RIDGE}/candidates`]: () => {
+        return Response.json({
+          candidates: [
+            {
+              ...candidates[0],
+              suggested: {
+                startsAt: '2099-06-14T16:00:00.000Z',
+                endsAt: '2099-06-14T18:00:00.000Z',
+              },
+            },
+          ],
+        });
+      },
+      [`POST /api/v1/races/${RACE_ID}/assignments`]: (body) => {
+        sent.push(body);
+        return Response.json({ id: 'a10' }, { status: 201 });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(`/races/${RACE_ID}/coverage`);
+    expect(
+      await screen.findByRole('button', {
+        name: /02 Ridge Top, 07:00–14:00 · 1 op · NEED 10:00–14:00/,
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /02 Ridge Top, 07:00/ }));
+
+    const panel = screen.getByRole('region', { name: '02 Ridge Top' });
+    const gaps = within(panel).getByRole('list', { name: 'Times Ridge Top still needs operators' });
+    expect(within(gaps).getByRole('button', { name: '10:00–14:00' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(panel).getByLabelText('From')).toHaveValue('2099-06-14T10:00');
+    const list = await within(panel).findByRole('list', {
+      name: 'Operators who could be assigned',
+    });
+    expect(within(list).getByText('Hours: 10:00–12:00 (their availability)')).toBeInTheDocument();
+    await user.click(within(list).getByRole('button', { name: 'Assign Quinn Operator' }));
+    expect(
+      await within(panel).findByText('Quinn Operator assigned, 10:00–12:00.'),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      expect.objectContaining({ startsAt: '2099-06-14T10:00', endsAt: '2099-06-14T12:00' }),
+    ]);
   });
 
   it('FR-11.4 asks before assigning despite a warning', async () => {
@@ -248,7 +337,7 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     renderApp(`/races/${RACE_ID}/coverage`);
     await user.click(await screen.findByRole('button', { name: /02 Ridge Top, 07:00/ }));
     await user.click(await screen.findByRole('button', { name: 'Assign Avery Volunteer' }));
-    expect(await screen.findByText('Avery Volunteer assigned.')).toBeInTheDocument();
+    expect(await screen.findByText('Avery Volunteer assigned, 07:00–14:00.')).toBeInTheDocument();
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Already at 00 Net Control.'));
     expect(sent.map((s) => s.confirmWarnings)).toEqual([false, true]);
   });
@@ -354,6 +443,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
               callsign: 'N5OPD',
               phone: '555-0105',
               email: null,
+              startsAt: '2099-06-14T10:30:00.000Z',
+              endsAt: '2099-06-15T02:00:00.000Z',
             },
             {
               userId: QUINN,
@@ -361,6 +452,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
               callsign: 'N3OPB',
               phone: null,
               email: null,
+              startsAt: '2099-06-14T10:30:00.000Z',
+              endsAt: '2099-06-14T16:00:00.000Z',
             },
           ],
         },
@@ -394,6 +487,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
           { categoryId: 'g1', categoryName: 'Battery', icon: 'battery', quantity: 2, notes: null },
         ],
       },
+      startsAt: '2099-06-14T15:00:00.000Z',
+      endsAt: '2099-06-14T20:00:00.000Z',
       filled: 1,
     };
     fakeApi({
@@ -406,7 +501,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
 
     const panel = await screen.findByRole('region', { name: 'Assignment: Ridgeline 100K' });
     expect(within(panel).getByRole('heading', { name: '02 · Ridge Top' })).toBeInTheDocument();
-    expect(within(panel).getByText('07:00–14:00')).toBeInTheDocument();
+    expect(within(panel).getByText(/09:00–14:00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Station open/)).toBeInTheDocument();
     const keys = within(screen.getByRole('navigation', { name: 'Assignment actions' }));
     expect(keys.getByRole('link', { name: /Directions/ })).toHaveAttribute(
       'href',

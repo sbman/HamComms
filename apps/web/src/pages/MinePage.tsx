@@ -59,8 +59,8 @@ function MyAssignments() {
         onRetry={() => void assignments.refetch()}
       />
     );
-  const upcoming = assignments.data.filter((a) => Date.parse(a.station.closesAt) >= now);
-  const past = assignments.data.filter((a) => Date.parse(a.station.closesAt) < now).reverse();
+  const upcoming = assignments.data.filter((a) => Date.parse(a.endsAt) >= now);
+  const past = assignments.data.filter((a) => Date.parse(a.endsAt) < now).reverse();
   if (assignments.data.length === 0)
     return (
       <EmptyState title="No assignments yet">
@@ -78,7 +78,7 @@ function MyAssignments() {
           {a.race.name}: {String(a.station.number).padStart(2, '0')} {a.station.name}
         </span>
         <span className="font-readout text-sm">
-          {formatOpenHours(a.station.opensAt, a.station.closesAt, a.race.timeZone)}
+          {formatOpenHours(a.startsAt, a.endsAt, a.race.timeZone)}
         </span>
       </Link>
     </li>

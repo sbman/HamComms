@@ -1,3 +1,4 @@
+import { fitsCapacity } from '@raceorg/shared';
 import type {
   AssignmentCandidate,
   AssignmentWarning,
@@ -223,11 +224,17 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
   const coordinators = await coordinatorIds(db, race.id);
   const stationList = await listStations(db, race.id);
   const rows = await db
-    .select({ id: assignments.id, stationId: assignments.stationId, person: personColumns })
+    .select({
+      id: assignments.id,
+      stationId: assignments.stationId,
+      startsAt: assignments.startsAt,
+      endsAt: assignments.endsAt,
+      person: personColumns,
+    })
     .from(assignments)
     .innerJoin(users, eq(users.id, assignments.userId))
     .where(eq(assignments.raceId, race.id))
-    .orderBy(asc(users.fullName));
+    .orderBy(asc(assignments.startsAt), asc(users.fullName));
   const coverage = await gearCoverage(db, race.id);
   const assignedStations = new Map<string, string[]>();
   for (const r of rows)
@@ -238,7 +245,12 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
       ...s,
       assignments: rows
         .filter((r) => r.stationId === s.id)
-        .map((r) => ({ id: r.id, ...member(viewer, race.id, r.person, coordinators, true) })),
+        .map((r) => ({
+          id: r.id,
+          ...member(viewer, race.id, r.person, coordinators, true),
+          startsAt: r.startsAt.toISOString(),
+          endsAt: r.endsAt.toISOString(),
+        })),
       gearCoverage: coverage.get(s.id) ?? [],
     })),
     requests: canManage
@@ -249,31 +261,60 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
 
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 
+/** A span of time; `end` is exclusive. */
+export interface Interval {
+  start: Date;
+  end: Date;
+}
+
+const overlaps = (a: Interval, b: Interval) => a.start < b.end && b.start < a.end;
+
+/** The overlap of two spans, or null. */
+export function intersect(a: Interval, b: Interval): Interval | null {
+  const start = a.start > b.start ? a.start : b.start;
+  const end = a.end < b.end ? a.end : b.end;
+  return start < end ? { start, end } : null;
+}
+
+type RequestRow = typeof raceRequests.$inferSelect;
+
+/** The hours asked about, cut down to the operator's stated availability (null if none overlap). */
+export function suggestedShift(wanted: Interval, request: RequestRow | undefined): Interval | null {
+  if (!request?.availableFrom || !request.availableUntil) return wanted;
+  return intersect(wanted, { start: request.availableFrom, end: request.availableUntil });
+}
+
 /**
- * FR-11.4: what's wrong with putting these people at this station, keyed by
- * user. Overlaps use PostgreSQL ranges (TR-4.9) and cover every race.
+ * FR-11.4: what's wrong with giving these people these hours at this station,
+ * keyed by user. Overlaps use PostgreSQL ranges (TR-4.9) and cover every race.
  */
 export async function assignmentWarnings(
   db: Db,
   race: Race,
-  station: StationRow,
-  userIds: string[],
+  stationId: string,
+  shifts: Map<string, Interval>,
   exceptAssignmentId?: string,
 ): Promise<Map<string, AssignmentWarning[]>> {
+  const userIds = [...shifts.keys()];
   const result = new Map<string, AssignmentWarning[]>(userIds.map((id) => [id, []]));
   if (userIds.length === 0) return result;
   const add = (userId: string, warning: AssignmentWarning) => result.get(userId)?.push(warning);
+  const all = [...shifts.values()];
+  const hull: Interval = {
+    start: new Date(Math.min(...all.map((i) => i.start.getTime()))),
+    end: new Date(Math.max(...all.map((i) => i.end.getTime()))),
+  };
 
   const overlapping = await db.execute<{
     user_id: string;
     number: number;
     name: string;
-    opens_at: Date;
-    closes_at: Date;
+    starts_at: Date;
+    ends_at: Date;
     race_name: string;
     time_zone: string;
   }>(sql`
-    SELECT a.user_id, s.number, s.name, s.opens_at, s.closes_at, r.name AS race_name, r.time_zone
+    SELECT a.user_id, s.number, s.name, a.starts_at, a.ends_at, r.name AS race_name, r.time_zone
     FROM assignments a
     JOIN stations s ON s.id = a.station_id
     JOIN races r ON r.id = a.race_id
@@ -281,15 +322,17 @@ export async function assignmentWarnings(
       userIds.map((id) => sql`${id}`),
       sql`, `,
     )})
-      AND a.station_id <> ${station.id}
+      AND a.station_id <> ${stationId}
       ${exceptAssignmentId ? sql`AND a.id <> ${exceptAssignmentId}` : sql``}
-      AND tstzrange(s.opens_at, s.closes_at) && tstzrange(${station.opensAt.toISOString()}::timestamptz, ${station.closesAt.toISOString()}::timestamptz)
-    ORDER BY s.opens_at`);
+      AND tstzrange(a.starts_at, a.ends_at) && tstzrange(${hull.start.toISOString()}::timestamptz, ${hull.end.toISOString()}::timestamptz)
+    ORDER BY a.starts_at`);
   for (const o of overlapping.rows) {
+    const theirs = { start: new Date(o.starts_at), end: new Date(o.ends_at) };
+    if (!overlaps(theirs, shifts.get(o.user_id)!)) continue;
     const where = o.race_name === race.name ? '' : ` (${o.race_name})`;
     add(o.user_id, {
       kind: 'overlap',
-      message: `Already at ${twoDigits(o.number)} ${o.name}${where}, ${stationHours(new Date(o.opens_at), new Date(o.closes_at), o.time_zone)}.`,
+      message: `Already at ${twoDigits(o.number)} ${o.name}${where}, ${stationHours(theirs.start, theirs.end, o.time_zone)}.`,
     });
   }
 
@@ -298,6 +341,7 @@ export async function assignmentWarnings(
     .from(raceRequests)
     .where(and(eq(raceRequests.raceId, race.id), inArray(raceRequests.userId, userIds)));
   for (const r of requests) {
+    const shift = shifts.get(r.userId)!;
     if (r.status === 'withdrawn')
       add(r.userId, { kind: 'withdrawn', message: 'Withdrew their request for this race.' });
     else if (r.availability === 'not_available')
@@ -305,7 +349,7 @@ export async function assignmentWarnings(
     else if (
       r.availableFrom &&
       r.availableUntil &&
-      (station.opensAt < r.availableFrom || station.closesAt > r.availableUntil)
+      (shift.start < r.availableFrom || shift.end > r.availableUntil)
     )
       add(r.userId, {
         kind: 'outside_availability',
@@ -315,12 +359,17 @@ export async function assignmentWarnings(
   return result;
 }
 
-/** Who could work a station, best matches first (FR-11.2, FR-11.4, FR-6.5). */
+/**
+ * Who could work a station for the hours asked about (by default its whole
+ * window), best matches first, each with the hours they'd get (FR-11.2,
+ * FR-11.4, FR-6.5).
+ */
 export async function assignmentCandidates(
   db: Database,
   viewer: Actor,
   race: Race,
   station: StationRow,
+  wanted: Interval,
 ): Promise<AssignmentCandidate[]> {
   const people = await db
     .select(personColumns)
@@ -350,16 +399,26 @@ export async function assignmentCandidates(
     .from(assignments)
     .where(eq(assignments.stationId, station.id));
   const coordinators = await coordinatorIds(db, race.id);
+  const suggestions = new Map(
+    people.map((p) => [
+      p.id,
+      suggestedShift(
+        wanted,
+        requests.find((r) => r.userId === p.id),
+      ),
+    ]),
+  );
   const warnings = await assignmentWarnings(
     db,
     race,
-    station,
-    people.map((p) => p.id),
+    station.id,
+    new Map(people.map((p) => [p.id, suggestions.get(p.id) ?? wanted])),
   );
 
   const candidates = people.map((person): AssignmentCandidate => {
     const request = requests.find((r) => r.userId === person.id);
     const rank = request ? ranks.find((r) => r.requestId === request.id)?.rank : undefined;
+    const suggested = suggestions.get(person.id) ?? null;
     return {
       ...member(viewer, race.id, person, coordinators, false),
       request: request
@@ -372,6 +431,9 @@ export async function assignmentCandidates(
           }
         : null,
       warnings: warnings.get(person.id) ?? [],
+      suggested: suggested
+        ? { startsAt: suggested.start.toISOString(), endsAt: suggested.end.toISOString() }
+        : null,
       gearMatches: required
         .filter((g) => offered.some((o) => o.userId === person.id && o.categoryId === g.categoryId))
         .map((g) => g.name),
@@ -399,17 +461,35 @@ export async function lockStation(tx: Transaction, raceId: string, stationId: st
   return station ?? null;
 }
 
-export async function stationFilled(tx: Db, stationId: string, exceptUserId?: string) {
-  const [{ count } = { count: 0 }] = await tx
-    .select({ count: sql<number>`count(*)::int` })
+/** The shifts at a station, optionally leaving one assignment out. */
+export async function stationShifts(tx: Db, stationId: string, exceptAssignmentId?: string) {
+  const rows = await tx
+    .select({ id: assignments.id, start: assignments.startsAt, end: assignments.endsAt })
     .from(assignments)
     .where(
       and(
         eq(assignments.stationId, stationId),
-        exceptUserId ? ne(assignments.userId, exceptUserId) : undefined,
+        exceptAssignmentId ? ne(assignments.id, exceptAssignmentId) : undefined,
       ),
     );
-  return count;
+  return rows;
+}
+
+/** The most shifts on duty at once. */
+export function maxConcurrent(shifts: Interval[]) {
+  return Math.max(
+    0,
+    ...shifts.map((s) => shifts.filter((o) => o.start <= s.start && s.start < o.end).length),
+  );
+}
+
+/** TR-4.6: whether another shift fits without more than `slots` on duty at once. */
+export function shiftFits(existing: Interval[], added: Interval, slots: number) {
+  return fitsCapacity(
+    existing.map((e) => ({ start: e.start.getTime(), end: e.end.getTime() })),
+    { start: added.start.getTime(), end: added.end.getTime() },
+    slots,
+  );
 }
 
 /** Emails of people assigned to a race, or to one station of it. */

@@ -26,8 +26,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 4 | Operator profile and gear | Complete (`6a37b8e`) |
 | 5 | Races, stations and race roles | Complete (`24a8c50`) |
 | 6 | Calendar and requests to work | Complete (`c19fa17`) |
-| 7 | Staffing, assignment and coverage screen | Ready for commit |
-| 8 | Schedules, printing and export | Not started |
+| 7 | Staffing, assignment and coverage screen | Complete (`57a2c44`) |
+| 8 | Schedules, printing and export | Ready for commit |
 | 9 | After-action reports and participation history | Not started |
 | 10 | Archiving, audit log and data administration | Not started |
 | 11 | Hardening: security, accessibility and performance | Not started |
@@ -371,7 +371,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Emails** (FR-11.6): assigned, moved (both stations), removed, station or race changes for assigned operators, and a note to Coordinators when an assigned operator withdraws.
 - **Seed:** ten more sample volunteers (`operator4`–`operator13`, `N5OPD`-style callsigns), eleven requests with a mix of choices, windows, Maybe and Not available, and three assignments, so the sample race starts 3 of 12 filled and can be fully staffed. The browser journey does exactly that, turning the knob with the mouse wheel.
 - **Browser tests** now start their own API on port 3100 with a high sign-in limit (Phase 6's rate-limit note is resolved).
-- **Not done here:** shifts within a station; notifying a Coordinator when an assigned operator changes (rather than withdraws) their request.
+- **Not done here:** notifying a Coordinator when an assigned operator changes (rather than withdraws) their request. (Shifts within a station were added in Phase 8.)
 
 ---
 
@@ -380,19 +380,25 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** printable and exportable race schedules.
 
 **Tasks**
-- [ ] Schedule view: stations, times, assigned operators, organizer and coordinator contacts, tracking system (FR-12.1, FR-12.3)
-- [ ] Phone numbers and emails shown according to viewer role and contact sharing (FR-12.2)
-- [ ] Access for race managers, assigned operators and the race's Organizers (FR-12.5)
-- [ ] Print stylesheet for Letter and A4 (FR-12.4, TR-8.1)
-- [ ] PDF export in the browser with `@react-pdf/renderer` (S) (FR-12.6, TR-8.2)
-- [ ] CSV export with formula-injection protection (S) (FR-12.6, TR-8.3)
-- [ ] Gear summary print (C, backlog unless time allows) (FR-12.7)
+- [x] Schedule view: stations, times, assigned operators, organizer and coordinator contacts, tracking system (FR-12.1, FR-12.3)
+- [x] Phone numbers and emails shown according to viewer role and contact sharing (FR-12.2)
+- [x] Access for race managers, assigned operators and the race's Organizers (FR-12.5)
+- [x] Print stylesheet for Letter and A4 (FR-12.4, TR-8.1)
+- [x] PDF export in the browser with `@react-pdf/renderer` (S) (FR-12.6, TR-8.2)
+- [x] CSV export with formula-injection protection (S) (FR-12.6, TR-8.3)
+- [x] Gear summary print (C) (FR-12.7): on the schedule, for race managers
+- [x] Shifts: assign operators for part of a station's hours and staff the remaining time (owner request; FR-11.2–11.4 updated)
 
 **Exit criteria**
 - Printed schedules fit Letter and A4 and match the visibility rules for each role (covered by tests).
 
 **Notes**
--
+- **Shifts** (owner request at the start of Phase 8; migration 0013 gives existing assignments their station's hours): each assignment has its own hours inside the station's window. Assigning without hours uses the station's window cut to the operator's stated availability. The station panel lists the times **still needed** (and how many); choosing one sets the hours to fill, and each candidate is offered those hours cut to their availability ("Hours: 10:00–12:00 (their availability)"). Assigned operators show their hours, with **Hours** to change them. Capacity allows shifts to share a slot so long as no more than `slots` are on duty at once (TR-4.6 still locks the station). Overlap and availability warnings use the shift's hours. The waterfall fills each bar stretch by stretch; the header shows stations fully staffed and the share of hours covered; the scope counts the fewest on duty in each hour, so a gap anywhere in the hour shows. Station hour changes move or cut shifts and remove (and email) any left outside. My Assignment, the team page and emails show the operator's own hours.
+- **Schedule** (`/races/:id/schedule`, softkey "Schedule"; race managers, assigned operators and the race's Organizers): race details and tracking system, contacts and Coordinators, frequencies, each station with its operators' hours, phone and email (as `can.seeContact` allows) and the times not staffed, and for managers a gear summary. One API endpoint feeds the page, print and PDF; its response schema is the safety net for contact visibility.
+- **Print:** navigation and buttons are hidden (`print:hidden`), colors switch to black on white in any theme, station blocks don't break across pages, and the layout has no fixed paper size (12 mm margins), so it fits Letter and A4. A browser test checks both widths for overflow, prints PDFs at both sizes, and checks the colors in both themes.
+- **PDF:** `@react-pdf/renderer` (MIT) in the browser, Letter or A4 (default from the browser locale), built-in Helvetica. It loads only when someone downloads a PDF: a 467 KB gzip chunk; the initial bundle is 197 KB gzip.
+- **CSV:** made on the server, UTF-8 with a byte-order mark, every value quoted, and values starting with `=`, `+`, `-`, `@`, tab or carriage return prefixed with an apostrophe (TR-8.3). One row per shift, times in race time.
+- **Fixed along the way:** the candidate list kept showing the previous hours' suggestions while reloading, and Assign could use them; Assign now waits for the fresh list. Waterfall labels get their own background so they stay readable over mixed fills (contrast now checked in dark and light mode on the coverage screen). The Phase 3 documentation-editor browser test now waits for the editor to take focus before typing (it lost the first key under load).
 
 ---
 

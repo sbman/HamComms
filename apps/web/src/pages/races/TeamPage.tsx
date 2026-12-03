@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState, LoadingState, SlotMeter } from '../../components/ui/index.ts';
 import { useSession } from '../../lib/auth.ts';
-import { formatOpenHours } from '../../lib/format.ts';
+import { formatOpenHours, formatTime } from '../../lib/format.ts';
 import { useTeam } from '../../lib/staffing.ts';
 import { stationLabel } from './coverage-utils.ts';
 import { useCurrentRace } from './race-context.ts';
@@ -52,6 +52,9 @@ export function TeamPage() {
                       <span className="ml-2 font-readout text-accent-text">{m.callsign}</span>
                     )}
                     {m.userId === user?.id && <span className="label-caps ml-2">You</span>}
+                  </span>
+                  <span className="font-readout text-sm">
+                    {formatTime(m.startsAt, race.timeZone)}–{formatTime(m.endsAt, race.timeZone)}
                   </span>
                   <span className="flex flex-wrap gap-x-4 text-sm">
                     {m.phone && (

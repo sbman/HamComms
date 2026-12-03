@@ -301,7 +301,7 @@ The main staffing screen for Administrators and Race Coordinators. It is shown i
 1. **Header:** race name, date, tracking system, countdown and total slots filled.
 2. **Tuner row:** the time cursor readout, chips for the stations open at that time (colored by status), and a VFO knob (132 px) that moves the cursor.
 3. **Scope:** one bar per hour of race day. The dashed outline is operators *needed*; the solid bar is operators *on duty*. A gap between bar and outline is a staffing shortfall. The bar under the cursor turns `--ro-ok`.
-4. **Waterfall:** one row per station. Each bar runs from the station's opening to its closing time. Brightness shows staffing: fully staffed is brightest, short is mid amber, unstaffed is dim with an `--ro-alert` outline. Every bar is labelled with its times, count and status word.
+4. **Waterfall:** one row per station. Each bar runs from the station's opening to its closing time and is filled stretch by stretch by how many are on duty then (operators can work shifts): fully staffed is brightest, short is mid amber, nobody is dim. The bar's outline shows the station overall (`--ro-ok` staffed, amber short, `--ro-alert` unstaffed). Every bar is labelled with its times, the number of operators and the times still needed; the label has its own fill so it stays readable over any stretch.
 5. **Softkey bar:** section navigation (§6.2).
 
 **Shared rules:**
@@ -309,7 +309,7 @@ The main staffing screen for Administrators and Race Coordinators. It is shown i
 - The time axis runs from 1 hour before the first station opens to 1 hour after the last station closes, labelled every 2 hours.
 - The scope has `role="img"` with a text summary. The waterfall is a list whose bars are buttons (each named with the station, times, count and status) that open the station's staffing; the chips in the tuner row do the same. A table version of the same data (station, times, filled/needed) must be available, for example behind a "Show as table" toggle, so screen-reader and keyboard users get the same information.
 - **On narrow screens (under 768 px):** the scope scrolls sideways in its own container, the waterfall becomes a stacked list of station cards, and the knob is replaced by step buttons (−1H, −15M, +15M, +1H).
-- **Cursor:** moves in 15-minute steps. Selecting a station (bar, chip, card or table row) opens a staffing panel below the screen: who's assigned (move, remove), required gear against what they offered, and operators who could be assigned, best matches first, with warnings.
+- **Cursor:** moves in 15-minute steps. Selecting a station (bar, chip, card or table row) opens a staffing panel below the screen: the times still needed (choose one to fill it), who's on duty and when (change hours, move, remove), required gear against what was offered, and operators who could fill the chosen hours, best matches first, each with their hours cut to their availability and any warnings.
 
 **Waterfall bar fills:** Brightness comes from an amber ramp. Text color is chosen per step so labels stay readable:
 

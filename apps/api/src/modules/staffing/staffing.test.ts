@@ -133,12 +133,13 @@ describe('staffing (FR-11)', () => {
     expect(results.find((r) => r.statusCode === 409)!.json().error.code).toBe('STATION_FULL');
   });
 
-  it('FR-11.4 warns about overlapping stations and times outside availability', async () => {
+  it('FR-11.4 warns about overlapping shifts and hours outside availability', async () => {
+    // Available 08:00–12:00 MDT (14:00–18:00 UTC); Ridge Top is open 12:00–20:00 UTC.
     await request(asParker, {
       availableFrom: '2027-06-14T08:00',
       availableUntil: '2027-06-14T12:00',
     });
-    await assign(ridgeTop.id, parker.id, true);
+    await assign(ridgeTop.id, parker.id);
     const res = await assign(lookout.id, parker.id);
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe('ASSIGNMENT_WARNINGS');
@@ -147,15 +148,123 @@ describe('staffing (FR-11)', () => {
       await call(coordinator, 'GET', `/races/${race.id}/stations/${lookout.id}/candidates`)
     ).json();
     const p = candidates.find((c: { userId: string }) => c.userId === parker.id);
-    expect(p.warnings.map((w: { kind: string }) => w.kind).sort()).toEqual([
-      'outside_availability',
-      'overlap',
+    expect(p.suggested).toEqual({
+      startsAt: '2027-06-14T14:00:00.000Z',
+      endsAt: '2027-06-14T18:00:00.000Z',
+    });
+    expect(p.warnings).toEqual([
+      expect.objectContaining({
+        kind: 'overlap',
+        message: expect.stringContaining('02 Ridge Top'),
+      }),
     ]);
-    expect(p.warnings.find((w: { kind: string }) => w.kind === 'overlap').message).toContain(
-      '02 Ridge Top',
-    );
+    // Hours outside their availability get that warning too.
+    const late = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: dawn.id,
+      userId: parker.id,
+      startsAt: '2027-06-13T22:00',
+      endsAt: '2027-06-14T02:00',
+    });
+    expect(late.json().error.message).toContain('Available only');
     // Confirmed, it goes ahead.
     expect((await assign(lookout.id, parker.id, true)).statusCode).toBe(201);
+  });
+
+  it('FR-11.2 FR-11.3 staffs part of a station, leaving the rest for someone else', async () => {
+    // Parker can only work 08:00–11:00 MDT (14:00–17:00 UTC); Lookout needs 14:00–22:00 UTC.
+    await request(asParker, {
+      availableFrom: '2027-06-14T08:00',
+      availableUntil: '2027-06-14T11:00',
+    });
+    await assign(lookout.id, parker.id);
+    let station = (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id);
+    expect(station.assignments[0]).toMatchObject({
+      startsAt: '2027-06-14T14:00:00.000Z',
+      endsAt: '2027-06-14T17:00:00.000Z',
+    });
+
+    // Quinn takes the remaining hours in the same slot.
+    const rest = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: lookout.id,
+      userId: quinn.id,
+      startsAt: '2027-06-14T11:00',
+      endsAt: '2027-06-14T16:00',
+    });
+    expect(rest.statusCode).toBe(201);
+    station = (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id);
+    expect(station.assignments).toHaveLength(2);
+  });
+
+  it('TR-4.6 refuses a shift that would put more than the slots on duty at once', async () => {
+    await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: lookout.id,
+      userId: parker.id,
+      startsAt: '2027-06-14T08:00',
+      endsAt: '2027-06-14T12:00',
+    });
+    const overlapping = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: lookout.id,
+      userId: quinn.id,
+      startsAt: '2027-06-14T11:00',
+      endsAt: '2027-06-14T16:00',
+    });
+    expect(overlapping.statusCode).toBe(409);
+    expect(overlapping.json().error.code).toBe('STATION_FULL');
+  });
+
+  it('keeps shifts within the station’s hours', async () => {
+    const res = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: lookout.id,
+      userId: parker.id,
+      startsAt: '2027-06-14T06:00',
+      endsAt: '2027-06-14T12:00',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.fields).toHaveProperty('endsAt');
+  });
+
+  it('FR-11.6 changes someone’s hours and tells them', async () => {
+    const { id } = (await assign(ridgeTop.id, parker.id)).json();
+    t.emails.length = 0;
+    const res = await call(coordinator, 'PUT', `/races/${race.id}/assignments/${id}`, {
+      stationId: ridgeTop.id,
+      startsAt: '2027-06-14T09:00',
+      endsAt: '2027-06-14T12:00',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(t.emails[0]!.subject).toBe('Your assignment for Ridgeline 100K has changed');
+    expect(t.emails[0]!.text).toMatch(/Now: 02 Ridge Top, Mon 14 Jun 09:00 – 12:00 MDT/);
+  });
+
+  it('moves shifts with the station’s hours, and removes those left outside', async () => {
+    const whole = (await assign(ridgeTop.id, parker.id)).json().id;
+    await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+      stationId: ridgeTop.id,
+      userId: quinn.id,
+      startsAt: '2027-06-14T12:00',
+      endsAt: '2027-06-14T14:00',
+    });
+    t.emails.length = 0;
+    // Ridge Top now closes at 11:00 MDT: Parker's whole-window shift follows; Quinn's is gone.
+    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+      number: 2,
+      name: 'Ridge Top',
+      location: null,
+      latitude: null,
+      longitude: null,
+      opensAt: '2027-06-14T06:00',
+      closesAt: '2027-06-14T11:00',
+      slots: 2,
+      notes: null,
+      isNetControl: false,
+      requiredGear: [],
+    });
+    expect(res.statusCode).toBe(200);
+    const station = (await staffing()).stations.find((s: { id: string }) => s.id === ridgeTop.id);
+    expect(station.assignments).toEqual([
+      expect.objectContaining({ id: whole, endsAt: '2027-06-14T17:00:00.000Z' }),
+    ]);
+    expect(t.emails.map((e) => e.to).sort()).toEqual([parker.email, quinn.email].sort());
   });
 
   it('FR-11.2 moves an assignment, telling the operator both stations', async () => {

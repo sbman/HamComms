@@ -19,6 +19,7 @@ import { RaceLayout } from './pages/races/RaceLayout.tsx';
 import { FrequenciesPage } from './pages/races/FrequenciesPage.tsx';
 import { CoveragePage } from './pages/races/CoveragePage.tsx';
 import { RequestsReviewPage } from './pages/races/RequestsReviewPage.tsx';
+import { SchedulePage } from './pages/races/SchedulePage.tsx';
 import { TeamPage } from './pages/races/TeamPage.tsx';
 import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
 import { RaceOverviewPage } from './pages/races/RaceOverviewPage.tsx';
@@ -91,6 +92,7 @@ export const routes: RouteObject[] = [
                   { path: 'coverage', element: <CoveragePage /> },
                   { path: 'requests', element: <RequestsReviewPage /> },
                   { path: 'team', element: <TeamPage /> },
+                  { path: 'schedule', element: <SchedulePage /> },
                 ],
               },
               {

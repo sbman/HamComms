@@ -2,7 +2,7 @@ import { mapLink, type MyAssignment } from '@raceorg/shared';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { GearIcon, SlotMeter } from '../../components/ui/index.ts';
-import { formatDay, formatTime, timeZoneAbbreviation } from '../../lib/format.ts';
+import { formatDay, formatOpenHours, formatTime, timeZoneAbbreviation } from '../../lib/format.ts';
 
 const DAY = 86_400_000;
 
@@ -93,7 +93,9 @@ export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment 
   const tz = race.timeZone;
   const map = mapLink(s);
   const bring = useBringList(a.id);
-  const sameDay = formatDay(s.opensAt, tz) === formatDay(s.closesAt, tz);
+  // Your hours, which may be part of the station's window.
+  const sameDay = formatDay(a.startsAt, tz) === formatDay(a.endsAt, tz);
+  const partial = a.startsAt !== s.opensAt || a.endsAt !== s.closesAt;
 
   return (
     <div className="flex flex-col gap-4">
@@ -104,16 +106,22 @@ export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment 
         </h2>
         {s.isNetControl && <p className="label-caps">Net Control</p>}
         <p className="readout-glow font-readout text-[40px] leading-none text-accent-text">
-          {formatTime(s.opensAt, tz)}–
-          {!sameDay && <span className="text-2xl">{formatDay(s.closesAt, tz)} </span>}
-          {formatTime(s.closesAt, tz)}
+          <span className="sr-only">Your hours: </span>
+          {formatTime(a.startsAt, tz)}–
+          {!sameDay && <span className="text-2xl">{formatDay(a.endsAt, tz)} </span>}
+          {formatTime(a.endsAt, tz)}
         </p>
+        {partial && (
+          <p className="font-readout text-sm">
+            Station open {formatOpenHours(s.opensAt, s.closesAt, tz)}
+          </p>
+        )}
         <p className="flex justify-between font-readout text-sm text-label uppercase">
           <span>
-            {formatDay(s.opensAt, tz)} {s.opensAt.slice(0, 4)} ·{' '}
+            {formatDay(a.startsAt, tz)} {a.startsAt.slice(0, 4)} ·{' '}
             {timeZoneAbbreviation(tz, s.opensAt.slice(0, 10))}
           </span>
-          <span>{countdown(s.opensAt, s.closesAt)}</span>
+          <span>{countdown(a.startsAt, a.endsAt)}</span>
         </p>
         {s.location && <p>{s.location}</p>}
         <p className="flex flex-wrap items-center gap-3 font-readout text-sm text-label uppercase">

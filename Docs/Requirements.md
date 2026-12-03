@@ -209,9 +209,9 @@ The system is first used for races within a single county, but shall not contain
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-11.1 | A race manager shall be able to view, for the race, all requests including requested stations, availability windows, and the gear each operator offered. | M |
-| FR-11.2 | A race manager shall be able to assign an operator to a slot at a station, and to remove or move an assignment. They may also assign operators who have not submitted a request. | M |
-| FR-11.3 | The system shall show, for each station, the number of slots filled against slots needed, and highlight stations that are understaffed. | M |
-| FR-11.4 | The system shall warn the race manager when assigning an operator to overlapping stations or to a time outside the operator's stated availability. | S |
+| FR-11.2 | A race manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may also assign operators who have not submitted a request. Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
+| FR-11.3 | The system shall show, for each station, whether its slots are filled for all of its open hours, highlight stations that are understaffed, and list the times each station still needs operators and how many. | M |
+| FR-11.4 | The system shall warn the race manager when assigning an operator to overlapping shifts or to a time outside the operator's stated availability. When filling a time, the system shall offer each operator's hours cut to their stated availability. | S |
 | FR-11.5 | The system shall show each operator their assignments, including station, location, opening/closing times, required gear, and links to the race documentation. | M |
 | FR-11.6 | The system should notify operators by email when they are assigned, unassigned, or moved, and when race or station details change for a race they are assigned to. | S |
 | FR-11.7 | A race manager should be able to send an email message to all operators assigned to a race, or all operators who requested it. | S |

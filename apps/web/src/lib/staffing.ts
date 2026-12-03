@@ -5,7 +5,7 @@ import type {
   raceMessageSchema,
   Staffing,
 } from '@raceorg/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api, ApiError } from './api.ts';
 import { RACES_KEY, raceKey } from './races.ts';
@@ -22,19 +22,35 @@ export function useStaffing(raceId: string) {
   });
 }
 
-/** Who could work a station, best matches first (FR-11.4, FR-6.5). */
-export function useCandidates(raceId: string, stationId: string | null) {
+/**
+ * Who could work a station for some hours (UTC ISO; by default its whole
+ * window), best matches first, each with the hours they'd get (FR-11.4, FR-6.5).
+ */
+export function useCandidates(
+  raceId: string,
+  stationId: string | null,
+  hours: { from: string; until: string } | null = null,
+) {
   return useQuery({
-    queryKey: [...staffingKey(raceId), 'candidates', stationId],
+    queryKey: [...staffingKey(raceId), 'candidates', stationId, hours?.from, hours?.until],
     enabled: stationId !== null,
-    queryFn: async ({ signal }) =>
-      (
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const query = hours ? `?${new URLSearchParams(hours).toString()}` : '';
+      return (
         await api<{ candidates: AssignmentCandidate[] }>(
-          `/api/v1/races/${raceId}/stations/${stationId}/candidates`,
+          `/api/v1/races/${raceId}/stations/${stationId}/candidates${query}`,
           { signal },
         )
-      ).candidates,
+      ).candidates;
+    },
   });
+}
+
+/** Hours for an assignment in race time; both null lets the server work them out. */
+export interface ShiftInput {
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 
 export function useTeam(raceId: string, enabled = true) {
@@ -70,8 +86,9 @@ export function useStaffingActions(raceId: string) {
   const base = `/api/v1/races/${raceId}`;
   return {
     assign: useMutation({
-      mutationFn: (input: { stationId: string; userId: string; confirmWarnings?: boolean }) =>
-        api<{ id: string }>(`${base}/assignments`, { method: 'POST', body: input }),
+      mutationFn: (
+        input: { stationId: string; userId: string; confirmWarnings?: boolean } & ShiftInput,
+      ) => api<{ id: string }>(`${base}/assignments`, { method: 'POST', body: input }),
       onSuccess: refresh,
     }),
     move: useMutation({
@@ -82,7 +99,7 @@ export function useStaffingActions(raceId: string) {
         id: string;
         stationId: string;
         confirmWarnings?: boolean;
-      }) => api(`${base}/assignments/${id}`, { method: 'PUT', body: input }),
+      } & ShiftInput) => api(`${base}/assignments/${id}`, { method: 'PUT', body: input }),
       onSuccess: refresh,
     }),
     remove: useMutation({

@@ -19,7 +19,7 @@ import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { loadManagedRace, loadRace } from '../races/races.service.ts';
 
-const frequencyResponseSchema = z.object({
+export const frequencyResponseSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   priority: z.enum(FREQUENCY_PRIORITIES),

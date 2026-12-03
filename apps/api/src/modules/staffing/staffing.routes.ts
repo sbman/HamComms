@@ -2,7 +2,8 @@ import {
   assignSchema,
   AVAILABILITIES,
   GEAR_ICON_NAMES,
-  moveAssignmentSchema,
+  updateAssignmentSchema,
+  zonedToUtc,
   RACE_STATUSES,
   raceMessageSchema,
   REQUEST_STATUSES,
@@ -26,6 +27,7 @@ import {
 } from '../../db/schema/index.ts';
 import {
   assignedEmail,
+  stationHours,
   movedEmail,
   raceMessageEmail,
   unassignedEmail,
@@ -39,8 +41,12 @@ import {
   assignmentWarnings,
   loadStaffing,
   lockStation,
-  stationFilled,
+  intersect,
+  shiftFits,
+  stationShifts,
+  suggestedShift,
   syncRequestStatus,
+  type Interval,
 } from './staffing.service.ts';
 
 const errors = {
@@ -69,7 +75,9 @@ const staffingSchema = z.object({
   canManage: z.boolean(),
   stations: z.array(
     stationResponseSchema.extend({
-      assignments: z.array(memberSchema.extend({ id: z.string() })),
+      assignments: z.array(
+        memberSchema.extend({ id: z.string(), startsAt: z.string(), endsAt: z.string() }),
+      ),
       gearCoverage: z.array(
         z.object({
           categoryId: z.string(),
@@ -119,16 +127,18 @@ const candidateSchema = memberSchema.extend({
     })
     .nullable(),
   warnings: z.array(warningSchema),
+  suggested: z.object({ startsAt: z.string(), endsAt: z.string() }).nullable(),
   gearMatches: z.array(z.string()),
   assignedHere: z.boolean(),
 });
 
-const stationInfo = (s: StationRow) => ({
+/** A station and someone's hours there, for emails. */
+const stationInfo = (s: StationRow, shift: Interval) => ({
   number: s.number,
   name: s.name,
   location: s.location,
-  opensAt: s.opensAt,
-  closesAt: s.closesAt,
+  opensAt: shift.start,
+  closesAt: shift.end,
 });
 
 const warningsError = (messages: string[]) =>
@@ -186,6 +196,58 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
   );
 
+  /** The station, if it belongs to the race. */
+  async function findStation(raceId: string, stationId: string) {
+    const [station] = await db
+      .select()
+      .from(stations)
+      .where(and(eq(stations.id, stationId), eq(stations.raceId, raceId)));
+    if (!station) throw notFound('Station not found.');
+    return station;
+  }
+
+  /** The operator's request for the race, for their stated availability. */
+  async function requestOf(raceId: string, userId: string) {
+    const [row] = await db
+      .select()
+      .from(raceRequests)
+      .where(and(eq(raceRequests.raceId, raceId), eq(raceRequests.userId, userId)));
+    return row;
+  }
+
+  /**
+   * The hours for an assignment: as given (race time), or by default the
+   * station's window cut down to the operator's availability. They must lie
+   * within the station's window.
+   */
+  function resolveShift(
+    race: Race,
+    station: StationRow,
+    given: { startsAt: string | null; endsAt: string | null },
+    fallback: Interval | null,
+  ): Interval {
+    const window = { start: station.opensAt, end: station.closesAt };
+    if (given.startsAt && given.endsAt) {
+      const shift = {
+        start: zonedToUtc(given.startsAt, race.timeZone),
+        end: zonedToUtc(given.endsAt, race.timeZone),
+      };
+      if (shift.start < window.start || shift.end > window.end)
+        throw new AppError(400, 'VALIDATION_ERROR', 'Keep the hours within the station’s hours.', {
+          endsAt: `Keep the hours within the station’s hours (${stationHours(window.start, window.end, race.timeZone)}).`,
+        });
+      return shift;
+    }
+    return (fallback && intersect(fallback, window)) ?? window;
+  }
+
+  const full = (station: StationRow) =>
+    new AppError(
+      409,
+      'STATION_FULL',
+      `${station.name} already has ${station.slots} ${station.slots === 1 ? 'operator' : 'operators'} on duty during some of those hours.`,
+    );
+
   app.get(
     '/races/:id/stations/:stationId/candidates',
     {
@@ -193,20 +255,25 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       schema: {
         tags: ['staffing'],
         summary:
-          'Operators who could work a station, with warnings and gear matches (FR-11.4, FR-6.5)',
+          'Operators who could work a station, for given hours, with warnings and gear matches (FR-11.4, FR-6.5)',
         params: z.object({ id: z.uuid(), stationId: z.uuid() }),
+        querystring: z.object({
+          from: z.iso.datetime().optional(),
+          until: z.iso.datetime().optional(),
+        }),
         response: { 200: z.object({ candidates: z.array(candidateSchema) }), ...errors },
       },
     },
     async (request) => {
       const actor = requireActor(request);
       const race = await loadManagedRace(db, actor, request.params.id);
-      const [station] = await db
-        .select()
-        .from(stations)
-        .where(and(eq(stations.id, request.params.stationId), eq(stations.raceId, race.id)));
-      if (!station) throw notFound('Station not found.');
-      return { candidates: await assignmentCandidates(db, actor, race, station) };
+      const station = await findStation(race.id, request.params.stationId);
+      const window = { start: station.opensAt, end: station.closesAt };
+      const { from, until } = request.query;
+      const wanted =
+        (from && until && intersect({ start: new Date(from), end: new Date(until) }, window)) ||
+        window;
+      return { candidates: await assignmentCandidates(db, actor, race, station, wanted) };
     },
   );
 
@@ -216,7 +283,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['staffing'],
-        summary: 'Assign an operator to a station (FR-11.2, TR-4.6)',
+        summary: 'Assign an operator to a station, for all or part of its hours (FR-11.2, TR-4.6)',
         params: raceParams,
         body: assignSchema,
         response: { 201: z.object({ id: z.string() }), ...errors },
@@ -227,28 +294,45 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const race = await loadManagedRace(db, actor, request.params.id);
       const { stationId, userId, confirmWarnings } = request.body;
       const operator = await activeOperator(userId);
+      const theirRequest = await requestOf(race.id, userId);
 
-      const { id, station } = await db.transaction(async (tx) => {
+      const { id, station, shift } = await db.transaction(async (tx) => {
         // TR-4.6: the lock makes two managers wait for each other, so a station can't overfill.
         const station = await lockStation(tx, race.id, stationId);
         if (!station) throw notFound('Station not found.');
+        const window = { start: station.opensAt, end: station.closesAt };
+        const shift = resolveShift(
+          race,
+          station,
+          request.body,
+          suggestedShift(window, theirRequest),
+        );
         const [already] = await tx
           .select({ id: assignments.id })
           .from(assignments)
           .where(and(eq(assignments.stationId, stationId), eq(assignments.userId, userId)));
         if (already)
           throw new AppError(409, 'ALREADY_ASSIGNED', 'They are already assigned to this station.');
-        if ((await stationFilled(tx, stationId)) >= station.slots)
-          throw new AppError(409, 'STATION_FULL', `${station.name} is already fully staffed.`);
-        const warnings = (await assignmentWarnings(tx, race, station, [userId])).get(userId) ?? [];
+        if (!shiftFits(await stationShifts(tx, stationId), shift, station.slots))
+          throw full(station);
+        const warnings =
+          (await assignmentWarnings(tx, race, stationId, new Map([[userId, shift]]))).get(userId) ??
+          [];
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         const [row] = await tx
           .insert(assignments)
-          .values({ raceId: race.id, stationId, userId, assignedBy: actor.userId })
+          .values({
+            raceId: race.id,
+            stationId,
+            userId,
+            startsAt: shift.start,
+            endsAt: shift.end,
+            assignedBy: actor.userId,
+          })
           .returning({ id: assignments.id });
         await syncRequestStatus(tx, race.id, userId);
-        return { id: row!.id, station };
+        return { id: row!.id, station, shift };
       });
 
       await sendEmail({
@@ -257,7 +341,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           raceName: race.name,
           timeZone: race.timeZone,
           url: mineUrl,
-          station: stationInfo(station),
+          station: stationInfo(station, shift),
         }),
       });
       return reply.status(201).send({ id });
@@ -282,9 +366,9 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['staffing'],
-        summary: 'Move an assignment to another station (FR-11.2, TR-4.6)',
+        summary: 'Move an assignment to another station, or change its hours (FR-11.2, TR-4.6)',
         params: assignmentParams,
-        body: moveAssignmentSchema,
+        body: updateAssignmentSchema,
         response: { 200: ok, ...errors },
       },
     },
@@ -293,45 +377,72 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const race = await loadManagedRace(db, actor, request.params.id);
       const { assignment, email } = await loadAssignment(race.id, request.params.assignmentId);
       const { stationId, confirmWarnings } = request.body;
-      if (stationId === assignment.stationId) return { ok: true as const };
+      const moving = stationId !== assignment.stationId;
+      const current = { start: assignment.startsAt, end: assignment.endsAt };
+      const theirRequest = await requestOf(race.id, assignment.userId);
 
-      const { from, to } = await db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
         const to = await lockStation(tx, race.id, stationId);
         if (!to) throw notFound('Station not found.');
-        const from = (await lockStation(tx, race.id, assignment.stationId))!;
-        const [already] = await tx
-          .select({ id: assignments.id })
-          .from(assignments)
-          .where(
-            and(eq(assignments.stationId, stationId), eq(assignments.userId, assignment.userId)),
-          );
-        if (already)
-          throw new AppError(409, 'ALREADY_ASSIGNED', 'They are already assigned to that station.');
-        if ((await stationFilled(tx, stationId)) >= to.slots)
-          throw new AppError(409, 'STATION_FULL', `${to.name} is already fully staffed.`);
+        const from = moving ? (await lockStation(tx, race.id, assignment.stationId))! : to;
+        const window = { start: to.opensAt, end: to.closesAt };
+        // Moving keeps their hours where the new station is open, else works them out again.
+        const shift = resolveShift(
+          race,
+          to,
+          request.body,
+          intersect(current, window) ?? suggestedShift(window, theirRequest),
+        );
+        if (moving) {
+          const [already] = await tx
+            .select({ id: assignments.id })
+            .from(assignments)
+            .where(
+              and(eq(assignments.stationId, stationId), eq(assignments.userId, assignment.userId)),
+            );
+          if (already)
+            throw new AppError(
+              409,
+              'ALREADY_ASSIGNED',
+              'They are already assigned to that station.',
+            );
+        }
+        if (!shiftFits(await stationShifts(tx, stationId, assignment.id), shift, to.slots))
+          throw full(to);
         const warnings =
-          (await assignmentWarnings(tx, race, to, [assignment.userId], assignment.id)).get(
-            assignment.userId,
-          ) ?? [];
+          (
+            await assignmentWarnings(
+              tx,
+              race,
+              stationId,
+              new Map([[assignment.userId, shift]]),
+              assignment.id,
+            )
+          ).get(assignment.userId) ?? [];
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         await tx
           .update(assignments)
-          .set({ stationId, assignedBy: actor.userId })
+          .set({ stationId, startsAt: shift.start, endsAt: shift.end, assignedBy: actor.userId })
           .where(eq(assignments.id, assignment.id));
-        return { from, to };
+        return { from, to, shift };
       });
 
-      await sendEmail({
-        to: email,
-        ...movedEmail({
-          raceName: race.name,
-          timeZone: race.timeZone,
-          url: mineUrl,
-          from: stationInfo(from),
-          to: stationInfo(to),
-        }),
-      });
+      const unchanged =
+        !moving &&
+        result.shift.start.getTime() === current.start.getTime() &&
+        result.shift.end.getTime() === current.end.getTime();
+      if (!unchanged)
+        await sendEmail({
+          to: email,
+          ...movedEmail({
+            raceName: race.name,
+            timeZone: race.timeZone,
+            url: mineUrl,
+            from: stationInfo(result.from, current),
+            to: stationInfo(result.to, result.shift),
+          }),
+        });
       return { ok: true as const };
     },
   );
@@ -363,7 +474,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           raceName: race.name,
           timeZone: race.timeZone,
           url: raceUrl(race),
-          station: stationInfo(station),
+          station: stationInfo(station, { start: assignment.startsAt, end: assignment.endsAt }),
         }),
       });
       return { ok: true as const };
@@ -470,7 +581,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 opensAt: z.string(),
                 closesAt: z.string(),
                 slots: z.number(),
-                members: z.array(memberSchema),
+                members: z.array(memberSchema.extend({ startsAt: z.string(), endsAt: z.string() })),
               }),
             ),
           }),
@@ -518,6 +629,8 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                   status: z.enum(RACE_STATUSES),
                 }),
                 station: stationResponseSchema,
+                startsAt: z.string(),
+                endsAt: z.string(),
                 filled: z.number(),
               }),
             ),
@@ -528,7 +641,13 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       const mine = await db
-        .select({ id: assignments.id, stationId: assignments.stationId, race: races })
+        .select({
+          id: assignments.id,
+          stationId: assignments.stationId,
+          startsAt: assignments.startsAt,
+          endsAt: assignments.endsAt,
+          race: races,
+        })
         .from(assignments)
         .innerJoin(races, eq(races.id, assignments.raceId))
         .where(and(eq(assignments.userId, actor.userId), isNull(races.archivedAt)));
@@ -552,10 +671,12 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           status: m.race.status,
         },
         station: stationsByRace.get(m.race.id)!.find((s) => s.id === m.stationId)!,
+        startsAt: m.startsAt.toISOString(),
+        endsAt: m.endsAt.toISOString(),
         filled: counts.filter((c) => c.stationId === m.stationId).length,
       }));
       return {
-        assignments: result.sort((a, b) => a.station.opensAt.localeCompare(b.station.opensAt)),
+        assignments: result.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
       };
     },
   );

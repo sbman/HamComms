@@ -177,6 +177,8 @@ test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up a race with stations, docume
   const editor = page.getByRole('textbox', { name: 'Documentation' });
   await editor.click();
   await page.getByRole('button', { name: 'Heading', exact: true }).click();
+  // The editor takes focus back after the toolbar button; typing sooner loses keys.
+  await expect(editor).toBeFocused();
   await page.keyboard.type('Frequencies');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Primary 146.520 MHz simplex.');
@@ -276,7 +278,7 @@ test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample race from the covera
     .getByRole('link', { name: 'Ridgeline 100K' })
     .click();
   await page.getByRole('link', { name: /Coverage/ }).click();
-  await expect(page.getByText(/3 of 12 slots filled/)).toBeVisible();
+  await expect(page.getByText(/1 of 6 stations fully staffed/)).toBeVisible();
   await expectAccessible(page);
 
   // Turn the VFO knob with the mouse wheel until Lookout (open from 11:00) is on the air.
@@ -292,12 +294,12 @@ test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample race from the covera
   const assign = async (name: string, search?: string) => {
     if (search) await panel.getByLabel('Find an operator').fill(search);
     await panel.getByRole('button', { name: `Assign ${name}` }).click();
-    await expect(panel.getByText(`${name} assigned.`)).toBeVisible();
+    await expect(panel.getByText(new RegExp(`^${name} assigned`))).toBeVisible();
   };
   await assign('Cameron Volunteer');
   await assign('Finley Volunteer');
   await assign('Devon Volunteer');
-  await expect(panel.getByText('This station is fully staffed.')).toBeVisible();
+  await expect(panel.getByText('Fully staffed for all its hours.')).toBeVisible();
 
   // The rest from the waterfall.
   const waterfall = page.getByRole('list', { name: 'Waterfall: station open windows' });
@@ -307,21 +309,97 @@ test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample race from the covera
     for (const [name, search] of people) {
       if (search) await p.getByLabel('Find an operator').fill(search);
       await p.getByRole('button', { name: `Assign ${name}` }).click();
-      await expect(p.getByText(`${name} assigned.`)).toBeVisible();
+      await expect(p.getByText(new RegExp(`^${name} assigned`))).toBeVisible();
     }
-    await expect(p.getByText('This station is fully staffed.')).toBeVisible();
+    await expect(p.getByText('Fully staffed for all its hours.')).toBeVisible();
   };
-  await staff('03 Beaver Pond', [['Harper Volunteer'], ['Emerson Volunteer']]);
+  // Beaver Pond (09:00–18:00, 2 at a time): Emerson can only do the morning, so
+  // the afternoon shows as still needed and someone else takes it.
+  await waterfall.getByRole('button', { name: /^03 Beaver Pond,/ }).click();
+  const beaver = page.getByRole('region', { name: '03 Beaver Pond' });
+  await beaver.getByRole('button', { name: 'Assign Harper Volunteer' }).click();
+  await expect(beaver.getByText(/^Harper Volunteer assigned/)).toBeVisible();
+  await beaver.getByLabel('Until').fill('2027-06-14T13:00');
+  await beaver.getByRole('button', { name: 'Assign Emerson Volunteer' }).click();
+  await expect(beaver.getByText('Emerson Volunteer assigned, 09:00–13:00.')).toBeVisible();
+  // Partly staffed bars mix fills; their labels must stay readable in both themes.
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expectAccessible(page);
+  }
+  const needed = beaver.getByRole('list', { name: 'Times Beaver Pond still needs operators' });
+  await expect(needed.getByRole('button')).toHaveText(['13:00–18:00 · 1 more']);
+  await beaver.getByLabel('Find an operator').fill('Admin');
+  await beaver.getByRole('button', { name: 'Assign Avery Admin' }).click();
+  await expect(beaver.getByText('Avery Admin assigned, 13:00–18:00.')).toBeVisible();
+  await expect(beaver.getByText('Fully staffed for all its hours.')).toBeVisible();
+
   await staff('05 Last Chance', [['Jordan Volunteer'], ['Parker Operator', 'Parker']]);
   await staff('00 Net Control', [['Kendall Volunteer']]);
   await staff('02 Ridge Top', [['Casey Coordinator', 'Casey']]);
 
-  await expect(page.getByText(/12 of 12 slots filled/)).toBeVisible();
+  await expect(
+    page.getByText(/6 of 6 stations fully staffed · 100% of hours covered/),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Show as table' }).click();
   // Every station is staffed (gear can still be short: the sample volunteers offered none).
   const table = page.getByRole('table', { name: 'Stations, hours and staffing' });
   await expect(table.getByText('Staffed', { exact: true })).toHaveCount(6);
   await expectAccessible(page);
+});
+
+test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as PDF and CSV', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.coordinator);
+  await page.goto('/races');
+  await page
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Ridgeline 100K' })
+    .click();
+  await page.getByRole('link', { name: /Schedule/ }).click();
+  await expect(page.getByRole('region', { name: '00 Net Control' })).toBeVisible();
+  await expectAccessible(page);
+
+  // Printable width at 96 px per inch with 12 mm margins (styles/app.css @page).
+  const margins = (2 * 12 * 96) / 25.4;
+  // TR-8.1: black on white whatever the theme.
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ media: 'print', colorScheme });
+    const colors = await page.evaluate(() => [
+      getComputedStyle(document.body).backgroundColor,
+      getComputedStyle(document.querySelector('main h2')!).color,
+    ]);
+    expect(colors, colorScheme).toEqual(['rgb(255, 255, 255)', 'rgb(0, 0, 0)']);
+  }
+  await page.emulateMedia({ media: 'print' });
+  for (const [format, paperWidth] of [
+    ['Letter', 8.5 * 96],
+    ['A4', (210 * 96) / 25.4],
+  ] as const) {
+    await page.setViewportSize({ width: Math.floor(paperWidth - margins), height: 1000 });
+    await expect(page.getByRole('navigation', { name: 'Race sections' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, `sideways overflow on ${format}`).toBeLessThanOrEqual(0);
+    const file = await page.pdf({ format });
+    expect(file.subarray(0, 4).toString()).toBe('%PDF');
+  }
+
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download PDF' }).click(),
+  ]);
+  expect(pdf.suggestedFilename()).toBe('ridgeline-100k-schedule.pdf');
+  const [csv] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download CSV' }).click(),
+  ]);
+  expect(csv.suggestedFilename()).toBe('ridgeline-100k-schedule.csv');
 });
 
 test.describe('on a phone', () => {

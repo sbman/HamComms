@@ -5,11 +5,13 @@ import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import type { Database } from '../../db/client.ts';
 import {
+  assignments,
   gearCategories,
   stationGear,
   stations,
   type Race,
   type StationRow,
+  users,
 } from '../../db/schema/index.ts';
 import {
   raceUpdateEmail,
@@ -22,8 +24,9 @@ import { knownIcon } from '../gear/gear.service.ts';
 import { loadManagedRace, loadRace } from '../races/races.service.ts';
 import {
   assignedPeople,
+  intersect,
   lockStation,
-  stationFilled,
+  maxConcurrent,
   syncRequestStatus,
 } from '../staffing/staffing.service.ts';
 
@@ -267,27 +270,62 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const race = await loadManagedRace(db, requireActor(request), request.params.id);
       const { stationId } = request.params;
       await checkStation(db, race.id, request.body, stationId);
-      const { before, after } = await db.transaction(async (tx) => {
+      const { before, after, dropped } = await db.transaction(async (tx) => {
         const before = await lockStation(tx, race.id, stationId);
         if (!before) throw notFound('Station not found.');
-        const filled = await stationFilled(tx, stationId);
-        if (request.body.slots < filled)
+        const values = columns(race, request.body);
+        const window = { start: values.opensAt, end: values.closesAt };
+        // Shifts follow the new hours: whole-window shifts stay whole, others are cut to fit.
+        const shifts = await tx
+          .select({
+            id: assignments.id,
+            userId: assignments.userId,
+            email: users.email,
+            start: assignments.startsAt,
+            end: assignments.endsAt,
+          })
+          .from(assignments)
+          .innerJoin(users, eq(users.id, assignments.userId))
+          .where(eq(assignments.stationId, stationId));
+        const adjusted = shifts.map((shift) => {
+          const whole =
+            shift.start.getTime() === before.opensAt.getTime() &&
+            shift.end.getTime() === before.closesAt.getTime();
+          return { ...shift, next: whole ? window : intersect(shift, window) };
+        });
+        const kept = adjusted.filter((a) => a.next !== null);
+        const most = maxConcurrent(kept.map((a) => a.next!));
+        if (request.body.slots < most)
           throw fieldError(
             409,
             'SLOTS_BELOW_ASSIGNED',
             'slots',
-            `${filled} operators are assigned here. Remove some before reducing the slots.`,
+            `${most} operators are on duty here at once. Remove some or change their hours before reducing the slots.`,
           );
         if (request.body.isNetControl) await clearNetControl(tx, race.id, stationId);
         const [after] = await tx
           .update(stations)
-          .set(columns(race, request.body))
+          .set(values)
           .where(eq(stations.id, stationId))
           .returning();
+        for (const a of kept)
+          if (
+            a.next!.start.getTime() !== a.start.getTime() ||
+            a.next!.end.getTime() !== a.end.getTime()
+          )
+            await tx
+              .update(assignments)
+              .set({ startsAt: a.next!.start, endsAt: a.next!.end })
+              .where(eq(assignments.id, a.id));
+        const dropped = adjusted.filter((a) => a.next === null);
+        for (const a of dropped) {
+          await tx.delete(assignments).where(eq(assignments.id, a.id));
+          await syncRequestStatus(tx, race.id, a.userId);
+        }
         await tx.delete(stationGear).where(eq(stationGear.stationId, stationId));
         const gear = gearRows(stationId, request.body);
         if (gear.length > 0) await tx.insert(stationGear).values(gear);
-        return { before, after: after! };
+        return { before, after: after!, dropped };
       });
       // FR-11.6: tell the operators assigned here what changed.
       const changes = stationChanges(before, after, race.timeZone);
@@ -297,6 +335,17 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             to: person.email,
             ...raceUpdateEmail({ raceName: race.name, url: raceUrl(race), changes }),
           });
+      for (const a of dropped)
+        await sendEmail({
+          to: a.email,
+          ...unassignedEmail({
+            raceName: race.name,
+            timeZone: race.timeZone,
+            url: raceUrl(race),
+            station: { ...after, opensAt: a.start, closesAt: a.end },
+            reason: 'The station’s new hours no longer include your shift.',
+          }),
+        });
       return { ok: true as const };
     },
   );

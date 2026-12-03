@@ -1,7 +1,15 @@
 import { hourlyCoverage, isOpenAt, type StaffedStation, type StaffingLevel } from '@raceorg/shared';
-import { SlotMeter, StatusTag } from '../../components/ui/index.ts';
+import { StatusTag } from '../../components/ui/index.ts';
 import { formatOpenHours, formatTime } from '../../lib/format.ts';
-import { LEVEL_WORDS, levelOf, stationLabel } from './coverage-utils.ts';
+import {
+  cover,
+  gapText,
+  LEVEL_WORDS,
+  levelOf,
+  onDutyNow,
+  segmentsOf,
+  stationLabel,
+} from './coverage-utils.ts';
 
 const HOUR = 3_600_000;
 
@@ -12,9 +20,6 @@ export interface Axis {
 }
 
 const pct = (value: number, axis: Axis) => ((value - axis.start) / (axis.end - axis.start)) * 100;
-
-const windows = (stations: StaffedStation[]) =>
-  stations.map((s) => ({ ...s, filled: s.assignments.length }));
 
 /**
  * Operators on duty against needed, hour by hour (Style Guide §7.1). The
@@ -32,7 +37,7 @@ export function CoverageScope({
   cursor: number;
   timeZone: string;
 }) {
-  const hours = hourlyCoverage(windows(stations), axis.start, axis.hours);
+  const hours = hourlyCoverage(stations.map(cover), axis.start, axis.hours);
   const peak = Math.max(1, ...hours.map((h) => h.needed));
   const W = 40;
   const H = 120;
@@ -108,20 +113,38 @@ export function CoverageScope({
   );
 }
 
-const BAR_STYLES: Record<StaffingLevel, string> = {
-  staffed: 'bg-wf-full text-wf-full-text border-ok',
-  short: 'bg-wf-short text-wf-short-text border-accent-fill',
-  unstaffed: 'bg-wf-empty text-wf-empty-text border-alert',
+const FILLS: Record<StaffingLevel, string> = {
+  staffed: 'bg-wf-full',
+  short: 'bg-wf-short',
+  unstaffed: 'bg-wf-empty',
 };
-const BAR_WORDS: Record<StaffingLevel, (missing: number) => string> = {
-  staffed: () => '',
-  short: (missing) => ` · SHORT ${missing}`,
-  unstaffed: () => ' · UNSTAFFED',
+const TEXT: Record<StaffingLevel, string> = {
+  staffed: 'text-wf-full-text',
+  short: 'text-wf-short-text',
+  unstaffed: 'text-wf-empty-text',
 };
+const BORDERS: Record<StaffingLevel, string> = {
+  staffed: 'border-ok',
+  short: 'border-accent-fill',
+  unstaffed: 'border-alert',
+};
+const segmentLevel = (onDuty: number, slots: number): StaffingLevel =>
+  onDuty >= slots ? 'staffed' : onDuty === 0 ? 'unstaffed' : 'short';
+
+/** "1/2", "GAP 14:00–22:00" or "UNSTAFFED": the bar's label after the times. */
+function barWords(s: StaffedStation, timeZone: string) {
+  const level = levelOf(s);
+  const people = `${s.assignments.length} ${s.assignments.length === 1 ? 'op' : 'ops'}`;
+  if (level === 'staffed') return ` · ${people}`;
+  if (level === 'unstaffed') return ' · UNSTAFFED';
+  return ` · ${people} · NEED ${gapText(s, timeZone)}`;
+}
 
 /**
- * One row per station, each bar running from opening to closing; brightness
- * shows staffing (Style Guide §7.1). Bars are buttons that open the station.
+ * One row per station, each bar running from opening to closing (Style Guide
+ * §7.1). Inside the bar, each stretch is filled by how many are on duty then:
+ * brightest when fully staffed, dim with no one. Bars are buttons that open
+ * the station.
  */
 export function StationWaterfall({
   stations,
@@ -142,8 +165,13 @@ export function StationWaterfall({
     <ul aria-label="Waterfall: station open windows" className="flex flex-col gap-1">
       {stations.map((s) => {
         const level = levelOf(s);
-        const left = pct(Date.parse(s.opensAt), axis);
-        const width = pct(Date.parse(s.closesAt), axis) - left;
+        const open = Date.parse(s.opensAt);
+        const close = Date.parse(s.closesAt);
+        const left = pct(open, axis);
+        const width = pct(close, axis) - left;
+        // The label sits on the first stretch; its color follows that stretch.
+        const first = segmentsOf(s)[0];
+        const labelLevel = first ? segmentLevel(first.onDuty, s.slots) : level;
         return (
           <li key={s.id} className="grid grid-cols-[11rem_1fr] items-center gap-3">
             <span className="truncate">
@@ -157,19 +185,34 @@ export function StationWaterfall({
                 type="button"
                 aria-pressed={selectedId === s.id}
                 onClick={() => onSelect(s.id)}
-                className={`focus-ring absolute top-1 bottom-1 overflow-hidden rounded-[2px] border px-2 text-left font-readout text-xs whitespace-nowrap ${BAR_STYLES[level]} ${selectedId === s.id ? 'outline-2 outline-offset-1 outline-accent-fill' : ''}`}
+                className={`focus-ring absolute top-1 bottom-1 overflow-hidden rounded-[2px] border text-left font-readout text-xs whitespace-nowrap ${BORDERS[level]} ${selectedId === s.id ? 'outline-2 outline-offset-1 outline-accent-fill' : ''}`}
                 style={{ left: `${left}%`, width: `${width}%` }}
               >
-                <span className="sr-only">{stationLabel(s)},</span>{' '}
-                {formatTime(s.opensAt, timeZone)}–{formatTime(s.closesAt, timeZone)} ·{' '}
-                {s.assignments.length}/{s.slots}
-                {BAR_WORDS[level](s.slots - s.assignments.length)}
-                {level === 'staffed' && (
-                  <>
-                    {' '}
-                    <span className="sr-only">· staffed</span>
-                  </>
-                )}
+                {segmentsOf(s).map((seg) => (
+                  <span
+                    key={seg.from}
+                    aria-hidden="true"
+                    className={`absolute top-0 bottom-0 ${FILLS[segmentLevel(seg.onDuty, s.slots)]}`}
+                    style={{
+                      left: `${((seg.from - open) / (close - open)) * 100}%`,
+                      width: `${((seg.until - seg.from) / (close - open)) * 100}%`,
+                    }}
+                  />
+                ))}
+                {/* The label carries its own fill, so it stays readable over any stretch. */}
+                <span
+                  className={`relative ml-0.5 rounded-[2px] px-1.5 ${FILLS[labelLevel]} ${TEXT[labelLevel]}`}
+                >
+                  <span className="sr-only">{stationLabel(s)},</span>{' '}
+                  {formatTime(s.opensAt, timeZone)}–{formatTime(s.closesAt, timeZone)}
+                  {barWords(s, timeZone)}
+                  {level === 'staffed' && (
+                    <>
+                      {' '}
+                      <span className="sr-only">· staffed</span>
+                    </>
+                  )}
+                </span>
               </button>
               <span
                 aria-hidden="true"
@@ -184,13 +227,7 @@ export function StationWaterfall({
   );
 }
 
-const CHIP_BORDERS: Record<StaffingLevel, string> = {
-  staffed: 'border-ok',
-  short: 'border-accent-fill',
-  unstaffed: 'border-alert',
-};
-
-/** Stations open at the cursor, as chips that open the station (Style Guide §7.1 tuner row). */
+/** Stations open at the cursor, with how many are on duty then (Style Guide §7.1 tuner row). */
 export function OpenStationChips({
   stations,
   cursor,
@@ -204,18 +241,22 @@ export function OpenStationChips({
   if (open.length === 0) return <p className="font-readout text-text-soft">No stations open.</p>;
   return (
     <ul aria-label="Stations open at the cursor" className="flex flex-wrap gap-2">
-      {open.map((s) => (
-        <li key={s.id}>
-          <button
-            type="button"
-            onClick={() => onSelect(s.id)}
-            className={`focus-ring rounded-[3px] border px-2 py-1 font-readout text-sm uppercase ${CHIP_BORDERS[levelOf(s)]}`}
-          >
-            {String(s.number).padStart(2, '0')} {s.name} {s.assignments.length}/{s.slots}{' '}
-            <span className="sr-only">{LEVEL_WORDS[levelOf(s)]}</span>
-          </button>
-        </li>
-      ))}
+      {open.map((s) => {
+        const onDuty = onDutyNow(s, cursor);
+        const level = segmentLevel(onDuty, s.slots);
+        return (
+          <li key={s.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(s.id)}
+              className={`focus-ring rounded-[3px] border px-2 py-1 font-readout text-sm uppercase ${BORDERS[level]}`}
+            >
+              {String(s.number).padStart(2, '0')} {s.name} {onDuty}/{s.slots}{' '}
+              <span className="sr-only">on duty, {LEVEL_WORDS[level]}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -236,7 +277,7 @@ export function CoverageTable({
         <caption className="sr-only">Stations, hours and staffing</caption>
         <thead>
           <tr className="border-b border-line">
-            {['Station', 'Hours', 'Filled', 'Status', 'Gear', ''].map((h) => (
+            {['Station', 'Hours', 'Slots', 'Status', 'Still needed', 'Gear', ''].map((h) => (
               <th key={h} scope="col" className="label-caps p-3 font-normal">
                 {h || <span className="sr-only">Actions</span>}
               </th>
@@ -255,12 +296,11 @@ export function CoverageTable({
                 <td className="p-3 font-readout whitespace-nowrap">
                   {formatOpenHours(s.opensAt, s.closesAt, timeZone)}
                 </td>
-                <td className="p-3 font-readout">
-                  {s.assignments.length} / {s.slots}
-                </td>
+                <td className="p-3 font-readout">{s.slots}</td>
                 <td className="p-3">
-                  <StatusTag status={level} missing={s.slots - s.assignments.length} />
+                  <StatusTag status={level} />
                 </td>
+                <td className="p-3 font-readout text-sm">{gapText(s, timeZone) || '—'}</td>
                 <td className="p-3 text-sm">
                   {s.gearCoverage.length === 0
                     ? '—'
@@ -302,24 +342,28 @@ export function StationStack({
     <ul aria-label="Stations" className="flex flex-col gap-2">
       {stations.map((s) => {
         const level = levelOf(s);
+        const gaps = gapText(s, timeZone);
         return (
           <li key={s.id}>
             <button
               type="button"
               aria-pressed={selectedId === s.id}
               onClick={() => onSelect(s.id)}
-              className={`focus-ring flex w-full flex-col gap-2 rounded border border-l-4 bg-lcd p-3 text-left ${CHIP_BORDERS[level]}`}
+              className={`focus-ring flex w-full flex-col gap-2 rounded border border-l-4 bg-lcd p-3 text-left ${BORDERS[level]}`}
             >
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-bold tracking-[0.04em] uppercase">
                   {stationLabel(s)}
                 </span>
-                <StatusTag status={level} missing={s.slots - s.assignments.length} />
+                <StatusTag status={level} />
               </span>
               <span className="font-readout text-sm">
                 {formatOpenHours(s.opensAt, s.closesAt, timeZone)}
               </span>
-              <SlotMeter filled={s.assignments.length} needed={s.slots} />
+              <span className="text-sm">
+                {s.assignments.length} assigned · {s.slots} {s.slots === 1 ? 'slot' : 'slots'}
+                {gaps && <span className="block font-readout">Still needed: {gaps}</span>}
+              </span>
             </button>
           </li>
         );
