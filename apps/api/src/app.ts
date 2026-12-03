@@ -16,8 +16,11 @@ import type { EmailMessage } from './email/mailer.ts';
 import type { Queue } from './jobs/queue.ts';
 import type { RouteDeps } from './lib/deps.ts';
 import { devRoutes } from './modules/dev/dev.routes.ts';
+import { gearRoutes } from './modules/gear/gear.routes.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
 import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
+import { operatorRoutes } from './modules/operators/operators.routes.ts';
+import { profileRoutes } from './modules/profile/profile.routes.ts';
 import { raceRoutes } from './modules/races/races.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
@@ -92,6 +95,9 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(raceRoutes, { ...routeDeps, prefix: '/races' });
+      await v1.register(profileRoutes, routeDeps);
+      await v1.register(gearRoutes, routeDeps);
+      await v1.register(operatorRoutes, { ...routeDeps, prefix: '/operators' });
     },
     { prefix: '/api/v1' },
   );

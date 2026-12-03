@@ -37,6 +37,8 @@ ICONS = [
     ('canopy', 'Pop-up canopy', '<path d="M2 9.5L12 4l10 5.5z"/><path d="M2.5 9.5v2h19v-2"/><path d="M4 11.5v10M20 11.5v10"/>'),
     ('portable-table', 'Portable table', '<rect x="2" y="7.5" width="20" height="3" rx=".5"/><path d="M6 10.5l12 10M18 10.5L6 20.5"/>'),
     ('folding-chair', 'Folding chair', '<path d="M8 3v9M16 3v9M8 6.5h8"/><path d="M5.5 12h13"/><path d="M7 12l10 9.5M17 12L7 21.5"/>'),
+    ('gmrs-repeater', 'GMRS repeater', '<rect x="4" y="12" width="16" height="9" rx="1.5"/><path d="M12 12V3"/><path d="M8.5 4.5a5 5 0 0 0 0 5M15.5 4.5a5 5 0 0 1 0 5"/><circle cx="8" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><path d="M15 16.5h2"/>'),
+    ('first-aid-kit', 'First aid kit', '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7"/><path d="M12 10.5v6M9 13.5h6"/>'),
 ]
 ICON = {slug: body for slug, _, body in ICONS}
 
@@ -284,7 +286,8 @@ def icon_sheet(t):
         lines = [name.upper()] if len(name) <= 12 else [' '.join(words[:-1]), words[-1]]
         for k, ln in enumerate(lines):
             b.append(text(x + 53, y + 82 + k * 14 - (len(lines) - 1) * 7, ln, 's', 10, t['txt'], 'middle', ' letter-spacing=".04em"'))
-    save(f'icons-{t["mode"]}.svg', svg(976, 310, ''.join(b), t['panel'], f'RaceOrg gear icons, {t["mode"]} mode'))
+    rows = math.ceil(len(ICONS) / 8)
+    save(f'icons-{t["mode"]}.svg', svg(976, 64 + rows * 122, ''.join(b), t['panel'], f'RaceOrg gear icons, {t["mode"]} mode'))
 
 
 # ---------- coverage screen ----------

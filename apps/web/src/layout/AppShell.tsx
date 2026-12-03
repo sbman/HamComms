@@ -4,6 +4,7 @@ import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession, useSignOut } from '../lib/auth.ts';
 import { adminNav, MAIN_NAV } from './nav.ts';
+import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
@@ -36,6 +37,7 @@ export function AppShell() {
   const signOut = useSignOut();
   const navigate = useNavigate();
   const admin = adminNav(user);
+  useThemeFromProfile();
 
   return (
     <div className="flex min-h-dvh flex-col">

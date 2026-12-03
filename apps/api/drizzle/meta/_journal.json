@@ -15,6 +15,41 @@
       "when": 1796223340451,
       "tag": "0001_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796224894325,
+      "tag": "0002_profile_and_gear",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796224894796,
+      "tag": "0003_seed_gear_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796262096264,
+      "tag": "0004_radio_gear",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796262096764,
+      "tag": "0005_gmrs_and_first_aid",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796262890562,
+      "tag": "0006_optional_gear_description",
+      "breakpoints": true
     }
   ]
 }

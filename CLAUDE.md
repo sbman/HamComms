@@ -94,7 +94,7 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **New tables need no grant changes:** `pnpm db:migrate` grants the app role DML on all tables. Tables that need *fewer* privileges (e.g. the append-only audit log) must REVOKE in `grantAppPrivileges()` in `apps/api/src/db/migrate.ts`.
 - **Background work:** add the queue name to `QUEUES` in `apps/api/src/jobs/queue.ts`; send email with `enqueueEmail()`, never directly.
 - **Frontend components:** build screens from `apps/web/src/components/ui/` (import from its `index.ts`). New shared components go there, get a test with `expectNoAxeViolations()` (`src/test/axe.ts`), and a specimen in the dev gallery (`src/pages/dev/GalleryPage.tsx`).
-- **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`.
+- **Styling:** Tailwind utilities with the token colors (`bg-panel`, `text-accent-text`, `border-line`, …) and the custom utilities in `src/styles/app.css` (`label-caps`, `lcd`, `key-face`, `focus-ring`, `readout-glow`, `glow-box`, `knurl`). Every interactive element gets `focus-ring`. Visible text must be part of a control's accessible name (WCAG 2.5.3): add extra screen-reader text with `sr-only`, don't replace it with `aria-label`. Put the separating space *outside* the hidden span (`Edit <span className="sr-only">{name}</span>`), or names run together ("EditRadio"); hide decorative symbols like ▲ with `aria-hidden`.
 - **API calls** from the web app go through `api()` in `src/lib/api.ts` (errors become `ApiError` with `code` and `fields`), wrapped in TanStack Query hooks.
 - **Route access (TR-5.10):** every route under `/api/v1` and `/api/dev` must set `config: { access: 'public' | 'authenticated' | 'admin' }`, or the server won't start. Inside handlers use `requireActor(request)` and the checks in `can` (`apps/api/src/auth/permissions.ts`); add new rules there and to the permission-matrix test.
 - **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
@@ -151,6 +151,16 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Callsign field: trimmed, upper-cased, 1–12 characters, no format check | Owner decision: no callsign validation |
 | 2026-12-02 | API responses get a strict CSP (`default-src 'none'`); the web page's CSP (with the theme-script hash) is set when the API serves the web app in Phase 12 | API responses are data, not documents |
 | 2026-12-02 | Full-stack browser tests run against the dev database and Mailpit; invited test accounts use `@e2e.raceorg.test`, cleaned by `pnpm db:seed` | Real end-to-end journeys without polluting the dev data |
+| 2026-12-02 | Operators can't change their own sign-in email; Administrators can. Self-service change with email verification is in the backlog | Avoids lock-outs and address takeover without a verification step; narrows FR-7.5 slightly; owner confirmed admin-only is fine for now |
+| 2026-12-02 | Contact visibility is one function, `can.seeContact` ('full' / 'shared' / 'none'), used by every screen that shows someone else's details | TR-5.11; the opt-in and role rules live and are tested in one place |
+| 2026-12-02 | Gear categories are a database table seeded by a migration (with icons), managed by Administrators | FR-8.2, FR-8.6; replaces the planned organization setting |
+| 2026-12-02 | Mailing address is a single free-text field | Works in any country (requirement 1.2: nothing region-specific) |
+| 2026-12-02 | Signed-in users' theme comes from their profile; signed-out visitors' from the browser | Theme follows the person across devices |
+| 2026-12-02 | License class: a list of U.S. classes (Technician, General, Amateur Extra, Advanced, Novice) plus "Other (non-U.S.)" free text; stored as text | Owner request; most members are U.S. licensees, but nothing may be region-specific |
+| 2026-12-02 | Gear categories have an `isRadio` flag; bands, modes and power apply only to radio categories, enforced by the API | Owner request; those fields make no sense for batteries or canopies |
+| 2026-12-02 | Bands are toggle chips from a fixed list (`GEAR_BANDS` in shared) stored as codes, plus a free-text "other bands" field | Owner request; consistent data that can be searched later, with room for anything unusual |
+| 2026-12-02 | Added GMRS repeater (radio) and First aid kit gear categories with new icons | Owner request |
+| 2026-12-02 | Gear description is optional; an item without one is named by its category (`gearItemName`). FR-8.2 updated | Owner request; for many items (a first aid kit, a canopy) the category says enough |
 
 ## Open Items
 

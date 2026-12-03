@@ -117,8 +117,8 @@ export function UsersPage() {
                             )
                           }
                         >
-                          {u.isAdmin ? 'Remove admin' : 'Make admin'}
-                          <span className="sr-only"> ({u.fullName})</span>
+                          {u.isAdmin ? 'Remove admin' : 'Make admin'}{' '}
+                          <span className="sr-only">({u.fullName})</span>
                         </button>
                       )}
                       <button
@@ -135,8 +135,8 @@ export function UsersPage() {
                           )
                         }
                       >
-                        {u.active ? 'Deactivate' : 'Reactivate'}
-                        <span className="sr-only"> ({u.fullName})</span>
+                        {u.active ? 'Deactivate' : 'Reactivate'}{' '}
+                        <span className="sr-only">({u.fullName})</span>
                       </button>
                     </div>
                   </td>

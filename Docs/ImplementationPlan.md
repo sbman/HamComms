@@ -22,8 +22,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 0 | Project foundation | Complete (`aba2c6d`) |
 | 1 | Backend core | Complete (`747fd37`) |
 | 2 | Frontend foundation and design system | Complete (`689eddc`) |
-| 3 | Authentication, invitations and roles | Ready for commit |
-| 4 | Operator profile and gear | Not started |
+| 3 | Authentication, invitations and roles | Complete (`3fd6592`) |
+| 4 | Operator profile and gear | Ready for commit |
 | 5 | Races, stations and race roles | Not started |
 | 6 | Calendar and requests to work | Not started |
 | 7 | Staffing, assignment and coverage screen | Not started |
@@ -229,26 +229,40 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** operators can manage their own profile, contact-sharing choice and gear inventory.
 
 **Tasks**
-- [ ] Gear categories table, with an icon for each (seeded from Style Guide §5.2); replaces the gear-category setting planned for Phase 1
-- [ ] Profile fields: callsign (unique, uppercase), name, contact details, T-shirt size (FR-7.1–7.3)
-- [ ] License class and emergency contact (S) (FR-7.4)
-- [ ] Operators edit their own profile; Administrators edit anyone's (FR-7.5, FR-7.6)
-- [ ] Contact-sharing switch in the profile (FR-7.9)
-- [ ] Contact visibility rules enforced in API responses (FR-7.7, FR-7.10, TR-5.11)
-- [ ] Gear inventory: add, edit, remove; category, description, quantity, notes (FR-8.1, FR-8.2, FR-8.4)
-- [ ] Gear capability details: bands, modes, power (S) (FR-8.3)
-- [ ] Gear category icons (Style Guide §5)
-- [ ] Administrators view everyone's gear and filter operators by gear category (FR-8.5)
-- [ ] Administrators manage gear categories (S) (FR-8.6)
-- [ ] Theme preference saved to the profile (Style Guide §2.5)
-- [ ] Screens: My Profile, My Gear, Operator directory (Administrator view)
+- [x] Gear categories table, with an icon for each (seeded by a migration from Style Guide §5.2)
+- [x] Profile fields: callsign (unique, uppercase), name, mobile and other phone, mailing address, T-shirt size (FR-7.1–7.3)
+- [x] License class and emergency contact (S) (FR-7.4)
+- [x] Operators edit their own profile; Administrators edit anyone's, including the sign-in email (FR-7.5, FR-7.6)
+- [x] Contact-sharing switch in the profile (FR-7.9)
+- [x] Contact visibility rules: one central rule (`can.seeContact`) covering FR-7.7, FR-7.10, FR-10.3, FR-12.2 and FR-1.11, with a test for each case; the only screens showing other people's contact details so far are Administrator-only (TR-5.11)
+- [x] Gear inventory: add, edit, remove; category, description, quantity, notes (FR-8.1, FR-8.2, FR-8.4)
+- [x] Gear capability details: bands, modes, power (S) (FR-8.3), shown only for radio categories; common bands as toggles plus an "other bands" field
+- [x] License class: U.S. classes in a list, or "Other (non-U.S.)" with free text (FR-7.4)
+- [x] New gear categories with icons: GMRS repeater (a radio) and First aid kit
+- [x] Gear category icons (Style Guide §5)
+- [x] Administrators view everyone's gear and filter operators by gear category, plus search (FR-8.5)
+- [x] Administrators manage gear categories: add, rename, change icon, reorder, retire/restore (S) (FR-8.6)
+- [x] Theme preference saved to the profile (Style Guide §2.5)
+- [x] Screens: Profile (details) and Gear, switched with softkeys; Operators directory and operator detail; Gear categories
+- [x] Seed data: sample gear and T-shirt sizes for the test operators
 
 **Exit criteria**
-- An operator can complete their profile and gear list on a phone.
-- Contact details are hidden or shown exactly as the visibility rules require (covered by tests).
+- [x] An operator can complete their profile and gear list on a phone. (Full-stack browser test; screens checked at phone size.)
+- [x] Contact details are hidden or shown exactly as the visibility rules require. (12-case contact-visibility matrix; directory and other people's profiles are Administrator-only, covered by API tests.)
 
 **Notes**
--
+- **Sign-in email:** operators can't change their own; an Administrator changes it on the operator's page. Self-service change needs an email-verification step so nobody locks themselves out or takes over another address; added to the backlog. This narrows FR-7.5 slightly; the owner confirmed admin-only is fine for now.
+- **Race Organizers** have no operator profile (FR-1.8): their profile shows only name and phone, and the API ignores operator-only fields for them.
+- **Mailing address** is one free-text field, so it works for any country (no US-style state/ZIP fields).
+- **Contact visibility** for races (Coordinators, teammates, Organizers) is defined and tested now, and gets used by the screens in Phases 6–8 that show other people's details.
+- **Gear categories** are a table, not an organization setting. Retired categories stay on existing items (shown as "retired" when editing) but can't be chosen for new ones.
+- **Theme:** signed in, the profile's saved theme wins over the browser's; signed out, the browser remembers the choice.
+- **Accessibility fix:** buttons with extra screen-reader text (e.g. "Edit" + the item name) had the space inside the hidden text, so the name became "EditDual-band mobile". Fixed everywhere; convention recorded in CLAUDE.md.
+- **Test reset** restores the default gear categories from the migration files after truncating tables.
+- **Gear description** is optional (owner decision); an item without one is shown and named by its category, e.g. "Edit First aid kit".
+- **License class** is still stored as text: a U.S. class is stored by name; anything else is what the operator typed. A stored value that isn't a U.S. class opens as "Other".
+- **Radio categories:** each category has a "Radio" flag (Administrators toggle it on the Gear categories page). Only radio items show bands, modes and power, and the API clears those fields when an item is in a non-radio category. Handheld, VHF/UHF mobile, HF radio and GMRS repeater are radios by default.
+- **Bands:** common bands (HF 160–10 m, 6 m to 23 cm, GMRS, MURS) are toggle chips stored as codes (`band_codes`); anything else goes in "Other bands or frequencies", which keeps the original `bands` column.
 
 ---
 
@@ -458,3 +472,4 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] Import operators from CSV, sending invitations (C) (FR-16.2)
 - [ ] Additional icons: GPS/APRS tracker, lantern, first-aid kit, general app icons (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
+- [ ] Self-service change of sign-in email, with a verification link to the new address (FR-7.5)

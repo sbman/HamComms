@@ -42,6 +42,7 @@ export function testUser(overrides: Partial<SessionUser> = {}): SessionUser {
     coordinatorRaceIds: [],
     organizerRaceIds: [],
     contactSharing: true,
+    themePreference: 'system',
     ...overrides,
   };
 }

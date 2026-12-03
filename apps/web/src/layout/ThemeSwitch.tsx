@@ -1,3 +1,5 @@
+import { useSession } from '../lib/auth.ts';
+import { useUpdateProfile } from '../lib/profile.ts';
 import { useTheme, type ThemePreference } from '../theme/theme-context.ts';
 
 const OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -9,6 +11,13 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
 /** Compact Dark / Light / Auto selector for the top bar (Style Guide §2.5). */
 export function ThemeSwitch() {
   const { preference, setPreference } = useTheme();
+  const { data: user } = useSession();
+  const updateProfile = useUpdateProfile();
+  const choose = (value: ThemePreference) => {
+    setPreference(value);
+    // Signed in: save it to the profile so it follows the user to other devices.
+    if (user && user.themePreference !== value) updateProfile.mutate({ themePreference: value });
+  };
   return (
     <div
       role="group"
@@ -22,7 +31,7 @@ export function ThemeSwitch() {
             key={option.value}
             type="button"
             aria-pressed={on}
-            onClick={() => setPreference(option.value)}
+            onClick={() => choose(option.value)}
             className={`focus-ring h-11 px-3 font-display text-xs font-semibold tracking-[0.1em] uppercase ${
               i > 0 ? 'border-l border-accent-text' : ''
             } ${on ? 'bg-accent text-on-accent' : 'bg-transparent text-accent-text'}`}

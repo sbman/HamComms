@@ -4,7 +4,14 @@ import { eq, like } from 'drizzle-orm';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
-import { invitations, raceRoles, races, users } from '../db/schema/index.ts';
+import {
+  gearCategories,
+  gearItems,
+  invitations,
+  raceRoles,
+  races,
+  users,
+} from '../db/schema/index.ts';
 import { SEED_EMAIL_DOMAIN } from '../modules/dev/dev.routes.ts';
 
 /** Every seeded user signs in with this password (development only). */
@@ -99,6 +106,67 @@ try {
     { userId: byEmail.get(email('coordinator'))!, raceId: race.id, role: 'coordinator' },
     { userId: byEmail.get(email('organizer'))!, raceId: race.id, role: 'organizer' },
   ]);
+
+  // Some gear and sizes, so the operator directory and its filters have data (FR-8.5).
+  const categories = await db.select().from(gearCategories);
+  const categoryId = (name: string) => {
+    const found = categories.find((c) => c.name === name);
+    if (!found) throw new Error(`Gear category "${name}" is missing; run pnpm db:migrate.`);
+    return found.id;
+  };
+  const gear = [
+    {
+      who: 'operator1',
+      category: 'VHF/UHF mobile radio',
+      description: 'Dual-band mobile, 50 W',
+      bandCodes: ['2m', '70cm'],
+      modes: ['voice', 'aprs'],
+      powerWatts: 50,
+    },
+    { who: 'operator1', category: 'Battery', description: '100 Ah LiFePO4' },
+    {
+      who: 'operator2',
+      category: 'HF radio',
+      description: 'HF transceiver, 100 W',
+      bandCodes: ['80m', '40m', '20m', '15m', '10m'],
+      modes: ['voice', 'digital'],
+      powerWatts: 100,
+    },
+    { who: 'operator2', category: 'Generator', description: '2 kW inverter generator' },
+    {
+      who: 'operator3',
+      category: 'Handheld radio',
+      description: 'Dual-band handheld',
+      quantity: 2,
+      bandCodes: ['2m', '70cm'],
+      modes: ['voice'],
+      powerWatts: 5,
+    },
+    { who: 'coordinator', category: 'Computer', description: 'Laptop with logging software' },
+  ];
+  await db.insert(gearItems).values(
+    gear.map((g) => ({
+      userId: byEmail.get(email(g.who))!,
+      categoryId: categoryId(g.category),
+      description: g.description,
+      quantity: g.quantity ?? 1,
+      bandCodes: g.bandCodes ?? [],
+      modes: g.modes ?? [],
+      powerWatts: g.powerWatts ?? null,
+    })),
+  );
+  for (const [who, size] of [
+    ['operator1', 'L'],
+    ['operator2', 'XL'],
+    ['operator3', 'M'],
+    ['coordinator', 'M'],
+    ['admin', 'L'],
+  ]) {
+    await db
+      .update(users)
+      .set({ tshirtSize: size })
+      .where(eq(users.id, byEmail.get(email(who!))!));
+  }
 
   console.log(`Seeded ${created.length} test users and the "${SAMPLE_RACE}" sample race.`);
   console.log(`Sign in as any of them with password "${SEED_PASSWORD}":`);

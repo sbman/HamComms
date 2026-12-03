@@ -5,11 +5,18 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
-import { Button, DisplayField, EmptyState, FormMessage } from '../components/ui/index.ts';
-import { adminNav } from '../layout/nav.ts';
-import { api } from '../lib/api.ts';
-import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../lib/auth.ts';
-import { PageHeader } from './PageHeader.tsx';
+import {
+  Button,
+  DisplayField,
+  ErrorState,
+  FormMessage,
+  LoadingState,
+} from '../../components/ui/index.ts';
+import { adminNav } from '../../layout/nav.ts';
+import { api } from '../../lib/api.ts';
+import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../../lib/auth.ts';
+import { useProfile, useSettings, useUpdateProfile } from '../../lib/profile.ts';
+import { ProfileForm } from './ProfileForm.tsx';
 
 const changeSchema = passwordChangeSchema
   .extend({ confirm: z.string() })
@@ -90,61 +97,70 @@ function ChangePassword() {
   );
 }
 
-export function ProfilePage() {
+export function ProfileDetailsPage() {
   const { data: user } = useSession();
+  const profile = useProfile();
+  const settings = useSettings();
+  const update = useUpdateProfile();
   const signOut = useSignOut();
   const navigate = useNavigate();
   if (!user) return null;
   const admin = adminNav(user);
 
   return (
-    <>
-      <PageHeader title="Profile" />
-      <div className="flex max-w-xl flex-col gap-8">
-        <section aria-labelledby="account-heading" className="lcd flex flex-col gap-1 p-5">
-          <h2 id="account-heading" className="label-caps mb-1">
-            Account
-          </h2>
-          {user.callsign && (
-            <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
-          )}
-          <p className="text-lg">{user.fullName}</p>
-          <p className="text-text-soft">{user.email}</p>
-          <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
-        </section>
-
-        {admin.length > 0 && (
-          <nav aria-labelledby="admin-heading" className="flex flex-col gap-2 lg:hidden">
-            <h2 id="admin-heading" className="label-caps">
-              Administration
-            </h2>
-            {admin.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="focus-ring key-face flex h-12 items-center px-4 font-display text-sm font-semibold tracking-[0.08em] uppercase"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+    <div className="flex max-w-xl flex-col gap-10">
+      <section aria-labelledby="account-heading" className="lcd flex flex-col gap-1 p-5">
+        <h2 id="account-heading" className="label-caps mb-1">
+          Account
+        </h2>
+        {user.callsign && (
+          <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
         )}
+        <p className="text-lg">{user.fullName}</p>
+        <p className="text-text-soft">{user.email}</p>
+        <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
+      </section>
 
-        <EmptyState title="More profile settings coming">
-          Contact details, gear and preferences are added in Phase 4.
-        </EmptyState>
+      {admin.length > 0 && (
+        <nav aria-labelledby="admin-heading" className="flex flex-col gap-2 lg:hidden">
+          <h2 id="admin-heading" className="label-caps">
+            Administration
+          </h2>
+          {admin.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="focus-ring key-face flex h-12 items-center px-4 font-display text-sm font-semibold tracking-[0.08em] uppercase"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
-        <ChangePassword />
+      {profile.isPending || settings.isPending ? (
+        <LoadingState />
+      ) : profile.isError || settings.isError ? (
+        <ErrorState message="Couldn't load your profile." onRetry={() => void profile.refetch()} />
+      ) : (
+        <ProfileForm
+          key={profile.data.id}
+          profile={profile.data}
+          tshirtSizes={settings.data.tshirtSizes}
+          onSave={(changes) => update.mutateAsync(changes)}
+        />
+      )}
 
-        <div>
-          <Button
-            variant="danger"
-            onClick={() => signOut.mutate(undefined, { onSuccess: () => void navigate('/login') })}
-          >
-            Sign out
-          </Button>
-        </div>
+      <ChangePassword />
+
+      <div>
+        <Button
+          variant="danger"
+          onClick={() => signOut.mutate(undefined, { onSuccess: () => void navigate('/login') })}
+        >
+          Sign out
+        </Button>
       </div>
-    </>
+    </div>
   );
 }

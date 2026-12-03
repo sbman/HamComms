@@ -193,7 +193,10 @@ export function VfoKnob({
             <span aria-hidden="true">◀ </span>
             {stepButtons.decrease}
             {stepButtons.decreaseDescription && (
-              <span className="sr-only"> ({stepButtons.decreaseDescription})</span>
+              <>
+                {' '}
+                <span className="sr-only">({stepButtons.decreaseDescription})</span>
+              </>
             )}
           </button>
           <button
@@ -204,7 +207,10 @@ export function VfoKnob({
           >
             {stepButtons.increase}
             {stepButtons.increaseDescription && (
-              <span className="sr-only"> ({stepButtons.increaseDescription})</span>
+              <>
+                {' '}
+                <span className="sr-only">({stepButtons.increaseDescription})</span>
+              </>
             )}
             <span aria-hidden="true"> ▶</span>
           </button>

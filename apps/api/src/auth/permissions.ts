@@ -11,8 +11,11 @@ export interface Actor {
   kind: 'operator' | 'organizer';
   isAdmin: boolean;
   contactSharing: boolean;
+  themePreference: 'system' | 'dark' | 'light';
   coordinatorRaceIds: ReadonlySet<string>;
   organizerRaceIds: ReadonlySet<string>;
+  /** Races the viewer is assigned to work; filled in from Phase 7. */
+  assignedRaceIds?: readonly string[];
 }
 
 /**
@@ -48,7 +51,51 @@ export const can = {
   /** FR-1.6, FR-4.2: race managers are Administrators and that race's Coordinators. */
   manageRace: (actor: Actor, raceId: string) =>
     actor.isAdmin || actor.coordinatorRaceIds.has(raceId),
+
+  /** FR-7.6, FR-8.5: see and edit anyone's profile and gear. */
+  manageProfiles: (actor: Actor) => actor.isAdmin,
+
+  /**
+   * How much of someone's contact information the viewer may see (FR-7.7,
+   * FR-7.10, FR-10.3, FR-12.2, FR-1.11, TR-5.11). The caller supplies the race
+   * relationships; screens from Phase 6 on look them up.
+   */
+  seeContact: (viewer: Actor, subject: ContactSubject): ContactAccess => {
+    if (viewer.userId === subject.id || viewer.isAdmin) return 'full';
+    const shares = (ids: readonly string[], set: ReadonlySet<string>) =>
+      ids.some((id) => set.has(id));
+    // FR-7.7: Coordinators see everyone who requested or was assigned to their races.
+    if (shares(subject.workingRaceIds, viewer.coordinatorRaceIds)) return 'full';
+    // FR-1.11: Organizers always see their race's Coordinators.
+    if (shares(subject.coordinatorRaceIds, viewer.organizerRaceIds)) return 'full';
+    if (!subject.contactSharing) return 'none';
+    // FR-12.2: Organizers see assigned operators who opted in.
+    if (shares(subject.assignedRaceIds, viewer.organizerRaceIds)) return 'shared';
+    // FR-10.3: operators on the same race team see each other if they opted in.
+    if (
+      viewer.kind === 'operator' &&
+      shares(subject.assignedRaceIds, new Set(viewer.assignedRaceIds ?? []))
+    ) {
+      return 'shared';
+    }
+    return 'none';
+  },
 };
+
+/** 'full': every contact field. 'shared': phone and email only. 'none': neither. */
+export type ContactAccess = 'full' | 'shared' | 'none';
+
+/** The facts about a person needed to decide who may see their contact details. */
+export interface ContactSubject {
+  id: string;
+  contactSharing: boolean;
+  /** Races they requested to work or are assigned to (Phase 6–7). */
+  workingRaceIds: readonly string[];
+  /** Races they are assigned to (Phase 7). */
+  assignedRaceIds: readonly string[];
+  /** Races they coordinate. */
+  coordinatorRaceIds: readonly string[];
+}
 
 export function toSessionUser(actor: Actor): SessionUser {
   return {
@@ -61,5 +108,6 @@ export function toSessionUser(actor: Actor): SessionUser {
     coordinatorRaceIds: [...actor.coordinatorRaceIds],
     organizerRaceIds: [...actor.organizerRaceIds],
     contactSharing: actor.contactSharing,
+    themePreference: actor.themePreference,
   };
 }

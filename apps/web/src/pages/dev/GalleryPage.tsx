@@ -19,6 +19,8 @@ import {
   SoftkeyBar,
   StatusTag,
   Stepper,
+  TextAreaField,
+  ToggleChip,
   VfoKnob,
 } from '../../components/ui/index.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -42,6 +44,7 @@ function Specimens({ themeName }: { themeName: string }) {
   const [view, setView] = useState<'month' | 'list' | 'mine'>('month');
   const [share, setShare] = useState(true);
   const [slots, setSlots] = useState(3);
+  const [modes, setModes] = useState<string[]>(['voice']);
   const [hour, setHour] = useState(6);
   const [key, setKey] = useState(0);
 
@@ -103,6 +106,23 @@ function Specimens({ themeName }: { themeName: string }) {
             hint="Shared only if you opt in."
           />
           <DisplayField label="Station name" defaultValue="" error="Enter a station name." />
+          <div className="sm:col-span-2">
+            <TextAreaField label="Mailing address" defaultValue={'12 Ridge Road\nSomewhere'} />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Toggle chips">
+        <div role="group" aria-label={`Modes (${themeName})`} className="flex flex-wrap gap-2">
+          {['voice', 'packet', 'aprs', 'digital'].map((mode) => (
+            <ToggleChip
+              key={mode}
+              pressed={modes.includes(mode)}
+              onChange={(on) => setModes(on ? [...modes, mode] : modes.filter((m) => m !== mode))}
+            >
+              {mode}
+            </ToggleChip>
+          ))}
         </div>
       </Section>
 

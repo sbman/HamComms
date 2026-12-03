@@ -1,6 +1,6 @@
 // Shared UI components (Style Guide §11.1). Build screens from these.
 export { Button, type ButtonVariant } from './Button.tsx';
-export { CallsignInput, DisplayField, Select } from './fields.tsx';
+export { CallsignInput, DisplayField, Select, TextAreaField } from './fields.tsx';
 export { GearIcon } from './GearIcon.tsx';
 export { GEAR_ICONS, type GearIconName } from './gear-icons.ts';
 export { Led } from './Led.tsx';
@@ -14,3 +14,4 @@ export { StatusTag, type StationStatus } from './StatusTag.tsx';
 export { Stepper } from './Stepper.tsx';
 export { VfoKnob } from './VfoKnob.tsx';
 export { FormMessage } from './FormMessage.tsx';
+export { ToggleChip } from './ToggleChip.tsx';

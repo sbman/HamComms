@@ -32,6 +32,17 @@ export const users = pgTable(
     mobilePhone: text(),
     /** Opt-in sharing of phone and email with the race team (FR-7.8). */
     contactSharing: boolean().notNull().default(false),
+    // Operator profile (FR-7.1, FR-7.3, FR-7.4). Free text, so it works in any country.
+    secondaryPhone: text(),
+    mailingAddress: text(),
+    tshirtSize: text(),
+    licenseClass: text(),
+    emergencyContactName: text(),
+    emergencyContactPhone: text(),
+    /** Theme choice, applied on every device the user signs in on (Style Guide §2.5). */
+    themePreference: text({ enum: ['system', 'dark', 'light'] })
+      .notNull()
+      .default('system'),
     deactivatedAt: timestamptz(),
     archivedAt: archivedAt(),
     failedLoginCount: integer().notNull().default(0),
@@ -47,6 +58,7 @@ export const users = pgTable(
     check('users_operator_callsign', sql`${t.kind} = 'organizer' OR ${t.callsign} IS NOT NULL`),
     check('users_callsign_upper', sql`${t.callsign} = upper(${t.callsign})`),
     check('users_admin_is_operator', sql`NOT ${t.isAdmin} OR ${t.kind} = 'operator'`),
+    check('users_theme', sql`${t.themePreference} IN ('system', 'dark', 'light')`),
   ],
 );
 

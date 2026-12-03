@@ -170,12 +170,14 @@ Production files are in [ui-assets/icons/](ui-assets/icons/). Each icon is mappe
 | `canopy.svg` | Pop-up canopy | Tent / shelter |
 | `portable-table.svg` | Portable table | Table / chair |
 | `folding-chair.svg` | Folding chair | Table / chair |
+| `gmrs-repeater.svg` | GMRS repeater | GMRS repeater |
+| `first-aid-kit.svg` | First aid kit | First aid kit |
 
 ### 5.3 Usage
 
 - In React, import icons as components (e.g. with `vite-plugin-svgr`). Decorative icons next to a text label get `aria-hidden="true"`. An icon-only button gets an `aria-label` describing the action.
 - New icons must follow the drawing rules in §5.1 and be added to this table.
-- Planned additions: GPS/APRS tracker, lantern, first-aid kit, and general app icons (calendar, station, print, report, profile).
+- Planned additions: GPS/APRS tracker, lantern, and general app icons (calendar, station, print, report, profile).
 
 ---
 

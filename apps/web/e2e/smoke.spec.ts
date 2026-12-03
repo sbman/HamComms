@@ -14,6 +14,7 @@ const OPERATOR = {
   coordinatorRaceIds: [],
   organizerRaceIds: [],
   contactSharing: true,
+  themePreference: 'system',
 };
 
 async function fakeSession(page: Page, user: object | null) {
@@ -72,13 +73,21 @@ test('navigation shows the right layout for the screen size', async ({ page, isM
   }
 });
 
-test('theme choice is remembered across visits', async ({ page }) => {
-  await page.goto('/mine');
+test('signed out, the theme choice is remembered in this browser', async ({ page }) => {
+  await fakeSession(page, null);
+  await page.goto('/login');
   await page.getByRole('button', { name: 'Light' }).click();
   await page.reload();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('signed in, the theme saved on the profile is used', async ({ page }) => {
+  await fakeSession(page, { ...OPERATOR, themePreference: 'light' });
+  await page.goto('/mine');
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('the VFO knob turns with the mouse wheel without scrolling the page', async ({

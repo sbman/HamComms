@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { inject } from 'vitest';
@@ -75,10 +77,20 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, race_roles, invitations, invitation_races, password_reset_tokens, races, organization_settings CASCADE`,
+    sql`TRUNCATE users, sessions, race_roles, invitations, invitation_races, password_reset_tokens, races, organization_settings, gear_items, gear_categories CASCADE`,
   );
+  // Restore the default gear categories the migrations install.
+  for (const file of GEAR_CATEGORY_SEEDS) {
+    await owner.execute(
+      sql.raw(readFileSync(file, 'utf8').replaceAll('--> statement-breakpoint', '')),
+    );
+  }
   await closeDb(owner);
 }
+
+const GEAR_CATEGORY_SEEDS = ['0003_seed_gear_categories.sql', '0005_gmrs_and_first_aid.sql'].map(
+  (name) => path.resolve(import.meta.dirname, '../drizzle', name),
+);
 
 export const TEST_PASSWORD = 'correct-horse-battery';
 

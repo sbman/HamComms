@@ -11,7 +11,9 @@ import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.tsx';
-import { ProfilePage } from './pages/ProfilePage.tsx';
+import { GearPage } from './pages/profile/GearPage.tsx';
+import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
+import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -70,7 +72,14 @@ export const routes: RouteObject[] = [
                   />
                 ),
               },
-              { path: 'profile', element: <ProfilePage /> },
+              {
+                path: 'profile',
+                element: <ProfileLayout />,
+                children: [
+                  { index: true, element: <ProfileDetailsPage /> },
+                  { path: 'gear', element: <GearPage /> },
+                ],
+              },
               // Administration pages load on demand: most users never open them (TR-2.12).
               {
                 path: 'admin/users',
@@ -80,6 +89,47 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <UsersPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/operators',
+                lazy: async () => {
+                  const { OperatorsPage } = await import('./pages/admin/OperatorsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <OperatorsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/operators/:id',
+                lazy: async () => {
+                  const { OperatorDetailPage } =
+                    await import('./pages/admin/OperatorDetailPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <OperatorDetailPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/gear-categories',
+                lazy: async () => {
+                  const { GearCategoriesPage } =
+                    await import('./pages/admin/GearCategoriesPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <GearCategoriesPage />
                       </RequireRole>
                     ),
                   };

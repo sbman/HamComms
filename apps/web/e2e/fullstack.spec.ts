@@ -85,3 +85,56 @@ test('TR-12.5 the development role switcher signs in as each role', async ({ pag
   await page.goto('/admin/users');
   await expect(page.getByText('Not available')).toBeVisible();
 });
+
+test('FR-7.5 FR-8.4 an operator updates their profile and adds gear', async ({ page }) => {
+  await signInWithForm(page, SEEDED.operator);
+  await page.goto('/profile');
+
+  await page.getByLabel('T-shirt size').selectOption('XL');
+  await page.getByLabel('License class (optional)').selectOption('General');
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByText('Profile saved.')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: /Gear/ }).click();
+  await expect(page.getByRole('list', { name: 'My gear' })).toContainText('Dual-band mobile, 50 W');
+  await page.getByRole('button', { name: 'Add gear' }).click();
+  await page.getByLabel('Category').selectOption('Solar panel');
+  await page.getByLabel('Description').fill('100 W folding panel');
+  await page.getByRole('button', { name: 'Add to my gear' }).click();
+
+  await expect(page.getByRole('list', { name: 'My gear' })).toContainText('100 W folding panel');
+
+  // Radio categories ask for bands, modes and power; other gear doesn't (FR-8.3).
+  await page.getByRole('button', { name: 'Add gear' }).click();
+  await page.getByLabel('Category').selectOption('First aid kit');
+  await expect(page.getByLabel('Power output (watts)')).toHaveCount(0);
+  await page.getByLabel('Category').selectOption('GMRS repeater');
+  await page.getByLabel('Description').fill('Portable GMRS repeater');
+  await page.getByRole('button', { name: 'GMRS', exact: true }).click();
+  await page.getByLabel('Power output (watts)').fill('20');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Add to my gear' }).click();
+  await expect(page.getByRole('list', { name: 'My gear' })).toContainText('GMRS · 20 W');
+  await expectAccessible(page);
+
+  await page.reload();
+  await page.getByRole('link', { name: /Details/ }).click();
+  await expect(page.getByLabel('T-shirt size')).toHaveValue('XL');
+});
+
+test('FR-8.5 an Administrator finds operators by gear', async ({ page }) => {
+  await signInWithForm(page, SEEDED.admin);
+  await page.getByRole('link', { name: 'Operators' }).click();
+
+  await page.getByLabel('Has gear').selectOption('HF radio');
+  const table = page.getByRole('table', { name: 'Operators' });
+  await expect(table.getByRole('row')).toHaveCount(2); // header + one operator
+  await expect(table).toContainText('N3OPB');
+  await expectAccessible(page);
+
+  await table.getByRole('link', { name: 'N3OPB' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'N3OPB' })).toBeVisible();
+  await expect(page.getByRole('list', { name: /Gear of/ })).toContainText('HF transceiver, 100 W');
+  await expect(page.getByLabel('Email (sign-in)')).toHaveValue('operator2@raceorg.test');
+});

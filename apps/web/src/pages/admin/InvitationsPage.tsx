@@ -278,7 +278,7 @@ export function InvitationsPage() {
                                 disabled={manage.isPending}
                                 onClick={() => manage.mutate({ id: inv.id, verb: 'resend' })}
                               >
-                                Resend<span className="sr-only"> to {inv.email}</span>
+                                Resend <span className="sr-only">to {inv.email}</span>
                               </button>
                               <button
                                 type="button"
@@ -290,7 +290,7 @@ export function InvitationsPage() {
                                   ) && manage.mutate({ id: inv.id, verb: 'revoke' })
                                 }
                               >
-                                Revoke<span className="sr-only"> invitation to {inv.email}</span>
+                                Revoke <span className="sr-only">invitation to {inv.email}</span>
                               </button>
                             </div>
                           )}

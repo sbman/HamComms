@@ -11,6 +11,7 @@ export const sessionUserSchema = z.object({
   coordinatorRaceIds: z.array(z.string()),
   organizerRaceIds: z.array(z.string()),
   contactSharing: z.boolean(),
+  themePreference: z.enum(['system', 'dark', 'light']),
 });
 
 export const sessionResponseSchema = z.object({ user: sessionUserSchema.nullable() });

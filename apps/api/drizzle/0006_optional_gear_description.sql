@@ -1,0 +1,1 @@
+ALTER TABLE "gear_items" ALTER COLUMN "description" DROP NOT NULL;

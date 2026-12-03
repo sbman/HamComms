@@ -1,0 +1,164 @@
+import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from '@raceorg/shared';
+import { and, asc, eq, exists, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { gearCategories, gearItems, users } from '../../db/schema/index.ts';
+import type { RouteDeps } from '../../lib/deps.ts';
+import { errorResponseSchema, notFound } from '../../lib/errors.ts';
+import { gearItemResponseSchema, knownIcon, listGear } from '../gear/gear.service.ts';
+import { profileSchema, toProfile, updateProfile } from '../profile/profile.service.ts';
+
+const operatorSummarySchema = z.object({
+  id: z.string(),
+  callsign: z.string().nullable(),
+  fullName: z.string(),
+  email: z.string(),
+  mobilePhone: z.string().nullable(),
+  tshirtSize: z.string().nullable(),
+  active: z.boolean(),
+  gear: z.array(
+    z.object({
+      categoryId: z.string(),
+      categoryName: z.string(),
+      icon: z.enum(GEAR_ICON_NAMES).nullable(),
+      quantity: z.number(),
+    }),
+  ),
+});
+
+const idParams = z.object({ id: z.uuid() });
+
+/**
+ * The Administrator's operator directory: every operator's profile and gear,
+ * searchable and filterable by gear category (FR-7.6, FR-8.5).
+ */
+export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+  app.get(
+    '/',
+    {
+      config: { access: 'admin' },
+      schema: {
+        tags: ['operators'],
+        summary: 'Operators with their gear, optionally filtered (FR-8.5)',
+        querystring: z.object({
+          categoryId: z.uuid().optional(),
+          q: z.string().trim().max(100).optional(),
+        }),
+        response: { 200: z.object({ operators: z.array(operatorSummarySchema) }) },
+      },
+    },
+    async (request) => {
+      const { categoryId, q } = request.query;
+      const pattern = q ? `%${q.replace(/[%_\\]/g, '\\$&')}%` : undefined;
+      const rows = await db
+        .select()
+        .from(users)
+        .where(
+          and(
+            eq(users.kind, 'operator'),
+            isNull(users.archivedAt),
+            pattern
+              ? or(
+                  ilike(users.fullName, pattern),
+                  ilike(users.callsign, pattern),
+                  ilike(users.email, pattern),
+                )
+              : undefined,
+            categoryId
+              ? exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(gearItems)
+                    .where(
+                      and(eq(gearItems.userId, users.id), eq(gearItems.categoryId, categoryId)),
+                    ),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(asc(users.callsign));
+
+      const ids = rows.map((u) => u.id);
+      const gear = ids.length
+        ? await db
+            .select({
+              userId: gearItems.userId,
+              categoryId: gearCategories.id,
+              categoryName: gearCategories.name,
+              icon: gearCategories.icon,
+              sortOrder: gearCategories.sortOrder,
+              quantity: sql<number>`sum(${gearItems.quantity})::int`,
+            })
+            .from(gearItems)
+            .innerJoin(gearCategories, eq(gearCategories.id, gearItems.categoryId))
+            .where(inArray(gearItems.userId, ids))
+            .groupBy(gearItems.userId, gearCategories.id)
+            .orderBy(asc(gearCategories.sortOrder))
+        : [];
+
+      const operators: OperatorSummary[] = rows.map((u) => ({
+        id: u.id,
+        callsign: u.callsign,
+        fullName: u.fullName,
+        email: u.email,
+        mobilePhone: u.mobilePhone,
+        tshirtSize: u.tshirtSize,
+        active: u.deactivatedAt === null,
+        gear: gear
+          .filter((g) => g.userId === u.id)
+          .map((g) => ({
+            categoryId: g.categoryId,
+            categoryName: g.categoryName,
+            icon: knownIcon(g.icon),
+            quantity: g.quantity,
+          })),
+      }));
+      return { operators };
+    },
+  );
+
+  app.get(
+    '/:id',
+    {
+      config: { access: 'admin' },
+      schema: {
+        tags: ['operators'],
+        summary: "Someone's full profile and gear (FR-7.6, FR-8.5)",
+        params: idParams,
+        response: {
+          200: z.object({ profile: profileSchema, gear: z.array(gearItemResponseSchema) }),
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
+      if (!user) throw notFound('Person not found.');
+      return { profile: toProfile(user), gear: await listGear(db, user.id) };
+    },
+  );
+
+  app.patch(
+    '/:id',
+    {
+      config: { access: 'admin' },
+      schema: {
+        tags: ['operators'],
+        summary: "Edit someone's profile, including their sign-in email (FR-7.6)",
+        params: idParams,
+        body: adminProfileUpdateSchema,
+        response: {
+          200: z.object({ profile: profileSchema }),
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
+      if (!user) throw notFound('Person not found.');
+      return { profile: toProfile(await updateProfile(db, user, request.body)) };
+    },
+  );
+};

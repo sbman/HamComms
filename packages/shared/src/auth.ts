@@ -102,6 +102,8 @@ export interface SessionUser {
   /** Races this Race Organizer is linked to (FR-1.8). */
   organizerRaceIds: string[];
   contactSharing: boolean;
+  /** Saved theme choice (Style Guide §2.5). */
+  themePreference: 'system' | 'dark' | 'light';
 }
 
 /** "an Operator", "a Race Organizer": the role label with the right article. */

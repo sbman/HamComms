@@ -45,12 +45,12 @@ pnpm dev
 
 Run `pnpm db:seed` once (and again any time) to create test users for every role, all with the password `radio-check-one-two`:
 
-| Email                                           | Role                                                 |
-| ----------------------------------------------- | ---------------------------------------------------- |
-| admin@raceorg.test                              | Administrator                                        |
-| coordinator@raceorg.test                        | Race Coordinator of the "Ridgeline 100K" sample race |
-| organizer@raceorg.test                          | Race Organizer linked to that race                   |
-| operator1@raceorg.test – operator3@raceorg.test | Operators (operator2 has contact sharing off)        |
+| Email                                           | Role                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| admin@raceorg.test                              | Administrator                                                       |
+| coordinator@raceorg.test                        | Race Coordinator of the "Ridgeline 100K" sample race                |
+| organizer@raceorg.test                          | Race Organizer linked to that race                                  |
+| operator1@raceorg.test – operator3@raceorg.test | Operators with some sample gear (operator2 has contact sharing off) |
 
 With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click. It exists only in development builds.
 

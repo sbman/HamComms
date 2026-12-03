@@ -167,7 +167,7 @@ The system is first used for races within a single county, but shall not contain
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-8.1 | Each operator shall maintain a list of gear they own and could bring to a race. | M |
-| FR-8.2 | Each gear item shall record: category (e.g. HF radio, VHF/UHF radio, handheld, antenna, power source, tent/shelter, table/chair, computer, other), description/model, quantity, and optional notes. | M |
+| FR-8.2 | Each gear item shall record: category (e.g. HF radio, VHF/UHF radio, handheld, antenna, power source, tent/shelter, table/chair, computer, other), optional description/model, quantity, and optional notes. An item without a description is shown by its category name. | M |
 | FR-8.3 | Each gear item should record capability attributes where relevant: bands, modes (voice, packet, APRS, digital), and power output. | S |
 | FR-8.4 | Operators shall be able to add, edit and remove their own gear items. | M |
 | FR-8.5 | Administrators shall be able to view the gear inventory of all operators, and search or filter operators by gear category. | M |

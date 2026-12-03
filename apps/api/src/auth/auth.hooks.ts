@@ -73,6 +73,7 @@ async function loadActor(db: Database, token: string): Promise<Actor | null> {
     kind: user.kind,
     isAdmin: user.isAdmin,
     contactSharing: user.contactSharing,
+    themePreference: user.themePreference,
     coordinatorRaceIds: new Set(roles.filter((r) => r.role === 'coordinator').map((r) => r.raceId)),
     organizerRaceIds: new Set(roles.filter((r) => r.role === 'organizer').map((r) => r.raceId)),
   };

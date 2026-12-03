@@ -16,6 +16,12 @@ export function adminNav(user: SessionUser | null | undefined) {
   if (!user) return [];
   return [
     ...(canSeeInvitations(user) ? [{ to: '/admin/invitations', label: 'Invitations' }] : []),
-    ...(user.isAdmin ? [{ to: '/admin/users', label: 'Users' }] : []),
+    ...(user.isAdmin
+      ? [
+          { to: '/admin/users', label: 'Users' },
+          { to: '/admin/operators', label: 'Operators' },
+          { to: '/admin/gear-categories', label: 'Gear categories' },
+        ]
+      : []),
   ];
 }

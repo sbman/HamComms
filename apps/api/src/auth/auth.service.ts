@@ -21,6 +21,7 @@ export async function sessionUserFor(db: Database, user: User): Promise<SessionU
     coordinatorRaceIds: roles.filter((r) => r.role === 'coordinator').map((r) => r.raceId),
     organizerRaceIds: roles.filter((r) => r.role === 'organizer').map((r) => r.raceId),
     contactSharing: user.contactSharing,
+    themePreference: user.themePreference,
   };
 }
 

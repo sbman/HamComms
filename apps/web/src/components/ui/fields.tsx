@@ -123,3 +123,35 @@ export function Select({ label, options, hint, error, id, className = '', ...pro
     </FieldFrame>
   );
 }
+
+interface TextAreaFieldProps extends ComponentProps<'textarea'> {
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+}
+
+/** Multi-line text in a display window, e.g. a mailing address or notes. */
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  id,
+  className = '',
+  rows = 3,
+  ...props
+}: TextAreaFieldProps) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  return (
+    <FieldFrame id={fieldId} label={label} hint={hint} error={error}>
+      <textarea
+        id={fieldId}
+        rows={rows}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(fieldId, hint, error)}
+        className={`${WINDOW} ${WINDOW_BORDER(error)} py-2.5 text-base text-text ${className}`}
+        {...props}
+      />
+    </FieldFrame>
+  );
+}

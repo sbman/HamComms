@@ -15,7 +15,7 @@ import { buildApp, devSwitcherEnabled } from '../app.ts';
 import { ConfigError, loadConfig } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import { registerAuth } from './auth.hooks.ts';
-import { can, type Actor } from './permissions.ts';
+import { can, type Actor, type ContactAccess, type ContactSubject } from './permissions.ts';
 
 const RACE_A = 'race-a';
 const RACE_B = 'race-b';
@@ -31,6 +31,7 @@ function actor(overrides: Partial<Actor>): Actor {
     kind: 'operator',
     isAdmin: false,
     contactSharing: false,
+    themePreference: 'system',
     coordinatorRaceIds: new Set(),
     organizerRaceIds: new Set(),
     ...overrides,
@@ -248,4 +249,89 @@ describe('development role switcher (TR-12.4–12.7)', () => {
     await app.close();
     await closeDb(db);
   });
+});
+
+/**
+ * TR-5.12 / TR-5.11: who sees whose contact details. 'full' = all contact
+ * fields; 'shared' = phone and email; 'none' = neither.
+ */
+describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () => {
+  const subject = (overrides: Partial<ContactSubject> = {}): ContactSubject => ({
+    id: 'subject',
+    contactSharing: true,
+    workingRaceIds: [],
+    assignedRaceIds: [],
+    coordinatorRaceIds: [],
+    ...overrides,
+  });
+  const onTeamA = subject({ workingRaceIds: [RACE_A], assignedRaceIds: [RACE_A] });
+  const privateOnTeamA = subject({
+    workingRaceIds: [RACE_A],
+    assignedRaceIds: [RACE_A],
+    contactSharing: false,
+  });
+  const requestedA = subject({ workingRaceIds: [RACE_A] });
+  const coordinatorOfA = subject({ coordinatorRaceIds: [RACE_A], contactSharing: false });
+  const teammateOnA = actor({ assignedRaceIds: [RACE_A] });
+
+  const cases: [string, Actor, ContactSubject, ContactAccess][] = [
+    [
+      'anyone sees their own',
+      actor({ userId: 'subject' }),
+      subject({ contactSharing: false }),
+      'full',
+    ],
+    [
+      'Administrators see everyone',
+      ACTORS.administrator,
+      subject({ contactSharing: false }),
+      'full',
+    ],
+    [
+      'Coordinators see operators assigned to their race',
+      ACTORS.coordinatorOfA,
+      privateOnTeamA,
+      'full',
+    ],
+    [
+      'Coordinators see operators who requested their race',
+      ACTORS.coordinatorOfA,
+      requestedA,
+      'full',
+    ],
+    [
+      'Coordinators do not see operators of other races',
+      actor({ coordinatorRaceIds: new Set([RACE_B]) }),
+      onTeamA,
+      'none',
+    ],
+    ['teammates see opted-in operators on the same race', teammateOnA, onTeamA, 'shared'],
+    ['teammates do not see operators who opted out', teammateOnA, privateOnTeamA, 'none'],
+    ['operators not on the race see nothing', ACTORS.operator, onTeamA, 'none'],
+    [
+      'Organizers see opted-in operators assigned to their race',
+      ACTORS.organizerOfA,
+      onTeamA,
+      'shared',
+    ],
+    ['Organizers do not see operators who opted out', ACTORS.organizerOfA, privateOnTeamA, 'none'],
+    [
+      "Organizers always see their race's Coordinators",
+      ACTORS.organizerOfA,
+      coordinatorOfA,
+      'full',
+    ],
+    [
+      'requesting a race does not share contact with Organizers',
+      ACTORS.organizerOfA,
+      requestedA,
+      'none',
+    ],
+  ];
+
+  for (const [name, viewer, who, expected] of cases) {
+    it(`${name} (${expected})`, () => {
+      expect(can.seeContact(viewer, who)).toBe(expected);
+    });
+  }
 });
