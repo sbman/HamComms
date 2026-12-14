@@ -8,9 +8,10 @@ import {
 } from 'fastify-type-provider-zod';
 import { registerAuth } from './auth/auth.hooks.ts';
 import { authRoutes } from './auth/auth.routes.ts';
+import { mfaRoutes } from './auth/mfa.routes.ts';
 import { createHibpBreachCheck, noBreachCheck, type BreachCheck } from './auth/passwords.ts';
 import type { Config } from './config.ts';
-import type { Database } from './db/client.ts';
+import { switchableDb, type Database } from './db/client.ts';
 import { enqueueEmail } from './email/email.jobs.ts';
 import type { EmailMessage } from './email/mailer.ts';
 import type { Queue } from './jobs/queue.ts';
@@ -29,6 +30,7 @@ import { archiveRoutes } from './modules/archive/archive.routes.ts';
 import { auditRoutes } from './modules/audit/audit.routes.ts';
 import { exportRoutes } from './modules/exports/exports.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
+import { previewRoutes } from './modules/preview/preview.routes.ts';
 import { historyRoutes } from './modules/history/history.routes.ts';
 import { reportRoutes } from './modules/reports/reports.routes.ts';
 import { scheduleRoutes } from './modules/schedule/schedule.routes.ts';
@@ -42,6 +44,11 @@ import { createStorage, type FileStorage } from './storage/storage.ts';
 export interface AppDeps {
   config: Config;
   db: Database;
+  /**
+   * The role preview's sample data (FR-1.13): the same database, searching the
+   * sample schema first. Omit to offer only live-data previews.
+   */
+  sampleDb?: Database;
   /** Omit to disable logging, e.g. in tests. */
   logger?: FastifyBaseLogger;
   queue?: Queue;
@@ -82,11 +89,12 @@ export async function buildApp(deps: AppDeps) {
   });
   await app.register(rateLimit, { global: false });
   await registerOpenApi(app, config.NODE_ENV !== 'production');
-  await registerAuth(app, { db });
+  await registerAuth(app, { db, sampleDb: deps.sampleDb });
 
   const routeDeps: RouteDeps = {
     config,
-    db,
+    // Switches to the sample data during a sample-data role preview (FR-1.13).
+    db: switchableDb(db),
     storage: deps.storage ?? createStorage(config),
     sendEmail:
       deps.sendEmail ??
@@ -105,6 +113,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(
     async (v1) => {
       await v1.register(authRoutes, { ...routeDeps, prefix: '/auth' });
+      await v1.register(mfaRoutes, { ...routeDeps, prefix: '/auth' });
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(raceRoutes, { ...routeDeps, prefix: '/races' });
@@ -120,6 +129,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(auditRoutes, routeDeps);
       await v1.register(exportRoutes, routeDeps);
       await v1.register(settingsRoutes, routeDeps);
+      await v1.register(previewRoutes, { liveDb: db, sampleDb: deps.sampleDb });
       await v1.register(profileRoutes, routeDeps);
       await v1.register(gearRoutes, routeDeps);
       await v1.register(operatorRoutes, { ...routeDeps, prefix: '/operators' });

@@ -56,6 +56,8 @@ The seed also creates two sample races: **Ridgeline 100K** (six stations with re
 
 With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click. It exists only in development builds.
 
+Administrators can also see the app as another role, in any build, from **Administration › Role preview**: an Operator, or a Race Coordinator or Race Organizer of a chosen race, with live data; or any role with built-in sample data (made-up people and races, kept in the database's `sample` schema, rebuilt by `pnpm db:migrate`). A preview is read-only.
+
 To create a real first Administrator on a new installation, run `pnpm admin:invite you@example.org` and open the printed link.
 
 ## Commands

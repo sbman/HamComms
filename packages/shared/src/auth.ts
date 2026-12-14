@@ -1,3 +1,4 @@
+import type { PreviewInfo } from './preview.ts';
 import { z } from 'zod';
 
 /** Roles an invitation can grant (FR-3.1). Race Coordinator is assigned per race, not invited. */
@@ -30,6 +31,45 @@ export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, { error: 'Enter your password.' }).max(PASSWORD_MAX_LENGTH),
 });
+
+/** FR-2.9: a 6-digit code from an authenticator app, or a recovery code. */
+export const mfaCodeSchema = z
+  .string()
+  .trim()
+  .min(6, { error: 'Enter the 6-digit code from your app, or a recovery code.' })
+  .max(20, { error: 'Enter the 6-digit code from your app, or a recovery code.' });
+
+/** Second step of signing in (FR-2.9). */
+export const mfaLoginSchema = z.object({ challenge: z.string().min(1), code: mfaCodeSchema });
+
+/** Confirms a new authenticator app with its current code. */
+export const mfaEnableSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, { error: 'Enter the 6-digit code your app shows.' }),
+});
+
+/** Turning two-step sign-in off, or replacing recovery codes, needs your password. */
+export const mfaPasswordSchema = z.object({
+  password: z.string().min(1, { error: 'Enter your password.' }).max(PASSWORD_MAX_LENGTH),
+});
+
+export interface MfaStatus {
+  enabled: boolean;
+  /** Unused recovery codes. */
+  recoveryCodesLeft: number;
+  /** The organization requires it for this account (an Administrator). */
+  required: boolean;
+}
+
+export interface MfaSetup {
+  /** For typing into the app by hand. */
+  secret: string;
+  otpauthUrl: string;
+  /** The QR code, as an SVG path on a square of this many units. */
+  qr: { size: number; path: string };
+}
 
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1, { error: 'Enter your current password.' }),
@@ -104,6 +144,13 @@ export interface SessionUser {
   contactSharing: boolean;
   /** Saved theme choice (Style Guide §2.5). */
   themePreference: 'system' | 'dark' | 'light';
+  /** Set while an Administrator previews a role (FR-1.13). */
+  preview?: PreviewInfo;
+  /**
+   * FR-2.9: an Administrator who must set up two-step sign-in before their
+   * Administrator rights apply (they act as an Operator until then).
+   */
+  mfaSetupNeeded?: boolean;
 }
 
 /** "an Operator", "a Race Organizer": the role label with the right article. */
@@ -143,4 +190,6 @@ export interface UserSummary {
   isAdmin: boolean;
   active: boolean;
   lastLoginAt: string | null;
+  /** Uses two-step sign-in (FR-2.9). */
+  mfaEnabled: boolean;
 }

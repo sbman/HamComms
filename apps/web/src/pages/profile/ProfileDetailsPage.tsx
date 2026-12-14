@@ -17,6 +17,7 @@ import { api } from '../../lib/api.ts';
 import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../../lib/auth.ts';
 import { useProfile, useSettings, useUpdateProfile } from '../../lib/profile.ts';
 import { ProfileForm } from './ProfileForm.tsx';
+import { TwoStepSignIn } from './TwoStepSignIn.tsx';
 
 const changeSchema = passwordChangeSchema
   .extend({ confirm: z.string() })
@@ -152,6 +153,7 @@ export function ProfileDetailsPage() {
       )}
 
       <ChangePassword />
+      <TwoStepSignIn />
 
       <div>
         <Button

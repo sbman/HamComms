@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -23,7 +24,27 @@ export const SEEDED = {
   requester: 'operator3@raceorg.test',
   /** Assigned to Ridge Top in the sample race. */
   assigned: 'operator2@raceorg.test',
+  /** Used only by the two-step sign-in journey. */
+  twoStep: 'operator12@raceorg.test',
+  /** Used only by the password reset journey. */
+  resetter: 'operator11@raceorg.test',
 };
+
+/** The current 6-digit TOTP code for a base32 secret (RFC 6238), as an authenticator app shows. */
+export function totpCode(secret: string, at = Date.now()): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const char of secret.replace(/=+$/, '')) {
+    bits += alphabet.indexOf(char).toString(2).padStart(5, '0');
+  }
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const hmac = createHmac('sha1', key).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 0xf;
+  const value = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return String(value).padStart(6, '0');
+}
 
 export async function signInWithForm(page: Page, email: string, password = SEED_PASSWORD) {
   await page.goto('/login');
@@ -36,14 +57,21 @@ export async function signInWithForm(page: Page, email: string, password = SEED_
 const MAILPIT = 'http://127.0.0.1:8025';
 
 /** Waits for an email to arrive in Mailpit and returns its plain-text body. */
-export async function waitForEmail(request: APIRequestContext, to: string): Promise<string> {
+export async function waitForEmail(
+  request: APIRequestContext,
+  to: string,
+  /** Only an email whose subject contains this, when other emails go to the same address. */
+  subject?: string,
+  /** Only an email that arrived after this time (ms), not one left by an earlier run. */
+  since = 0,
+): Promise<string> {
   // Up to 20 s: other tests may have queued many emails ahead of this one.
   for (let attempt = 0; attempt < 80; attempt++) {
     const search = await request.get(`${MAILPIT}/api/v1/search`, {
-      params: { query: `to:"${to}"` },
+      params: { query: `to:"${to}"${subject ? ` subject:"${subject}"` : ''}` },
     });
-    const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    const first = messages[0];
+    const { messages } = (await search.json()) as { messages: { ID: string; Created: string }[] };
+    const first = messages.find((m) => Date.parse(m.Created) >= since);
     if (first) {
       const message = await request.get(`${MAILPIT}/api/v1/message/${first.ID}`);
       return ((await message.json()) as { Text: string }).Text;

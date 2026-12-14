@@ -186,6 +186,20 @@ export const routes: RouteObject[] = [
                 },
               },
               {
+                path: 'admin/preview',
+                lazy: async () => {
+                  const { PreviewPage } = await import('./pages/admin/PreviewPage.tsx');
+                  return {
+                    Component: () => (
+                      // Administrators, and Administrators already in a preview (FR-1.13).
+                      <RequireRole allow={(u) => u.isAdmin || u.preview !== undefined}>
+                        <PreviewPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
                 path: 'admin/settings',
                 lazy: async () => {
                   const { SettingsPage } = await import('./pages/admin/SettingsPage.tsx');

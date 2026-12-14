@@ -1,3 +1,4 @@
+import { PREVIEW_DATA, PREVIEW_ROLES } from '@raceorg/shared';
 import { z } from 'zod';
 
 /** Response shape for the signed-in user (matches SessionUser in @raceorg/shared). */
@@ -12,8 +13,23 @@ export const sessionUserSchema = z.object({
   organizerRaceIds: z.array(z.string()),
   contactSharing: z.boolean(),
   themePreference: z.enum(['system', 'dark', 'light']),
+  preview: z
+    .object({
+      role: z.enum(PREVIEW_ROLES),
+      data: z.enum(PREVIEW_DATA),
+      raceId: z.string().nullable(),
+      raceName: z.string().nullable(),
+      administrator: z.object({ fullName: z.string(), callsign: z.string().nullable() }),
+    })
+    .optional(),
+  mfaSetupNeeded: z.boolean().optional(),
 });
 
 export const sessionResponseSchema = z.object({ user: sessionUserSchema.nullable() });
+
+/** Sign-in either succeeds or asks for the second step (FR-2.9) with a short-lived challenge. */
+export const loginResponseSchema = sessionResponseSchema.extend({
+  mfaChallenge: z.string().optional(),
+});
 
 export const okSchema = z.object({ ok: z.literal(true) });

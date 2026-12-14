@@ -7,6 +7,7 @@ import { adminNav, extraNav, MAIN_NAV } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
+import { MfaSetupBanner, PreviewBanner } from './PreviewBanner.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
   return (
@@ -48,6 +49,9 @@ export function AppShell() {
       >
         Skip to main content
       </a>
+
+      <PreviewBanner />
+      <MfaSetupBanner />
 
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6 print:hidden">
         <Brand />

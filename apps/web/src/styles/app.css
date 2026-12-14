@@ -149,11 +149,19 @@
   }
 }
 
+/* QR codes scan only as dark modules on a light square, in every theme (FR-2.9). */
+:root {
+  --ro-qr-dark: #000000;
+  --ro-qr-light: #ffffff;
+}
+
 @theme inline {
   --font-display: 'Chakra Petch', 'Arial Narrow', sans-serif;
   --font-readout: 'Share Tech Mono', ui-monospace, monospace;
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
 
+  --color-qr-dark: var(--ro-qr-dark);
+  --color-qr-light: var(--ro-qr-light);
   --color-bg: var(--ro-bg);
   --color-panel: var(--ro-panel);
   --color-lcd: var(--ro-lcd);

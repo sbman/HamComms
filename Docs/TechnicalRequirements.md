@@ -141,6 +141,7 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 | TR-5.16 | All database queries shall be parameterized through the ORM or query builder. SQL shall not be built by joining strings. | NFR-2.4 |
 | TR-5.17 | Dependencies shall be scanned for known vulnerabilities automatically on every build (e.g. `pnpm audit`, GitHub Dependabot). | NFR-2.4 |
 | TR-5.18 | Secrets (database password, session secret, SMTP credentials) shall be supplied through environment variables or a secrets file, and never committed to the repository. | |
+| TR-5.19 | The role preview (FR-1.13) shall be checked on the server on every request: it shall never give more rights than the Administrator already has, shall refuse every change, and shall end as soon as the Administrator loses the role. Sample data shall live in a separate database schema, so a preview can't read or change live data through it. | FR-1.13, NFR-2.3 |
 
 ---
 

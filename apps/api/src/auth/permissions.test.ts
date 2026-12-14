@@ -50,6 +50,11 @@ type Who = keyof typeof ACTORS;
 describe('permission matrix (TR-5.12)', () => {
   const matrix: [string, (a: Actor) => boolean, Record<Who, boolean>][] = [
     [
+      'preview roles (FR-1.13)',
+      (a) => can.previewRoles(a),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
       'manage users',
       (a) => can.manageUsers(a),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },

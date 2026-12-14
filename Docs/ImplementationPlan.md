@@ -29,8 +29,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 7 | Staffing, assignment and coverage screen | Complete (`57a2c44`) |
 | 8 | Schedules, printing and export | Complete (`ed6ff2e`) |
 | 9 | After-action reports and participation history | Complete (`8a35935`) |
-| 10 | Archiving, audit log and data administration | Ready for commit |
-| 11 | Hardening: security, accessibility and performance | Not started |
+| 10 | Archiving, audit log and data administration | Complete (`c6e9ba8`) |
+| 11 | Hardening, and Administrator role preview | Ready for commit |
 | 12 | Deployment and go-live | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
@@ -464,26 +464,57 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ---
 
-## Phase 11 — Hardening: Security, Accessibility and Performance
+## Phase 11 — Hardening, and Administrator Role Preview
 
-**Goal:** confirm the application is secure, accessible and fast before go-live.
+**Goal:** confirm the application is secure, accessible and fast before go-live, and let Administrators see the app as each role sees it.
 
 **Tasks**
-- [ ] Security review against the OWASP Top 10 (NFR-2.4); fix findings
-- [ ] Dependency audit is clean (TR-5.17)
-- [ ] Multi-factor authentication with TOTP, optionally required for Administrators (S) (FR-2.9, TR-5.8)
-- [ ] Full accessibility audit against WCAG 2.2 AA in both themes, including manual screen-reader testing of key journeys (NFR-1.3, TR-9.5)
-- [ ] Test on phones (iOS Safari, Android Chrome) and desktop browsers (NFR-1.1, NFR-1.2, TR-12.3)
-- [ ] Performance: initial JavaScript under 250 KB gzipped; pages under 3 s on 4G (NFR-3.1, TR-2.12)
-- [ ] Load test: 50 concurrent users (NFR-3.2)
-- [ ] End-to-end tests cover every key journey (TR-10.3)
-- [ ] Seed data for demonstrations (TR-10.6), building on the Phase 3 development seed
+- [x] Role preview: Administrators view the app as an Operator, Race Coordinator or Race Organizer (or an Administrator, with sample data), with live or sample data, in production builds; read-only; no other role can use it (FR-1.13)
+- [x] Security review against the OWASP Top 10 (NFR-2.4); fix findings
+- [x] Dependency audit is clean (TR-5.17)
+- [x] Multi-factor authentication with TOTP, optionally required for Administrators (S) (FR-2.9, TR-5.8)
+- [x] Accessibility audit against WCAG 2.2 AA in both themes (NFR-1.3, TR-9.5); manual screen-reader checks of key journeys by the owner
+- [x] Performance: initial JavaScript under 250 KB gzipped; pages under 3 s on 4G (NFR-3.1, TR-2.12)
+- [x] End-to-end tests cover every key journey (TR-10.3)
+
+Removed by the owner (2026-12-13): testing on phones and browsers is done by the owner by hand (NFR-1.1, NFR-1.2, TR-12.3); no load test (NFR-3.2); no additional seed data (TR-10.6 is met by the development seed).
 
 **Exit criteria**
 - No open high-severity security or accessibility findings; all tests pass.
 
 **Notes**
--
+- **Role preview** (`/admin/preview`, FR-1.13, TR-5.19). The preview is stored on the session (`sessions.preview_role`, `preview_data`, `preview_race_id`; migration 0016), and the auth hooks build the previewed Actor on every request (`auth/preview.ts`):
+  - **Live data:** the Administrator's own account with only that role's rights: Operator; Race Coordinator of one race; or Race Organizer of one race (organizer kind, no callsign or assignments). It never has more rights than the Administrator.
+  - **Sample data:** a made-up person (`SAMPLE_PERSONAS`) in the `sample` database schema; the Administrator role can be previewed this way only.
+  - **Read-only:** every state-changing request is refused with 403 `PREVIEW_READ_ONLY` before the body is read. Only routes marked `allowInPreview` work: switching or ending the preview, and signing out.
+  - **When it ends:** the preview stops by itself if the Administrator loses the role, or if the race is archived or deleted.
+  - **On screen:** a banner on every page shows the role and data, with Change and End buttons. The theme switch doesn't save to the profile during a preview.
+  - **No production-only code path:** the same routes run in every build, and a test runs a preview with a production configuration.
+- **Sample data:** `pnpm db:migrate` rebuilds the `sample` schema after every migration, as a copy of each `public` table (`CREATE TABLE … (LIKE … INCLUDING ALL)`, no foreign keys). It fills it from `insertSampleData()` (`db/sample-data.ts`, shared with the development seed), with races dated from today and the organization's own settings and gear categories. The app refreshes it when a sample preview starts and the data is more than 7 days old.
+  - Route modules receive `switchableDb(db)`: during a sample preview, a `preHandler` runs the rest of the request inside `runWithDatabase(sampleDb, …)` (AsyncLocalStorage). No module knows about the sample data.
+  - The preview routes themselves always use the live database.
+- **Two-step sign-in** (FR-2.9, TR-5.8; migration 0017):
+  - **Codes:** TOTP (RFC 6238, `otpauth`), with a QR code drawn as an SVG path (`qrcode`, no images or scripts). A code from the same 30-second step can't be used twice (`totp_last_step`).
+  - **Recovery codes:** 10 one-time codes, stored as hashes; replacing them needs your password.
+  - **Signing in:** the password step returns a 5-minute `mfaChallenge`, with up to 5 tries; `POST /auth/login/mfa` completes the sign-in.
+  - **Encryption:** secrets are encrypted with AES-256-GCM when `MFA_SECRET_KEY` is set.
+  - **On the Profile page:** set up, turn off (needs your password), new recovery codes.
+  - **Administrators:** they can reset someone else's two-step sign-in on the Users page.
+  - **Required for Administrators:** Settings has a switch for this. Until an Administrator sets it up, they have Operator rights only and see a banner (no lock-out). You can't turn the switch on before setting up two-step sign-in yourself.
+- **Security review (OWASP Top 10):**
+  - Access control (TR-5.10 route declarations and the permission matrix) and injection (Drizzle parameters, sanitized rich text, CSV formula escaping) were checked.
+  - So were cryptography (Argon2id, hashed tokens, encrypted TOTP secrets), misconfiguration (Helmet, strict API CSP, no API docs in production, generic 500s), sign-in protection (rate limits, lockout, breach check, two-step sign-in), logging and SSRF (only the fixed HIBP address is called).
+  - Fixed: quotes and backslashes in download filenames now can't break the `Content-Disposition` header. Tokens in query strings (invitation links) and the CSRF header are now redacted from logs, which a test checks.
+- **Dependencies:** `pnpm audit` is clean. Production dependencies had no advisories; five moderate ones in development tools (drizzle-kit's old esbuild loader, Testcontainers' glob and minimatch) are fixed with `overrides` in `pnpm-workspace.yaml`. CI now runs `pnpm audit`.
+- **Accessibility:**
+  - `e2e/accessibility.spec.ts` signs in as an Administrator and runs axe (WCAG 2.2 AA, with contrast) on 26 pages with real data, in dark and light mode.
+  - A one-off best-practice pass found three minor issues, all fixed: station and frequency cards skipped a heading level, and the gear summary table had an empty column header.
+  - Manual screen-reader checks of the key journeys are for the owner, along with phone testing.
+- **Performance:**
+  - The initial JavaScript is 203 KB gzipped (budget 250 KB); the rich-text editor, PDF and admin pages load on demand.
+  - The production build's sign-in page loads in about 0.6 s on a throttled 4G connection (9 Mbit/s, 170 ms round trip), well under the 3 s goal.
+- **End-to-end tests:** new journeys for role preview (both themes), two-step sign-in with a recovery code, and password reset by email. `waitForEmail` can now filter by subject and arrival time.
+- **Sign-in race condition, fixed:** the session check the sign-in page starts could answer "signed out" after a quick sign-in had already succeeded, and send the user back to the sign-in page. This was the occasional "stuck on sign-in" failure in the browser tests, and could happen on a slow connection. `useSetSignedInUser` now cancels that check, which a unit test proves.
 
 ---
 
@@ -504,6 +535,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Daily backups copied off-site; restore procedure written and tested (NFR-3.3, TR-11.7–11.10)
 - [ ] Uptime monitoring and error tracking (TR-11.12, TR-11.13)
 - [ ] Create the first Administrator in production; configure organization settings
+- [ ] Set `MFA_SECRET_KEY` in production (`openssl rand -base64 32`) before anyone turns on two-step sign-in
 - [ ] Go-live checklist and a short administrator guide
 
 **Exit criteria**

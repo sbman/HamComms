@@ -194,6 +194,7 @@ describe('organization settings (NFR-3.5)', () => {
     invitationExpiryDays: 7,
     sessionInactivityMinutes: 30,
     reportEditDays: 14,
+    requireAdminMfa: false,
     hasLogo: false,
   };
 

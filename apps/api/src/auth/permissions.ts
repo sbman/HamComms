@@ -1,4 +1,4 @@
-import type { InvitationRole, SessionUser } from '@raceorg/shared';
+import type { InvitationRole, PreviewInfo, SessionUser } from '@raceorg/shared';
 
 /** The signed-in user making a request, with their roles. */
 export interface Actor {
@@ -16,6 +16,10 @@ export interface Actor {
   organizerRaceIds: ReadonlySet<string>;
   /** Races the viewer is assigned to work. */
   assignedRaceIds?: readonly string[];
+  /** Set while an Administrator previews a role (FR-1.13); the rest describes the previewed role. */
+  preview?: PreviewInfo;
+  /** FR-2.9: an Administrator acting as an Operator until they set up two-step sign-in. */
+  mfaSetupNeeded?: boolean;
 }
 
 /**
@@ -24,6 +28,12 @@ export interface Actor {
  * the permission-matrix tests (TR-5.12).
  */
 export const can = {
+  /**
+   * FR-1.13: preview the app as another role. Only Administrators; during a
+   * preview (which only an Administrator can be in) they may switch or end it.
+   */
+  previewRoles: (actor: Actor) => actor.isAdmin || actor.preview !== undefined,
+
   /** FR-1.3, FR-2.4: manage accounts and roles. */
   manageUsers: (actor: Actor) => actor.isAdmin,
 
@@ -145,5 +155,7 @@ export function toSessionUser(actor: Actor): SessionUser {
     organizerRaceIds: [...actor.organizerRaceIds],
     contactSharing: actor.contactSharing,
     themePreference: actor.themePreference,
+    ...(actor.preview ? { preview: actor.preview } : {}),
+    ...(actor.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
   };
 }

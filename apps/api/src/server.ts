@@ -1,6 +1,7 @@
 import { buildApp } from './app.ts';
 import { ConfigError, loadConfig, loadDotEnv, type Config } from './config.ts';
 import { closeDb, createDb } from './db/client.ts';
+import { SAMPLE_SCHEMA } from './db/sample-data.ts';
 import { startEmailWorker } from './email/email.jobs.ts';
 import { createSmtpMailer } from './email/mailer.ts';
 import { startQueue, stopQueue } from './jobs/queue.ts';
@@ -22,10 +23,19 @@ try {
 
 const logger = createLogger(config);
 const db = createDb(config.DATABASE_URL);
+// Role preview sample data (FR-1.13): same database, sample schema first.
+const sampleDb = createDb(config.DATABASE_URL, { searchPath: [SAMPLE_SCHEMA, 'public'], max: 3 });
 const queue = await startQueue(config.DATABASE_URL, {
   onError: (err) => logger.error({ err }, 'Job queue error'),
 });
-const app = await buildApp({ config, db, logger, queue, storage: createStorage(config) });
+const app = await buildApp({
+  config,
+  db,
+  sampleDb,
+  logger,
+  queue,
+  storage: createStorage(config),
+});
 await startEmailWorker(queue, createSmtpMailer(config), logger);
 
 async function shutdown(signal: string): Promise<void> {
@@ -33,6 +43,7 @@ async function shutdown(signal: string): Promise<void> {
   await app.close();
   await stopQueue(queue);
   await closeDb(db);
+  await closeDb(sampleDb);
   process.exit(0);
 }
 process.once('SIGINT', () => void shutdown('SIGINT'));

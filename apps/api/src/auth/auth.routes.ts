@@ -1,17 +1,26 @@
 import {
   loginSchema,
+  mfaLoginSchema,
   passwordChangeSchema,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
 } from '@raceorg/shared';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { passwordResetTokens, users } from '../db/schema/index.ts';
+import type { Database } from '../db/client.ts';
+import {
+  mfaChallenges,
+  mfaRecoveryCodes,
+  passwordResetTokens,
+  users,
+  type User,
+} from '../db/schema/index.ts';
 import { passwordResetEmail } from '../email/templates/auth-emails.ts';
 import { authRateLimit, type RouteDeps } from '../lib/deps.ts';
 import { AppError, errorResponseSchema } from '../lib/errors.ts';
 import { requireActor } from './auth.hooks.ts';
-import { okSchema, sessionResponseSchema } from './auth.schemas.ts';
+import { loginResponseSchema, okSchema, sessionResponseSchema } from './auth.schemas.ts';
+import { hashRecoveryCode, isRecoveryCode, openSecret, totpStep } from './mfa.ts';
 import { signIn } from './auth.service.ts';
 import { hashPassword, passwordProblem, verifyAgainstDummy, verifyPassword } from './passwords.ts';
 import { toSessionUser } from './permissions.ts';
@@ -19,6 +28,8 @@ import { clearSessionCookies, deleteSession, deleteUserSessions } from './sessio
 import { hashToken, randomToken } from './tokens.ts';
 
 const LOCK_AFTER_FAILURES = 5;
+const MFA_CHALLENGE_MINUTES = 5;
+const MFA_MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const RESET_TOKEN_MINUTES = 60;
 
@@ -28,6 +39,42 @@ const invalidCredentials = () =>
     'INVALID_CREDENTIALS',
     `Email or password is incorrect. After ${LOCK_AFTER_FAILURES} failed attempts, sign-in is paused for ${LOCK_MINUTES} minutes.`,
   );
+
+/**
+ * Checks a second-step code (FR-2.9, TR-5.8): an authenticator code not used
+ * before, or an unused recovery code, which is then used up.
+ */
+export async function checkSecondFactor(
+  db: Database,
+  key: string | undefined,
+  user: User,
+  code: string,
+): Promise<boolean> {
+  if (isRecoveryCode(code)) {
+    const [used] = await db
+      .update(mfaRecoveryCodes)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(mfaRecoveryCodes.userId, user.id),
+          eq(mfaRecoveryCodes.codeHash, hashRecoveryCode(code)),
+          isNull(mfaRecoveryCodes.usedAt),
+        ),
+      )
+      .returning({ id: mfaRecoveryCodes.id });
+    return used !== undefined;
+  }
+  if (!user.totpSecret) return false;
+  const step = totpStep(openSecret(user.totpSecret, key), code);
+  if (step === null) return false;
+  // Only a step later than the last one accepted, so a code works once.
+  const [accepted] = await db
+    .update(users)
+    .set({ totpLastStep: step })
+    .where(and(eq(users.id, user.id), or(isNull(users.totpLastStep), lt(users.totpLastStep, step))))
+    .returning({ id: users.id });
+  return accepted !== undefined;
+}
 
 const weakPassword = (message: string, field: string) =>
   new AppError(400, 'WEAK_PASSWORD', message, { [field]: message });
@@ -45,7 +92,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
         summary: 'Sign in (FR-2.2)',
         body: loginSchema,
         response: {
-          200: sessionResponseSchema,
+          200: loginResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
         },
@@ -90,14 +137,70 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
         );
       }
 
+      if (user.totpEnabledAt) {
+        // FR-2.9: the password was right; the second step completes the sign-in.
+        const challenge = randomToken();
+        await db.delete(mfaChallenges).where(lt(mfaChallenges.expiresAt, new Date()));
+        await db.insert(mfaChallenges).values({
+          id: hashToken(challenge),
+          userId: user.id,
+          expiresAt: new Date(Date.now() + MFA_CHALLENGE_MINUTES * 60_000),
+        });
+        return { user: null, mfaChallenge: challenge };
+      }
+
       return { user: await signIn(db, config, request, reply, user) };
+    },
+  );
+
+  app.post(
+    '/login/mfa',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['auth'],
+        summary: 'Second step of signing in: an authenticator or recovery code (FR-2.9)',
+        body: mfaLoginSchema,
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { challenge, code } = request.body;
+      const [row] = await db
+        .select({ challenge: mfaChallenges, user: users })
+        .from(mfaChallenges)
+        .innerJoin(users, eq(users.id, mfaChallenges.userId))
+        .where(eq(mfaChallenges.id, hashToken(challenge)));
+      if (
+        !row ||
+        row.challenge.expiresAt <= new Date() ||
+        row.challenge.attempts >= MFA_MAX_ATTEMPTS ||
+        row.user.deactivatedAt ||
+        row.user.archivedAt
+      ) {
+        throw new AppError(
+          401,
+          'MFA_CHALLENGE_EXPIRED',
+          'This sign-in has expired. Enter your email and password again.',
+        );
+      }
+      if (!(await checkSecondFactor(db, config.MFA_SECRET_KEY, row.user, code))) {
+        await db
+          .update(mfaChallenges)
+          .set({ attempts: row.challenge.attempts + 1 })
+          .where(eq(mfaChallenges.id, row.challenge.id));
+        const message = 'That code isn’t right. Enter the current code from your app.';
+        throw new AppError(401, 'INVALID_MFA_CODE', message, { code: message });
+      }
+      await db.delete(mfaChallenges).where(eq(mfaChallenges.id, row.challenge.id));
+      return { user: await signIn(db, config, request, reply, row.user) };
     },
   );
 
   app.post(
     '/logout',
     {
-      config: { access: 'authenticated' },
+      config: { access: 'authenticated', allowInPreview: true },
       schema: { tags: ['auth'], summary: 'Sign out (FR-2.8)', response: { 200: okSchema } },
     },
     async (request, reply) => {

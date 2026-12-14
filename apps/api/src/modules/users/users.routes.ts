@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
+import { clearMfa } from '../../auth/mfa.routes.ts';
 import { deleteUserSessions } from '../../auth/sessions.ts';
 import { users, type User } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
@@ -17,6 +18,7 @@ const userSummarySchema = z.object({
   isAdmin: z.boolean(),
   active: z.boolean(),
   lastLoginAt: z.string().nullable(),
+  mfaEnabled: z.boolean(),
 });
 
 const toSummary = (user: User) => ({
@@ -28,6 +30,7 @@ const toSummary = (user: User) => ({
   isAdmin: user.isAdmin,
   active: user.deactivatedAt === null,
   lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+  mfaEnabled: user.totpEnabledAt !== null,
 });
 
 /** Account management for Administrators (FR-1.3, FR-1.4, FR-2.4). */
@@ -135,6 +138,39 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) 
       // FR-2.4 / TR-5.2: a deactivated account loses all its sessions immediately.
       if (active === false) await deleteUserSessions(db, id);
       return { user: toSummary(updated) };
+    },
+  );
+
+  app.post(
+    '/:id/mfa-reset',
+    {
+      config: { access: 'admin' },
+      schema: {
+        tags: ['users'],
+        summary: 'Turn off someone’s two-step sign-in, e.g. after a lost phone (FR-2.9)',
+        params: z.object({ id: z.uuid() }),
+        response: { 200: z.object({ user: userSummarySchema }), 404: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const [user] = await db
+        .select()
+        .from(users)
+        .where(and(eq(users.id, request.params.id), isNull(users.archivedAt)));
+      if (!user) throw notFound('Account not found.');
+      await db.transaction(async (tx) => {
+        await clearMfa(tx, user.id);
+        if (user.totpEnabledAt)
+          await recordAudit(tx, actor, {
+            action: 'update',
+            entityType: 'user',
+            entityId: user.id,
+            label: user.fullName,
+            changes: { twoStepSignIn: [true, false] },
+          });
+      });
+      return { user: toSummary({ ...user, totpEnabledAt: null }) };
     },
   );
 };

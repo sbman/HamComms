@@ -10,3 +10,10 @@ allowBuilds:
   cpu-features: false
   ssh2: false
   protobufjs: false
+
+# Patched versions of development-only dependencies with known advisories
+# (TR-5.17): drizzle-kit's old esbuild loader, and Testcontainers' archiver.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  'archiver-utils>glob': ^14.0.6
+  'glob>minimatch': ^11.0.8

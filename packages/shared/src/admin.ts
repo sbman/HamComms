@@ -118,10 +118,13 @@ export const settingsSchema = z.object({
     .int()
     .min(1, { error: 'At least 1 day.' })
     .max(365, { error: 'At most 365 days.' }),
+  /** FR-2.9: Administrators need two-step sign-in for their Administrator rights. Omit to leave unchanged. */
+  requireAdminMfa: z.boolean().optional(),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {
   hasLogo: boolean;
+  requireAdminMfa: boolean;
 }
 
 /** What anyone, signed in or not, may know about the organization. */

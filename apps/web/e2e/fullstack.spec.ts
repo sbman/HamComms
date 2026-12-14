@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
-import { expectAccessible, SEEDED, signInWithForm, waitForEmail } from './helpers.ts';
+import { expectAccessible, SEEDED, signInWithForm, totpCode, waitForEmail } from './helpers.ts';
 
 // Full-stack journeys against the real API, database and Mailpit. They need the
 // development services running, migrated and seeded (global-setup.ts seeds).
@@ -524,6 +524,119 @@ test('FR-15 FR-16.3 an Administrator archives and unarchives a race, restoring e
     'Unarchived race',
   );
   await expectAccessible(page);
+});
+
+test('FR-1.13 an Administrator previews roles with live and sample data, in both themes', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.admin);
+  await page.getByRole('link', { name: 'Role preview' }).click();
+  await page.getByLabel('Role', { exact: true }).selectOption('organizer');
+  const race = page.getByLabel('Race');
+  const ridgeline = await race
+    .locator('option', { hasText: 'Ridgeline 100K' })
+    .first()
+    .getAttribute('value');
+  await race.selectOption(ridgeline!);
+  await page.getByRole('button', { name: 'Start preview' }).click();
+
+  const banner = page.getByRole('region', { name: 'Role preview' });
+  await expect(banner).toContainText('Race Organizer of Ridgeline 100K · Live data · read-only');
+  await expect(page).toHaveURL(/\/races$/);
+  await expect(page.getByRole('link', { name: 'Ridgeline 100K' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Canyon Rim 50' })).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByText('Administration')).toHaveCount(0);
+  for (const theme of ['Light', 'Dark']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    await expectAccessible(page);
+  }
+
+  await banner.getByRole('link', { name: 'Change preview' }).click();
+  await page.getByLabel('Role', { exact: true }).selectOption('operator');
+  await page.getByLabel('Data').selectOption('sample');
+  await page.getByRole('button', { name: 'Switch preview' }).click();
+  await expect(banner).toContainText('Operator · Sample data · read-only');
+  // The made-up operator from the sample data, assigned to Ridge Top.
+  await expect(nav.getByText('N3OPB')).toBeVisible();
+  await expect(page.getByText('Ridge Top').first()).toBeVisible();
+
+  await banner.getByRole('button', { name: 'End preview' }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(nav.getByText('N0ADM')).toBeVisible();
+  await expect(nav.getByText('Administration')).toBeVisible();
+});
+
+test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a recovery code', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.twoStep);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Set up two-step sign-in' }).click();
+  await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+  const secret = await page.locator('p', { hasText: 'Key:' }).locator('span').textContent();
+  await page.getByLabel('Code from your app').fill(totpCode(secret!.trim()));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  const codeList = page.getByRole('list', { name: 'Recovery codes' });
+  await expect(codeList).toBeVisible();
+  const codes = await codeList.getByRole('listitem').allTextContents();
+  expect(codes).toHaveLength(10);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'I’ve saved them' }).click();
+  await expect(page.getByText('Two-step sign-in is on.')).toBeVisible();
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(SEEDED.twoStep);
+  await page.getByLabel('Password').fill('radio-check-one-two');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
+  await page.getByLabel('Code').fill(codes[0]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+
+  await page.goto('/profile');
+  await expect(page.getByText('On. 9 recovery codes left.')).toBeVisible();
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByLabel('Your password').fill('radio-check-one-two');
+  await page.getByRole('button', { name: 'Turn off two-step sign-in' }).click();
+  await expect(page.getByText('Two-step sign-in is off.')).toBeVisible();
+});
+
+test('FR-2.5 an operator who forgot their password resets it by email and signs in', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reset password' })).toBeVisible();
+  await page.getByLabel('Email').fill(SEEDED.resetter);
+  const sentAt = Date.now() - 1000;
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByText('a reset link is on its way')).toBeVisible();
+
+  const body = await waitForEmail(request, SEEDED.resetter, 'Reset your RaceOrg password', sentAt);
+  const link = body.match(/https?:\/\/\S*reset-password\?token=[\w-]+/)?.[0];
+  expect(link).toBeTruthy();
+  const { pathname, search } = new URL(link!);
+  await page.goto(pathname + search);
+  const password = `new-radio-phrase-${Date.now()}`;
+  await page.getByLabel('New password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm new password').fill(password);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByText('Your password has been changed')).toBeVisible();
+  await expectAccessible(page);
+
+  await signInWithForm(page, SEEDED.resetter, password);
+  // The link works only once.
+  await page.goto(pathname + search);
+  await page.getByLabel('New password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm new password').fill(password);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('alert')).toContainText('invalid or has expired');
 });
 
 test.describe('on a phone', () => {

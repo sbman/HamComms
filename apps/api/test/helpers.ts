@@ -10,6 +10,7 @@ import { CSRF_COOKIE, SESSION_COOKIE } from '../src/auth/sessions.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { closeDb, createDb, type Database } from '../src/db/client.ts';
 import { raceRoles, races, stations, users, type User } from '../src/db/schema/index.ts';
+import { SAMPLE_SCHEMA } from '../src/db/sample-data.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
 
 /**
@@ -49,6 +50,8 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
 export interface TestContext {
   app: App;
   db: Database;
+  /** The role preview's sample data. */
+  sampleDb: Database;
   /** Every email the app tried to send, newest last. */
   emails: EmailMessage[];
   close: () => Promise<void>;
@@ -60,10 +63,12 @@ export async function createTestApp(
 ): Promise<TestContext> {
   const config = testConfig(options.config);
   const db = createDb(config.DATABASE_URL);
+  const sampleDb = createDb(config.DATABASE_URL, { searchPath: [SAMPLE_SCHEMA, 'public'], max: 2 });
   const emails: EmailMessage[] = [];
   const app = await buildApp({
     config,
     db,
+    sampleDb,
     sendEmail: async (message) => void emails.push(message),
     breachCheck: options.breachCheck ?? noBreachCheck,
   });
@@ -71,10 +76,12 @@ export async function createTestApp(
   return {
     app,
     db,
+    sampleDb,
     emails,
     close: async () => {
       await app.close();
       await closeDb(db);
+      await closeDb(sampleDb);
     },
   };
 }

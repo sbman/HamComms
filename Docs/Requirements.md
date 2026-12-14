@@ -11,6 +11,7 @@
 | 0.1 | 2026-12-01 | Initial draft from rough requirements. |
 | 0.2 | 2026-12-01 | Answered open questions: added Race Coordinator and Race Organizer roles, invitation-only registration, opt-in contact sharing, after-action reports visible to all operators, optional station gear requirements, and administrator-controlled archiving. |
 | 0.3 | 2026-12-01 | Race Coordinators can invite Race Organizers for their races; contact sharing covers email as well as phone; Race Organizers can see their race's Coordinators' contact details. |
+| 0.4 | 2026-12-13 | Added FR-1.13: Administrator role preview with live or sample data. |
 
 ---
 
@@ -67,6 +68,7 @@ The system is first used for races within a single county, but shall not contain
 | FR-1.11 | A Race Organizer shall be able to see the full contact information (name, callsign, email, mobile phone) of the Race Coordinators of their linked races, regardless of the Coordinators' contact-sharing choice. | M |
 | FR-1.12 | When an Administrator makes an operator a Race Coordinator, the system shall inform that operator that their contact information will be visible to the race's Race Organizers. | M |
 | FR-1.10 | Race Organizer logins shall be optional; a race shall be fully usable without any Race Organizer account. | M |
+| FR-1.13 | An Administrator shall be able to preview the application as each role (Operator, Race Coordinator of a chosen race, Race Organizer of a chosen race, and Administrator) using either live data or built-in sample data, in production as well as development. A preview shall be read-only, clearly marked on every page, and end at the Administrator's request. No other role shall be able to start a preview. | M |
 
 ---
 

@@ -16,7 +16,9 @@ export function ThemeSwitch() {
   const choose = (value: ThemePreference) => {
     setPreference(value);
     // Signed in: save it to the profile so it follows the user to other devices.
-    if (user && user.themePreference !== value) updateProfile.mutate({ themePreference: value });
+    // Not during a role preview, which is read-only (FR-1.13).
+    if (user && !user.preview && user.themePreference !== value)
+      updateProfile.mutate({ themePreference: value });
   };
   return (
     <div

@@ -25,6 +25,8 @@ jobs:
 
       # Type-check, lint, formatting, tests and license check (TR-10.5)
       - run: pnpm check
+      # TR-5.17: fail on any known vulnerability in a dependency.
+      - run: pnpm audit
 
       # Browser tests at desktop and phone sizes, with accessibility checks (TR-10.3, TR-9.2).
       # Full-stack tests need PostgreSQL and Mailpit; Playwright starts the API and web app.

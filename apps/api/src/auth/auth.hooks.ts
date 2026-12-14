@@ -1,11 +1,13 @@
 import cookie from '@fastify/cookie';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Database } from '../db/client.ts';
-import { assignments, raceRoles, sessions, users } from '../db/schema/index.ts';
+import { runWithDatabase, type Database } from '../db/client.ts';
+import { sessions, users } from '../db/schema/index.ts';
 import { AppError } from '../lib/errors.ts';
 import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import type { Actor } from './permissions.ts';
+import { mfaSetupNeeded } from './auth.service.ts';
+import { actorFor, previewActor, setSessionPreview } from './preview.ts';
 import { clearSessionCookies, CSRF_HEADER, deleteSession, SESSION_COOKIE } from './sessions.ts';
 import { hashToken, safeEqual } from './tokens.ts';
 
@@ -22,6 +24,8 @@ declare module 'fastify' {
   }
   interface FastifyContextConfig {
     access?: Access;
+    /** A state-changing route that still works during a read-only role preview (FR-1.13). */
+    allowInPreview?: boolean;
   }
 }
 
@@ -32,7 +36,11 @@ export const unauthenticated = () =>
   new AppError(401, 'UNAUTHENTICATED', 'Please sign in to continue.');
 
 /** Finds the session for a cookie value, enforcing inactivity and absolute timeouts (TR-5.2). */
-async function loadActor(db: Database, token: string): Promise<Actor | null> {
+async function loadActor(
+  db: Database,
+  sampleDb: Database | undefined,
+  token: string,
+): Promise<Actor | null> {
   const sessionId = hashToken(token);
   const [row] = await db
     .select({ session: sessions, user: users })
@@ -58,29 +66,23 @@ async function loadActor(db: Database, token: string): Promise<Actor | null> {
       .where(eq(sessions.id, sessionId));
   }
 
-  const roles = await db
-    .select({ raceId: raceRoles.raceId, role: raceRoles.role })
-    .from(raceRoles)
-    .where(eq(raceRoles.userId, user.id));
-  const assigned = await db
-    .selectDistinct({ raceId: assignments.raceId })
-    .from(assignments)
-    .where(eq(assignments.userId, user.id));
-
+  const fromSession = { sessionId, csrfToken: session.csrfToken };
+  const setupNeeded = mfaSetupNeeded(user, await getSettingsCached(db));
+  const effective = setupNeeded ? { ...user, isAdmin: false } : user;
+  const { previewRole, previewData, previewRaceId } = session;
+  if (previewRole && previewData) {
+    // FR-1.13: checked on every request, so a preview ends the moment its
+    // Administrator loses the role.
+    const preview = effective.isAdmin
+      ? await previewActor(db, sampleDb, effective, { previewRole, previewData, previewRaceId })
+      : null;
+    if (preview) return { ...preview, ...fromSession };
+    await setSessionPreview(db, sessionId, null);
+  }
   return {
-    userId: user.id,
-    sessionId,
-    csrfToken: session.csrfToken,
-    email: user.email,
-    fullName: user.fullName,
-    callsign: user.callsign,
-    kind: user.kind,
-    isAdmin: user.isAdmin,
-    contactSharing: user.contactSharing,
-    themePreference: user.themePreference,
-    coordinatorRaceIds: new Set(roles.filter((r) => r.role === 'coordinator').map((r) => r.raceId)),
-    organizerRaceIds: new Set(roles.filter((r) => r.role === 'organizer').map((r) => r.raceId)),
-    assignedRaceIds: assigned.map((a) => a.raceId),
+    ...(await actorFor(db, effective)),
+    ...fromSession,
+    ...(setupNeeded ? { mfaSetupNeeded: true } : {}),
   };
 }
 
@@ -94,7 +96,10 @@ export function requireActor(request: FastifyRequest): Actor {
  * Session cookies, route access enforcement and CSRF protection. Register
  * before any routes.
  */
-export async function registerAuth(app: FastifyInstance, { db }: { db: Database }) {
+export async function registerAuth(
+  app: FastifyInstance,
+  { db, sampleDb }: { db: Database; sampleDb?: Database | undefined },
+) {
   await app.register(cookie);
   app.decorateRequest('actor', null);
 
@@ -111,8 +116,21 @@ export async function registerAuth(app: FastifyInstance, { db }: { db: Database 
   app.addHook('onRequest', async (request, reply) => {
     const token = request.cookies[SESSION_COOKIE];
     if (!token) return;
-    request.actor = await loadActor(db, token);
+    request.actor = await loadActor(db, sampleDb, token);
     if (!request.actor) clearSessionCookies(reply);
+
+    // FR-1.13: a role preview is read-only. Checked before the body is read.
+    if (
+      request.actor?.preview &&
+      !SAFE_METHODS.has(request.method) &&
+      !request.routeOptions.config.allowInPreview
+    ) {
+      throw new AppError(
+        403,
+        'PREVIEW_READ_ONLY',
+        'This is a preview, so changes are turned off. End the preview to make changes.',
+      );
+    }
   });
 
   app.addHook('preHandler', async (request) => {
@@ -136,5 +154,12 @@ export async function registerAuth(app: FastifyInstance, { db }: { db: Database 
         );
       }
     }
+  });
+
+  // FR-1.13: a preview with sample data runs the whole request against the
+  // sample schema. Registered after the checks above, so they use live data.
+  app.addHook('preHandler', (request, _reply, done) => {
+    if (sampleDb && request.actor?.preview?.data === 'sample') runWithDatabase(sampleDb, done);
+    else done();
   });
 }

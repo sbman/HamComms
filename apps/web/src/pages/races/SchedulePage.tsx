@@ -245,7 +245,7 @@ export function ScheduleView({ schedule: data }: { schedule: RaceSchedule }) {
         <Block title="Gear summary">
           <Table
             caption="Required gear by station"
-            head={['Station', 'Gear', 'Required', 'Offered', '']}
+            head={['Station', 'Gear', 'Required', 'Offered', 'Shortfall']}
           >
             {data.stations.flatMap((s) =>
               (s.gear ?? []).map((g) => (

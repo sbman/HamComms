@@ -49,6 +49,13 @@ export const users = pgTable(
     lockedUntil: timestamptz(),
     lastLoginAt: timestamptz(),
     passwordChangedAt: timestamptz().notNull().defaultNow(),
+    // Two-step sign-in (FR-2.9, TR-5.8). Secrets are encrypted when MFA_SECRET_KEY is set.
+    totpSecret: text(),
+    /** A secret being set up, until the user confirms it with a code. */
+    totpPendingSecret: text(),
+    totpEnabledAt: timestamptz(),
+    /** The last 30-second time step a code was accepted for, so a code can't be reused. */
+    totpLastStep: integer(),
     ...timestamps,
   },
   (t) => [
@@ -81,8 +88,19 @@ export const sessions = pgTable(
     expiresAt: timestamptz().notNull(),
     ipAddress: text(),
     userAgent: text(),
+    /** Role an Administrator is previewing in this session (FR-1.13), or null. */
+    previewRole: text({ enum: ['operator', 'coordinator', 'organizer', 'admin'] }),
+    previewData: text({ enum: ['live', 'sample'] }),
+    /** The race for a live Coordinator or Organizer preview. */
+    previewRaceId: uuid(),
   },
-  (t) => [index('sessions_user_id').on(t.userId)],
+  (t) => [
+    index('sessions_user_id').on(t.userId),
+    check(
+      'sessions_preview',
+      sql`(${t.previewRole} IS NULL AND ${t.previewData} IS NULL AND ${t.previewRaceId} IS NULL) OR (${t.previewRole} IN ('operator', 'coordinator', 'organizer', 'admin') AND ${t.previewData} IN ('live', 'sample'))`,
+    ),
+  ],
 );
 
 /** Per-race roles: Race Coordinator (FR-1.5) and Race Organizer (FR-1.8). */
@@ -159,3 +177,36 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Invitation = typeof invitations.$inferSelect;
+
+/** One-time recovery codes for two-step sign-in (TR-5.8), stored as hashes. */
+export const mfaRecoveryCodes = pgTable(
+  'mfa_recovery_codes',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text().notNull(),
+    usedAt: timestamptz(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [index('mfa_recovery_codes_user_id').on(t.userId)],
+);
+
+/**
+ * A sign-in waiting for its second step (FR-2.9): the password was right and
+ * the user must now enter a code. The id is the SHA-256 hash of the token.
+ */
+export const mfaChallenges = pgTable(
+  'mfa_challenges',
+  {
+    id: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    attempts: integer().notNull().default(0),
+    expiresAt: timestamptz().notNull(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [index('mfa_challenges_user_id').on(t.userId)],
+);

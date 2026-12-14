@@ -23,6 +23,10 @@ export function useSetSignedInUser() {
     queryClient.removeQueries({
       predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] && q.queryKey[0] !== 'dev',
     });
+    // A session check started before signing in (e.g. when the sign-in page
+    // opened) may answer "signed out" after this; cancel it so it can't
+    // overwrite the new user. Cancelling reverts synchronously.
+    void queryClient.cancelQueries({ queryKey: SESSION_KEY });
     queryClient.setQueryData(SESSION_KEY, user);
   };
 }

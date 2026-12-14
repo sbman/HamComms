@@ -24,6 +24,8 @@ export const organizationSettings = pgTable(
     /** The organization's logo (NFR-3.5), in file storage; null for none. */
     logoKey: text(),
     logoContentType: text(),
+    /** FR-2.9: Administrators must use two-step sign-in to have Administrator rights. */
+    requireAdminMfa: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [

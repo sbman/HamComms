@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { settingsSchema, type OrganizationSettingsView } from '@raceorg/shared';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import {
   Button,
   DisplayField,
   ErrorState,
   FormMessage,
+  LedSwitch,
   LoadingState,
   Select,
 } from '../../components/ui/index.ts';
@@ -84,6 +85,7 @@ function SettingsForm({
       invitationExpiryDays: initial.invitationExpiryDays,
       sessionInactivityMinutes: initial.sessionInactivityMinutes,
       reportEditDays: initial.reportEditDays,
+      requireAdminMfa: initial.requireAdminMfa,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -152,6 +154,28 @@ function SettingsForm({
           error={errors.reportEditDays?.message}
           {...form.register('reportEditDays')}
         />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Controller
+          control={form.control}
+          name="requireAdminMfa"
+          render={({ field }) => (
+            <LedSwitch
+              label="Administrators must use two-step sign-in"
+              checked={field.value ?? false}
+              onChange={field.onChange}
+            />
+          )}
+        />
+        <p className="text-sm text-text-soft">
+          Until they set it up (Profile), Administrators have only Operator rights. Set it up on
+          your own account first.
+        </p>
+        {errors.requireAdminMfa?.message && (
+          <p role="alert" className="text-sm text-alert">
+            {errors.requireAdminMfa.message}
+          </p>
+        )}
       </div>
       <div>
         <Button type="submit" disabled={isSubmitting}>

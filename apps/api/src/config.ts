@@ -37,6 +37,14 @@ const configSchema = z.object({
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   /** Check new passwords against Have I Been Pwned (TR-5.5). */
   PASSWORD_BREACH_CHECK: z.stringbool().default(true),
+  /**
+   * Encrypts two-step sign-in secrets at rest (TR-5.8): 32 random bytes,
+   * base64-encoded (`openssl rand -base64 32`). Without it they are stored as is.
+   */
+  MFA_SECRET_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
+    .optional(),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });

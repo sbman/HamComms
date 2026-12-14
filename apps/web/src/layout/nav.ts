@@ -29,6 +29,7 @@ export function adminNav(user: SessionUser | null | undefined) {
           { to: '/admin/archive', label: 'Archive' },
           { to: '/admin/audit', label: 'Audit log' },
           { to: '/admin/settings', label: 'Settings' },
+          { to: '/admin/preview', label: 'Role preview' },
         ]
       : []),
   ];

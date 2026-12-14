@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { QUEUE_SCHEMA, startQueue, stopQueue } from '../jobs/queue.ts';
 import { closeDb, createDb, type Database } from './client.ts';
+import { buildSampleSchema, refreshSampleData, SAMPLE_SCHEMA } from './sample-data.ts';
 
 const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../drizzle');
 
@@ -15,8 +16,8 @@ interface MigrateOptions {
 
 /**
  * Brings the database up to date: applies schema migrations, installs or
- * upgrades the job-queue tables, and grants the app role its privileges.
- * Safe to run repeatedly.
+ * upgrades the job-queue tables, grants the app role its privileges, and
+ * rebuilds the role preview's sample data (FR-1.13). Safe to run repeatedly.
  */
 export async function runMigrations({ ownerUrl, appRole }: MigrateOptions): Promise<void> {
   const db = createDb(ownerUrl);
@@ -27,6 +28,14 @@ export async function runMigrations({ ownerUrl, appRole }: MigrateOptions): Prom
     await stopQueue(boss);
 
     if (appRole) await grantAppPrivileges(db, appRole);
+
+    await buildSampleSchema(db, appRole);
+    const sampleDb = createDb(ownerUrl, { searchPath: [SAMPLE_SCHEMA, 'public'], max: 1 });
+    try {
+      await refreshSampleData(sampleDb, { force: true });
+    } finally {
+      await closeDb(sampleDb);
+    }
   } finally {
     await closeDb(db);
   }

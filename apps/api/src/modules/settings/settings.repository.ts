@@ -13,6 +13,7 @@ export type SettingsUpdate = Partial<
     | 'reportEditDays'
     | 'logoKey'
     | 'logoContentType'
+    | 'requireAdminMfa'
   >
 >;
 

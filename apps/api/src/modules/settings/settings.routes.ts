@@ -1,15 +1,17 @@
 import multipart from '@fastify/multipart';
 import { settingsSchema } from '@raceorg/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
+import { users } from '../../db/schema/index.ts';
 import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { readUpload } from '../../lib/uploads.ts';
 import { getSettings, updateSettings } from './settings.repository.ts';
 
-const viewSchema = settingsSchema.extend({ hasLogo: z.boolean() });
+const viewSchema = settingsSchema.extend({ hasLogo: z.boolean(), requireAdminMfa: z.boolean() });
 const LOGO_MAX_MB = 1;
 const errors = {
   400: errorResponseSchema,
@@ -32,6 +34,7 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       invitationExpiryDays: s.invitationExpiryDays,
       sessionInactivityMinutes: s.sessionInactivityMinutes,
       reportEditDays: s.reportEditDays,
+      requireAdminMfa: s.requireAdminMfa,
       hasLogo: s.logoKey !== null,
     };
   };
@@ -95,7 +98,22 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
     async (request) => {
       const actor = requireActor(request);
       const before = await getSettings(db);
-      await updateSettings(db, request.body);
+      const { requireAdminMfa, ...rest } = request.body;
+      if (requireAdminMfa && !before.requireAdminMfa) {
+        // Turning it on without two-step sign-in would take away your own Administrator rights.
+        const [me] = await db
+          .select({ enabledAt: users.totpEnabledAt })
+          .from(users)
+          .where(eq(users.id, actor.userId));
+        if (!me?.enabledAt) {
+          const message = 'Set up two-step sign-in on your own account first (Profile).';
+          throw new AppError(400, 'MFA_NOT_SET_UP', message, { requireAdminMfa: message });
+        }
+      }
+      await updateSettings(db, {
+        ...rest,
+        ...(requireAdminMfa === undefined ? {} : { requireAdminMfa }),
+      });
       const changes = diff(before, request.body, [
         'organizationName',
         'defaultTimeZone',
@@ -103,6 +121,7 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         'invitationExpiryDays',
         'sessionInactivityMinutes',
         'reportEditDays',
+        ...(requireAdminMfa === undefined ? [] : (['requireAdminMfa'] as const)),
       ]);
       if (Object.keys(changes).length > 0)
         await recordAudit(db, actor, {

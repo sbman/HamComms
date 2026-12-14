@@ -75,59 +75,65 @@ export function StationsPage() {
           </EmptyState>
         )
       ) : (
-        <ul aria-label="Stations" className="flex flex-col gap-3">
-          {stations.data.map((station) =>
-            editing === station.id ? (
-              <li key={station.id}>
-                <StationForm
-                  {...formProps}
+        <>
+          {/* Keeps the heading levels in order: the cards use h3 (NFR-1.3). */}
+          <h2 className="sr-only">Stations</h2>
+          <ul aria-label="Stations" className="flex flex-col gap-3">
+            {stations.data.map((station) =>
+              editing === station.id ? (
+                <li key={station.id}>
+                  <StationForm
+                    {...formProps}
+                    station={station}
+                    onSave={async (input) => {
+                      await update.mutateAsync({ ...input, id: station.id });
+                      setEditing(null);
+                    }}
+                  />
+                </li>
+              ) : (
+                <StationCard
+                  key={station.id}
                   station={station}
-                  onSave={async (input) => {
-                    await update.mutateAsync({ ...input, id: station.id });
-                    setEditing(null);
-                  }}
+                  timeZone={race.timeZone}
+                  actions={
+                    manage && (
+                      <>
+                        <button
+                          type="button"
+                          className={`${smallKey} border-line text-text`}
+                          onClick={() => setEditing(station.id)}
+                        >
+                          Edit <span className="sr-only">{station.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`${smallKey} border-alert text-alert`}
+                          onClick={() => {
+                            setError(null);
+                            if (
+                              window.confirm(`Remove station ${station.number}, ${station.name}?`)
+                            )
+                              remove.mutate(station.id, {
+                                onError: (e) =>
+                                  setError(
+                                    e instanceof ApiError
+                                      ? e.message
+                                      : 'The station could not be removed.',
+                                  ),
+                              });
+                          }}
+                        >
+                          Remove <span className="sr-only">{station.name}</span>
+                        </button>
+                      </>
+                    )
+                  }
                 />
-              </li>
-            ) : (
-              <StationCard
-                key={station.id}
-                station={station}
-                timeZone={race.timeZone}
-                actions={
-                  manage && (
-                    <>
-                      <button
-                        type="button"
-                        className={`${smallKey} border-line text-text`}
-                        onClick={() => setEditing(station.id)}
-                      >
-                        Edit <span className="sr-only">{station.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`${smallKey} border-alert text-alert`}
-                        onClick={() => {
-                          setError(null);
-                          if (window.confirm(`Remove station ${station.number}, ${station.name}?`))
-                            remove.mutate(station.id, {
-                              onError: (e) =>
-                                setError(
-                                  e instanceof ApiError
-                                    ? e.message
-                                    : 'The station could not be removed.',
-                                ),
-                            });
-                        }}
-                      >
-                        Remove <span className="sr-only">{station.name}</span>
-                      </button>
-                    </>
-                  )
-                }
-              />
-            ),
-          )}
-        </ul>
+              ),
+            )}
+          </ul>
+        </>
       )}
     </div>
   );

@@ -348,7 +348,7 @@ describe('organization settings (NFR-3.5)', () => {
       headers: asAdmin.headers,
       payload: settings,
     });
-    expect(res.json()).toEqual({ ...settings, hasLogo: false });
+    expect(res.json()).toEqual({ ...settings, requireAdminMfa: false, hasLogo: false });
     const branding = await t.app.inject({ method: 'GET', url: '/api/v1/branding' });
     expect(branding.json()).toEqual({ organizationName: 'County ARES', hasLogo: false });
     const log = (

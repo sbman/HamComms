@@ -35,6 +35,12 @@ export function UsersPage() {
   });
 
   const archive = useArchiveChange();
+  const resetMfa = useMutation({
+    mutationFn: (id: string) => api(`/api/v1/users/${id}/mfa-reset`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
+    onError: (error) =>
+      setMessage(error instanceof ApiError ? error.message : 'The change could not be saved.'),
+  });
 
   const change = (
     user: UserSummary,
@@ -100,6 +106,7 @@ export function UsersPage() {
                     <span className={u.active ? 'text-ok' : 'text-alert'}>
                       {u.active ? 'Active' : 'Deactivated'}
                     </span>
+                    {u.mfaEnabled && <span className="block text-text-soft">Two-step on</span>}
                   </td>
                   <td className={`${td} font-readout text-sm`}>
                     {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
@@ -142,6 +149,26 @@ export function UsersPage() {
                         {u.active ? 'Deactivate' : 'Reactivate'}{' '}
                         <span className="sr-only">({u.fullName})</span>
                       </button>
+                      {u.mfaEnabled && u.id !== me?.id && (
+                        <button
+                          type="button"
+                          className={`${action} border-line text-text`}
+                          disabled={resetMfa.isPending}
+                          onClick={() => {
+                            // FR-2.9: for someone who lost their phone and recovery codes.
+                            if (
+                              !window.confirm(
+                                `Turn off two-step sign-in for ${u.fullName}? Do this only if you're sure it's them, for example after a lost phone. They can set it up again on their Profile.`,
+                              )
+                            )
+                              return;
+                            setMessage(null);
+                            resetMfa.mutate(u.id);
+                          }}
+                        >
+                          Reset two-step <span className="sr-only">({u.fullName})</span>
+                        </button>
+                      )}
                       {u.id !== me?.id && (
                         <button
                           type="button"

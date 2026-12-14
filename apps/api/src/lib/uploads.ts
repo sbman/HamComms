@@ -90,7 +90,8 @@ export function sendFile(
   file: { originalName: string; contentType: string; sizeBytes: number },
   data: Buffer | Readable,
 ) {
-  const ascii = file.originalName.replace(/[^\x20-\x7e]/g, '_');
+  // Quotes and backslashes would end or escape the quoted filename early.
+  const ascii = file.originalName.replace(/[^\x20-\x7e]|["\\]/g, '_');
   return reply
     .header('content-type', file.contentType)
     .header('content-length', file.sizeBytes)

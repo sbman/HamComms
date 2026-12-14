@@ -113,6 +113,20 @@
       "when": 1797210631508,
       "tag": "0015_audit_and_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797225309508,
+      "tag": "0016_role_preview",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797226265302,
+      "tag": "0017_two_step_sign_in",
+      "breakpoints": true
     }
   ]
 }

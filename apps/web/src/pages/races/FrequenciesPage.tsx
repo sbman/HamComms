@@ -66,59 +66,63 @@ export function FrequenciesPage() {
           </EmptyState>
         )
       ) : (
-        <ul aria-label="Frequencies" className="flex flex-col gap-3">
-          {frequencies.data.map((f) => {
-            const name = f.name ?? 'frequency';
-            return editing === f.id ? (
-              <li key={f.id}>
-                <FrequencyForm
+        <>
+          {/* Keeps the heading levels in order: the cards use h3 (NFR-1.3). */}
+          <h2 className="sr-only">Frequencies</h2>
+          <ul aria-label="Frequencies" className="flex flex-col gap-3">
+            {frequencies.data.map((f) => {
+              const name = f.name ?? 'frequency';
+              return editing === f.id ? (
+                <li key={f.id}>
+                  <FrequencyForm
+                    frequency={f}
+                    onCancel={() => setEditing(null)}
+                    onSave={async (input) => {
+                      await update.mutateAsync({ ...input, id: f.id });
+                      setEditing(null);
+                    }}
+                  />
+                </li>
+              ) : (
+                <FrequencyCard
+                  key={f.id}
                   frequency={f}
-                  onCancel={() => setEditing(null)}
-                  onSave={async (input) => {
-                    await update.mutateAsync({ ...input, id: f.id });
-                    setEditing(null);
-                  }}
+                  actions={
+                    manage && (
+                      <>
+                        <button
+                          type="button"
+                          className={`${smallKey} border-line text-text`}
+                          onClick={() => setEditing(f.id)}
+                        >
+                          Edit <span className="sr-only">{name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`${smallKey} border-alert text-alert`}
+                          onClick={() => {
+                            setError(null);
+                            if (window.confirm(`Remove ${name}?`))
+                              remove.mutate(f.id, {
+                                onError: (e) =>
+                                  setError(
+                                    e instanceof ApiError
+                                      ? e.message
+                                      : 'The frequency could not be removed.',
+                                  ),
+                              });
+                          }}
+                        >
+                          Remove <span className="sr-only">{name}</span>
+                        </button>
+                      </>
+                    )
+                  }
                 />
-              </li>
-            ) : (
-              <FrequencyCard
-                key={f.id}
-                frequency={f}
-                actions={
-                  manage && (
-                    <>
-                      <button
-                        type="button"
-                        className={`${smallKey} border-line text-text`}
-                        onClick={() => setEditing(f.id)}
-                      >
-                        Edit <span className="sr-only">{name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`${smallKey} border-alert text-alert`}
-                        onClick={() => {
-                          setError(null);
-                          if (window.confirm(`Remove ${name}?`))
-                            remove.mutate(f.id, {
-                              onError: (e) =>
-                                setError(
-                                  e instanceof ApiError
-                                    ? e.message
-                                    : 'The frequency could not be removed.',
-                                ),
-                            });
-                        }}
-                      >
-                        Remove <span className="sr-only">{name}</span>
-                      </button>
-                    </>
-                  )
-                }
-              />
-            );
-          })}
-        </ul>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );
