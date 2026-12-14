@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RaceFrequency } from './frequencies.ts';
+import type { Attendance } from './reports.ts';
 import type { GearIconName } from './profile.ts';
 import type { Availability, RequestStatus } from './requests.ts';
 import type { RaceStatus, Station } from './races.ts';
@@ -82,6 +83,8 @@ export interface StaffMember {
 
 export interface StaffAssignment extends StaffMember {
   id: string;
+  /** Marked after the race (FR-14.4); null until then. */
+  attendance: Attendance | null;
   /** The hours they work (UTC ISO), within the station's window. */
   startsAt: string;
   endsAt: string;
@@ -183,7 +186,7 @@ export interface RaceTeam {
     opensAt: string;
     closesAt: string;
     slots: number;
-    members: (StaffMember & Shift)[];
+    members: (StaffMember & Shift & { assignmentId: string; attendance: Attendance | null })[];
   }[];
 }
 

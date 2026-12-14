@@ -1,4 +1,5 @@
 import {
+  ATTENDANCE,
   assignSchema,
   AVAILABILITIES,
   GEAR_ICON_NAMES,
@@ -76,7 +77,12 @@ const staffingSchema = z.object({
   stations: z.array(
     stationResponseSchema.extend({
       assignments: z.array(
-        memberSchema.extend({ id: z.string(), startsAt: z.string(), endsAt: z.string() }),
+        memberSchema.extend({
+          id: z.string(),
+          startsAt: z.string(),
+          endsAt: z.string(),
+          attendance: z.enum(ATTENDANCE).nullable(),
+        }),
       ),
       gearCoverage: z.array(
         z.object({
@@ -581,7 +587,14 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 opensAt: z.string(),
                 closesAt: z.string(),
                 slots: z.number(),
-                members: z.array(memberSchema.extend({ startsAt: z.string(), endsAt: z.string() })),
+                members: z.array(
+                  memberSchema.extend({
+                    startsAt: z.string(),
+                    endsAt: z.string(),
+                    assignmentId: z.string(),
+                    attendance: z.enum(ATTENDANCE).nullable(),
+                  }),
+                ),
               }),
             ),
           }),
@@ -602,7 +615,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           opensAt: s.opensAt,
           closesAt: s.closesAt,
           slots: s.slots,
-          members: s.assignments.map(({ id: _, ...m }) => m),
+          members: s.assignments.map(({ id, ...m }) => ({ ...m, assignmentId: id })),
         })),
       };
     },

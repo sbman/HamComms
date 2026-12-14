@@ -19,6 +19,11 @@ import { RaceLayout } from './pages/races/RaceLayout.tsx';
 import { FrequenciesPage } from './pages/races/FrequenciesPage.tsx';
 import { CoveragePage } from './pages/races/CoveragePage.tsx';
 import { RequestsReviewPage } from './pages/races/RequestsReviewPage.tsx';
+import { HistoryPage } from './pages/history/HistoryPage.tsx';
+import { RaceReportsPage } from './pages/races/RaceReportsPage.tsx';
+import { EditReportPage, NewReportPage } from './pages/reports/ReportFormPage.tsx';
+import { ReportPage } from './pages/reports/ReportPage.tsx';
+import { ReportsPage } from './pages/reports/ReportsPage.tsx';
 import { SchedulePage } from './pages/races/SchedulePage.tsx';
 import { TeamPage } from './pages/races/TeamPage.tsx';
 import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
@@ -65,6 +70,10 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="/mine" replace /> },
               { path: 'mine', element: <MinePage /> },
               { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
+              { path: 'mine/history', element: <HistoryPage /> },
+              { path: 'reports', element: <ReportsPage /> },
+              { path: 'reports/:reportId', element: <ReportPage /> },
+              { path: 'reports/:reportId/edit', element: <EditReportPage /> },
               { path: 'races', element: <RacesPage /> },
               {
                 path: 'races/new',
@@ -93,6 +102,8 @@ export const routes: RouteObject[] = [
                   { path: 'requests', element: <RequestsReviewPage /> },
                   { path: 'team', element: <TeamPage /> },
                   { path: 'schedule', element: <SchedulePage /> },
+                  { path: 'reports', element: <RaceReportsPage /> },
+                  { path: 'reports/new', element: <NewReportPage /> },
                 ],
               },
               {

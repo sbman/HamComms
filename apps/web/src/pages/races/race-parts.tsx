@@ -68,13 +68,19 @@ export function PersonLine({ person }: { person: RacePerson }) {
       {(person.email || person.mobilePhone) && (
         <span className="text-sm text-text-soft">
           {person.mobilePhone && (
-            <a className="focus-ring underline" href={`tel:${person.mobilePhone}`}>
+            <a
+              className="focus-ring inline-flex min-h-6 items-center underline"
+              href={`tel:${person.mobilePhone}`}
+            >
               {person.mobilePhone}
             </a>
           )}
           {person.mobilePhone && person.email && ' · '}
           {person.email && (
-            <a className="focus-ring underline" href={`mailto:${person.email}`}>
+            <a
+              className="focus-ring inline-flex min-h-6 items-center underline"
+              href={`mailto:${person.email}`}
+            >
               {person.email}
             </a>
           )}

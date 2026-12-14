@@ -45,12 +45,18 @@ function Contact({ phone, email }: { phone: string | null; email: string | null 
   return (
     <span className="flex flex-wrap gap-x-3 text-sm">
       {phone && (
-        <a className="focus-ring text-accent-text underline" href={`tel:${phone}`}>
+        <a
+          className="focus-ring inline-flex min-h-6 items-center text-accent-text underline"
+          href={`tel:${phone}`}
+        >
           {phone}
         </a>
       )}
       {email && (
-        <a className="focus-ring break-all text-accent-text underline" href={`mailto:${email}`}>
+        <a
+          className="focus-ring inline-flex min-h-6 items-center break-all text-accent-text underline"
+          href={`mailto:${email}`}
+        >
           {email}
         </a>
       )}

@@ -17,11 +17,13 @@ import {
   text,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { id, timestamps, timestamptz } from '../columns.ts';
 import { users } from './auth.ts';
 import { gearCategories } from './gear.ts';
 import { races } from './races.ts';
+import { reports } from './reports.ts';
 
 /** People at the organization putting on the race (FR-4.5). */
 export const raceContacts = pgTable(
@@ -116,9 +118,11 @@ export const files = pgTable(
     contentType: text().notNull(),
     sizeBytes: bigint({ mode: 'number' }).notNull(),
     storageKey: text().notNull().unique(),
+    /** Set for an after-action report's attachments (FR-13.2); null for race documentation. */
+    reportId: uuid().references((): AnyPgColumn => reports.id, { onDelete: 'cascade' }),
     ...timestamps,
   },
-  (t) => [index('files_race_id').on(t.raceId)],
+  (t) => [index('files_race_id').on(t.raceId), index('files_report_id').on(t.reportId)],
 );
 
 export type StationRow = typeof stations.$inferSelect;

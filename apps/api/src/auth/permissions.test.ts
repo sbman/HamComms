@@ -110,6 +110,31 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
+      'read after-action reports',
+      (a) => can.readReports(a),
+      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
+    ],
+    [
+      'write a race-level report for race A',
+      (a) => can.writeRaceReport(a, RACE_A),
+      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
+    ],
+    [
+      'mark attendance for race A',
+      (a) => can.markAttendance(a, RACE_A),
+      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
+    ],
+    [
+      'view someone else’s history',
+      (a) => can.viewHistory(a, 'someone-else'),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
+      'add history entries',
+      (a) => can.addHistory(a),
+      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+    ],
+    [
       'manage race B',
       (a) => can.manageRace(a, RACE_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },

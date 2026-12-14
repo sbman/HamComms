@@ -75,6 +75,7 @@ const station = (overrides: Partial<StaffedStation>): StaffedStation => ({
       email: null,
       startsAt: '2099-06-14T10:30:00.000Z',
       endsAt: '2099-06-15T02:00:00.000Z',
+      attendance: null,
     },
   ],
   gearCoverage: [],
@@ -253,6 +254,7 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
           email: null,
           startsAt: '2099-06-14T13:00:00.000Z',
           endsAt: '2099-06-14T16:00:00.000Z',
+          attendance: null,
         },
       ],
     };
@@ -445,6 +447,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
               email: null,
               startsAt: '2099-06-14T10:30:00.000Z',
               endsAt: '2099-06-15T02:00:00.000Z',
+              assignmentId: 'm-AVERY',
+              attendance: null,
             },
             {
               userId: QUINN,
@@ -454,6 +458,8 @@ describe('the race team and my assignment (FR-10.3, FR-11.5)', () => {
               email: null,
               startsAt: '2099-06-14T10:30:00.000Z',
               endsAt: '2099-06-14T16:00:00.000Z',
+              assignmentId: 'm-QUINN',
+              attendance: null,
             },
           ],
         },

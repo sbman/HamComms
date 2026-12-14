@@ -183,13 +183,16 @@ function RequestCard({
           </h3>
           <span className="flex flex-wrap gap-x-3 text-sm">
             {r.phone && (
-              <a className="focus-ring text-accent-text underline" href={`tel:${r.phone}`}>
+              <a
+                className="focus-ring inline-flex min-h-6 items-center text-accent-text underline"
+                href={`tel:${r.phone}`}
+              >
                 {r.phone}
               </a>
             )}
             {r.email && (
               <a
-                className="focus-ring break-all text-accent-text underline"
+                className="focus-ring inline-flex min-h-6 items-center break-all text-accent-text underline"
                 href={`mailto:${r.email}`}
               >
                 {r.email}

@@ -402,6 +402,71 @@ test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as
   expect(csv.suggestedFilename()).toBe('ridgeline-100k-schedule.csv');
 });
 
+test('FR-13 FR-14 after a race is marked complete, an operator files a report and sees it in their history', async ({
+  page,
+  browser,
+}) => {
+  // The Coordinator marks the past sample race complete and records who worked.
+  await signInWithForm(page, SEEDED.coordinator);
+  await page.goto('/races');
+  await page
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Desert Sky 50K' })
+    .click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByLabel('Status').selectOption('Completed');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible();
+  await page.getByRole('link', { name: /Team/ }).click();
+  await page.getByRole('button', { name: 'Mark everyone worked' }).click();
+  await expect(page.getByText('3 marked as worked.')).toBeVisible();
+  await expectAccessible(page);
+
+  // The operator who worked Dry Wash files a report with an attachment.
+  const operator = await (await browser.newContext()).newPage();
+  await signInWithForm(operator, SEEDED.operator);
+  await operator.goto('/races');
+  await operator
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Desert Sky 50K' })
+    .click();
+  await operator
+    .getByRole('navigation', { name: 'Race sections' })
+    .getByRole('link', { name: /Reports/ })
+    .click();
+  await expect(operator.getByRole('list', { name: 'Reports for this race' })).toContainText(
+    '02 Mesa Top',
+  );
+  await operator.getByRole('link', { name: 'Write a report: 01 Dry Wash' }).click();
+  await operator.getByLabel('What went well').fill('Steady contact with net control all morning.');
+  await operator
+    .getByLabel('Issues encountered')
+    .fill('Runners bunched up at 08:30; logging fell behind.');
+  await expectAccessible(operator);
+  await operator.getByRole('button', { name: 'Submit report' }).click();
+  await expect(operator.getByText('Report submitted.')).toBeVisible();
+  await operator.getByLabel('Attach a photo, log or document').setInputFiles({
+    name: 'dry-wash-log.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('0612 bib 101 through\n0615 bib 117 through\n'),
+  });
+  await expect(operator.getByRole('link', { name: 'dry-wash-log.txt' })).toBeVisible();
+
+  // Search finds it; history shows the race.
+  await operator.goto('/reports');
+  await operator.getByLabel('Search the text').fill('logging');
+  await operator.getByRole('button', { name: 'Search' }).click();
+  await expect(operator.getByRole('list', { name: 'Reports' })).toContainText(
+    'Desert Sky 50K: 01 Dry Wash',
+  );
+  await operator.goto('/mine/history');
+  const history = operator.getByRole('list', { name: 'Races worked' });
+  await expect(history).toContainText('Desert Sky 50K');
+  await expect(history).toContainText('01 Dry Wash');
+  await expect(history).toContainText('Worked');
+  await expectAccessible(operator);
+});
+
 test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
   test.use(pixel);

@@ -104,7 +104,8 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Schedule:** `buildSchedule()` in `apps/api/src/modules/schedule/` is the one source for the schedule page, print, PDF (`schedule-pdf.tsx`, loaded on demand) and CSV (`toCsv()` escapes formulas). Hide screen-only controls in print with `print:hidden`.
 - **Staffing:** API in `apps/api/src/modules/staffing/` (`staffing.service.ts` has warnings, gear coverage, `syncRequestStatus` and `lockStation`). Any change to assignments locks the station row first (TR-4.6) and calls `syncRequestStatus`. Web hooks in `src/lib/staffing.ts`; wrap assign/move in `withWarnings()` so FR-11.4 warnings get a confirmation. Coverage arithmetic (`hourlyCoverage`, `staffingLevel`) is in `packages/shared/src/staffing.ts`.
 - **Race pages** live under `apps/web/src/pages/races/`; pages inside a race get it from `useCurrentRace()` (`race-context.ts`). Changes go through `useRaceChange()` (`src/lib/races.ts`), which refreshes the race and the race list. Race-local times: `utcToZoned`/`zonedToUtc` from `@raceorg/shared`; display with `src/lib/format.ts`.
-- **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table.
+- **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table. Read uploads with `readUpload()` and serve them with `sendFile()` (`apps/api/src/lib/uploads.ts`). Race documentation files have `reportId` null; report attachments set it.
+- **Reports and history:** API in `apps/api/src/modules/reports/` (`reportOptions`, `checkCanWrite`, `listReports` with full-text search) and `apps/api/src/modules/history/` (`historyOf`, attendance). Web hooks in `src/lib/reports.ts` and `src/lib/history.ts`.
 - **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
 - **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `createStation`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
 
@@ -199,6 +200,13 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-02 | Schedule access (FR-12.5) is `can.viewTeam`: race managers, the race's assigned operators and its Organizers. Contact details come from the same `can.seeContact` rules, enforced by the API's response schema | One rule for team and schedule; nothing extra leaks into print, PDF or CSV |
 | 2026-12-02 | Printing uses one fluid layout with 12 mm margins and no fixed page size, black on white in any theme; the PDF (built-in Helvetica) lets the user pick Letter or A4, defaulting by browser locale | Fits both papers without two layouts; no font downloads |
 | 2026-12-02 | The gear summary (FR-12.7, a Could) is part of the schedule for race managers | It reuses the staffing data, so it cost little |
+| 2026-12-13 | One report per author per station (or per race, for race-level reports); plain-text sections, not rich text | FR-13.2 lists three free-text sections; plain text keeps reports easy to search and print |
+| 2026-12-13 | Station reports by operators assigned to that station and not marked no-show; race-level reports by race managers; from race day in the race's time zone; never for cancelled races | FR-13.1, FR-13.3, FR-13.7 |
+| 2026-12-13 | The report edit window is an organization setting (`reportEditDays`, default 14); attachments can be added or removed only within it | FR-13.4 "configurable period" |
+| 2026-12-13 | Report search uses a generated `tsvector` column with English stemming (`to_tsvector('english', …)`) and a GIN index | TR-4.8; stemming finds "batteries" for "battery". The language setting is about words, not region |
+| 2026-12-13 | History counts assignments in races marked Completed, except no-shows; Administrators add earlier races as free-text entries (race name, date, station, notes) that need not exist in RaceOrg | FR-14.1, FR-14.4: historical records predate the system |
+| 2026-12-13 | Attendance is marked per shift once it has started, with a "Mark everyone worked" shortcut, on the race's Team page | FR-14.4 "after the race"; most people show up, so marking all at once saves time |
+| 2026-12-13 | "Reports" is in the side navigation (desktop) and reached from Mine and each race on phones; the phone bottom bar keeps four items | Five items don't fit 360 px; Race Organizers never see Reports links |
 
 ## Open Items
 

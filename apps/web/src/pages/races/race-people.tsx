@@ -173,13 +173,19 @@ export function ContactsSection({ race }: { race: RaceDetail }) {
                   {contact.notes && <p className="label-caps">{contact.notes}</p>}
                   <p className="text-sm text-text-soft">
                     {contact.phone && (
-                      <a className="focus-ring underline" href={`tel:${contact.phone}`}>
+                      <a
+                        className="focus-ring inline-flex min-h-6 items-center underline"
+                        href={`tel:${contact.phone}`}
+                      >
                         {contact.phone}
                       </a>
                     )}
                     {contact.phone && contact.email && ' · '}
                     {contact.email && (
-                      <a className="focus-ring underline" href={`mailto:${contact.email}`}>
+                      <a
+                        className="focus-ring inline-flex min-h-6 items-center underline"
+                        href={`mailto:${contact.email}`}
+                      >
                         {contact.email}
                       </a>
                     )}

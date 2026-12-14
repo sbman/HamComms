@@ -19,6 +19,8 @@ export const organizationSettings = pgTable(
       .default(sql`ARRAY['XS','S','M','L','XL','2XL','3XL']::text[]`),
     invitationExpiryDays: integer().notNull().default(7),
     sessionInactivityMinutes: integer().notNull().default(30),
+    /** FR-13.4: how long an author can change an after-action report. */
+    reportEditDays: integer().notNull().default(14),
     ...timestamps,
   },
   (t) => [
@@ -27,6 +29,7 @@ export const organizationSettings = pgTable(
       'organization_settings_invitation_expiry',
       sql`${t.invitationExpiryDays} BETWEEN 1 AND 90`,
     ),
+    check('organization_settings_report_edit_days', sql`${t.reportEditDays} BETWEEN 1 AND 365`),
     check(
       'organization_settings_session_inactivity',
       sql`${t.sessionInactivityMinutes} BETWEEN 5 AND 1440`,

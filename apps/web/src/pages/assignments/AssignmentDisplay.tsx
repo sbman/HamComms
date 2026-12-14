@@ -1,4 +1,4 @@
-import { mapLink, type MyAssignment } from '@raceorg/shared';
+import { mapLink, utcToZoned, type MyAssignment } from '@raceorg/shared';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { GearIcon, SlotMeter } from '../../components/ui/index.ts';
@@ -96,6 +96,9 @@ export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment 
   // Your hours, which may be part of the station's window.
   const sameDay = formatDay(a.startsAt, tz) === formatDay(a.endsAt, tz);
   const partial = a.startsAt !== s.opensAt || a.endsAt !== s.closesAt;
+  // FR-13.3: reports open on race day, in the race's time zone.
+  const [today] = useState(() => utcToZoned(new Date().toISOString(), tz).slice(0, 10));
+  const reportable = race.status !== 'cancelled' && today >= race.startDate;
 
   return (
     <div className="flex flex-col gap-4">
@@ -142,7 +145,11 @@ export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment 
         )}
         <FunctionKey fkey="F2" label="Station docs" to={`/races/${race.id}/documentation`} />
         <FunctionKey fkey="F3" label="My team" to={`/races/${race.id}/team`} />
-        <FunctionKey fkey="F4" label="Submit AAR" disabledReason="Available on race day." />
+        {reportable ? (
+          <FunctionKey fkey="F4" label="Submit AAR" to={`/races/${race.id}/reports`} />
+        ) : (
+          <FunctionKey fkey="F4" label="Submit AAR" disabledReason="Available on race day." />
+        )}
       </nav>
 
       {s.requiredGear.length > 0 && (

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/index.
 import { api } from '../../lib/api.ts';
 import { useSettings, type ProfileChanges } from '../../lib/profile.ts';
 import { PageHeader } from '../PageHeader.tsx';
+import { OperatorHistory } from './OperatorHistory.tsx';
 import { GearCard } from '../profile/gear-parts.tsx';
 import { ProfileForm } from '../profile/ProfileForm.tsx';
 
@@ -74,6 +75,9 @@ export function OperatorDetailPage() {
               </ul>
             )}
           </section>
+        )}
+        {profile.kind === 'operator' && (
+          <OperatorHistory userId={profile.id} name={profile.fullName} />
         )}
       </div>
     </>

@@ -27,8 +27,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 5 | Races, stations and race roles | Complete (`24a8c50`) |
 | 6 | Calendar and requests to work | Complete (`c19fa17`) |
 | 7 | Staffing, assignment and coverage screen | Complete (`57a2c44`) |
-| 8 | Schedules, printing and export | Ready for commit |
-| 9 | After-action reports and participation history | Not started |
+| 8 | Schedules, printing and export | Complete (`ed6ff2e`) |
+| 9 | After-action reports and participation history | Ready for commit |
 | 10 | Archiving, audit log and data administration | Not started |
 | 11 | Hardening: security, accessibility and performance | Not started |
 | 12 | Deployment and go-live | Not started |
@@ -407,20 +407,30 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** operators file after-action reports, and everyone can see their race history.
 
 **Tasks**
-- [ ] Submit an after-action report for a race and station, on or after race day, with attachments (FR-13.1–13.3)
-- [ ] Edit window after submission (S) (FR-13.4)
-- [ ] All operators can read reports; browse and filter by race, station, author and date; no access for Race Organizers (FR-13.5, FR-13.6, FR-13.9)
-- [ ] Race-level report by race managers (S) (FR-13.7)
-- [ ] Full-text search of reports (TR-4.8)
-- [ ] Participation history built from completed assignments (FR-14.1)
-- [ ] Mark assignments as worked or no-show; Administrators add historical entries (FR-14.4)
-- [ ] My History screen, and history on the operator directory for Administrators (FR-14.2, FR-14.3)
+- [x] Submit an after-action report for a race and station, on or after race day, with attachments (FR-13.1–13.3)
+- [x] Edit window after submission (S) (FR-13.4)
+- [x] All operators can read reports; browse and filter by race, station, author and date; no access for Race Organizers (FR-13.5, FR-13.6, FR-13.9)
+- [x] Race-level report by race managers (S) (FR-13.7)
+- [x] Full-text search of reports (TR-4.8)
+- [x] Participation history built from completed assignments (FR-14.1)
+- [x] Mark assignments as worked or no-show; Administrators add historical entries (FR-14.4)
+- [x] My History screen, and history on the operator directory for Administrators (FR-14.2, FR-14.3)
 
 **Exit criteria**
 - After a sample race is marked complete, operators can file reports and see the race in their history.
 
 **Notes**
--
+- **Reports** (`reports` table, migration 0014): one per author per station, or per race for race-level reports (unique with `NULLS NOT DISTINCT`). Three plain-text sections (what went well, issues, recommendations); at least one must be filled in. The station's number and name are kept with the report (`stationLabel`), so it still reads correctly if the station changes or is removed.
+- **Who and when:** an operator assigned to a station (any shift, not marked no-show) reports on that station; a race's Coordinators and Administrators can also write one race-level report (FR-13.7). Reports open on race day in the race's time zone (FR-13.3) and never for cancelled races. The author can edit, attach and remove files for `reportEditDays` (organization setting, default 14) after submitting (FR-13.4). There's no screen to change that setting yet; it belongs on the organization settings screen in Phase 10.
+- **Reading:** every operator, including Coordinators and Administrators, reads every report; Race Organizers get 403 and see no Reports links (FR-13.5, FR-13.9). Reports in archived races, and archived reports, are hidden (Phase 10 adds archiving).
+- **Browse and search** (`/reports`, side navigation "Reports", Mine page link, and a race's "Reports" key): filter by race, station (once a race is chosen), author and race-date range, plus full-text search (PostgreSQL `tsvector` generated column with a GIN index, `websearch_to_tsquery`, English stemming, ranked by relevance). Filters live in the address, so a filtered list can be bookmarked or shared. 20 per page.
+- **Attachments** reuse the race documentation upload checks, now in `apps/api/src/lib/uploads.ts` (`readUpload`, `sendFile`): type from content, size limit, downloads only through the API. Up to 20 files per report. Report files are kept apart from the race's documentation files (`files.reportId`), and copying a race doesn't copy them.
+- **My Assignment's "Submit AAR" key** opens the race's Reports section from race day.
+- **History** (`/mine/history`, linked from Mine): stations from races marked **Completed** (archived races included), without no-shows, plus past races an Administrator added (`history_entries`). Administrators see and edit anyone's history on the operator page (FR-14.3, FR-14.4).
+- **Attendance** (FR-14.4): on the race's Team page, race managers mark each shift Worked or No-show once it has started (press again to clear), or "Mark everyone worked" for all unmarked shifts that have started.
+- **Seed:** "Desert Sky 50K", dated eight weeks before each seed run, status Staffed, three stations, three assignments (Coordinator, operator1, operator2) and one report (operator2, Mesa Top). The browser journey marks it Completed, marks everyone worked, then operator1 files a report with an attachment, finds it by search and sees the race in their history.
+- **Also fixed:** phone and email links on the team, staffing and race pages were too small as touch targets (WCAG 2.2 target size); they now have a 24 px minimum height.
+- **Not done:** FR-13.8 (a Could: reports from earlier years of the same station) needs races linked year to year; left in the backlog.
 
 ---
 

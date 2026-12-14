@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession, useSignOut } from '../lib/auth.ts';
-import { adminNav, MAIN_NAV } from './nav.ts';
+import { adminNav, extraNav, MAIN_NAV } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
@@ -64,7 +64,7 @@ export function AppShell() {
           className="hidden w-56 shrink-0 flex-col gap-6 border-r border-line bg-panel p-4 lg:flex print:hidden"
         >
           <ul className="flex flex-col gap-2">
-            {MAIN_NAV.map((item) => (
+            {[...MAIN_NAV, ...extraNav(user)].map((item) => (
               <li key={item.to}>
                 <SideLink {...item} />
               </li>

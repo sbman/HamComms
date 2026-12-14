@@ -8,6 +8,11 @@ export const MAIN_NAV = [
   { to: '/profile', label: 'Profile' },
 ];
 
+/** Extra main sections in the side navigation; Race Organizers don't see reports (FR-13.9). */
+export function extraNav(user: SessionUser | null | undefined) {
+  return user?.kind === 'operator' ? [{ to: '/reports', label: 'Reports' }] : [];
+}
+
 export const canSeeInvitations = (user: SessionUser) =>
   user.isAdmin || user.coordinatorRaceIds.length > 0;
 

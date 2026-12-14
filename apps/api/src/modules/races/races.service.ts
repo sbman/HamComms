@@ -13,6 +13,7 @@ import type { Database } from '../../db/client.ts';
 import {
   assignments,
   raceContacts,
+  reports,
   raceRequests,
   raceRoles,
   races,
@@ -247,13 +248,14 @@ export async function raceDetail(db: Database, actor: Actor, race: Race): Promis
 }
 
 /**
- * Records that would be lost by deleting a race (FR-4.11): assignments, and
- * after-action reports from Phase 9.
+ * Records that would be lost by deleting a race (FR-4.11): assignments and
+ * after-action reports.
  */
 export async function raceHistoryCount(db: Database, raceId: string): Promise<number> {
-  const [row] = await db
+  const [a] = await db
     .select({ total: count() })
     .from(assignments)
     .where(eq(assignments.raceId, raceId));
-  return row?.total ?? 0;
+  const [r] = await db.select({ total: count() }).from(reports).where(eq(reports.raceId, raceId));
+  return (a?.total ?? 0) + (r?.total ?? 0);
 }

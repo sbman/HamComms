@@ -25,6 +25,8 @@ import { profileRoutes } from './modules/profile/profile.routes.ts';
 import { raceFileRoutes } from './modules/races/files.routes.ts';
 import { raceRoutes } from './modules/races/races.routes.ts';
 import { requestRoutes } from './modules/requests/requests.routes.ts';
+import { historyRoutes } from './modules/history/history.routes.ts';
+import { reportRoutes } from './modules/reports/reports.routes.ts';
 import { scheduleRoutes } from './modules/schedule/schedule.routes.ts';
 import { staffingRoutes } from './modules/staffing/staffing.routes.ts';
 import { stationRoutes } from './modules/stations/stations.routes.ts';
@@ -108,6 +110,8 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(requestRoutes, routeDeps);
       await v1.register(staffingRoutes, routeDeps);
       await v1.register(scheduleRoutes, routeDeps);
+      await v1.register(reportRoutes, routeDeps);
+      await v1.register(historyRoutes, routeDeps);
       await v1.register(profileRoutes, routeDeps);
       await v1.register(gearRoutes, routeDeps);
       await v1.register(operatorRoutes, { ...routeDeps, prefix: '/operators' });

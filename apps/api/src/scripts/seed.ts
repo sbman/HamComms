@@ -14,6 +14,7 @@ import {
   raceContacts,
   raceFrequencies,
   raceRequests,
+  reports,
   raceRoles,
   races,
   requestStations,
@@ -29,6 +30,8 @@ export const SEED_PASSWORD = 'radio-check-one-two';
 const SAMPLE_RACE = 'Ridgeline 100K';
 /** A second race with no Coordinator or Organizer, to show how race roles limit access. */
 const SECOND_RACE = 'Canyon Rim 50';
+/** A race that has already happened, for reports and history (Phase 9). */
+const PAST_RACE = 'Desert Sky 50K';
 /** Email domain the browser tests use for the people they invite. */
 const E2E_EMAIL_DOMAIN = 'e2e.raceorg.test';
 
@@ -48,7 +51,10 @@ try {
   await db.delete(users).where(like(users.email, `%@${E2E_EMAIL_DOMAIN}`));
   await db.delete(invitations).where(like(invitations.email, `%@${E2E_EMAIL_DOMAIN}`));
   // The sample races, and races the browser tests create (named "E2E …"), with their files.
-  const replaced = or(inArray(races.name, [SAMPLE_RACE, SECOND_RACE]), like(races.name, 'E2E %'));
+  const replaced = or(
+    inArray(races.name, [SAMPLE_RACE, SECOND_RACE, PAST_RACE]),
+    like(races.name, 'E2E %'),
+  );
   const stored = await db
     .select({ key: files.storageKey })
     .from(files)
@@ -427,6 +433,82 @@ try {
       .where(and(eq(raceRequests.raceId, race.id), eq(raceRequests.userId, userId)));
   }
 
+  // A race eight weeks ago: staffed, not yet marked complete, with one report filed.
+  const pastDate = new Date(Date.now() - 56 * 86_400_000).toISOString().slice(0, 10);
+  const [past] = await db
+    .insert(races)
+    .values({
+      name: PAST_RACE,
+      startDate: pastDate,
+      endDate: pastDate,
+      timeZone: 'America/Denver',
+      status: 'staffed',
+      venue: 'Desert Sky Trailhead',
+      trackingSystem: 'Paper bib logs',
+    })
+    .returning();
+  await db
+    .insert(raceRoles)
+    .values({ userId: coordinatorId, raceId: past!.id, role: 'coordinator' });
+  const pastAt = (time: string) => zonedToUtc(`${pastDate}T${time}`, past!.timeZone);
+  const pastStations = await db
+    .insert(stations)
+    .values([
+      {
+        raceId: past!.id,
+        number: 0,
+        name: 'Net Control',
+        opensAt: pastAt('05:00'),
+        closesAt: pastAt('19:00'),
+        slots: 1,
+        isNetControl: true,
+      },
+      {
+        raceId: past!.id,
+        number: 1,
+        name: 'Dry Wash',
+        location: 'Mile 9',
+        opensAt: pastAt('06:00'),
+        closesAt: pastAt('12:00'),
+        slots: 1,
+      },
+      {
+        raceId: past!.id,
+        number: 2,
+        name: 'Mesa Top',
+        location: 'Mile 21',
+        opensAt: pastAt('08:00'),
+        closesAt: pastAt('16:00'),
+        slots: 1,
+      },
+    ])
+    .returning();
+  for (const [who, number] of [
+    ['coordinator', 0],
+    ['operator1', 1],
+    ['operator2', 2],
+  ] as const) {
+    const st = pastStations.find((x) => x.number === number)!;
+    await db.insert(assignments).values({
+      raceId: past!.id,
+      stationId: st.id,
+      userId: byEmail.get(email(who))!,
+      startsAt: st.opensAt,
+      endsAt: st.closesAt,
+      assignedBy: coordinatorId,
+    });
+  }
+  const mesa = pastStations.find((x) => x.number === 2)!;
+  await db.insert(reports).values({
+    raceId: past!.id,
+    stationId: mesa.id,
+    stationLabel: '02 Mesa Top',
+    authorId: byEmail.get(email('operator2'))!,
+    wentWell: 'Clear simplex path to net control from the north edge of the mesa.',
+    issues: 'Wind made the canopy hard to keep up after noon; the battery ran low by 15:00.',
+    recommendations: 'Bring sandbags for the canopy and a second battery.',
+  });
+
   for (const [who, size] of [
     ['operator1', 'L'],
     ['operator2', 'XL'],
@@ -441,7 +523,7 @@ try {
   }
 
   console.log(
-    `Seeded ${created.length} test users and the "${SAMPLE_RACE}" and "${SECOND_RACE}" sample races.`,
+    `Seeded ${created.length} test users and the "${SAMPLE_RACE}", "${SECOND_RACE}" and "${PAST_RACE}" sample races.`,
   );
   console.log(`Sign in as any of them with password "${SEED_PASSWORD}":`);
   for (const u of created) console.log(`  ${u.email.padEnd(28)} ${u.fullName}`);

@@ -73,6 +73,21 @@ export const can = {
   viewTeam: (actor: Actor, raceId: string) =>
     can.viewStaffing(actor, raceId) || (actor.assignedRaceIds ?? []).includes(raceId),
 
+  /** FR-13.5, FR-13.9: every operator reads after-action reports; Race Organizers don't. */
+  readReports: (actor: Actor) => actor.kind === 'operator',
+
+  /** FR-13.7: race managers write a race-level report. */
+  writeRaceReport: (actor: Actor, raceId: string) => can.manageRace(actor, raceId),
+
+  /** FR-14.4: race managers mark who worked a race. */
+  markAttendance: (actor: Actor, raceId: string) => can.manageRace(actor, raceId),
+
+  /** FR-14.2, FR-14.3: your own history; Administrators see anyone's. */
+  viewHistory: (actor: Actor, userId: string) => actor.userId === userId || actor.isAdmin,
+
+  /** FR-14.4: Administrators add past races worked before RaceOrg. */
+  addHistory: (actor: Actor) => actor.isAdmin,
+
   /** FR-7.6, FR-8.5: see and edit anyone's profile and gear. */
   manageProfiles: (actor: Actor) => actor.isAdmin,
 

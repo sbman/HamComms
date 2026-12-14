@@ -32,6 +32,7 @@ export function RaceLayout() {
     ...(r.permissions.manage ? [{ path: '/requests', label: 'Requests' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/schedule', label: 'Schedule' }] : []),
+    ...(user?.kind === 'operator' ? [{ path: '/reports', label: 'Reports' }] : []),
     ...(user?.kind === 'operator' ? [{ path: '/request', label: 'My request' }] : []),
   ];
 

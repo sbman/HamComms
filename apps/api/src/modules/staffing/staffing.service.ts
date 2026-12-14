@@ -229,6 +229,7 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
       stationId: assignments.stationId,
       startsAt: assignments.startsAt,
       endsAt: assignments.endsAt,
+      attendance: assignments.attendance,
       person: personColumns,
     })
     .from(assignments)
@@ -250,6 +251,7 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
           ...member(viewer, race.id, r.person, coordinators, true),
           startsAt: r.startsAt.toISOString(),
           endsAt: r.endsAt.toISOString(),
+          attendance: r.attendance,
         })),
       gearCoverage: coverage.get(s.id) ?? [],
     })),

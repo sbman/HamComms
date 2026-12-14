@@ -164,12 +164,25 @@ function MyRequests() {
   );
 }
 
+const moreLink =
+  'focus-ring key-face inline-flex h-11 items-center px-4 font-display text-xs font-semibold tracking-[0.08em] uppercase';
+
 export function MinePage() {
   const { data: user } = useSession();
   return (
     <>
       <PageHeader title="Mine" />
       <div className="flex max-w-3xl flex-col gap-6">
+        {user?.kind === 'operator' && (
+          <nav aria-label="More of mine" className="flex flex-wrap gap-2">
+            <Link to="/mine/history" className={moreLink}>
+              My history
+            </Link>
+            <Link to="/reports" className={moreLink}>
+              After-action reports
+            </Link>
+          </nav>
+        )}
         <section aria-labelledby="assignments-heading" className="flex flex-col gap-3">
           <h2 id="assignments-heading" className="label-caps">
             My assignments

@@ -83,7 +83,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, race_roles, race_requests, request_stations, request_gear, assignments, invitations, invitation_races, password_reset_tokens, races, race_contacts, race_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
+    sql`TRUNCATE users, sessions, race_roles, race_requests, request_stations, request_gear, assignments, reports, history_entries, invitations, invitation_races, password_reset_tokens, races, race_contacts, race_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
   );
   // Restore the default gear categories the migrations install.
   for (const file of GEAR_CATEGORY_SEEDS) {

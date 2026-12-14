@@ -341,7 +341,11 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           }
 
           // Attachments get their own copy, so deleting one race's file leaves the other's.
-          const sourceFiles = await tx.select().from(files).where(eq(files.raceId, source.id));
+          // Documentation files only; after-action report attachments stay with their race.
+          const sourceFiles = await tx
+            .select()
+            .from(files)
+            .where(and(eq(files.raceId, source.id), isNull(files.reportId)));
           for (const file of sourceFiles) {
             const extension = file.storageKey.split('.').at(1);
             const stored = await storage.put(await storage.get(file.storageKey), { extension });
