@@ -6,7 +6,7 @@ import {
   REQUEST_STATUSES,
   zonedToUtc,
 } from '@raceorg/shared';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -101,8 +101,8 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app,
   { db, config, sendEmail },
 ) => {
-  async function context(actor: Actor, raceId: string) {
-    const race = await loadRace(db, actor, raceId);
+  async function context(actor: Actor, raceId: string, write = false) {
+    const race = await loadRace(db, actor, raceId, { write });
     const window = requestWindow(race, await raceStart(db, race));
     return { race, window, existing: await findRequest(db, race.id, actor.userId) };
   }
@@ -141,7 +141,7 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       requireOperator(actor);
-      const { race, window, existing } = await context(actor, request.params.id);
+      const { race, window, existing } = await context(actor, request.params.id, true);
       // A withdrawn request counts as new when it's sent again (FR-10.7).
       const isNew = !existing || existing.status === 'withdrawn';
       if (isNew ? !window.canCreate : !window.canChange) throw closed(window.reason);
@@ -210,7 +210,7 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       requireOperator(actor);
-      const { race, window, existing } = await context(actor, request.params.id);
+      const { race, window, existing } = await context(actor, request.params.id, true);
       if (!existing || existing.status === 'withdrawn')
         throw new AppError(404, 'NOT_FOUND', 'You have no request for this race.');
       if (!window.canChange) throw closed(window.reason);
@@ -300,7 +300,8 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         })
         .from(raceRequests)
         .innerJoin(races, eq(races.id, raceRequests.raceId))
-        .where(eq(raceRequests.userId, actor.userId))
+        // FR-15.4: archived races leave everyday lists.
+        .where(and(eq(raceRequests.userId, actor.userId), isNull(races.archivedAt)))
         .orderBy(desc(races.startDate));
       const chosen = rows.length
         ? await db

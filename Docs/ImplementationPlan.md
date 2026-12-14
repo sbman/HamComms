@@ -28,8 +28,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 6 | Calendar and requests to work | Complete (`c19fa17`) |
 | 7 | Staffing, assignment and coverage screen | Complete (`57a2c44`) |
 | 8 | Schedules, printing and export | Complete (`ed6ff2e`) |
-| 9 | After-action reports and participation history | Ready for commit |
-| 10 | Archiving, audit log and data administration | Not started |
+| 9 | After-action reports and participation history | Complete (`8a35935`) |
+| 10 | Archiving, audit log and data administration | Ready for commit |
 | 11 | Hardening: security, accessibility and performance | Not started |
 | 12 | Deployment and go-live | Not started |
 
@@ -439,20 +439,28 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** Administrators can archive old data, see who changed what, and export data.
 
 **Tasks**
-- [ ] Archive and unarchive races (with their stations, requests, assignments and reports), user accounts and reports (FR-15.1, FR-15.3, FR-15.5)
-- [ ] Archived races are read-only; archived records are hidden from everyday views (FR-15.4, FR-15.6)
-- [ ] Archive view with search and filters (FR-15.4, TR-4.8)
-- [ ] Confirmation prompts; archive actions recorded in the audit log (FR-15.8)
-- [ ] Archive several records at once (S) (FR-15.7)
-- [ ] Audit log: append-only table, recorded for all key actions, with an Administrator view (FR-16.3, TR-4.10)
-- [ ] CSV export of operators, races and assignments, including archived data (S) (FR-16.1)
-- [ ] Organization settings screen (NFR-3.5)
+- [x] Archive and unarchive races (with their stations, requests, assignments and reports), user accounts and reports (FR-15.1, FR-15.3, FR-15.5)
+- [x] Archived races are read-only; archived records are hidden from everyday views (FR-15.4, FR-15.6)
+- [x] Archive view with search and filters (FR-15.4, TR-4.8)
+- [x] Confirmation prompts; archive actions recorded in the audit log (FR-15.8)
+- [x] Archive several records at once (S) (FR-15.7)
+- [x] Audit log: append-only table, recorded for all key actions, with an Administrator view (FR-16.3, TR-4.10)
+- [x] CSV export of operators, races and assignments, including archived data (S) (FR-16.1)
+- [x] Organization settings screen (NFR-3.5)
 
 **Exit criteria**
 - Archiving and unarchiving a race restores everything exactly; every key action appears in the audit log.
 
 **Notes**
--
+- **Archiving a race** sets `races.archivedAt` only. Its stations, requests, assignments and reports are hidden and read-only *through* the race, so unarchiving restores them exactly, with nothing to copy back (an API test compares every row before and after). Individually archived reports keep their own flag, so they stay archived when their race is unarchived.
+- **Read-only:** `loadRace(db, actor, id, { write: true })` refuses changes to an archived race with 409 `RACE_ARCHIVED`; `loadManagedRace` always passes `write`. Requests, attendance, reports and Coordinator and Organizer changes use it too. Administrators can still open an archived race (with an "Archived" banner and an Unarchive button); everyone else gets 404. The race detail has `archived`, and `permissions.manage` is false while archived.
+- **Hidden from everyday views:** race lists and the calendar, My requests, My assignments, the report lists, the operator directory and assignment candidates. Participation history still includes archived races (FR-14.2).
+- **Archiving accounts** (Users page, "Archive") ends their sessions and blocks sign-in; history and reports stay. The last active Administrator, and your own account, can't be archived.
+- **Archive view** (`/admin/archive`): archive races in bulk ("Completed races that ended before" a date, select, confirm); and browse archived Races, People and Reports with full-text search (prefix matching on names; the report search column for reports) and date filters, each with Unarchive.
+- **Audit log** (`audit_log`, migration 0015): actor (with a name snapshot), action (create, update, delete, archive, unarchive), entity type and ID, a label, and the changed fields as `{ field: [before, after] }`. The app's database role has its UPDATE, DELETE and TRUNCATE rights revoked (`grantAppPrivileges`), which a test checks. Recorded for races (including copies and Coordinator and Organizer changes), stations, assignments (including attendance), invitations (create, resend, revoke, accept), accounts (role, active, profile edits by Administrators, archive), reports (create, archive), settings and history entries. Administrator view at `/admin/audit` with filters.
+- **CSV exports** (Settings page): operators, races and assignments, archived records included, with the same formula-injection protection as the schedule CSV.
+- **Settings screen** (`/admin/settings`): organization name, default time zone, T-shirt sizes, invitation expiry, sign-out after inactivity, and the report edit window; plus a logo (PNG, JPEG or WebP up to 1 MB; no SVG, which could carry script), shown in the page header and on the sign-in page. Email (SMTP) settings stay in the server environment.
+- **Browser tests:** Vite now scans every source file for dependencies at startup (`optimizeDeps.entries`). It used to find new ones the first time a lazily loaded page opened, re-bundle and reload every open page, which caused the occasional first-run failures noted in earlier phases.
 
 ---
 

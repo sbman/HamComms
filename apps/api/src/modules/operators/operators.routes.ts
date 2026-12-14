@@ -2,7 +2,9 @@ import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from 
 import { and, asc, eq, exists, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { requireActor } from '../../auth/auth.hooks.ts';
 import { gearCategories, gearItems, users } from '../../db/schema/index.ts';
+import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { gearItemResponseSchema, knownIcon, listGear } from '../gear/gear.service.ts';
@@ -158,7 +160,28 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
     async (request) => {
       const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
       if (!user) throw notFound('Person not found.');
-      return { profile: toProfile(await updateProfile(db, user, request.body)) };
+      const updated = await updateProfile(db, user, request.body);
+      await recordAudit(db, requireActor(request), {
+        action: 'update',
+        entityType: 'user',
+        entityId: user.id,
+        label: updated.fullName,
+        // Profile fields only; never password hashes or tokens.
+        changes: diff(user, updated, [
+          'email',
+          'fullName',
+          'callsign',
+          'mobilePhone',
+          'secondaryPhone',
+          'mailingAddress',
+          'tshirtSize',
+          'licenseClass',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'contactSharing',
+        ]),
+      });
+      return { profile: toProfile(updated) };
     },
   );
 };

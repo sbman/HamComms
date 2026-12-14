@@ -21,7 +21,7 @@ import {
   users,
   type Race,
 } from '../../db/schema/index.ts';
-import { forbidden, notFound } from '../../lib/errors.ts';
+import { AppError, forbidden, notFound } from '../../lib/errors.ts';
 
 export const idParams = z.object({ id: z.uuid() });
 
@@ -50,6 +50,7 @@ export const raceSummarySchema = z.object({
 });
 
 export const raceDetailSchema = raceSummarySchema.extend({
+  archived: z.boolean(),
   trackingSystem: z.string().nullable(),
   contacts: z.array(
     z.object({
@@ -73,21 +74,30 @@ export const raceDetailSchema = raceSummarySchema.extend({
 });
 
 /**
- * A race the actor may see (FR-4.9), or 404. Archived races are hidden until
- * the archive view arrives (Phase 10), so they read as not found.
+ * A race the actor may see (FR-4.9), or 404. Archived races are hidden from
+ * everyone but Administrators, who see them read-only (FR-15.4, FR-15.6).
+ * Pass `write` for any change: an archived race refuses it.
  */
-export async function loadRace(db: Database, actor: Actor, raceId: string): Promise<Race> {
-  const [race] = await db
-    .select()
-    .from(races)
-    .where(and(eq(races.id, raceId), isNull(races.archivedAt)));
+export async function loadRace(
+  db: Database,
+  actor: Actor,
+  raceId: string,
+  options: { write?: boolean } = {},
+): Promise<Race> {
+  const [race] = await db.select().from(races).where(eq(races.id, raceId));
   if (!race || !can.viewRace(actor, race.id)) throw notFound('Race not found.');
+  if (race.archivedAt && !actor.isAdmin) throw notFound('Race not found.');
+  if (race.archivedAt && options.write) throw archivedRace();
   return race;
 }
 
-/** A race the actor manages (FR-1.6, FR-4.2): its Coordinators and Administrators. */
+/** FR-15.6: archived races are read-only until unarchived. */
+export const archivedRace = () =>
+  new AppError(409, 'RACE_ARCHIVED', 'This race is archived. Unarchive it to make changes.');
+
+/** A race the actor manages (FR-1.6, FR-4.2), for making changes. */
 export async function loadManagedRace(db: Database, actor: Actor, raceId: string) {
-  const race = await loadRace(db, actor, raceId);
+  const race = await loadRace(db, actor, raceId, { write: true });
   if (!can.manageRace(actor, race.id)) throw forbidden();
   return race;
 }
@@ -218,7 +228,8 @@ async function racePeople(
 /** Everything on the race page except stations and documents (FR-4.3–4.6, FR-1.5–1.11). */
 export async function raceDetail(db: Database, actor: Actor, race: Race): Promise<RaceDetail> {
   const extras = await summaryExtras(db, actor, [race.id]);
-  const manage = can.manageRace(actor, race.id);
+  const archived = race.archivedAt !== null;
+  const manage = can.manageRace(actor, race.id) && !archived;
   const contacts = await db
     .select({
       id: raceContacts.id,
@@ -234,6 +245,7 @@ export async function raceDetail(db: Database, actor: Actor, race: Race): Promis
   return {
     ...toSummary(actor, race, extras),
     trackingSystem: race.trackingSystem,
+    archived,
     contacts,
     coordinators: await racePeople(db, actor, race.id, 'coordinator'),
     organizers: manage ? await racePeople(db, actor, race.id, 'organizer') : [],
@@ -241,7 +253,7 @@ export async function raceDetail(db: Database, actor: Actor, race: Race): Promis
       manage,
       administer: can.administerRaces(actor),
       linkOrganizers: can.linkOrganizers(actor, race.id),
-      viewStaffing: can.viewStaffing(actor, race.id),
+      viewStaffing: can.viewStaffing(actor, race.id) && !archived,
       viewTeam: can.viewTeam(actor, race.id),
     },
   };

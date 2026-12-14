@@ -33,6 +33,7 @@ import {
   raceMessageEmail,
   unassignedEmail,
 } from '../../email/templates/staffing-emails.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { loadManagedRace, loadRace } from '../races/races.service.ts';
@@ -147,6 +148,10 @@ const stationInfo = (s: StationRow, shift: Interval) => ({
   closesAt: shift.end,
 });
 
+const label = (s: StationRow) => `${String(s.number).padStart(2, '0')} ${s.name}`;
+const hoursText = (shift: Interval, timeZone: string) =>
+  stationHours(shift.start, shift.end, timeZone);
+
 const warningsError = (messages: string[]) =>
   new AppError(409, 'ASSIGNMENT_WARNINGS', `Check before assigning: ${messages.join(' ')}`);
 
@@ -167,7 +172,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
 
   async function activeOperator(userId: string) {
     const [user] = await db
-      .select({ id: users.id, email: users.email })
+      .select({ id: users.id, email: users.email, fullName: users.fullName })
       .from(users)
       .where(
         and(
@@ -338,6 +343,13 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           })
           .returning({ id: assignments.id });
         await syncRequestStatus(tx, race.id, userId);
+        await recordAudit(tx, actor, {
+          action: 'create',
+          entityType: 'assignment',
+          entityId: row!.id,
+          label: `${race.name}: ${operator.fullName} at ${label(station)}`,
+          changes: { hours: hoursText(shift, race.timeZone) },
+        });
         return { id: row!.id, station, shift };
       });
 
@@ -358,7 +370,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
 
   async function loadAssignment(raceId: string, assignmentId: string) {
     const [row] = await db
-      .select({ assignment: assignments, email: users.email })
+      .select({ assignment: assignments, email: users.email, fullName: users.fullName })
       .from(assignments)
       .innerJoin(users, eq(users.id, assignments.userId))
       .where(and(eq(assignments.id, assignmentId), eq(assignments.raceId, raceId)));
@@ -381,7 +393,10 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       const race = await loadManagedRace(db, actor, request.params.id);
-      const { assignment, email } = await loadAssignment(race.id, request.params.assignmentId);
+      const { assignment, email, fullName } = await loadAssignment(
+        race.id,
+        request.params.assignmentId,
+      );
       const { stationId, confirmWarnings } = request.body;
       const moving = stationId !== assignment.stationId;
       const current = { start: assignment.startsAt, end: assignment.endsAt };
@@ -431,6 +446,16 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           .update(assignments)
           .set({ stationId, startsAt: shift.start, endsAt: shift.end, assignedBy: actor.userId })
           .where(eq(assignments.id, assignment.id));
+        await recordAudit(tx, actor, {
+          action: 'update',
+          entityType: 'assignment',
+          entityId: assignment.id,
+          label: `${race.name}: ${fullName} at ${label(to)}`,
+          changes: {
+            ...(moving && { station: [label(from), label(to)] }),
+            hours: [hoursText(current, race.timeZone), hoursText(shift, race.timeZone)],
+          },
+        });
         return { from, to, shift };
       });
 
@@ -467,11 +492,20 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       const race = await loadManagedRace(db, actor, request.params.id);
-      const { assignment, email } = await loadAssignment(race.id, request.params.assignmentId);
+      const { assignment, email, fullName } = await loadAssignment(
+        race.id,
+        request.params.assignmentId,
+      );
       const station = await db.transaction(async (tx) => {
         const station = (await lockStation(tx, race.id, assignment.stationId))!;
         await tx.delete(assignments).where(eq(assignments.id, assignment.id));
         await syncRequestStatus(tx, race.id, assignment.userId);
+        await recordAudit(tx, actor, {
+          action: 'delete',
+          entityType: 'assignment',
+          entityId: assignment.id,
+          label: `${race.name}: ${fullName} at ${label(station)}`,
+        });
         return station;
       });
       await sendEmail({

@@ -26,6 +26,9 @@ export function adminNav(user: SessionUser | null | undefined) {
           { to: '/admin/users', label: 'Users' },
           { to: '/admin/operators', label: 'Operators' },
           { to: '/admin/gear-categories', label: 'Gear categories' },
+          { to: '/admin/archive', label: 'Archive' },
+          { to: '/admin/audit', label: 'Audit log' },
+          { to: '/admin/settings', label: 'Settings' },
         ]
       : []),
   ];

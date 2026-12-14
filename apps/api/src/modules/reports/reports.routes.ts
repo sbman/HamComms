@@ -5,6 +5,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { files, races, reports, users } from '../../db/schema/index.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { readUpload, sendFile } from '../../lib/uploads.ts';
@@ -213,7 +214,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request, reply) => {
       const actor = requireActor(request);
       requireReader(actor);
-      const race = await loadRace(db, actor, request.params.id);
+      const race = await loadRace(db, actor, request.params.id, { write: true });
       const { stationId, ...sections } = request.body;
       const stationLabel = await checkCanWrite(db, actor, race, stationId);
       const [existing] = await db
@@ -236,6 +237,12 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         .insert(reports)
         .values({ raceId: race.id, stationId, stationLabel, authorId: actor.userId, ...sections })
         .returning({ id: reports.id });
+      await recordAudit(db, actor, {
+        action: 'create',
+        entityType: 'report',
+        entityId: row!.id,
+        label: `${race.name}: ${stationLabel ?? 'Race report'}`,
+      });
       return reply.status(201).send({ id: row!.id });
     },
   );

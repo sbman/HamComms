@@ -39,6 +39,7 @@ const race = (manage: boolean): RaceDetail => ({
   myRoles: manage ? ['coordinator'] : [],
   myRequest: null,
   trackingSystem: 'Paper logs',
+  archived: false,
   contacts: [],
   coordinators: [],
   organizers: [],

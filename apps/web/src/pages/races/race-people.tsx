@@ -224,7 +224,8 @@ export function ContactsSection({ race }: { race: RaceDetail }) {
 
 /** Race Coordinators (FR-1.5): Administrators appoint and remove them; FR-1.12 notice. */
 export function CoordinatorsSection({ race }: { race: RaceDetail }) {
-  const admin = race.permissions.administer;
+  // Archived races are read-only (FR-15.6).
+  const admin = race.permissions.administer && !race.archived;
   const [chosen, setChosen] = useState('');
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const operators = useQuery({

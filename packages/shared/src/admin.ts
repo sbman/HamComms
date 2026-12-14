@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import { isValidTimeZone } from './time.ts';
+
+// ---- Archive (FR-15) ----
+
+export const ARCHIVE_TYPES = ['races', 'users', 'reports'] as const;
+export type ArchiveType = (typeof ARCHIVE_TYPES)[number];
+
+/** Archive or unarchive one or more records (FR-15.1, FR-15.7). */
+export const archiveChangeSchema = z.object({
+  type: z.enum(ARCHIVE_TYPES),
+  ids: z.array(z.uuid()).min(1, { error: 'Choose at least one.' }).max(200),
+  archived: z.boolean(),
+});
+
+export const archiveQuerySchema = z.object({
+  type: z.enum(ARCHIVE_TYPES),
+  q: z.string().trim().max(200).optional(),
+  from: z.iso.date().optional(),
+  until: z.iso.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+});
+
+/** An archived record, as the archive view lists it (FR-15.4). */
+export interface ArchivedRecord {
+  id: string;
+  type: ArchiveType;
+  title: string;
+  detail: string;
+  /** The race date, or for people their last sign-in date (YYYY-MM-DD). */
+  date: string | null;
+  archivedAt: string;
+}
+
+export interface ArchiveList {
+  records: ArchivedRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export const ARCHIVE_PAGE_SIZE = 25;
+
+// ---- Audit log (FR-16.3) ----
+
+export const AUDIT_ENTITY_LABELS = {
+  race: 'Race',
+  station: 'Station',
+  assignment: 'Assignment',
+  invitation: 'Invitation',
+  user: 'Account',
+  report: 'Report',
+  settings: 'Settings',
+  history: 'History entry',
+} as const;
+export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
+
+export const AUDIT_ACTION_LABELS = {
+  create: 'Created',
+  update: 'Changed',
+  delete: 'Deleted',
+  archive: 'Archived',
+  unarchive: 'Unarchived',
+} as const;
+export type AuditActionType = keyof typeof AUDIT_ACTION_LABELS;
+
+export const auditQuerySchema = z.object({
+  entityType: z
+    .enum(Object.keys(AUDIT_ENTITY_LABELS) as [AuditEntityType, ...AuditEntityType[]])
+    .optional(),
+  action: z
+    .enum(Object.keys(AUDIT_ACTION_LABELS) as [AuditActionType, ...AuditActionType[]])
+    .optional(),
+  entityId: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  until: z.iso.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+});
+export const AUDIT_PAGE_SIZE = 50;
+
+export interface AuditEntryView {
+  id: string;
+  at: string;
+  actor: string;
+  action: AuditActionType;
+  entityType: AuditEntityType;
+  entityId: string | null;
+  label: string;
+  changes: Record<string, unknown>;
+}
+
+// ---- Organization settings (NFR-3.5) ----
+
+export const settingsSchema = z.object({
+  organizationName: z
+    .string()
+    .trim()
+    .min(1, { error: 'Enter the organization’s name.' })
+    .max(120, { error: 'Use at most 120 characters.' }),
+  defaultTimeZone: z.string().refine(isValidTimeZone, { error: 'Choose a time zone.' }),
+  tshirtSizes: z
+    .array(z.string().trim().min(1).max(10))
+    .min(1, { error: 'List at least one size.' })
+    .max(20, { error: 'List at most 20 sizes.' })
+    .refine((sizes) => new Set(sizes).size === sizes.length, { error: 'List each size once.' }),
+  invitationExpiryDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(1, { error: 'At least 1 day.' })
+    .max(90, { error: 'At most 90 days.' }),
+  sessionInactivityMinutes: z.coerce
+    .number({ error: 'Enter a number of minutes.' })
+    .int()
+    .min(5, { error: 'At least 5 minutes.' })
+    .max(1440, { error: 'At most 1,440 minutes (a day).' }),
+  reportEditDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(1, { error: 'At least 1 day.' })
+    .max(365, { error: 'At most 365 days.' }),
+});
+
+export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {
+  hasLogo: boolean;
+}
+
+/** What anyone, signed in or not, may know about the organization. */
+export interface Branding {
+  organizationName: string;
+  hasLogo: boolean;
+}

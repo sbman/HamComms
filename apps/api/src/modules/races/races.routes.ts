@@ -26,6 +26,7 @@ import {
 } from '../../db/schema/index.ts';
 import { coordinatorAppointedEmail } from '../../email/templates/race-emails.ts';
 import { raceUpdateEmail } from '../../email/templates/staffing-emails.ts';
+import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { sanitizeRichText } from '../../lib/sanitize.ts';
@@ -89,6 +90,11 @@ function shiftDays(instant: Date, days: number, timeZone: string): Date {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
+async function nameOf(db: Database, userId: string) {
+  const [u] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId));
+  return u?.fullName ?? userId;
+}
+
 async function requireActiveUser(db: Database, userId: string, kind: 'operator' | 'organizer') {
   const [user] = await db
     .select()
@@ -141,6 +147,12 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request, reply) => {
       const [race] = await db.insert(races).values(request.body).returning({ id: races.id });
+      await recordAudit(db, requireActor(request), {
+        action: 'create',
+        entityType: 'race',
+        entityId: race!.id,
+        label: request.body.name,
+      });
       return reply.status(201).send({ id: race!.id });
     },
   );
@@ -183,6 +195,21 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       if (cancelling && race.status !== request.body.status && !can.administerRaces(actor))
         throw onlyAdminsCancel();
       await db.update(races).set(request.body).where(eq(races.id, race.id));
+      await recordAudit(db, actor, {
+        action: 'update',
+        entityType: 'race',
+        entityId: race.id,
+        label: request.body.name,
+        changes: diff(race, request.body, [
+          'name',
+          'startDate',
+          'endDate',
+          'timeZone',
+          'venue',
+          'status',
+          'trackingSystem',
+        ]),
+      });
       // FR-11.6: tell assigned operators about changes that affect them.
       const changes = raceChanges(race, request.body);
       if (changes.length > 0)
@@ -226,6 +253,12 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         .from(files)
         .where(eq(files.raceId, race.id));
       await db.delete(races).where(eq(races.id, race.id));
+      await recordAudit(db, actor, {
+        action: 'delete',
+        entityType: 'race',
+        entityId: race.id,
+        label: race.name,
+      });
       for (const { key } of stored) await storage.delete(key);
       return { ok: true as const };
     },
@@ -359,6 +392,13 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
               storageKey: stored.key,
             });
           }
+          await recordAudit(tx, actor, {
+            action: 'create',
+            entityType: 'race',
+            entityId: raceId,
+            label: request.body.name,
+            changes: { copiedFrom: source.name },
+          });
           return raceId;
         });
         return await reply.status(201).send({ id });
@@ -501,13 +541,21 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      const race = await loadRace(db, requireActor(request), request.params.id);
+      const race = await loadRace(db, requireActor(request), request.params.id, { write: true });
       const user = await requireActiveUser(db, request.params.userId, 'operator');
       const added = await db
         .insert(raceRoles)
         .values({ userId: user.id, raceId: race.id, role: 'coordinator' })
         .onConflictDoNothing()
         .returning({ userId: raceRoles.userId });
+      if (added.length > 0)
+        await recordAudit(db, requireActor(request), {
+          action: 'update',
+          entityType: 'race',
+          entityId: race.id,
+          label: race.name,
+          changes: { coordinatorAdded: user.fullName },
+        });
       // FR-1.12: tell them their contact details will be visible to the race's organizers.
       if (added.length > 0) {
         const { organizationName } = await getSettings(db);
@@ -536,8 +584,9 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      const race = await loadRace(db, requireActor(request), request.params.id);
-      await db
+      const actor = requireActor(request);
+      const race = await loadRace(db, actor, request.params.id, { write: true });
+      const removed = await db
         .delete(raceRoles)
         .where(
           and(
@@ -545,15 +594,28 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             eq(raceRoles.userId, request.params.userId),
             eq(raceRoles.role, 'coordinator'),
           ),
-        );
+        )
+        .returning({ userId: raceRoles.userId });
+      if (removed.length > 0)
+        await recordAudit(db, actor, {
+          action: 'update',
+          entityType: 'race',
+          entityId: race.id,
+          label: race.name,
+          changes: { coordinatorRemoved: await nameOf(db, request.params.userId) },
+        });
       return { ok: true as const };
     },
   );
 
   // Race Organizer accounts (FR-1.8, FR-3.11): linked by Administrators and the race's Coordinators.
-  async function loadRaceForOrganizers(request: Parameters<typeof requireActor>[0], id: string) {
+  async function loadRaceForOrganizers(
+    request: Parameters<typeof requireActor>[0],
+    id: string,
+    write = true,
+  ) {
     const actor = requireActor(request);
-    const race = await loadRace(db, actor, id);
+    const race = await loadRace(db, actor, id, { write });
     if (!can.linkOrganizers(actor, race.id)) throw forbidden();
     return race;
   }
@@ -577,7 +639,7 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      await loadRaceForOrganizers(request, request.params.id);
+      await loadRaceForOrganizers(request, request.params.id, false);
       const accounts = await db
         .select({ id: users.id, fullName: users.fullName, email: users.email })
         .from(users)
@@ -603,10 +665,19 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const race = await loadRaceForOrganizers(request, request.params.id);
       const user = await requireActiveUser(db, request.params.userId, 'organizer');
-      await db
+      const added = await db
         .insert(raceRoles)
         .values({ userId: user.id, raceId: race.id, role: 'organizer' })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ userId: raceRoles.userId });
+      if (added.length > 0)
+        await recordAudit(db, requireActor(request), {
+          action: 'update',
+          entityType: 'race',
+          entityId: race.id,
+          label: race.name,
+          changes: { organizerLinked: user.fullName },
+        });
       return { ok: true as const };
     },
   );
@@ -624,7 +695,7 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const race = await loadRaceForOrganizers(request, request.params.id);
-      await db
+      const removed = await db
         .delete(raceRoles)
         .where(
           and(
@@ -632,7 +703,16 @@ export const raceRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             eq(raceRoles.userId, request.params.userId),
             eq(raceRoles.role, 'organizer'),
           ),
-        );
+        )
+        .returning({ userId: raceRoles.userId });
+      if (removed.length > 0)
+        await recordAudit(db, requireActor(request), {
+          action: 'update',
+          entityType: 'race',
+          entityId: race.id,
+          label: race.name,
+          changes: { organizerUnlinked: await nameOf(db, request.params.userId) },
+        });
       return { ok: true as const };
     },
   );

@@ -467,6 +467,65 @@ test('FR-13 FR-14 after a race is marked complete, an operator files a report an
   await expectAccessible(operator);
 });
 
+test('FR-15 FR-16.3 an Administrator archives and unarchives a race, restoring everything, and both appear in the audit log', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  await signInWithForm(page, SEEDED.admin);
+  // A copy of the sample race, so other tests' races are left alone.
+  await page.goto('/races');
+  await page
+    .getByRole('list', { name: 'Races' })
+    .getByRole('link', { name: 'Ridgeline 100K' })
+    .click();
+  const name = `E2E Archive ${Date.now()}`;
+  await page.getByLabel('New race name').fill(name);
+  await page.getByRole('button', { name: 'Copy race' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('link', { name: /Stations/ }).click();
+  const stations = page.getByRole('list', { name: 'Stations' });
+  await expect(stations.locator(':scope > li')).toHaveCount(6);
+  await page.getByRole('link', { name: /Frequencies/ }).click();
+  const frequencies = page.getByRole('list', { name: 'Frequencies' }).locator(':scope > li');
+  await expect(frequencies.first()).toBeVisible();
+  const frequencyCount = await frequencies.count();
+
+  // Archive: it leaves the race list and becomes read-only.
+  await page.getByRole('link', { name: /Overview/ }).click();
+  await page.getByRole('button', { name: 'Archive race' }).click();
+  await expect(page).toHaveURL(/\/admin\/archive/);
+  await page.goto('/races');
+  await expect(page.getByRole('list', { name: 'Races' })).not.toContainText(name);
+
+  // Find it in the archive and unarchive it.
+  await page.goto('/admin/archive');
+  await page.getByLabel('Search').fill('archive');
+  await page.getByRole('button', { name: 'Search' }).click();
+  const archived = page.getByRole('list', { name: 'Archived races' });
+  await expect(archived).toContainText(name);
+  await expectAccessible(page);
+  await archived.getByRole('button', { name: `Unarchive ${name}` }).click();
+  await expect(page.getByText(`${name} unarchived.`)).toBeVisible();
+
+  // Everything is back.
+  await page.goto('/races');
+  await page.getByRole('list', { name: 'Races' }).getByRole('link', { name }).click();
+  await expect(page.getByText('This race is read-only.')).toHaveCount(0);
+  await page.getByRole('link', { name: /Stations/ }).click();
+  await expect(stations.locator(':scope > li')).toHaveCount(6);
+  await page.getByRole('link', { name: /Frequencies/ }).click();
+  await expect(frequencies).toHaveCount(frequencyCount);
+
+  // The audit log has the copy, the archive and the unarchive.
+  await page.goto('/admin/audit?entityType=race');
+  const log = page.getByRole('table', { name: 'Audit log entries' });
+  await expect(log.getByRole('row').filter({ hasText: name })).toHaveCount(3);
+  await expect(log.getByRole('row').filter({ hasText: name }).first()).toContainText(
+    'Unarchived race',
+  );
+  await expectAccessible(page);
+});
+
 test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
   test.use(pixel);

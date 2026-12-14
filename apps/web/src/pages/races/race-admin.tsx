@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
+import { useArchiveChange } from '../../lib/admin.ts';
 import { RACES_KEY } from '../../lib/races.ts';
 import { Section } from './race-parts.tsx';
 
-/** Administrator-only: copy a race for next year (FR-4.10) or delete it (FR-4.1, FR-4.11). */
+/** Administrator-only: copy a race for next year (FR-4.10), archive it (FR-15.1) or delete it (FR-4.1, FR-4.11). */
 export function RaceAdminActions({ race, nextYear }: { race: RaceDetail; nextYear: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -42,8 +43,28 @@ export function RaceAdminActions({ race, nextYear }: { race: RaceDetail; nextYea
     }
   };
 
+  const archive = useArchiveChange();
+  const setArchived = (archived: boolean) => {
+    // FR-15.8: archiving needs confirmation.
+    const question = archived
+      ? `Archive ${race.name}? It and its stations, requests, assignments and reports leave everyday lists and become read-only. Its history is kept, and you can unarchive it from Administration › Archive.`
+      : `Unarchive ${race.name}? It returns to the race lists exactly as it was.`;
+    if (!window.confirm(question)) return;
+    setError(null);
+    archive.mutate(
+      { type: 'races', ids: [race.id], archived },
+      {
+        onSuccess: () =>
+          void queryClient
+            .invalidateQueries({ queryKey: ['race', race.id] })
+            .then(() => (archived ? navigate('/admin/archive') : undefined)),
+        onError: fail,
+      },
+    );
+  };
+
   const remove = async () => {
-    // FR-4.11: archiving (Phase 10) will be offered here as the way to keep history.
+    // FR-4.11: archiving keeps history; deleting doesn't.
     if (
       !window.confirm(
         `Delete ${race.name}? Its stations, documentation and files are deleted too. This can’t be undone.`,
@@ -99,6 +120,28 @@ export function RaceAdminActions({ race, nextYear }: { race: RaceDetail; nextYea
         </div>
       </form>
       <div className="flex flex-col items-start gap-2">
+        {race.archived ? (
+          <Button
+            variant="secondary"
+            disabled={archive.isPending}
+            onClick={() => setArchived(false)}
+          >
+            Unarchive race
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="secondary"
+              disabled={archive.isPending}
+              onClick={() => setArchived(true)}
+            >
+              Archive race
+            </Button>
+            <p className="text-sm text-text-soft">
+              Archiving keeps the race’s history but takes it out of everyday lists.
+            </p>
+          </>
+        )}
         <Button variant="danger" disabled={busy} onClick={() => void remove()}>
           Delete race
         </Button>

@@ -33,6 +33,7 @@ function race(overrides: Partial<RaceDetail> = {}): RaceDetail {
   return {
     ...summary,
     trackingSystem: 'Paper logs',
+    archived: false,
     contacts: [
       {
         id: 'k1',
@@ -264,6 +265,7 @@ describe('race page', () => {
       ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
       [`GET /api/v1/races/${RACE_ID}`]: json({
         race: race({
+          archived: false,
           contacts: [],
           permissions: {
             manage: true,

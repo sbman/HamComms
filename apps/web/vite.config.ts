@@ -8,6 +8,10 @@ export default defineConfig({
   // The icon SVGs live in Docs/ui-assets/icons/, outside this app; resolve the
   // React imports svgr adds to them from this app's dependencies.
   resolve: { dedupe: ['react', 'react-dom'] },
+  // Scan every source file for dependencies at startup. Otherwise Vite finds new
+  // ones when a lazily loaded page is first opened, re-bundles and reloads every
+  // open page, which made the first browser-test run after a change flaky.
+  optimizeDeps: { entries: ['index.html', 'src/**/*.tsx'] },
   server: {
     port: 5173,
     strictPort: true,

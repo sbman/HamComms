@@ -49,6 +49,8 @@ async function grantAppPrivileges(db: Database, role: string): Promise<void> {
     sql`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${r}`,
   );
   await db.execute(sql`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${r}`);
+  // TR-4.10: the audit log is append-only for the application.
+  await db.execute(sql`REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM ${r}`);
 
   await db.execute(sql`GRANT USAGE, CREATE ON SCHEMA ${q} TO ${r}`);
   await db.execute(sql`GRANT ALL ON ALL TABLES IN SCHEMA ${q} TO ${r}`);

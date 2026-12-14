@@ -13,6 +13,7 @@ import { signIn } from '../../auth/auth.service.ts';
 import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
 import { invitationRaces, invitations, raceRoles, races, users } from '../../db/schema/index.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { getSettings } from '../settings/settings.repository.ts';
@@ -165,6 +166,13 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           invitedBy: actor.userId,
         });
         await sendInvitationEmail(deps, invitation, token);
+        await recordAudit(db, actor, {
+          action: 'create',
+          entityType: 'invitation',
+          entityId: invitation.id,
+          label: email,
+          changes: { role, ...(raceIds.length > 0 && { raceIds }) },
+        });
       }
       return reply.status(201).send({ created: emails.length });
     },
@@ -190,6 +198,13 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       await loadForManagement(actor, request.params.id);
       const { invitation, token } = await refreshInvitationToken(db, request.params.id);
       await sendInvitationEmail(deps, invitation, token);
+      await recordAudit(db, actor, {
+        action: 'update',
+        entityType: 'invitation',
+        entityId: invitation.id,
+        label: invitation.email,
+        changes: { resent: true },
+      });
       return { ok: true as const };
     },
   );
@@ -211,11 +226,18 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
     },
     async (request) => {
       const actor = requireActor(request);
-      await loadForManagement(actor, request.params.id);
+      const invitation = await loadForManagement(actor, request.params.id);
       await db
         .update(invitations)
         .set({ revokedAt: new Date() })
         .where(eq(invitations.id, request.params.id));
+      await recordAudit(db, actor, {
+        action: 'delete',
+        entityType: 'invitation',
+        entityId: request.params.id,
+        label: invitation.email,
+        changes: { revoked: true },
+      });
       return { ok: true as const };
     },
   );
@@ -354,6 +376,23 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           .update(invitations)
           .set({ acceptedAt: new Date(), acceptedUserId: created.id })
           .where(eq(invitations.id, invitation.id));
+        // The new account is the actor: they accepted the invitation themselves.
+        await recordAudit(tx, { system: `${fullName} (accepting an invitation)` }, [
+          {
+            action: 'create',
+            entityType: 'user',
+            entityId: created.id,
+            label: fullName,
+            changes: { role: invitation.role },
+          },
+          {
+            action: 'update',
+            entityType: 'invitation',
+            entityId: invitation.id,
+            label: invitation.email,
+            changes: { accepted: true },
+          },
+        ]);
         return created;
       });
 

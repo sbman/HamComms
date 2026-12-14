@@ -172,6 +172,8 @@ export interface RaceSummary {
 }
 
 export interface RaceDetail extends RaceSummary {
+  /** Archived races are read-only and seen only by Administrators (FR-15.4, FR-15.6). */
+  archived: boolean;
   trackingSystem: string | null;
   contacts: RaceContact[];
   coordinators: RacePerson[];

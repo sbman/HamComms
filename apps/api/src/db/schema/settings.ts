@@ -21,6 +21,9 @@ export const organizationSettings = pgTable(
     sessionInactivityMinutes: integer().notNull().default(30),
     /** FR-13.4: how long an author can change an after-action report. */
     reportEditDays: integer().notNull().default(14),
+    /** The organization's logo (NFR-3.5), in file storage; null for none. */
+    logoKey: text(),
+    logoContentType: text(),
     ...timestamps,
   },
   (t) => [

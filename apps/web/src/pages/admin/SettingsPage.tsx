@@ -1,0 +1,245 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { settingsSchema, type OrganizationSettingsView } from '@raceorg/shared';
+import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+import {
+  Button,
+  DisplayField,
+  ErrorState,
+  FormMessage,
+  LoadingState,
+  Select,
+} from '../../components/ui/index.ts';
+import { useAdminSettings, type SettingsInput } from '../../lib/admin.ts';
+import { ApiError } from '../../lib/api.ts';
+import { applyServerErrors } from '../../lib/auth.ts';
+import { TIME_ZONES } from '../../lib/format.ts';
+import { PageHeader } from '../PageHeader.tsx';
+
+const exportLink =
+  'focus-ring inline-flex h-11 items-center rounded border border-accent-text px-4 font-display text-sm tracking-[0.1em] text-accent-text uppercase';
+
+/** Organization settings (NFR-3.5) and data exports (FR-16.1). */
+export function SettingsPage() {
+  const { settings, save, uploadLogo, removeLogo } = useAdminSettings();
+  if (settings.isPending) return <LoadingState />;
+  if (settings.isError)
+    return (
+      <ErrorState message="Couldn't load the settings." onRetry={() => void settings.refetch()} />
+    );
+  return (
+    <>
+      <PageHeader title="Settings">
+        Settings for the whole organization. Email (SMTP) settings are set in the server’s
+        environment.
+      </PageHeader>
+      <div className="flex max-w-3xl flex-col gap-10">
+        <SettingsForm initial={settings.data} onSave={(v) => save.mutateAsync(v)} />
+        <LogoSection
+          hasLogo={settings.data.hasLogo}
+          onUpload={(file) => uploadLogo.mutateAsync(file)}
+          onRemove={() => removeLogo.mutateAsync()}
+        />
+        <section aria-labelledby="exports" className="flex flex-col gap-3">
+          <h2
+            id="exports"
+            className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
+          >
+            Data exports
+          </h2>
+          <p className="text-text-soft">CSV files, archived records included (FR-16.1).</p>
+          <div className="flex flex-wrap gap-3">
+            <a className={exportLink} href="/api/v1/admin/export/operators.csv" download>
+              Operators CSV
+            </a>
+            <a className={exportLink} href="/api/v1/admin/export/races.csv" download>
+              Races CSV
+            </a>
+            <a className={exportLink} href="/api/v1/admin/export/assignments.csv" download>
+              Assignments CSV
+            </a>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function SettingsForm({
+  initial,
+  onSave,
+}: {
+  initial: OrganizationSettingsView;
+  onSave: (values: SettingsInput) => Promise<unknown>;
+}) {
+  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [sizes, setSizes] = useState(initial.tshirtSizes.join(', '));
+  const form = useForm<SettingsInput, unknown, z.output<typeof settingsSchema>>({
+    resolver: zodResolver(settingsSchema),
+    defaultValues: {
+      organizationName: initial.organizationName,
+      defaultTimeZone: initial.defaultTimeZone,
+      tshirtSizes: initial.tshirtSizes,
+      invitationExpiryDays: initial.invitationExpiryDays,
+      sessionInactivityMinutes: initial.sessionInactivityMinutes,
+      reportEditDays: initial.reportEditDays,
+    },
+  });
+  const { errors, isSubmitting } = form.formState;
+  return (
+    <form
+      noValidate
+      aria-label="Organization settings"
+      className="lcd flex flex-col gap-5 p-5"
+      onSubmit={form.handleSubmit(async (values) => {
+        setMessage(null);
+        try {
+          await onSave(values);
+          setMessage({ tone: 'success', text: 'Settings saved.' });
+        } catch (error) {
+          setMessage({ tone: 'error', text: applyServerErrors(error, form.setError) });
+        }
+      })}
+    >
+      {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+      <DisplayField
+        label="Organization name"
+        error={errors.organizationName?.message}
+        {...form.register('organizationName')}
+      />
+      <Select
+        label="Default time zone for new races"
+        options={TIME_ZONES.map((tz) => ({ value: tz, label: tz.replaceAll('_', ' ') }))}
+        error={errors.defaultTimeZone?.message}
+        {...form.register('defaultTimeZone')}
+      />
+      <DisplayField
+        label="T-shirt sizes"
+        hint="Separate sizes with commas, smallest first."
+        value={sizes}
+        error={errors.tshirtSizes?.message}
+        onChange={(e) => {
+          setSizes(e.target.value);
+          form.setValue(
+            'tshirtSizes',
+            e.target.value
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          );
+        }}
+      />
+      <div className="grid gap-5 sm:grid-cols-3">
+        <DisplayField
+          label="Invitations expire after (days)"
+          type="number"
+          inputMode="numeric"
+          error={errors.invitationExpiryDays?.message}
+          {...form.register('invitationExpiryDays')}
+        />
+        <DisplayField
+          label="Sign out after inactivity (minutes)"
+          type="number"
+          inputMode="numeric"
+          error={errors.sessionInactivityMinutes?.message}
+          {...form.register('sessionInactivityMinutes')}
+        />
+        <DisplayField
+          label="Reports can be edited for (days)"
+          type="number"
+          inputMode="numeric"
+          error={errors.reportEditDays?.message}
+          {...form.register('reportEditDays')}
+        />
+      </div>
+      <div>
+        <Button type="submit" disabled={isSubmitting}>
+          Save settings
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function LogoSection({
+  hasLogo,
+  onUpload,
+  onRemove,
+}: {
+  hasLogo: boolean;
+  onUpload: (file: File) => Promise<unknown>;
+  onRemove: () => Promise<unknown>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [version, setVersion] = useState(0);
+  const fail = (e: unknown) =>
+    setMessage({
+      tone: 'error',
+      text: e instanceof ApiError ? e.message : 'The logo could not be saved.',
+    });
+  return (
+    <section aria-labelledby="logo" className="flex flex-col gap-3">
+      <h2
+        id="logo"
+        className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
+      >
+        Logo
+      </h2>
+      {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+      {hasLogo ? (
+        <img
+          src={`/api/v1/branding/logo?v=${version}`}
+          alt="Current logo"
+          className="h-16 w-auto self-start rounded border border-line bg-panel p-1"
+        />
+      ) : (
+        <p className="text-text-soft">No logo yet.</p>
+      )}
+      <label htmlFor="logo-file" className="label-caps">
+        {hasLogo ? 'Replace the logo' : 'Upload a logo'}
+      </label>
+      <input
+        id="logo-file"
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        aria-describedby="logo-hint"
+        className="focus-ring text-sm"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          setMessage(null);
+          onUpload(file)
+            .then(() => {
+              setVersion((v) => v + 1);
+              setMessage({ tone: 'success', text: 'Logo saved.' });
+            })
+            .catch(fail)
+            .finally(() => {
+              if (input.current) input.current.value = '';
+            });
+        }}
+      />
+      <p id="logo-hint" className="text-sm text-text-soft">
+        PNG, JPEG or WebP, up to 1 MB. Shown in the page header and on the sign-in page.
+      </p>
+      {hasLogo && (
+        <div>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (window.confirm('Remove the logo?'))
+                onRemove()
+                  .then(() => setMessage({ tone: 'success', text: 'Logo removed.' }))
+                  .catch(fail);
+            }}
+          >
+            Remove logo
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -52,6 +52,15 @@ export function RaceLayout() {
           <RaceStatusTag status={r.status} />
         </span>
       </PageHeader>
+      {r.archived && (
+        <p
+          role="status"
+          className="mb-4 max-w-5xl rounded border border-dashed border-label p-3 text-text-soft print:hidden"
+        >
+          <span className="label-caps mr-2">Archived</span>
+          This race is read-only. An Administrator can unarchive it from the Overview.
+        </p>
+      )}
       <nav aria-label="Race sections" className="mb-6 max-w-5xl print:hidden">
         <SoftkeyBar label="Race sections" wrap>
           {sections.map((section, i) => (

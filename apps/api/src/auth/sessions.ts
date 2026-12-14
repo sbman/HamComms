@@ -1,6 +1,6 @@
 import { and, eq, ne } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
-import type { Database } from '../db/client.ts';
+import type { Database, DbOrTx } from '../db/client.ts';
 import { sessions } from '../db/schema/index.ts';
 import { hashToken, randomToken } from './tokens.ts';
 
@@ -47,7 +47,7 @@ export async function deleteSession(db: Database, sessionId: string): Promise<vo
 
 /** Ends every session of a user, optionally keeping one (TR-5.2). */
 export async function deleteUserSessions(
-  db: Database,
+  db: DbOrTx,
   userId: string,
   exceptSessionId?: string,
 ): Promise<void> {

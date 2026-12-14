@@ -160,6 +160,45 @@ export const routes: RouteObject[] = [
                 },
               },
               {
+                path: 'admin/archive',
+                lazy: async () => {
+                  const { ArchivePage } = await import('./pages/admin/ArchivePage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <ArchivePage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/audit',
+                lazy: async () => {
+                  const { AuditPage } = await import('./pages/admin/AuditPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <AuditPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/settings',
+                lazy: async () => {
+                  const { SettingsPage } = await import('./pages/admin/SettingsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <SettingsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
                 path: 'admin/gear-categories',
                 lazy: async () => {
                   const { GearCategoriesPage } =

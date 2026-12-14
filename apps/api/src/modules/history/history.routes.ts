@@ -11,6 +11,7 @@ import { requireActor } from '../../auth/auth.hooks.ts';
 import { can } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import { assignments, historyEntries, races, stations, users } from '../../db/schema/index.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { loadRace } from '../races/races.service.ts';
@@ -150,7 +151,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       const actor = requireActor(request);
       if (!can.addHistory(actor)) throw forbidden();
       const [user] = await db
-        .select({ id: users.id })
+        .select({ id: users.id, fullName: users.fullName })
         .from(users)
         .where(and(eq(users.id, request.params.id), eq(users.kind, 'operator')));
       if (!user) throw notFound('Operator not found.');
@@ -158,6 +159,13 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         .insert(historyEntries)
         .values({ ...request.body, userId: user.id, createdBy: actor.userId })
         .returning({ id: historyEntries.id });
+      await recordAudit(db, actor, {
+        action: 'create',
+        entityType: 'history',
+        entityId: row!.id,
+        label: `${user.fullName}: ${request.body.raceName}`,
+        changes: { raceDate: request.body.raceDate },
+      });
       return reply.status(201).send({ id: row!.id });
     },
   );
@@ -174,7 +182,8 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       },
     },
     async (request) => {
-      if (!can.addHistory(requireActor(request))) throw forbidden();
+      const actor = requireActor(request);
+      if (!can.addHistory(actor)) throw forbidden();
       const removed = await db
         .delete(historyEntries)
         .where(
@@ -183,15 +192,21 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
             eq(historyEntries.userId, request.params.id),
           ),
         )
-        .returning({ id: historyEntries.id });
+        .returning({ id: historyEntries.id, raceName: historyEntries.raceName });
       if (removed.length === 0) throw notFound('History entry not found.');
+      await recordAudit(db, actor, {
+        action: 'delete',
+        entityType: 'history',
+        entityId: removed[0]!.id,
+        label: removed[0]!.raceName,
+      });
       return { ok: true as const };
     },
   );
 
   async function loadMarkableRace(request: Parameters<typeof requireActor>[0], raceId: string) {
     const actor = requireActor(request);
-    const race = await loadRace(db, actor, raceId);
+    const race = await loadRace(db, actor, raceId, { write: true });
     if (!can.markAttendance(actor, race.id)) throw forbidden();
     return race;
   }
@@ -223,6 +238,17 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         .update(assignments)
         .set({ attendance: request.body.attendance })
         .where(eq(assignments.id, assignment.id));
+      const [who] = await db
+        .select({ fullName: users.fullName })
+        .from(users)
+        .where(eq(users.id, assignment.userId));
+      await recordAudit(db, requireActor(request), {
+        action: 'update',
+        entityType: 'assignment',
+        entityId: assignment.id,
+        label: `${race.name}: ${who?.fullName ?? 'operator'}`,
+        changes: { attendance: [assignment.attendance, request.body.attendance] },
+      });
       return { ok: true as const };
     },
   );
@@ -251,6 +277,17 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
           ),
         )
         .returning({ id: assignments.id });
+      await recordAudit(
+        db,
+        requireActor(request),
+        marked.map((m) => ({
+          action: 'update' as const,
+          entityType: 'assignment' as const,
+          entityId: m.id,
+          label: race.name,
+          changes: { attendance: [null, 'worked'] },
+        })),
+      );
       return { marked: marked.length };
     },
   );

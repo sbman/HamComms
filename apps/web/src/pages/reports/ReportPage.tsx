@@ -1,8 +1,10 @@
 import { REPORT_SECTIONS } from '@raceorg/shared';
 import { useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { useArchiveChange } from '../../lib/admin.ts';
 import { ApiError } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
 import { formatFileSize, formatRaceDates } from '../../lib/format.ts';
 import { useReport, useReportActions } from '../../lib/reports.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
@@ -14,6 +16,9 @@ export function ReportPage() {
   const location = useLocation();
   const report = useReport(reportId);
   const actions = useReportActions();
+  const archive = useArchiveChange();
+  const navigate = useNavigate();
+  const { data: user } = useSession();
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(
     (location.state as { message?: string } | null)?.message
@@ -143,6 +148,32 @@ export function ReportPage() {
             </div>
           )}
         </section>
+        {user?.isAdmin && (
+          <p>
+            <button
+              type="button"
+              className="focus-ring key-face h-11 px-4 font-display text-xs font-semibold tracking-[0.08em] uppercase"
+              disabled={archive.isPending}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Archive this report? It leaves the report lists; you can unarchive it from Administration › Archive.',
+                  )
+                )
+                  return;
+                archive.mutate(
+                  { type: 'reports', ids: [r.id], archived: true },
+                  {
+                    onSuccess: () => void navigate('/reports'),
+                    onError: (e) => fail(e, 'The report could not be archived.'),
+                  },
+                );
+              }}
+            >
+              Archive report
+            </button>
+          </p>
+        )}
         <p className="text-sm text-text-soft">
           Submitted {new Date(r.submittedAt).toLocaleString()}
           {r.updatedAt !== r.submittedAt &&

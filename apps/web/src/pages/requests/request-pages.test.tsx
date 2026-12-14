@@ -50,6 +50,7 @@ const past: RaceSummary = {
 const detail: RaceDetail = {
   ...summary,
   trackingSystem: null,
+  archived: false,
   contacts: [],
   coordinators: [],
   organizers: [],

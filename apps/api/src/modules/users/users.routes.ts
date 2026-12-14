@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { deleteUserSessions } from '../../auth/sessions.ts';
 import { users, type User } from '../../db/schema/index.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, notFound } from '../../lib/errors.ts';
 
@@ -117,6 +118,20 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) 
         .returning();
       if (!updated) throw notFound('Account not found.');
 
+      await recordAudit(db, requireActor(request), {
+        action: 'update',
+        entityType: 'user',
+        entityId: user.id,
+        label: user.fullName,
+        changes: {
+          ...(isAdmin !== undefined &&
+            isAdmin !== user.isAdmin && { isAdmin: [user.isAdmin, isAdmin] }),
+          ...(active !== undefined &&
+            active !== (user.deactivatedAt === null) && {
+              active: [user.deactivatedAt === null, active],
+            }),
+        },
+      });
       // FR-2.4 / TR-5.2: a deactivated account loses all its sessions immediately.
       if (active === false) await deleteUserSessions(db, id);
       return { user: toSummary(updated) };

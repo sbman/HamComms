@@ -2,6 +2,7 @@ import type { UserSummary } from '@raceorg/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { useArchiveChange } from '../../lib/admin.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -33,6 +34,8 @@ export function UsersPage() {
       setMessage(error instanceof ApiError ? error.message : 'The change could not be saved.'),
   });
 
+  const archive = useArchiveChange();
+
   const change = (
     user: UserSummary,
     body: { active?: boolean; isAdmin?: boolean },
@@ -46,7 +49,8 @@ export function UsersPage() {
   return (
     <>
       <PageHeader title="Users">
-        Everyone with an account. Deactivated accounts can't sign in. New people join by invitation.
+        Everyone with an account. Deactivated accounts can't sign in. Archived accounts are in
+        Administration › Archive. New people join by invitation.
       </PageHeader>
       {message && (
         <div className="mb-4">
@@ -138,6 +142,36 @@ export function UsersPage() {
                         {u.active ? 'Deactivate' : 'Reactivate'}{' '}
                         <span className="sr-only">({u.fullName})</span>
                       </button>
+                      {u.id !== me?.id && (
+                        <button
+                          type="button"
+                          className={`${action} border-line text-text`}
+                          disabled={archive.isPending}
+                          onClick={() => {
+                            // FR-15.5, FR-15.8: confirmed; history and reports are kept.
+                            if (
+                              !window.confirm(
+                                `Archive ${u.fullName}? They'll be signed out, can't sign in, and leave operator lists. Their history and reports are kept, and you can unarchive them from Administration › Archive.`,
+                              )
+                            )
+                              return;
+                            setMessage(null);
+                            archive.mutate(
+                              { type: 'users', ids: [u.id], archived: true },
+                              {
+                                onError: (error) =>
+                                  setMessage(
+                                    error instanceof ApiError
+                                      ? error.message
+                                      : 'The account could not be archived.',
+                                  ),
+                              },
+                            );
+                          }}
+                        >
+                          Archive <span className="sr-only">({u.fullName})</span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

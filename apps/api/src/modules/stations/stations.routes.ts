@@ -18,6 +18,7 @@ import {
   stationHours,
   unassignedEmail,
 } from '../../email/templates/staffing-emails.ts';
+import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { knownIcon } from '../gear/gear.service.ts';
@@ -238,7 +239,8 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request, reply) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const actor = requireActor(request);
+      const race = await loadManagedRace(db, actor, request.params.id);
       await checkStation(db, race.id, request.body);
       const id = await db.transaction(async (tx) => {
         if (request.body.isNetControl) await clearNetControl(tx, race.id);
@@ -248,6 +250,12 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           .returning({ id: stations.id });
         const gear = gearRows(station!.id, request.body);
         if (gear.length > 0) await tx.insert(stationGear).values(gear);
+        await recordAudit(tx, actor, {
+          action: 'create',
+          entityType: 'station',
+          entityId: station!.id,
+          label: `${race.name}: ${String(request.body.number).padStart(2, '0')} ${request.body.name}`,
+        });
         return station!.id;
       });
       return reply.status(201).send({ id });
@@ -267,7 +275,8 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const actor = requireActor(request);
+      const race = await loadManagedRace(db, actor, request.params.id);
       const { stationId } = request.params;
       await checkStation(db, race.id, request.body, stationId);
       const { before, after, dropped } = await db.transaction(async (tx) => {
@@ -325,6 +334,27 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await tx.delete(stationGear).where(eq(stationGear.stationId, stationId));
         const gear = gearRows(stationId, request.body);
         if (gear.length > 0) await tx.insert(stationGear).values(gear);
+        await recordAudit(tx, actor, {
+          action: 'update',
+          entityType: 'station',
+          entityId: stationId,
+          label: `${race.name}: ${String(after!.number).padStart(2, '0')} ${after!.name}`,
+          changes: {
+            ...diff(before, after!, [
+              'number',
+              'name',
+              'location',
+              'latitude',
+              'longitude',
+              'opensAt',
+              'closesAt',
+              'slots',
+              'notes',
+              'isNetControl',
+            ]),
+            ...(dropped.length > 0 && { shiftsRemoved: dropped.length }),
+          },
+        });
         return { before, after: after!, dropped };
       });
       // FR-11.6: tell the operators assigned here what changed.
@@ -362,7 +392,8 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const actor = requireActor(request);
+      const race = await loadManagedRace(db, actor, request.params.id);
       const { station, people } = await db.transaction(async (tx) => {
         const station = await lockStation(tx, race.id, request.params.stationId);
         if (!station) throw notFound('Station not found.');
@@ -370,6 +401,12 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         // Assignments go with the station (cascade); their requests return to Pending.
         await tx.delete(stations).where(eq(stations.id, station.id));
         for (const person of people) await syncRequestStatus(tx, race.id, person.id);
+        await recordAudit(tx, actor, {
+          action: 'delete',
+          entityType: 'station',
+          entityId: station.id,
+          label: `${race.name}: ${String(station.number).padStart(2, '0')} ${station.name}`,
+        });
         return { station, people };
       });
       for (const person of people)

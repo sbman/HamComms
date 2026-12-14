@@ -10,6 +10,9 @@ export type SettingsUpdate = Partial<
     | 'tshirtSizes'
     | 'invitationExpiryDays'
     | 'sessionInactivityMinutes'
+    | 'reportEditDays'
+    | 'logoKey'
+    | 'logoContentType'
   >
 >;
 
