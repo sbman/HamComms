@@ -40,4 +40,25 @@ describe('loadConfig', () => {
       /DATABASE_APP_ROLE/,
     );
   });
+
+  it('TR-11.3 builds the app connection from the owner connection and the app role password', () => {
+    const { DATABASE_URL: _omit, ...rest } = validEnv;
+    const config = loadConfig({
+      ...rest,
+      MIGRATION_DATABASE_URL: 'postgres://owner:secret@db.internal:5432/raceorg?sslmode=require',
+      DATABASE_APP_ROLE: 'raceorg_app',
+      DATABASE_APP_PASSWORD: 'a/b+c=',
+    });
+    const url = new URL(config.DATABASE_URL);
+    expect(url.username).toBe('raceorg_app');
+    expect(decodeURIComponent(url.password)).toBe('a/b+c=');
+    expect(url.host).toBe('db.internal:5432');
+    expect(url.search).toBe('?sslmode=require');
+  });
+
+  it('TR-7.1 requires every S3 setting when S3 storage or backups are chosen', () => {
+    const attempt = () => loadConfig({ ...validEnv, STORAGE_DRIVER: 's3', BACKUP_DRIVER: 's3' });
+    expect(attempt).toThrow(/S3_BUCKET/);
+    expect(attempt).toThrow(/BACKUP_S3_SECRET_ACCESS_KEY/);
+  });
 });

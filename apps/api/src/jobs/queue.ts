@@ -5,13 +5,15 @@ export const QUEUE_SCHEMA = 'pgboss';
 /** Every background job queue. Add new queues here. */
 export const QUEUES = {
   email: 'email.send',
+  backup: 'backup.daily',
 } as const;
 
-const QUEUE_OPTIONS = {
-  retryLimit: 5,
-  retryDelay: 30,
-  retryBackoff: true,
-  expireInSeconds: 300,
+type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
+
+const QUEUE_OPTIONS: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
+  [QUEUES.email]: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
+  // A failed backup is tried twice more, 15 minutes apart; one run can take a while.
+  [QUEUES.backup]: { retryLimit: 2, retryDelay: 900, expireInSeconds: 3600 },
 };
 
 export type Queue = PgBoss;
@@ -52,7 +54,7 @@ export async function startQueue(
   }
 
   for (const name of Object.values(QUEUES)) {
-    await boss.createQueue(name, QUEUE_OPTIONS);
+    await boss.createQueue(name, QUEUE_OPTIONS[name]);
   }
   return boss;
 }

@@ -1,11 +1,17 @@
+import { useEffect } from 'react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { Button } from '../components/ui/index.ts';
+import { reportError } from '../lib/report-error.ts';
 
 /** Shown when a page crashes or fails to load. Technical details stay in the browser console. */
 export function ErrorPage() {
   const error = useRouteError();
-  console.error(error);
   const status = isRouteErrorResponse(error) ? error.status : undefined;
+  useEffect(() => {
+    console.error(error);
+    // A crash, not a page that doesn't exist (TR-11.13).
+    if (status === undefined) reportError(error);
+  }, [error, status]);
 
   return (
     <main className="flex min-h-dvh flex-col items-start gap-4 p-6 lg:p-12">

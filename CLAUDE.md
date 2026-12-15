@@ -43,7 +43,9 @@ packages/shared/   Zod schemas, types, constants shared by web and api
 Docs/              Requirements, plans, style guide
 Docs/ui-assets/    Icons (production SVGs) and style guide reference images
 tools/             Project scripts (license check, UI asset generator)
-docker/            Development database init script
+docker/            Development database init script; raceorg.sh, the production image's entry point
+deploy/            Self-hosting: compose.yml (app, PostgreSQL, Caddy), Caddyfile, env.example
+Dockerfile         Production image; render.yaml is the Render Blueprint
 .github/           CI workflow and Dependabot configuration
 .vscode/           Launch configurations, tasks, recommended extensions
 ```
@@ -57,6 +59,7 @@ docker/            Development database init script
 | `pnpm check` | Everything CI runs: type-check, lint, formatting, tests, license check. **Run before declaring work done.** |
 | `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format` | Individual checks; `pnpm format` fixes formatting |
 | `pnpm build` | Build all packages |
+| `pnpm test:e2e:prod` | Builds everything, then runs the browser tests against the production server (bundled API serving the built web app, strict page CSP) on :3100 |
 | `pnpm test:e2e` | Playwright browser tests (desktop + phone, axe incl. color contrast). Needs Docker services up and migrated; re-seeds test users; starts its own API on :3100 (high sign-in rate limit) and Vite on :5180 proxying to it, so `pnpm dev` can keep running |
 | `pnpm db:migrate` | Apply migrations as the owner role, install job-queue tables, grant the app role |
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
@@ -65,6 +68,7 @@ docker/            Development database init script
 | `pnpm db:seed` | Development test users (all `@raceorg.test`, password `radio-check-one-two`) and two sample races, "Ridgeline 100K" (stations, docs, Coordinator and Organizer) and "Canyon Rim 50". Re-run any time; refuses in production |
 | `pnpm admin:invite <email>` | Create an Administrator invitation and print its link (first Administrator on a new install) |
 | `pnpm email:test [address]` | Queue and deliver a test email (view in Mailpit) |
+| `pnpm backup:now` / `pnpm backup:restore [list\|latest\|<date>] [--yes]` | Run a backup now; list or restore backups. Need `BACKUP_DRIVER` and `pg_dump`/`pg_restore` (in the production image as `raceorg backup-now` etc.) |
 | `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
 | `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
 | `python3 tools/generate_ui_assets.py` | Regenerate the style guide reference images and icon files from the color tokens in the script |
@@ -110,6 +114,9 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Reports and history:** API in `apps/api/src/modules/reports/` (`reportOptions`, `checkCanWrite`, `listReports` with full-text search) and `apps/api/src/modules/history/` (`historyOf`, attendance). Web hooks in `src/lib/reports.ts` and `src/lib/history.ts`.
 - **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
 - **Role preview (FR-1.13):** the preview lives on the session; `auth/preview.ts` builds the previewed Actor (`actor.preview` is set). It is read-only: a new state-changing route that must still work during a preview needs `config.allowInPreview: true` (only preview, sign-out). Route modules get `switchableDb(db)` from `buildApp`, which reads the `sample` schema during a sample-data preview, so always use the `db` you are given; code that must see live data (like the preview routes) takes the real database explicitly. Sample data comes from `insertSampleData()` (`db/sample-data.ts`), shared with `pnpm db:seed`; `pnpm db:migrate` rebuilds the sample schema, so new tables appear there automatically.
+- **Production build:** `pnpm build` bundles the API with esbuild (`apps/api/build.ts`) into flat `apps/api/dist/*.js` entries; new command-line scripts need an entry there and in `docker/raceorg.sh`. Don't add code that finds files from `import.meta.dirname` except via `REPO_ROOT` (`config.ts`). Anything the browser loads must satisfy the page CSP in `plugins/web-app.ts` (no inline styles or `<style>` injection, no third-party origins); `pnpm test:e2e:prod` checks.
+- **Storage drivers:** `FileStorage` has local-disk and S3 implementations (`storage/`); keys come from `newStorageKey()` and are checked with `checkStorageKey()`. Backups use `BackupStore` (`backups/store.ts`).
+- **Backups and errors:** the daily backup is a pg-boss scheduled job (`backups/backup.jobs.ts`). Unexpected errors go to `ErrorReporter` (`lib/error-tracking.ts`); the error handler reports 500s, and the web app reports crashes with `reportError()` (`src/lib/report-error.ts`).
 - **Two-step sign-in (FR-2.9):** TOTP helpers in `auth/mfa.ts`, routes in `auth/mfa.routes.ts`, second step in `auth.routes.ts` (`/login/mfa`). `mfaSetupNeeded()` (`auth.service.ts`) withholds Administrator rights when the organization requires two-step sign-in and the Administrator hasn't set it up.
 - **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `createStation`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
 
@@ -225,10 +232,19 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-13 | When Administrators must use two-step sign-in, one without it keeps Operator rights until they set it up, rather than being locked out; it can't be required by an Administrator who hasn't set it up | Avoids locking every Administrator out; the last-Administrator protection still holds |
 | 2026-12-13 | Administrators can reset someone's two-step sign-in | Someone who loses both phone and recovery codes would otherwise be locked out for good |
 | 2026-12-13 | `pnpm audit` runs in CI; development-only advisories are fixed with `pnpm-workspace.yaml` overrides | TR-5.17 |
+| 2026-12-14 | The API serves the built web app in production (one origin), with a page CSP computed at start-up from the built `index.html`: inline-script hashes, `'wasm-unsafe-eval'` and `connect-src data:` for the PDF library, no inline styles | TR-1.6, TR-5.14; the decision of 2026-12-02 deferred the page CSP to here. The two PDF allowances can't run JavaScript or send data anywhere |
+| 2026-12-14 | TipTap's injected `<style>` turned off (`injectCSS: false`), its rules moved to `app.css`; Vite doesn't inline fonts | Keeps `style-src 'self'` and `font-src 'self'` with no exceptions |
+| 2026-12-14 | The API is bundled with esbuild for production; npm packages stay external, installed with `pnpm install --prod` | Plain JavaScript at run time, no TypeScript loader in production; the shared package needs no build step of its own |
+| 2026-12-14 | Migrations run when the container starts, under a PostgreSQL advisory lock, and create or update the app role from `DATABASE_APP_PASSWORD`; `DATABASE_URL` may be derived from it | TR-11.5, TR-4.11; lets the Render Blueprint generate every secret it can and keep the least-privilege role without manual SQL |
+| 2026-12-14 | S3 storage with the AWS SDK v3 (Apache-2.0), path-style addressing and checksums only when required | Works with R2, B2, AWS and others; R2 rejects the SDK's newer default checksums |
+| 2026-12-14 | Backups run inside the app as a pg-boss scheduled job (pg_dump, custom format, the `sample` and `pgboss` schemas left out; migrations rebuild both), to a second bucket; uploads copied once each and kept; Administrators emailed after the last retry fails | TR-11.7–11.9 with no extra service or cron host; one instance runs each job; queued jobs can hold one-time links |
+| 2026-12-14 | Error tracking without an SDK: Sentry's envelope format over `fetch`, optional (`ERROR_TRACKING_DSN`); browser errors relayed through `POST /api/v1/client-errors` | TR-11.13; works with Sentry and GlitchTip, adds no dependencies, and browsers never contact a third party (keeps `connect-src 'self'` and members' privacy) |
+| 2026-12-14 | Recommended production: Render web service and PostgreSQL, Cloudflare DNS (DNS only, not proxied), R2 for uploads and backups; self-hosting with Compose and Caddy also supported | Hosting.md "least maintenance"; Render already terminates HTTPS, so a second proxy would only complicate client addresses |
+| 2026-12-14 | S3 storage tests use Adobe S3Mock (Testcontainers, pinned by digest) | MinIO no longer publishes container images |
 
 ## Open Items
 
-- None.
+- Branch protection on `main`: not available for private repositories on GitHub Free. The owner decides between making the repository public, upgrading, or relying on CI.
 
 ## Reference
 

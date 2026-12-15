@@ -30,8 +30,9 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 8 | Schedules, printing and export | Complete (`ed6ff2e`) |
 | 9 | After-action reports and participation history | Complete (`8a35935`) |
 | 10 | Archiving, audit log and data administration | Complete (`c6e9ba8`) |
-| 11 | Hardening, and Administrator role preview | Ready for commit |
-| 12 | Deployment and go-live | Not started |
+| 11 | Hardening, and Administrator role preview | Complete (`3342dd6`) |
+| 12 | Deployment and go-live | In progress: repository work done; hosting set-up by the owner |
+| 13 | Security keys and self-service email change | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -522,24 +523,82 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 
 **Goal:** RaceOrg running in production with backups and monitoring.
 
-**Tasks**
-- [ ] Production database roles: owner for migrations, restricted app role (TR-4.11; see Phase 1 notes)
-- [ ] Production Docker image: API plus built frontend (TR-11.1)
-- [ ] Production Docker Compose file, as the self-hosting option (TR-11.2)
-- [ ] Push the repository to GitHub; set branch protection on `main`
-- [ ] Hosting set up per [Hosting.md](Hosting.md) (planned: Render web service + Render PostgreSQL)
-- [ ] Domain name and DNS on Cloudflare; HTTPS (TR-11.4, NFR-2.1)
-- [ ] Transactional email provider, with SPF, DKIM and DMARC records (TR-6.5)
-- [ ] Uploaded files on S3-compatible storage (Cloudflare R2) (TR-7.1)
-- [ ] Automatic migrations on deploy (TR-11.5)
-- [ ] Daily backups copied off-site; restore procedure written and tested (NFR-3.3, TR-11.7–11.10)
-- [ ] Uptime monitoring and error tracking (TR-11.12, TR-11.13)
-- [ ] Create the first Administrator in production; configure organization settings
-- [ ] Set `MFA_SECRET_KEY` in production (`openssl rand -base64 32`) before anyone turns on two-step sign-in
-- [ ] Go-live checklist and a short administrator guide
+**Tasks — in the repository**
+- [x] Production database roles: owner for migrations, restricted app role, created by the migrations from `DATABASE_APP_PASSWORD` (TR-4.11)
+- [x] Production Docker image: API plus built frontend, with `pg_dump`/`pg_restore` (TR-11.1)
+- [x] Production Docker Compose file, as the self-hosting option: app, PostgreSQL, Caddy (TR-11.2, TR-11.4)
+- [x] Render Blueprint (`render.yaml`) for the planned hosting (TR-11.3)
+- [x] The API serves the web app with its own strict Content-Security-Policy; trusted-proxy setting (TR-5.14, TR-1.6)
+- [x] Uploaded files on S3-compatible storage (Cloudflare R2) (TR-7.1)
+- [x] Automatic, lock-protected migrations on start (TR-11.5)
+- [x] Daily backups of the database and uploads to off-site storage, 30 daily and 12 monthly, failure emails to Administrators; restore command; restore procedure written and tested locally (NFR-3.3, TR-11.7–11.10)
+- [x] Error tracking, server and browser, to Sentry or GlitchTip (TR-11.13); uptime monitoring documented (TR-11.12)
+- [x] Go-live checklist and deployment guide ([Deployment.md](Deployment.md)); short [Administrator Guide](AdministratorGuide.md)
+- [x] Browser tests against the production build (`pnpm test:e2e:prod`); CI builds the image
+
+**Tasks — the owner's set-up** (step by step in [Deployment.md](Deployment.md))
+- [ ] Branch protection on `main` (GitHub Free offers it for public repositories only; see Notes)
+- [ ] Cloudflare: domain, DNS, two private R2 buckets with scoped tokens (§3.1–3.2)
+- [ ] Transactional email provider, with SPF, DKIM and DMARC records (TR-6.5; §5)
+- [ ] Render: Blueprint, custom domain and HTTPS (§3.4–3.5)
+- [ ] Confirm `MFA_SECRET_KEY` is set (the Blueprint generates it) before anyone turns on two-step sign-in
+- [ ] Uptime monitor alerting an Administrator; optional error-tracking DSN (§8)
+- [ ] Restore tested against production backups, and recorded (§6.3)
+- [ ] Create the first Administrator in production (`raceorg invite-admin`); configure organization settings
+- [ ] Work through the go-live checklist (§9)
 
 **Exit criteria**
 - The production site is live over HTTPS, a restore from backup has been tested, and monitoring alerts reach an Administrator.
+
+**Notes**
+- **One image** (`Dockerfile`):
+  - The API is bundled with esbuild (`apps/api/build.ts`). npm packages stay external and are installed in the image; `@raceorg/shared` is bundled in.
+  - Every bundle entry sits directly in `apps/api/dist/`, the same depth as `src/`, so paths found from `import.meta.dirname` work in both. The migrations folder is now found from the repository root.
+  - The image's entry point, `raceorg` (`docker/raceorg.sh`), migrates and starts the server. It also runs the maintenance scripts: `invite-admin`, `send-test-email`, `backup-now`, `backup-restore` and `migrate`.
+- **Serving the web app** (`plugins/web-app.ts`, when `WEB_DIST_PATH` is set):
+  - **Routing:** files from `apps/web/dist`. Hashed `/assets` files are cached for a year and everything else is `no-cache`. Unknown paths get `index.html`, except under `/api` and for missing files, which stay real 404s.
+  - **The page's CSP:**
+    - `default-src 'self'`.
+    - Scripts: `'self'`, plus the hash of the inline theme script, computed from the built page at start-up.
+    - `'wasm-unsafe-eval'`, for the PDF library's WebAssembly layout engine. It does not allow JavaScript `eval`.
+    - `connect-src 'self' data:`, because that library loads its WebAssembly from a `data:` URL.
+    - `style-src 'self'`, with no inline styles. That meant two changes: TipTap's injected `<style>` is turned off (`injectCSS: false`, its rules moved to `app.css`), and Vite no longer inlines fonts as `data:` URLs.
+  - **Tested:** `e2e/production.spec.ts` (`pnpm test:e2e:prod`) runs the built server and visits the main pages, the rich-text editor and the PDF download, failing on any CSP violation or page error.
+- **Database roles:**
+  - `pnpm db:migrate` creates the app role if it is missing, or keeps its password in step, using `DATABASE_APP_PASSWORD` (or the password in `DATABASE_URL`). PostgreSQL quotes the name and password itself (`format('%I', '%L')`).
+  - `DATABASE_URL` can be left out: it is built from `MIGRATION_DATABASE_URL`, the role and its password. That lets the Render Blueprint generate the password.
+  - Migrations hold a PostgreSQL advisory lock, so instances starting together take turns. A test runs two migrations at once.
+- **Storage:** `STORAGE_DRIVER=s3` (`storage/s3.ts`, AWS SDK v3, path-style, R2-compatible checksums), large files uploaded in parts. Tested against Adobe S3Mock in Testcontainers (pinned by digest); MinIO no longer publishes images.
+- **Backups** (`backups/`): a pg-boss scheduled job (`BACKUP_SCHEDULE`, UTC), so exactly one instance runs it.
+  - **Database:** `pg_dump` as the owner, custom format, leaving out the `sample` and `pgboss` schemas (migrations rebuild both; queued jobs can hold one-time links). The first restore test caught this: with only the queue's data left out, the restored queue had no version row and wouldn't start. Kept under `db/daily/` for 30 days; the first dump of each month is copied to `db/monthly/` and kept for 12 months.
+  - **Uploads:** copied once each to `files/<key>` (keys never change), and kept.
+  - **Failures:** two retries, 15 minutes apart. After the last, every active Administrator is emailed and the error is reported to error tracking.
+  - **Restoring:** `raceorg backup-restore` restores in one transaction, puts back missing files, and re-runs the migrations.
+  - **Tested locally** with the production image: a backup of the development database restored into a fresh database (see Deployment.md §6.3).
+- **Error tracking** (`lib/error-tracking.ts`): Sentry's envelope format sent with `fetch`, with no SDK. It works with Sentry and GlitchTip.
+  - **What it catches:** unhandled server errors (500s, uncaught exceptions) and backup failures.
+  - **From the browser:** the web app sends route crashes and unhandled errors to `POST /api/v1/client-errors`, at most five per page load and rate-limited per address. The server forwards them, so browsers never contact a third party and the CSP stays `connect-src 'self'`.
+  - **Privacy:** no names, email addresses, bodies or cookies are sent.
+- **Branch protection:** GitHub offers branch protection and rulesets for private repositories only on paid plans. Options: make the repository public (it is kept free of secrets and personal data for this), upgrade, or rely on CI and the owner-commits rule.
+
+---
+
+## Phase 13 — Security Keys and Self-Service Email Change
+
+**Goal:** members can sign in with a security key such as a YubiKey, and change their own sign-in email. This is also the first update to the live site, and tests the update process.
+
+**Tasks**
+- [ ] Update the requirements: FR-2.9 and TR-5.8 add security keys (WebAuthn/FIDO2) alongside TOTP; FR-7.5 adds self-service email change with verification
+- [ ] Security keys: register one or more keys on Profile, each with a name; remove a key (needs the password); sign in with a key as the second step (WebAuthn, e.g. `@simplewebauthn/server` and `/browser`, if their licenses are AGPL-compatible)
+- [ ] A key counts as two-step sign-in for "Administrators must use two-step sign-in"; recovery codes cover both methods; an Administrator's reset clears keys too
+- [ ] The sign-in second step offers whichever methods the person has set up
+- [ ] Page CSP and the production browser test still pass with WebAuthn
+- [ ] Self-service email change: enter the new address and your password; a one-time link to the new address confirms it; a notice to the old address, with no link; the change is audited; sessions elsewhere end
+- [ ] Tests: API (registration and assertion with test credentials, replay and counter checks, email change token expiry and reuse), web, and browser (Chromium's virtual authenticator)
+- [ ] Release through the update process in [Deployment.md](Deployment.md) §3.7: migrations on start, no downtime; note anything learned
+
+**Exit criteria**
+- Both features work on the live site after a normal update; all tests pass.
 
 **Notes**
 -
@@ -558,4 +617,3 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] Import operators from CSV, sending invitations (C) (FR-16.2)
 - [ ] Additional icons: GPS/APRS tracker, lantern, first-aid kit, general app icons (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
-- [ ] Self-service change of sign-in email, with a verification link to the new address (FR-7.5)

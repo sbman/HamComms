@@ -22,6 +22,42 @@ describe('database', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('TR-11.5 instances starting together take turns migrating', async () => {
+    const ownerUrl = inject('ownerDatabaseUrl');
+    await expect(
+      Promise.all([
+        runMigrations({ ownerUrl, appRole: 'raceorg_app' }),
+        runMigrations({ ownerUrl, appRole: 'raceorg_app' }),
+      ]),
+    ).resolves.toHaveLength(2);
+  });
+
+  it('TR-4.11 creates the app role, then keeps its password in step', async () => {
+    const ownerUrl = inject('ownerDatabaseUrl');
+    const signInAs = async (password: string) => {
+      const url = new URL(ownerUrl);
+      url.username = 'raceorg_extra';
+      url.password = password;
+      const other = createDb(url.toString(), { max: 1 });
+      try {
+        return (await other.execute(sql`SELECT current_user AS who`)).rows[0]?.who;
+      } finally {
+        await closeDb(other);
+      }
+    };
+    const first = `it's a "quoted" pa$$word`;
+    try {
+      await runMigrations({ ownerUrl, appRole: 'raceorg_extra', appPassword: first });
+      expect(await signInAs(first)).toBe('raceorg_extra');
+      await runMigrations({ ownerUrl, appRole: 'raceorg_extra', appPassword: 'rotated' });
+      expect(await signInAs('rotated')).toBe('raceorg_extra');
+      expect(await dbErrorMessage(signInAs(first))).toMatch(/password authentication failed/);
+    } finally {
+      // The sample schema was rebuilt for the other role; give it back to the app's.
+      await runMigrations({ ownerUrl, appRole: 'raceorg_app' });
+    }
+  });
+
   it('TR-4.11 the app role cannot change the schema', async () => {
     expect(await dbErrorMessage(db.execute(sql`CREATE TABLE sneaky (id int)`))).toMatch(
       /permission denied/,

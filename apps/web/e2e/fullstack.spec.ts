@@ -1,5 +1,12 @@
 import { devices, expect, test } from '@playwright/test';
-import { expectAccessible, SEEDED, signInWithForm, totpCode, waitForEmail } from './helpers.ts';
+import {
+  expectAccessible,
+  PRODUCTION_BUILD,
+  SEEDED,
+  signInWithForm,
+  totpCode,
+  waitForEmail,
+} from './helpers.ts';
 
 // Full-stack journeys against the real API, database and Mailpit. They need the
 // development services running, migrated and seeded (global-setup.ts seeds).
@@ -66,6 +73,7 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
 });
 
 test('TR-12.5 the development role switcher signs in as each role', async ({ page }) => {
+  test.skip(PRODUCTION_BUILD, 'The switcher exists only in development builds (TR-12.7).');
   const switcher = page.locator('header details > summary');
   await page.goto('/login');
   await expect(switcher).toContainText('Signed out');

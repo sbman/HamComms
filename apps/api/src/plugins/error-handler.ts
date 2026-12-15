@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyInstance } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import { noErrorReporter, type ErrorReporter } from '../lib/error-tracking.ts';
 import { AppError, type ErrorResponse } from '../lib/errors.ts';
 
 function body(code: string, message: string, fields?: Record<string, string>): ErrorResponse {
@@ -11,7 +12,10 @@ function body(code: string, message: string, fields?: Record<string, string>): E
  * Unexpected errors are logged in full but reported to the client only as a
  * generic message, so stack traces and internals never leak.
  */
-export function registerErrorHandler(app: FastifyInstance): void {
+export function registerErrorHandler(
+  app: FastifyInstance,
+  reporter: ErrorReporter = noErrorReporter,
+): void {
   app.setErrorHandler((err: FastifyError, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(err)) {
       const fields: Record<string, string> = {};
@@ -35,6 +39,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     }
 
     request.log.error({ err }, 'Unhandled error');
+    reporter.capture(err, { method: request.method, url: request.url.split('?')[0] });
     return reply.status(500).send(body('INTERNAL_ERROR', 'Something went wrong on our side.'));
   });
 

@@ -1,8 +1,50 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 
-const PORT = 5180;
+type WebServer = Extract<PlaywrightTestConfig['webServer'], unknown[]>[number];
+
 // The tests' own API, so they don't share the development server's sign-in rate limit.
 const API_PORT = 3100;
+/**
+ * `E2E_TARGET=production`: run the suite against the production build instead
+ * (`pnpm build` first): the bundled API serving the built web app, with the
+ * production page CSP. `pnpm test:e2e:prod` does both.
+ */
+const PRODUCTION = process.env.E2E_TARGET === 'production';
+const PORT = PRODUCTION ? API_PORT : 5180;
+if (PRODUCTION) process.loadEnvFile('../../.env');
+
+const devServers: WebServer[] = [
+  {
+    // A separate port, so tests can run while `pnpm dev` is running.
+    command: `pnpm exec vite --port ${PORT} --strictPort --bypass-lock`,
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: !process.env.CI,
+    env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
+  },
+  {
+    // The API, reading the repository's .env; these variables take precedence.
+    command: 'pnpm --filter @raceorg/api exec tsx src/server.ts',
+    url: `http://127.0.0.1:${API_PORT}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    cwd: '../..',
+    env: { API_PORT: String(API_PORT), AUTH_RATE_LIMIT_PER_MINUTE: '1000' },
+  },
+];
+
+const productionServer: WebServer = {
+  command: 'node --enable-source-maps apps/api/dist/server.js',
+  url: `http://127.0.0.1:${API_PORT}/api/health`,
+  reuseExistingServer: false,
+  cwd: '../..',
+  env: {
+    NODE_ENV: 'production',
+    DEV_ROLE_SWITCHER: 'false',
+    API_PORT: String(API_PORT),
+    APP_URL: `http://localhost:${API_PORT}`,
+    WEB_DIST_PATH: 'apps/web/dist',
+    AUTH_RATE_LIMIT_PER_MINUTE: '1000',
+  },
+};
 
 // End-to-end tests in a real browser (TR-10.3), run with `pnpm test:e2e`.
 // - smoke.spec.ts fakes the API: layout and accessibility at desktop and phone sizes.
@@ -26,21 +68,5 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: 'smoke.spec.ts' },
   ],
-  webServer: [
-    {
-      // A separate port, so tests can run while `pnpm dev` is running.
-      command: `pnpm exec vite --port ${PORT} --strictPort --bypass-lock`,
-      url: `http://localhost:${PORT}`,
-      reuseExistingServer: !process.env.CI,
-      env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
-    },
-    {
-      // The API, reading the repository's .env; these variables take precedence.
-      command: 'pnpm --filter @raceorg/api exec tsx src/server.ts',
-      url: `http://127.0.0.1:${API_PORT}/api/health`,
-      reuseExistingServer: !process.env.CI,
-      cwd: '../..',
-      env: { API_PORT: String(API_PORT), AUTH_RATE_LIMIT_PER_MINUTE: '1000' },
-    },
-  ],
+  webServer: PRODUCTION ? [productionServer] : devServers,
 });

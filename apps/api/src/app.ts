@@ -10,12 +10,14 @@ import { registerAuth } from './auth/auth.hooks.ts';
 import { authRoutes } from './auth/auth.routes.ts';
 import { mfaRoutes } from './auth/mfa.routes.ts';
 import { createHibpBreachCheck, noBreachCheck, type BreachCheck } from './auth/passwords.ts';
-import type { Config } from './config.ts';
+import { resolveFromRoot, type Config } from './config.ts';
 import { switchableDb, type Database } from './db/client.ts';
 import { enqueueEmail } from './email/email.jobs.ts';
 import type { EmailMessage } from './email/mailer.ts';
 import type { Queue } from './jobs/queue.ts';
 import type { RouteDeps } from './lib/deps.ts';
+import { clientErrorRoutes } from './modules/client-errors/client-errors.routes.ts';
+import { createErrorReporter, type ErrorReporter } from './lib/error-tracking.ts';
 import { devRoutes } from './modules/dev/dev.routes.ts';
 import { frequencyRoutes } from './modules/frequencies/frequencies.routes.ts';
 import { gearRoutes } from './modules/gear/gear.routes.ts';
@@ -39,6 +41,7 @@ import { stationRoutes } from './modules/stations/stations.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
 import { registerOpenApi } from './plugins/openapi.ts';
+import { registerWebApp } from './plugins/web-app.ts';
 import { createStorage, type FileStorage } from './storage/storage.ts';
 
 export interface AppDeps {
@@ -55,6 +58,8 @@ export interface AppDeps {
   storage?: FileStorage;
   /** Overrides how email is sent (default: queue it). Tests record messages instead. */
   sendEmail?: (message: EmailMessage) => Promise<unknown>;
+  /** Error tracking (TR-11.13); default: the DSN in the configuration, if any. */
+  errorReporter?: ErrorReporter;
   /** Overrides the breached-password check (default: Have I Been Pwned, if enabled). */
   breachCheck?: BreachCheck;
 }
@@ -65,13 +70,19 @@ export const devSwitcherEnabled = (config: Config) =>
 
 export async function buildApp(deps: AppDeps) {
   const { config, db, logger, queue } = deps;
-  const app = Fastify(
-    logger ? { loggerInstance: logger } : { logger: false },
-  ).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({
+    ...(logger ? { loggerInstance: logger } : { logger: false }),
+    // Behind Caddy or the hosting platform's proxy: real client addresses for
+    // rate limits and logs.
+    trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
+  }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  registerErrorHandler(app);
+  const reporter =
+    deps.errorReporter ??
+    createErrorReporter(config.ERROR_TRACKING_DSN, { environment: config.NODE_ENV });
+  registerErrorHandler(app, reporter);
 
   // TR-5.14: security headers. API responses are data, never pages, so the
   // policy forbids loading anything; the docs page sets its own policy.
@@ -130,6 +141,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(exportRoutes, routeDeps);
       await v1.register(settingsRoutes, routeDeps);
       await v1.register(previewRoutes, { liveDb: db, sampleDb: deps.sampleDb });
+      await v1.register(clientErrorRoutes, { reporter });
       await v1.register(profileRoutes, routeDeps);
       await v1.register(gearRoutes, routeDeps);
       await v1.register(operatorRoutes, { ...routeDeps, prefix: '/operators' });
@@ -140,6 +152,9 @@ export async function buildApp(deps: AppDeps) {
   if (devSwitcherEnabled(config)) {
     await app.register(devRoutes, { ...routeDeps, prefix: '/api/dev' });
   }
+
+  // Production: the API also serves the built web app (TR-11.1).
+  if (config.WEB_DIST_PATH) await registerWebApp(app, resolveFromRoot(config.WEB_DIST_PATH));
 
   return app;
 }

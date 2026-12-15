@@ -1,0 +1,377 @@
+# RaceOrg — Deployment, Backups and Monitoring
+
+**Version:** 0.1
+**Date:** 2026-12-14
+**Related:** [Hosting.md](Hosting.md), [TechnicalRequirements.md](TechnicalRequirements.md) §11, [AdministratorGuide.md](AdministratorGuide.md)
+
+This guide is for whoever sets up and looks after the RaceOrg server. It covers:
+
+- the two supported ways to run RaceOrg;
+- every setting;
+- email, backups, restoring and monitoring;
+- the go-live checklist.
+
+---
+
+## 1. What Runs in Production
+
+RaceOrg is one Docker image (`Dockerfile` at the repository root). The image contains:
+
+- **the API**, which also serves the web app, so the site is one address;
+- **the database tools** `pg_dump` and `pg_restore`, used for backups;
+- **the `raceorg` command**, the image's entry point. `raceorg server` (the default) applies database migrations, then starts the app. Its other commands run the maintenance scripts (§7).
+
+Around the image you need:
+
+| Part | Render (recommended, §3) | Self-hosted (§4) |
+|---|---|---|
+| App | Render web service, Starter plan | `app` container |
+| PostgreSQL 17+ | Render PostgreSQL | `postgres` container |
+| HTTPS | Render | Caddy container |
+| Uploaded files | Cloudflare R2 bucket | `data` volume, or R2 |
+| Backups | Second R2 bucket | Second R2 bucket |
+| Email | Transactional email provider | Same |
+| Domain and DNS | Cloudflare | Cloudflare or any provider |
+
+The app needs no other services: the job queue (email and backups) lives in PostgreSQL.
+
+---
+
+## 2. Settings
+
+All settings are environment variables, checked when the app starts (TR-11.6). If one is missing or wrong, the app refuses to start and the log names it. Keep secret values out of the repository (TR-5.18).
+
+### 2.1 Required
+
+| Setting | Example | Notes |
+|---|---|---|
+| `APP_URL` | `https://raceorg.example.org` | The public address, used in email links |
+| `MIGRATION_DATABASE_URL` | `postgres://raceorg:…@host:5432/raceorg` | The database owner. Runs migrations and backups |
+| `DATABASE_APP_ROLE` | `raceorg_app` | The restricted role the app signs in as (TR-4.11) |
+| `DATABASE_APP_PASSWORD` | (generated) | The app role's password. Migrations create the role with it |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | `smtp-relay.example.net`, `587`, … | From the email provider (§5). Set `SMTP_SECURE=true` for port 465 |
+| `MFA_SECRET_KEY` | `openssl rand -base64 32` | Encrypts two-step sign-in secrets (TR-5.8). Set it before anyone turns two-step sign-in on, and never change it afterwards: existing set-ups would stop working |
+
+Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `DATABASE_URL`.
+
+### 2.2 Storage and backups
+
+| Setting | Default | Notes |
+|---|---|---|
+| `STORAGE_DRIVER` | `local` | `local` keeps uploads on disk under `STORAGE_LOCAL_PATH` (`/data/uploads` in the image). `s3` uses S3-compatible storage |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | Required when `STORAGE_DRIVER=s3`. `S3_REGION` defaults to `auto` (right for R2). The bucket must be private |
+| `BACKUP_DRIVER` | `none` | `s3` for production. `local` writes to `BACKUP_LOCAL_PATH`, useful only if that path is a disk off the server |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | — | Required when `BACKUP_DRIVER=s3`. Use a different bucket from uploads |
+| `BACKUP_SCHEDULE` | `30 9 * * *` | Cron, in UTC. The default, 09:30 UTC, is night-time in the Americas |
+| `BACKUP_KEEP_DAILY` / `BACKUP_KEEP_MONTHLY` | `30` / `12` | TR-11.9 |
+
+### 2.3 Optional
+
+| Setting | Default | Notes |
+|---|---|---|
+| `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render or Caddy. Needed for correct client addresses in rate limits and logs |
+| `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
+| `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
+| `UPLOAD_MAX_MB` | `20` | Largest upload |
+| `SESSION_MAX_AGE_DAYS` | `7` | Sessions end after this long, active or not |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | `10` | Sign-in, reset and invitation requests per minute per address |
+| `PASSWORD_BREACH_CHECK` | `true` | Checks new passwords against Have I Been Pwned. Only a 5-character hash prefix is sent |
+| `LOG_LEVEL` | `info` | JSON logs to standard output (TR-11.11) |
+
+Organization settings (name, logo, time zone, T-shirt sizes, timeouts, two-step requirement) are not environment variables. Administrators change them on the **Settings** page.
+
+---
+
+## 3. Render and Cloudflare (Recommended)
+
+This is the "least maintenance" option in [Hosting.md](Hosting.md): about $13–26 a month, with no server to patch. Do the steps in order; each one gives you values the next needs.
+
+### 3.1 Domain and Cloudflare
+
+1. Create a Cloudflare account, and add the organization's domain (or register one through Cloudflare).
+2. Keep the Cloudflare login with the organization, not one person. For example, use a shared mailbox and give a second Administrator access.
+
+### 3.2 Cloudflare R2 buckets
+
+1. In Cloudflare, open **R2** and create two buckets:
+   - `raceorg-uploads`, for uploaded files;
+   - `raceorg-backups`, for backups.
+
+   Leave both private: no public access and no custom domain. Files are served only through the app, which checks permissions (TR-7.4).
+2. Under **R2 › Manage API tokens**, create two tokens with **Object Read & Write**:
+   - one limited to `raceorg-uploads`;
+   - one limited to `raceorg-backups`.
+
+   Each gives an Access Key ID and a Secret Access Key.
+3. Note the S3 endpoint, `https://<account-id>.r2.cloudflarestorage.com`. It is shown on the bucket's settings page.
+
+R2 includes 10 GB free, which covers RaceOrg for years.
+
+### 3.3 Email provider
+
+See §5. You need the provider's SMTP host, port, user and password, and the sending domain verified with SPF, DKIM and DMARC.
+
+### 3.4 Render
+
+1. Create a Render account. The free Hobby workspace is enough; the services themselves are paid.
+2. Connect Render to the GitHub repository. It can stay private.
+3. Choose **New › Blueprint** and pick the repository. Render reads `render.yaml` and proposes two things:
+   - a web service, `raceorg` (Docker, Starter plan);
+   - a database, `raceorg-db` (PostgreSQL 18, Basic-256mb).
+4. Before you create them, check two things:
+   - **Region:** pick the one nearest your members. The app and the database must be in the same region.
+   - **PostgreSQL version:** if Render doesn't offer 18 yet, choose 17. RaceOrg supports 17 and later.
+5. Fill in every value Render asks for:
+
+   | Setting | Value |
+   |---|---|
+   | `APP_URL` | `https://` and your domain |
+   | `SMTP_*` | From the email provider |
+   | `S3_*` | The uploads bucket, its token and the endpoint |
+   | `BACKUP_S3_*` | The backups bucket, its token and the endpoint |
+   | `ERROR_TRACKING_DSN` | Optional. Leave blank for now |
+
+   Render generates `DATABASE_APP_PASSWORD` and `MFA_SECRET_KEY` itself.
+6. Create the Blueprint. Render then builds the image, creates the database and starts the app.
+   - On its first start, the app creates the `raceorg_app` database role and applies every migration.
+   - If the log says it **could not create the database role**, create it by hand (§3.6).
+7. Check the address Render gives the service, e.g. `https://raceorg-xxxx.onrender.com/api/health`. It should answer `{"status":"ok",…}`.
+
+### 3.5 Custom domain and HTTPS
+
+1. In Render, open the web service: **Settings › Custom Domains › Add**, and enter your domain, e.g. `raceorg.example.org`.
+2. In Cloudflare DNS, add the record Render shows: a `CNAME` to `raceorg-xxxx.onrender.com`.
+   - Set it to **DNS only** (grey cloud). Render provides the certificate and CDN itself, and a second proxy would change `TRUST_PROXY_HOPS`.
+3. Wait for Render to show the domain as verified, with a certificate.
+   - Render renews the certificate automatically and redirects HTTP to HTTPS (TR-11.4).
+   - The app adds HSTS, which tells browsers to use HTTPS only (NFR-2.1).
+4. Make sure `APP_URL` matches the domain.
+
+### 3.6 If the app role can't be created automatically
+
+Some hosts don't let the database owner create roles. In that case:
+
+1. Open the database's **Shell** (or `psql` with the external connection string).
+2. Run the following, with the same password as the service's `DATABASE_APP_PASSWORD` (Render shows it under **Environment**):
+
+   ```sql
+   CREATE ROLE raceorg_app LOGIN PASSWORD 'the-generated-password';
+   ```
+
+3. Redeploy. Migrations then grant the role exactly the privileges it needs.
+
+### 3.7 Updates
+
+Render redeploys automatically when `main` changes on GitHub:
+
+1. It builds the new image.
+2. It starts the new version, which applies any new migrations before it starts serving (TR-11.5).
+3. It switches traffic over without downtime.
+
+If two instances start at once, they take turns migrating.
+
+---
+
+## 4. Self-Hosted with Docker Compose
+
+This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner or DigitalOcean server with 2 GB of memory. The files are in `deploy/`.
+
+1. Point your domain's DNS `A` (and `AAAA`) records at the server.
+2. On the server, clone the repository:
+
+   ```sh
+   git clone https://github.com/sbman/RaceOrg.git
+   cd RaceOrg/deploy
+   cp env.example .env
+   ```
+
+3. Fill in `.env`:
+   - the domain;
+   - two database passwords (`openssl rand -hex 24` each);
+   - email;
+   - backups (the R2 backups bucket);
+   - `MFA_SECRET_KEY` (`openssl rand -base64 32`).
+
+   Uploads can stay on the server (`STORAGE_DRIVER=local`, in the `data` volume); backups copy them off-site.
+4. Start everything:
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+   - Caddy gets a Let's Encrypt certificate for the domain.
+   - The app creates its database role and applies the migrations.
+5. **Updates:** `git pull && docker compose up -d --build`.
+6. **The server itself:** keep the operating system updated, for example with unattended security upgrades. Allow only ports 22, 80 and 443 through the firewall. PostgreSQL is not exposed outside Docker.
+
+---
+
+## 5. Email (TR-6.5)
+
+RaceOrg sends email over SMTP (invitations, password resets, assignment changes, backup failures). Use a transactional email provider; [Hosting.md](Hosting.md) §5 compares them, and the free tier of any of them is enough.
+
+1. Sign up, and add the domain you'll send from, e.g. `example.org`.
+2. Add the provider's DNS records in Cloudflare:
+   - **SPF:** a `TXT` record on the domain, e.g. `v=spf1 include:<provider> ~all`. Merge it with any existing SPF record; a domain may have only one.
+   - **DKIM:** the `CNAME` or `TXT` records the provider gives.
+   - **DMARC:** a `TXT` record on `_dmarc`, e.g. `v=DMARC1; p=none; rua=mailto:dmarc@example.org`. After a few weeks of clean reports, tighten it to `p=quarantine`.
+3. Wait until the provider shows the domain as verified, then create SMTP credentials.
+4. Set the `SMTP_*` settings. `SMTP_FROM` must use the verified domain, e.g. `RaceOrg <raceorg@example.org>`.
+5. Send a test message: `raceorg send-test-email you@example.org` (§7). Check that it arrives, isn't marked as spam, and that the message headers show `spf=pass`, `dkim=pass` and `dmarc=pass`.
+
+---
+
+## 6. Backups and Restoring (TR-11.7–11.10)
+
+### 6.1 What is backed up
+
+Once a day, at `BACKUP_SCHEDULE`, the app's job queue backs up to the backup bucket:
+
+| What | Where in the bucket | Kept |
+|---|---|---|
+| The database (`pg_dump`, custom format) | `db/daily/YYYY-MM-DD.dump` | 30 days |
+| The first backup of each month | `db/monthly/YYYY-MM.dump` | 12 months |
+| Every uploaded file, copied once | `files/<storage key>` | Always (older dumps may still refer to them) |
+| A summary of the last run | `db/latest.json` | — |
+
+Some things are not backed up, because they are rebuilt automatically or are not needed:
+
+- **Role-preview sample data:** `raceorg migrate` rebuilds it.
+- **The job queue** (pending emails and schedules): migrations reinstall it, the app recreates the schedule, and queued jobs can contain one-time links. Emails waiting to be sent when the backup was taken are not restored.
+
+A failed backup is tried twice more, 15 minutes apart. If the last try fails too:
+
+- every active Administrator is emailed;
+- the error goes to error tracking, if it's set up.
+
+To run a backup now: `raceorg backup-now` (§7).
+
+Render's PostgreSQL also keeps its own backups for a few days. RaceOrg's backups are the ones to rely on: they are off Render and kept longer.
+
+### 6.2 Restoring
+
+Use this after data loss, or to move to a new database.
+
+1. **Stop changes.** Tell members the site is down for maintenance; anything changed during the restore is lost.
+   - **Self-hosted:** `docker compose stop app`, then run the commands below as `docker compose run --rm app raceorg …`.
+   - **Render:** run the commands below in the web service's **Shell** tab.
+2. **List the backups:** `raceorg backup-restore list`.
+3. **Check what will happen:** `raceorg backup-restore 2026-12-14`. Use a day (`YYYY-MM-DD`), a month (`YYYY-MM`) or `latest`. It prints the backup and the target database, and changes nothing.
+4. **Restore:** run the same command with `--yes`. It:
+   1. replaces the database at `MIGRATION_DATABASE_URL` with the backup (`pg_restore --clean`, in one transaction: on any error nothing changes);
+   2. copies back any uploaded files the restored data refers to that are missing from storage;
+   3. runs the migrations, which re-grant the app role and rebuild the sample data.
+5. **Start the app again** and sign in. Check the newest race, a recent change, and a file download.
+
+Everyone stays signed in only if their session is in the backup; otherwise they sign in again. Anything changed after the backup was taken is lost.
+
+### 6.3 Testing a restore
+
+A restore must be tested before go-live, and then at least once a year (TR-11.10). Test against a spare database, never the live one:
+
+1. Create an empty database:
+   - **Render:** create a new PostgreSQL instance, and delete it afterwards.
+   - **Self-hosted:** `docker compose exec postgres createdb -U raceorg restore_test`.
+2. Run the restore with `MIGRATION_DATABASE_URL` pointing at the spare database, `DATABASE_APP_ROLE` and `DATABASE_APP_PASSWORD` as in production, and storage pointed at a spare bucket or folder:
+
+   ```sh
+   raceorg backup-restore latest --yes
+   ```
+
+3. Check the result:
+   - the row counts of a few tables match production (`users`, `races`, `assignments`);
+   - a restored file can be read.
+4. Delete the spare database.
+5. Record the date and the result in the table below.
+
+| Date | Backup restored | Result | By |
+|---|---|---|---|
+| 2026-12-14 | Development database, local Docker image | Database, files and grants restored; app started and served data | Development test (see ImplementationPlan Phase 12 notes) |
+
+---
+
+## 7. Maintenance Commands
+
+The image's `raceorg` command runs these:
+
+| Command | What it does |
+|---|---|
+| `raceorg invite-admin <email>` | Creates an Administrator invitation and prints its link. Use it for the first Administrator |
+| `raceorg send-test-email <email>` | Sends a test email |
+| `raceorg backup-now` | Runs the daily backup now |
+| `raceorg backup-restore list \| latest \| <date> [--yes]` | Lists or restores backups (§6.2) |
+| `raceorg migrate` | Applies migrations (normally done on start) |
+
+Where to run them:
+
+- **Self-hosted:** `docker compose exec app raceorg <command>`.
+- **Render:** the web service's **Shell** tab, then `raceorg <command>`.
+
+In development the same scripts are `pnpm admin:invite`, `pnpm email:test`, `pnpm backup:now`, `pnpm backup:restore` and `pnpm db:migrate`.
+
+---
+
+## 8. Monitoring
+
+### 8.1 Uptime (TR-11.12)
+
+`/api/health` answers 200 with `"status":"ok"` when the app and its database work. It answers 503 when the database is unreachable.
+
+1. Create a free monitor (UptimeRobot, Better Stack or similar): an HTTP(S) check of `https://<domain>/api/health` every 5 minutes, expecting status 200.
+2. Send alerts to at least one Administrator's email, ideally two.
+3. Test it: pause the Render service briefly (or `docker compose stop app`) and confirm the alert arrives.
+
+### 8.2 Error tracking (TR-11.13)
+
+Unexpected server errors, and crashes in people's browsers, can be sent to Sentry (free tier) or a self-hosted GlitchTip:
+
+1. Create a project (platform: Node.js) and copy its DSN.
+2. Set `ERROR_TRACKING_DSN` and redeploy.
+
+What is sent:
+
+- **Sent:** the error, its stack trace, and the request's method and path. Browser errors are relayed through the app, so people's browsers never contact the error-tracking service.
+- **Never sent:** names, email addresses, request bodies or cookies.
+
+Every error is also in the app's log whether or not error tracking is set up.
+
+### 8.3 Logs
+
+The app writes JSON logs to standard output (TR-11.11):
+
+- **Render:** shown on the service's **Logs** tab.
+- **Self-hosted:** `docker compose logs app`.
+
+Passwords, tokens and session cookies are never logged.
+
+---
+
+## 9. Go-Live Checklist
+
+Work through this list before telling members the site is open.
+
+**Infrastructure**
+- [ ] The site loads at `https://<domain>`. `http://` redirects to HTTPS, and the certificate is valid.
+- [ ] `https://<domain>/api/health` answers `"status":"ok"`.
+- [ ] `MFA_SECRET_KEY` is set, and the start-up log shows no configuration errors.
+- [ ] Two-step sign-in can be set up on a test account (this confirms the key works).
+
+**Email**
+- [ ] The test email arrives, not in spam; SPF, DKIM and DMARC all pass.
+
+**Storage and backups**
+- [ ] A file uploaded to a race's documentation downloads again.
+- [ ] Uploads are in the R2 uploads bucket and not publicly readable.
+- [ ] `raceorg backup-now` succeeds, and `db/daily/…` appears in the backup bucket.
+- [ ] A restore has been tested (§6.3) and recorded.
+
+**Monitoring**
+- [ ] The uptime monitor is running and its alert reached an Administrator.
+- [ ] Error tracking receives a test error (optional).
+
+**Organization**
+- [ ] The first Administrator has been invited (`raceorg invite-admin`), has signed in and has set up two-step sign-in.
+- [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes. Turn on "Administrators must use two-step sign-in" if wanted.
+- [ ] A second Administrator is invited, so the organization never depends on one person.
+- [ ] The Cloudflare, Render, email-provider and GitHub logins are shared with a second trusted person.
+- [ ] Administrators have read the [Administrator Guide](AdministratorGuide.md).

@@ -12,6 +12,7 @@ import { closeDb, createDb, type Database } from '../src/db/client.ts';
 import { raceRoles, races, stations, users, type User } from '../src/db/schema/index.ts';
 import { SAMPLE_SCHEMA } from '../src/db/sample-data.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
+import type { ErrorReporter } from '../src/lib/error-tracking.ts';
 
 /**
  * Awaits a query that should fail and returns PostgreSQL's error message.
@@ -59,7 +60,11 @@ export interface TestContext {
 
 /** An app wired to the test database, recording emails instead of sending them. */
 export async function createTestApp(
-  options: { config?: Record<string, string>; breachCheck?: BreachCheck } = {},
+  options: {
+    config?: Record<string, string>;
+    breachCheck?: BreachCheck;
+    errorReporter?: ErrorReporter;
+  } = {},
 ): Promise<TestContext> {
   const config = testConfig(options.config);
   const db = createDb(config.DATABASE_URL);
@@ -71,6 +76,7 @@ export async function createTestApp(
     sampleDb,
     sendEmail: async (message) => void emails.push(message),
     breachCheck: options.breachCheck ?? noBreachCheck,
+    ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
   });
   await app.ready();
   return {

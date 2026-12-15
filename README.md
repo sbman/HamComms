@@ -2,7 +2,7 @@
 
 A secure, web-based platform for coordinating the volunteer amateur (ham) radio operators who provide communications support at ultra-marathons and similar races. It tracks races and their stations, operator profiles and gear, requests to work, staffing, printable schedules, after-action reports and participation history.
 
-> **Status:** early development. See the [implementation plan](Docs/ImplementationPlan.md) for progress.
+> **Status:** feature-complete and being deployed. See the [implementation plan](Docs/ImplementationPlan.md) for progress.
 
 ## Documentation
 
@@ -12,6 +12,8 @@ A secure, web-based platform for coordinating the volunteer amateur (ham) radio 
 | [Technical requirements](Docs/TechnicalRequirements.md) | Stack, architecture and engineering standards |
 | [UI style guide](Docs/UIStyleGuide.md)                  | Colors, type, icons and components            |
 | [Hosting](Docs/Hosting.md)                              | Hosting options and costs                     |
+| [Deployment](Docs/Deployment.md)                        | Setting up production, backups and monitoring |
+| [Administrator guide](Docs/AdministratorGuide.md)       | Running RaceOrg for the organization          |
 | [Implementation plan](Docs/ImplementationPlan.md)       | Phased build plan and progress                |
 
 ## Prerequisites
@@ -77,6 +79,8 @@ To create a real first Administrator on a new installation, run `pnpm admin:invi
 | `pnpm db:studio`                               | Browse and edit the local database in Drizzle Studio                                        |
 | `pnpm db:reset`                                | Delete the local database and recreate it from migrations                                   |
 | `pnpm email:test [address]`                    | Send a test email (appears in Mailpit)                                                      |
+| `pnpm test:e2e` / `pnpm test:e2e:prod`         | Browser tests against the dev servers, or against the production build                      |
+| `pnpm backup:now` / `pnpm backup:restore`      | Run a backup now, or list and restore backups (needs `pg_dump`/`pg_restore`)                |
 | `pnpm check:licenses`                          | Confirm every dependency's license is compatible with AGPL-3.0                              |
 
 ## Debugging in VS Code
@@ -97,13 +101,22 @@ The **Testing** panel (beaker icon, from the Vitest extension) lists every test;
 
 **Tasks** (Terminal → Run Task…): start/stop services, migrate, generate a migration, reset the database, open Drizzle Studio, send a test email, and run the full check.
 
+## Deployment
+
+RaceOrg ships as one Docker image (`Dockerfile`): the API, which also serves the built web app, configured entirely through environment variables. [Docs/Deployment.md](Docs/Deployment.md) covers everything needed to run it in production:
+
+- **Render and Cloudflare (recommended):** the `render.yaml` blueprint, with uploads and backups in Cloudflare R2.
+- **Self-hosting:** Docker Compose with PostgreSQL and Caddy (`deploy/`).
+- **Running it:** email setup, daily backups and restoring, uptime monitoring and error tracking, and the go-live checklist.
+
 ## Repository Layout
 
 ```
 apps/web/          React frontend
 apps/api/          Fastify API server
 packages/shared/   Validation schemas, types and constants shared by web and api
-docker/            Development database setup
+docker/            Development database setup; the image's `raceorg` command
+deploy/            Self-hosting: Docker Compose (app, PostgreSQL, Caddy)
 Docs/              Requirements, plans and the UI style guide
 tools/             Project scripts
 ```

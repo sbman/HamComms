@@ -1,5 +1,4 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import pg from 'pg';
 import type { TestProject } from 'vitest/node';
 import { runMigrations } from '../src/db/migrate.ts';
 
@@ -30,12 +29,8 @@ export async function setup(project: TestProject): Promise<void> {
     .start();
 
   const ownerUrl = container.getConnectionUri();
-  const client = new pg.Client({ connectionString: ownerUrl });
-  await client.connect();
-  await client.query(`CREATE ROLE ${APP_ROLE} LOGIN PASSWORD '${APP_PASSWORD}'`);
-  await client.end();
-
-  await runMigrations({ ownerUrl, appRole: APP_ROLE });
+  // Creates the app role too, as a first production deploy does.
+  await runMigrations({ ownerUrl, appRole: APP_ROLE, appPassword: APP_PASSWORD });
 
   const appUrl = new URL(ownerUrl);
   appUrl.username = APP_ROLE;

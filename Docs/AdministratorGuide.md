@@ -1,0 +1,75 @@
+# RaceOrg — Administrator Guide
+
+A short guide for the people who run RaceOrg for the organization. Everything here is under **Administration** in the side menu. On a phone, open the menu first.
+
+## The Roles
+
+| Role | Can |
+|---|---|
+| **Operator** | Keep a profile and gear list, ask to work races, see their assignments, write after-action reports |
+| **Race Coordinator** (per race) | Everything an Operator can, plus run their races: details, stations, frequencies, requests, staffing, schedule, messages. They can also invite Race Organizers for their races |
+| **Race Organizer** (per race, read-only) | See their race, its coverage and its team. They don't see requests or after-action reports |
+| **Administrator** | Everything, for every race, plus the pages in this guide |
+
+Someone can be a Coordinator of one race and an ordinary Operator in another.
+
+## Getting Started
+
+1. The first Administrator gets an invitation link from whoever set up the server. Open it, choose a password and fill in your profile.
+2. On **Profile**, set up **two-step sign-in** with an authenticator app. Keep the recovery codes somewhere safe.
+3. On **Settings**, fill in:
+   - the organization's name and logo;
+   - the default time zone for new races;
+   - T-shirt sizes;
+   - how long invitations last;
+   - the inactivity sign-out time;
+   - how long reports stay editable.
+4. Invite a **second Administrator**, so the organization never depends on one person.
+5. Optionally, turn on **Administrators must use two-step sign-in**.
+   - You can only turn it on once you have set up two-step sign-in yourself.
+   - An Administrator who hasn't set it up keeps Operator rights until they do. A banner on every page tells them.
+
+## Everyday Tasks
+
+**Inviting people (Invitations).** Choose the role, and for a Coordinator or Organizer, the race. The person gets an email with a link that works once.
+- If the email didn't arrive, resend it from the invitation list.
+- Unused invitations expire after the number of days in Settings.
+
+**Races.** Create a race from **Races**, or copy last year's race (stations, frequencies and documentation come with it). Appoint its Coordinators from the race's page. Coordinators can do the rest.
+- Only Administrators can cancel a race, or un-cancel it.
+- When a race is over, mark it **Completed**, so it counts in people's participation history.
+
+**People (Users and Operators).**
+- **Users:** change someone's role or sign-in email, deactivate an account, or reset two-step sign-in for someone who lost their phone and recovery codes.
+- **Operators:** everyone's profiles, gear and history.
+- RaceOrg won't let you remove the last active Administrator.
+
+**Gear categories.** The kinds of gear operators can list and stations can require. Radio categories also have bands, modes and power.
+
+**Archive.** Old races, accounts and reports can be archived. Archived things disappear from everyday lists but are kept in full, and can be restored from **Archive**. Nothing is ever archived or deleted automatically.
+
+**Audit log.** A record of every change to races, stations, assignments, invitations, accounts, reports and settings: who made it, when, and what changed. Nobody can edit it.
+
+**Exports.** Operators, races and assignments can be downloaded as CSV files, archived records included.
+
+## Role Preview
+
+**Role preview** shows RaceOrg as an Operator, Race Coordinator, Race Organizer or another Administrator sees it. Use it to check what people can see, or to help someone who is stuck.
+
+- **Live data:** the real races and people, through your own account with only that role's rights.
+- **Sample data:** made-up people and races, so you can try anything without touching real records.
+
+A preview is read-only. A banner on every page shows that you are previewing; choose **End preview** to go back.
+
+## If Something Goes Wrong
+
+| Situation | What to do |
+|---|---|
+| Someone forgot their password | They use **Forgot your password?** on the sign-in page; the reset link works once |
+| Someone lost their authenticator app | If they kept a recovery code, they sign in with it. Otherwise, reset their two-step sign-in on **Users** |
+| Someone is locked out after wrong passwords | The lock lifts by itself after 15 minutes |
+| An email reports that "RaceOrg backup failed" | Tell whoever looks after the server (see [Deployment.md](Deployment.md) §6). Backups are retried; this email means every retry failed |
+| The site is down | Uptime alerts go to the Administrators set up in the monitor. Contact whoever looks after the server |
+| A page shows "Something went wrong" | Reload. If it keeps happening, note what you were doing; the error is recorded for whoever looks after the server |
+
+Keep this guide with the organization's other procedures, and update it when you change how you work.

@@ -13,6 +13,9 @@ export async function expectAccessible(page: Page) {
   expect(serious).toEqual([]);
 }
 
+/** True under `pnpm test:e2e:prod`, where development-only features don't exist. */
+export const PRODUCTION_BUILD = process.env.E2E_TARGET === 'production';
+
 // Matches the development seed (apps/api/src/scripts/seed.ts).
 export const SEED_PASSWORD = 'radio-check-one-two';
 export const SEEDED = {

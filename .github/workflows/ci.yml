@@ -42,3 +42,11 @@ jobs:
           name: playwright-report
           path: apps/web/test-results/
           retention-days: 7
+
+  # The production image builds, and has the tools backups need (TR-11.1).
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t raceorg:ci .
+      - run: docker run --rm --entrypoint pg_dump raceorg:ci --version

@@ -1,0 +1,63 @@
+# Self-hosting RaceOrg on one server (TR-11.2): the app, PostgreSQL and Caddy
+# (HTTPS with automatic certificates, TR-11.4). See Docs/Deployment.md.
+#
+#   cp env.example .env    # then fill it in
+#   docker compose up -d --build
+#   docker compose exec app raceorg invite-admin you@example.org
+name: raceorg
+
+services:
+  app:
+    build: ..
+    image: raceorg:latest
+    env_file: .env
+    environment:
+      MIGRATION_DATABASE_URL: postgres://raceorg:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD in .env}@postgres:5432/raceorg
+      DATABASE_APP_ROLE: raceorg_app
+      DATABASE_APP_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      # Caddy is the one proxy in front of the app.
+      TRUST_PROXY_HOPS: '1'
+    volumes:
+      - data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: raceorg
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD}
+      POSTGRES_DB: raceorg
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U raceorg -d raceorg']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  # Uploaded files (and local backups, if BACKUP_DRIVER=local).
+  data:
+  pgdata:
+  caddy_data:
+  caddy_config:

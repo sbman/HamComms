@@ -35,6 +35,8 @@ export function RichTextEditor({ label, initialHtml, onSave, onCancel }: RichTex
     ],
     content: initialHtml,
     immediatelyRender: true,
+    // The page's CSP refuses injected <style> elements; the styles are in app.css.
+    injectCSS: false,
     editorProps: {
       attributes: {
         class: 'rich-text focus-ring min-h-60 bg-lcd p-4 rounded border border-line',

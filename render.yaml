@@ -1,0 +1,72 @@
+# Render Blueprint (TR-11.3; Docs/Hosting.md): the app as a Docker web service
+# plus a managed PostgreSQL database. In the Render dashboard: New > Blueprint,
+# pick this repository, then fill in the values marked `sync: false`.
+# See Docs/Deployment.md.
+services:
+  - type: web
+    name: raceorg
+    runtime: docker
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_URL
+        sync: false
+      # Render's load balancer is the one proxy in front of the app.
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      # Migrations run as the database owner; the app signs in as a restricted
+      # role that the migrations create with this generated password (TR-4.11).
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: raceorg-db
+          property: connectionString
+      - key: DATABASE_APP_ROLE
+        value: raceorg_app
+      - key: DATABASE_APP_PASSWORD
+        generateValue: true
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      # Render's disks are wiped on every deploy, so uploads go to Cloudflare R2 (TR-7.1).
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      # Daily backups to a second R2 bucket, off Render (TR-11.8).
+      - key: BACKUP_DRIVER
+        value: s3
+      - key: BACKUP_S3_ENDPOINT
+        sync: false
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+      # Encrypts two-step sign-in secrets (TR-5.8): 32 random bytes, base64.
+      - key: MFA_SECRET_KEY
+        generateValue: true
+      - key: ERROR_TRACKING_DSN
+        sync: false
+
+databases:
+  - name: raceorg-db
+    plan: basic-256mb
+    region: oregon
+    databaseName: raceorg
+    user: raceorg
+    postgresMajorVersion: '18'

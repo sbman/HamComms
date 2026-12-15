@@ -12,6 +12,9 @@ export default defineConfig({
   // ones when a lazily loaded page is first opened, re-bundles and reloads every
   // open page, which made the first browser-test run after a change flaky.
   optimizeDeps: { entries: ['index.html', 'src/**/*.tsx'] },
+  // Never inline fonts as data: URLs; the page's CSP allows fonts from this
+  // site only (font-src 'self'), and browsers fetch only the subsets they need.
+  build: { assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined) },
   server: {
     port: 5173,
     strictPort: true,

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible } from './helpers.ts';
+import { expectAccessible, PRODUCTION_BUILD } from './helpers.ts';
 
 // Layout and accessibility checks with the API faked, so they run without a database.
 // Full-stack journeys are in fullstack.spec.ts.
@@ -70,6 +70,7 @@ for (const theme of ['dark', 'light'] as const) {
   });
 
   test(`component gallery is accessible in ${theme} mode`, async ({ page }) => {
+    test.skip(PRODUCTION_BUILD, 'The gallery exists only in development builds.');
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/dev/gallery');
 
@@ -116,6 +117,10 @@ test('the VFO knob turns with the mouse wheel without scrolling the page', async
   isMobile,
 }) => {
   test.skip(isMobile, 'No mouse wheel on phones; covered by the step keys.');
+  test.skip(
+    PRODUCTION_BUILD,
+    'Uses the component gallery, which exists only in development builds.',
+  );
   await page.goto('/dev/gallery');
   const knob = page.getByRole('slider', { name: 'Time cursor (dark)' });
   await knob.scrollIntoViewIfNeeded();

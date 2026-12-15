@@ -11,6 +11,17 @@ const configSchema = z.object({
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   APP_URL: z.url(),
+  /**
+   * Trust X-Forwarded-* headers from this many proxy hops (Caddy, Render's
+   * load balancer), so client addresses and HTTPS are seen correctly.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /**
+   * Folder holding the built web app (`apps/web/dist`), served by the API
+   * with the page's Content-Security-Policy (TR-11.1). Unset in development,
+   * where Vite serves it.
+   */
+  WEB_DIST_PATH: z.string().optional(),
 
   DATABASE_URL: z.url(),
   MIGRATION_DATABASE_URL: z.url().optional(),
@@ -18,6 +29,12 @@ const configSchema = z.object({
     .string()
     .regex(/^[a-z_][a-z0-9_]*$/, 'must be a plain lower-case role name')
     .optional(),
+  /**
+   * The app role's password. With MIGRATION_DATABASE_URL and DATABASE_APP_ROLE
+   * it can stand in for DATABASE_URL, and `pnpm db:migrate` creates the role
+   * with it (TR-4.11).
+   */
+  DATABASE_APP_PASSWORD: z.string().optional(),
 
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535),
@@ -26,8 +43,14 @@ const configSchema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().min(1),
 
-  STORAGE_DRIVER: z.enum(['local']).default('local'),
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_PATH: z.string().default('uploads'),
+  /** S3-compatible object storage for uploads, e.g. Cloudflare R2 (TR-7.1). */
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().default('auto'),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   /** Largest file that can be uploaded, in megabytes (NFR-2.7). */
   UPLOAD_MAX_MB: z.coerce.number().min(1).max(200).default(20),
 
@@ -45,17 +68,54 @@ const configSchema = z.object({
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
     .optional(),
+  /**
+   * Daily database and file backups (TR-11.7–11.9), written by the app's job
+   * queue. `none` turns them off (e.g. in development).
+   */
+  BACKUP_DRIVER: z.enum(['none', 'local', 's3']).default('none'),
+  BACKUP_LOCAL_PATH: z.string().default('backups'),
+  BACKUP_S3_ENDPOINT: z.url().optional(),
+  BACKUP_S3_REGION: z.string().default('auto'),
+  BACKUP_S3_BUCKET: z.string().optional(),
+  BACKUP_S3_ACCESS_KEY_ID: z.string().optional(),
+  BACKUP_S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** When the daily backup runs: a cron expression, in UTC. */
+  BACKUP_SCHEDULE: z.string().default('30 9 * * *'),
+  BACKUP_KEEP_DAILY: z.coerce.number().int().min(1).default(30),
+  BACKUP_KEEP_MONTHLY: z.coerce.number().int().min(0).default(12),
+  /** Run database migrations when the container starts (TR-11.5). */
+  MIGRATE_ON_START: z.stringbool().default(true),
+  /**
+   * Error tracking (TR-11.13): a Sentry or GlitchTip DSN. Unhandled server
+   * errors, and errors reported by the web app, are sent there.
+   */
+  ERROR_TRACKING_DSN: z.url().optional(),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });
 
-const refinedConfigSchema = configSchema.refine(
-  (c) => !(c.NODE_ENV === 'production' && c.DEV_ROLE_SWITCHER),
-  {
-    path: ['DEV_ROLE_SWITCHER'],
-    message: 'must not be enabled in production (TR-12.7)',
-  },
-);
+const S3_SETTINGS = ['ENDPOINT', 'BUCKET', 'ACCESS_KEY_ID', 'SECRET_ACCESS_KEY'] as const;
+
+const refinedConfigSchema = configSchema.superRefine((c, ctx) => {
+  if (c.NODE_ENV === 'production' && c.DEV_ROLE_SWITCHER) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['DEV_ROLE_SWITCHER'],
+      message: 'must not be enabled in production (TR-12.7)',
+    });
+  }
+  // Each S3 setting is required when its driver is chosen.
+  for (const [driver, prefix] of [
+    [c.STORAGE_DRIVER, 'S3_'],
+    [c.BACKUP_DRIVER, 'BACKUP_S3_'],
+  ] as const) {
+    if (driver !== 's3') continue;
+    for (const name of S3_SETTINGS) {
+      const key = `${prefix}${name}` as keyof Config;
+      if (!c[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is required for s3' });
+    }
+  }
+});
 
 export type Config = z.infer<typeof configSchema>;
 
@@ -69,6 +129,7 @@ export class ConfigError extends Error {}
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Treat empty strings (e.g. `SMTP_USER=` in .env) as unset.
   const cleaned = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
+  cleaned.DATABASE_URL ??= appDatabaseUrl(cleaned);
   const result = refinedConfigSchema.safeParse(cleaned);
   if (!result.success) {
     const problems = result.error.issues.map(
@@ -77,6 +138,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(`Invalid configuration:\n${problems.join('\n')}`);
   }
   return result.data;
+}
+
+/**
+ * The app role's connection: the owner's connection with the app role's name
+ * and password, when DATABASE_URL isn't given.
+ */
+function appDatabaseUrl(env: Record<string, string | undefined>): string | undefined {
+  const { MIGRATION_DATABASE_URL: owner, DATABASE_APP_ROLE: role } = env;
+  const password = env.DATABASE_APP_PASSWORD;
+  if (!owner || !role || !password) return undefined;
+  try {
+    const url = new URL(owner);
+    url.username = role;
+    url.password = password;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 /** Loads the repository's .env file into process.env, outside production. */
