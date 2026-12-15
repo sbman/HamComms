@@ -32,7 +32,7 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 10 | Archiving, audit log and data administration | Complete (`c6e9ba8`) |
 | 11 | Hardening, and Administrator role preview | Complete (`3342dd6`) |
 | 12 | Deployment and go-live | In progress: repository work done; hosting set-up by the owner |
-| 13 | Security keys and self-service email change | Not started |
+| 13 | Security keys, self-service email change and password managers | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -582,13 +582,14 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
   - **From the browser:** the web app sends route crashes and unhandled errors to `POST /api/v1/client-errors`, at most five per page load and rate-limited per address. The server forwards them, so browsers never contact a third party and the CSP stays `connect-src 'self'`.
   - **Privacy:** no names, email addresses, bodies or cookies are sent.
 - **Existing reverse proxy:** the owner's test server already terminates HTTPS in nginx, so Caddy moved behind the `caddy` Compose profile. `env.example` turns it on with `COMPOSE_PROFILES=caddy`, so the Caddy path is unchanged. The app's port is published on `127.0.0.1:${APP_PORT:-3000}` only, because ports Docker publishes skip host firewalls like UFW. Compose checks every service's variables even when its profile is off, so `DOMAIN` can't be required in the file. Caddy's start command refuses to run without it instead. No code changes were needed: the app already expects a proxy in front of it for HTTPS (`TRUST_PROXY_HOPS`, Secure cookies, its own security headers).
+- **`.gitignore` fix:** its `uploads/` and `backups/` lines matched folders of those names anywhere, so `apps/api/src/backups/` was silently ignored. The test deployment's rsync (which follows `.gitignore`) caught it. They now match only the local data folders at the root (`/uploads/`, `/backups/`).
 - **Branch protection:** GitHub offers branch protection and rulesets for private repositories only on paid plans. Options: make the repository public (it is kept free of secrets and personal data for this), upgrade, or rely on CI and the owner-commits rule.
 
 ---
 
-## Phase 13 — Security Keys and Self-Service Email Change
+## Phase 13 — Security Keys, Self-Service Email Change and Password Managers
 
-**Goal:** members can sign in with a security key such as a YubiKey, and change their own sign-in email. This is also the first update to the live site, and tests the update process.
+**Goal:** members can sign in with a security key such as a YubiKey, change their own sign-in email, and use password managers on every password form. This is also the first update to the live site, and tests the update process.
 
 **Tasks**
 - [ ] Update the requirements: FR-2.9 and TR-5.8 add security keys (WebAuthn/FIDO2) alongside TOTP; FR-7.5 adds self-service email change with verification
@@ -597,6 +598,9 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 - [ ] The sign-in second step offers whichever methods the person has set up
 - [ ] Page CSP and the production browser test still pass with WebAuthn
 - [ ] Self-service email change: enter the new address and your password; a one-time link to the new address confirms it; a notice to the old address, with no link; the change is audited; sessions elsewhere end
+- [ ] **Password managers** (found on the test server, 2026-12-14; moved from the backlog). Start with the invitation page. Check the other password forms too (sign-in, reset, profile password change) and test with Bitwarden:
+  - **Generated password doesn't fill:** choosing Bitwarden's generator "fill" on the new-password fields does nothing. Cause not yet known. Check whether the fill's `input`/`change` events reach react-hook-form's registered inputs, and whether the two `autocomplete="new-password"` fields need `name` attributes or a hidden `username` field to be recognized as a sign-up form.
+  - **Wrong username detected:** Bitwarden saves the mobile phone number as the username. Likely cause: the email is a read-only input with no `type="email"`, `name` or `autocomplete="username"`, so the phone field (`autocomplete="tel"`) is the only identity-like field. Mark the email field as the username.
 - [ ] Tests: API (registration and assertion with test credentials, replay and counter checks, email change token expiry and reuse), web, and browser (Chromium's virtual authenticator)
 - [ ] Release through the update process in [Deployment.md](Deployment.md) §3.7: migrations on start, no downtime; note anything learned
 
@@ -610,13 +614,11 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 
 ## Backlog
 
-Could-have items and anything moved out of a phase. Pull items into a phase when there is time.
+Could-have items and anything moved out of a phase. Pull items into a phase when there is time. Items built early are ticked in their phase and removed from here.
 
-- [ ] Station map links (C) (FR-5.8)
 - [ ] iCalendar export and feed (C) (FR-9.4, TR-8.4)
-- [ ] Gear summary print (C) (FR-12.7)
-- [ ] Prior years' reports for recurring stations (C) (FR-13.8)
+- [ ] Prior years' reports for recurring stations (C) (FR-13.8); needs races linked year to year
 - [ ] Summary reports: races per operator, volunteers per race (C) (FR-14.5)
 - [ ] Import operators from CSV, sending invitations (C) (FR-16.2)
-- [ ] Additional icons: GPS/APRS tracker, lantern, first-aid kit, general app icons (Style Guide §5.3)
+- [ ] Additional icons: GPS/APRS tracker, lantern, general app icons (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months

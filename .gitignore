@@ -19,8 +19,8 @@ test-results/
 blob-report/
 
 # Runtime data (local development)
-uploads/
-backups/
+/uploads/
+/backups/
 *.log
 npm-debug.log*
 pnpm-debug.log*
