@@ -27,7 +27,12 @@ const devServers: WebServer[] = [
     url: `http://127.0.0.1:${API_PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     cwd: '../..',
-    env: { API_PORT: String(API_PORT), AUTH_RATE_LIMIT_PER_MINUTE: '1000' },
+    env: {
+      API_PORT: String(API_PORT),
+      // The address the browser uses: security keys (WebAuthn) check it, and email links use it.
+      APP_URL: `http://localhost:${PORT}`,
+      AUTH_RATE_LIMIT_PER_MINUTE: '1000',
+    },
   },
 ];
 

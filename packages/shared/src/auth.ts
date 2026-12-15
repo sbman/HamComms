@@ -55,12 +55,38 @@ export const mfaPasswordSchema = z.object({
   password: z.string().min(1, { error: 'Enter your password.' }).max(PASSWORD_MAX_LENGTH),
 });
 
+/** A security key's name, e.g. "Blue YubiKey" (FR-2.9). */
+export const securityKeyNameSchema = z
+  .string()
+  .trim()
+  .min(1, { error: 'Give the key a name, such as “Blue YubiKey”.' })
+  .max(50, { error: 'Use at most 50 characters.' });
+
+export const securityKeyNameFormSchema = z.object({ name: securityKeyNameSchema });
+
+export interface SecurityKeySummary {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface MfaStatus {
+  /** Two-step sign-in is on: an authenticator app, a security key, or both. */
   enabled: boolean;
+  /** An authenticator app is set up. */
+  totp: boolean;
+  securityKeys: SecurityKeySummary[];
   /** Unused recovery codes. */
   recoveryCodesLeft: number;
   /** The organization requires it for this account (an Administrator). */
   required: boolean;
+}
+
+/** The second-step methods a sign-in can use (FR-2.9). Recovery codes always work. */
+export interface MfaMethods {
+  totp: boolean;
+  securityKey: boolean;
 }
 
 export interface MfaSetup {
@@ -77,6 +103,19 @@ export const passwordChangeSchema = z.object({
 });
 
 export const passwordResetRequestSchema = z.object({ email: emailSchema });
+
+/** Changing your own sign-in email (FR-7.5): the new address and your password. */
+export const emailChangeSchema = z.object({
+  newEmail: emailSchema,
+  password: z.string().min(1, { error: 'Enter your password.' }).max(PASSWORD_MAX_LENGTH),
+});
+
+export const emailChangeConfirmSchema = z.object({ token: z.string().min(1) });
+
+/** A sign-in email change waiting for the link in the new address's inbox. */
+export interface EmailChangeStatus {
+  pending: { newEmail: string; expiresAt: string } | null;
+}
 
 export const passwordResetConfirmSchema = z.object({
   token: z.string().min(1),

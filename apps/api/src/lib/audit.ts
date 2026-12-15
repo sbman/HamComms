@@ -16,8 +16,8 @@ export interface AuditEntry {
   changes?: Record<string, unknown>;
 }
 
-/** Who to record: the signed-in actor, or a named system process. */
-type Who = Actor | { system: string };
+/** Who to record: a person (usually the signed-in actor), or a named system process. */
+type Who = Pick<Actor, 'userId' | 'fullName' | 'callsign'> | { system: string };
 
 /** Records a key action in the append-only audit log (FR-16.3, TR-4.10). */
 export async function recordAudit(db: Db, who: Who, entry: AuditEntry | AuditEntry[]) {

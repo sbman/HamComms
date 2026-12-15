@@ -8,6 +8,7 @@ import {
 } from 'fastify-type-provider-zod';
 import { registerAuth } from './auth/auth.hooks.ts';
 import { authRoutes } from './auth/auth.routes.ts';
+import { emailChangeRoutes } from './auth/email-change.routes.ts';
 import { mfaRoutes } from './auth/mfa.routes.ts';
 import { createHibpBreachCheck, noBreachCheck, type BreachCheck } from './auth/passwords.ts';
 import { resolveFromRoot, type Config } from './config.ts';
@@ -125,6 +126,7 @@ export async function buildApp(deps: AppDeps) {
     async (v1) => {
       await v1.register(authRoutes, { ...routeDeps, prefix: '/auth' });
       await v1.register(mfaRoutes, { ...routeDeps, prefix: '/auth' });
+      await v1.register(emailChangeRoutes, { ...routeDeps, prefix: '/auth' });
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(raceRoutes, { ...routeDeps, prefix: '/races' });

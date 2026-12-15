@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -93,6 +94,9 @@ export const sessions = pgTable(
     previewData: text({ enum: ['live', 'sample'] }),
     /** The race for a live Coordinator or Organizer preview. */
     previewRaceId: uuid(),
+    /** A security key being added (FR-2.9): the WebAuthn challenge and when it lapses. */
+    webauthnChallenge: text(),
+    webauthnChallengeExpiresAt: timestamptz(),
   },
   (t) => [
     index('sessions_user_id').on(t.userId),
@@ -205,8 +209,60 @@ export const mfaChallenges = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     attempts: integer().notNull().default(0),
+    /** The WebAuthn challenge when the second step uses a security key; used once. */
+    webauthnChallenge: text(),
     expiresAt: timestamptz().notNull(),
     createdAt: timestamptz().notNull().defaultNow(),
   },
   (t) => [index('mfa_challenges_user_id').on(t.userId)],
 );
+
+/**
+ * Security keys (FR-2.9, TR-5.8): WebAuthn credentials such as a YubiKey,
+ * used as the second step of signing in. Only the public key is stored.
+ */
+export const securityKeys = pgTable(
+  'security_keys',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The owner's name for it, e.g. "Blue YubiKey". */
+    name: text().notNull(),
+    /** The credential id, base64url. */
+    credentialId: text().notNull().unique(),
+    /** The COSE public key, base64url. */
+    publicKey: text().notNull(),
+    /** The key's signature counter; a lower or equal value later suggests a cloned key. */
+    counter: bigint({ mode: 'number' }).notNull().default(0),
+    transports: text().array(),
+    createdAt: timestamptz().notNull().defaultNow(),
+    lastUsedAt: timestamptz(),
+  },
+  (t) => [index('security_keys_user_id').on(t.userId)],
+);
+
+/**
+ * Self-service sign-in email changes (FR-7.5): a one-time link sent to the
+ * new address. The token is stored only as a hash (TR-5.6).
+ */
+export const emailChangeTokens = pgTable(
+  'email_change_tokens',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The address when the change was asked for; the link stops working if it changes. */
+    oldEmail: text().notNull(),
+    newEmail: text().notNull(),
+    tokenHash: text().notNull().unique(),
+    expiresAt: timestamptz().notNull(),
+    usedAt: timestamptz(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [index('email_change_tokens_user_id').on(t.userId)],
+);
+
+export type SecurityKey = typeof securityKeys.$inferSelect;

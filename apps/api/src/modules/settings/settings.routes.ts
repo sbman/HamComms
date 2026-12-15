@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
+import { hasSecondFactor } from '../../auth/mfa.service.ts';
 import { users } from '../../db/schema/index.ts';
 import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
@@ -102,10 +103,10 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       if (requireAdminMfa && !before.requireAdminMfa) {
         // Turning it on without two-step sign-in would take away your own Administrator rights.
         const [me] = await db
-          .select({ enabledAt: users.totpEnabledAt })
+          .select({ id: users.id, totpEnabledAt: users.totpEnabledAt })
           .from(users)
           .where(eq(users.id, actor.userId));
-        if (!me?.enabledAt) {
+        if (!me || !(await hasSecondFactor(db, me))) {
           const message = 'Set up two-step sign-in on your own account first (Profile).';
           throw new AppError(400, 'MFA_NOT_SET_UP', message, { requireAdminMfa: message });
         }

@@ -127,6 +127,13 @@
       "when": 1797226265302,
       "tag": "0017_two_step_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797304602016,
+      "tag": "0018_security_keys_and_email_change",
+      "breakpoints": true
     }
   ]
 }

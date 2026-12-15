@@ -580,7 +580,7 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
 }) => {
   await signInWithForm(page, SEEDED.twoStep);
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Set up two-step sign-in' }).click();
+  await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
   const secret = await page.locator('p', { hasText: 'Key:' }).locator('span').textContent();
   await page.getByLabel('Code from your app').fill(totpCode(secret!.trim()));
@@ -602,16 +602,107 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   await page.getByLabel('Password').fill('radio-check-one-two');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
-  await page.getByLabel('Code').fill(codes[0]!);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Code from your app, or a recovery code').fill(codes[0]!);
+  await page.getByRole('button', { name: 'Sign in with code' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
 
   await page.goto('/profile');
-  await expect(page.getByText('On. 9 recovery codes left.')).toBeVisible();
-  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByText('9 codes left.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove app' }).click();
   await page.getByLabel('Your password').fill('radio-check-one-two');
-  await page.getByRole('button', { name: 'Turn off two-step sign-in' }).click();
-  await expect(page.getByText('Two-step sign-in is off.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove authenticator app' }).click();
+  await expect(page.getByText('Authenticator app removed.')).toBeVisible();
+  await expect(page.getByText(/^Off\./)).toBeVisible();
+});
+
+test('FR-2.9 an operator adds a security key and signs in with it', async ({ page }) => {
+  // Chromium's virtual authenticator stands in for a YubiKey: it answers the
+  // browser's WebAuthn prompts as if someone touched the key.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'usb',
+      hasResidentKey: false,
+      hasUserVerification: false,
+      automaticPresenceSimulation: true,
+    },
+  });
+
+  await signInWithForm(page, SEEDED.keyHolder);
+  await page.goto('/profile');
+  await page.getByLabel('Name for a new key').fill('Blue YubiKey');
+  await page.getByRole('button', { name: 'Add security key' }).click();
+  const codeList = page.getByRole('list', { name: 'Recovery codes' });
+  await expect(codeList).toBeVisible();
+  await expect(codeList.getByRole('listitem')).toHaveCount(10);
+  await page.getByRole('button', { name: 'I’ve saved them' }).click();
+  const keys = page.getByRole('list', { name: 'Your security keys' });
+  await expect(keys).toContainText('Blue YubiKey');
+  await expect(keys).toContainText('not used yet');
+  await expectAccessible(page);
+
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(SEEDED.keyHolder);
+  await page.getByLabel('Password').fill('radio-check-one-two');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Use security key' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+
+  await page.goto('/profile');
+  await expect(keys).toContainText('last used');
+  await page.getByRole('button', { name: 'Remove Blue YubiKey' }).click();
+  await page.getByLabel('Your password').fill('radio-check-one-two');
+  await page.getByRole('button', { name: 'Remove security key' }).click();
+  await expect(page.getByText('Security key “Blue YubiKey” removed.')).toBeVisible();
+  await expect(page.getByText(/^Off\./)).toBeVisible();
+});
+
+test('FR-7.5 an operator changes their sign-in email with a link sent to the new address', async ({
+  page,
+  request,
+}) => {
+  const newEmail = `morgan-${Date.now()}@e2e.raceorg.test`;
+  const sentAt = Date.now() - 1000;
+  await signInWithForm(page, SEEDED.emailChanger);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Change email' }).click();
+  await page.getByLabel('New email address').fill(newEmail);
+  await page.getByLabel('Your password').fill('radio-check-one-two');
+  await page.getByRole('button', { name: 'Send confirmation link' }).click();
+  await expect(page.getByText(`We sent a link to ${newEmail}`)).toBeVisible();
+  await expectAccessible(page);
+
+  const notice = await waitForEmail(
+    request,
+    SEEDED.emailChanger,
+    'Your RaceOrg sign-in email is being changed',
+    sentAt,
+  );
+  expect(notice).toContain(newEmail);
+  const body = await waitForEmail(request, newEmail, 'Confirm your new RaceOrg sign-in email');
+  const link = body.match(/https?:\/\/\S*confirm-email\?token=[\w-]+/)?.[0];
+  expect(link).toBeTruthy();
+  const { pathname, search } = new URL(link!);
+  await page.goto(pathname + search);
+  await page.getByRole('button', { name: 'Confirm new email' }).click();
+  await expect(page.getByText(`You now sign in with ${newEmail}`)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Back to your profile' }).click();
+  await expect(page.getByText(`You sign in with ${newEmail}.`)).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
+  await signInWithForm(page, newEmail);
 });
 
 test('FR-2.5 an operator who forgot their password resets it by email and signs in', async ({

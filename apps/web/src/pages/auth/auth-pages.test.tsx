@@ -91,6 +91,20 @@ describe('accept invitation page (FR-3.7)', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('marks the email as the sign-in name, so password managers save the right username', async () => {
+    fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('operator') });
+    renderApp('/accept-invitation?token=abc');
+    const email = await screen.findByLabelText('Email');
+    expect(email).toHaveAttribute('autocomplete', 'username');
+    expect(email).toHaveAttribute('type', 'email');
+    expect(screen.getByLabelText('Mobile phone')).toHaveAttribute('autocomplete', 'tel');
+    for (const field of [
+      screen.getByLabelText('Password'),
+      screen.getByLabelText('Confirm password'),
+    ])
+      expect(field).toHaveAttribute('autocomplete', 'new-password');
+  });
+
   it('does not ask Race Organizers for operator details', async () => {
     fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('organizer') });
     renderApp('/accept-invitation?token=abc');

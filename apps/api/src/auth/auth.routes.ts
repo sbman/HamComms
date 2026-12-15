@@ -7,20 +7,31 @@ import {
 } from '@raceorg/shared';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import type { Database } from '../db/client.ts';
 import {
   mfaChallenges,
   mfaRecoveryCodes,
   passwordResetTokens,
+  securityKeys,
   users,
   type User,
 } from '../db/schema/index.ts';
 import { passwordResetEmail } from '../email/templates/auth-emails.ts';
 import { authRateLimit, type RouteDeps } from '../lib/deps.ts';
-import { AppError, errorResponseSchema } from '../lib/errors.ts';
+import { AppError, conflict, errorResponseSchema } from '../lib/errors.ts';
+import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import { requireActor } from './auth.hooks.ts';
 import { loginResponseSchema, okSchema, sessionResponseSchema } from './auth.schemas.ts';
 import { hashRecoveryCode, isRecoveryCode, openSecret, totpStep } from './mfa.ts';
+import { mfaMethods } from './mfa.service.ts';
+import {
+  authenticationOptions,
+  credentialIdOf,
+  relyingParty,
+  verifyKeyUse,
+  webauthnResponseSchema,
+} from './security-keys.ts';
 import { signIn } from './auth.service.ts';
 import { hashPassword, passwordProblem, verifyAgainstDummy, verifyPassword } from './passwords.ts';
 import { toSessionUser } from './permissions.ts';
@@ -82,6 +93,36 @@ const weakPassword = (message: string, field: string) =>
 /** Sign-in, sign-out, the current session, and passwords (FR-2). */
 export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) => {
   const { db, config, sendEmail, breachCheck } = deps;
+  const rp = async () =>
+    relyingParty(config.APP_URL, (await getSettingsCached(db)).organizationName);
+
+  /** A sign-in waiting for its second step, if it is still usable (FR-2.9). */
+  const openChallenge = async (challenge: string) => {
+    const [row] = await db
+      .select({ challenge: mfaChallenges, user: users })
+      .from(mfaChallenges)
+      .innerJoin(users, eq(users.id, mfaChallenges.userId))
+      .where(eq(mfaChallenges.id, hashToken(challenge)));
+    if (
+      !row ||
+      row.challenge.expiresAt <= new Date() ||
+      row.challenge.attempts >= MFA_MAX_ATTEMPTS ||
+      row.user.deactivatedAt ||
+      row.user.archivedAt
+    ) {
+      throw new AppError(
+        401,
+        'MFA_CHALLENGE_EXPIRED',
+        'This sign-in has expired. Enter your email and password again.',
+      );
+    }
+    return row;
+  };
+  const failedAttempt = (id: string, attempts: number) =>
+    db
+      .update(mfaChallenges)
+      .set({ attempts: attempts + 1 })
+      .where(eq(mfaChallenges.id, id));
 
   app.post(
     '/login',
@@ -137,7 +178,8 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
         );
       }
 
-      if (user.totpEnabledAt) {
+      const methods = await mfaMethods(db, user);
+      if (methods.totp || methods.securityKey) {
         // FR-2.9: the password was right; the second step completes the sign-in.
         const challenge = randomToken();
         await db.delete(mfaChallenges).where(lt(mfaChallenges.expiresAt, new Date()));
@@ -146,7 +188,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
           userId: user.id,
           expiresAt: new Date(Date.now() + MFA_CHALLENGE_MINUTES * 60_000),
         });
-        return { user: null, mfaChallenge: challenge };
+        return { user: null, mfaChallenge: challenge, mfaMethods: methods };
       }
 
       return { user: await signIn(db, config, request, reply, user) };
@@ -166,31 +208,99 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
     },
     async (request, reply) => {
       const { challenge, code } = request.body;
-      const [row] = await db
-        .select({ challenge: mfaChallenges, user: users })
-        .from(mfaChallenges)
-        .innerJoin(users, eq(users.id, mfaChallenges.userId))
-        .where(eq(mfaChallenges.id, hashToken(challenge)));
-      if (
-        !row ||
-        row.challenge.expiresAt <= new Date() ||
-        row.challenge.attempts >= MFA_MAX_ATTEMPTS ||
-        row.user.deactivatedAt ||
-        row.user.archivedAt
-      ) {
-        throw new AppError(
-          401,
-          'MFA_CHALLENGE_EXPIRED',
-          'This sign-in has expired. Enter your email and password again.',
-        );
-      }
+      const row = await openChallenge(challenge);
       if (!(await checkSecondFactor(db, config.MFA_SECRET_KEY, row.user, code))) {
-        await db
-          .update(mfaChallenges)
-          .set({ attempts: row.challenge.attempts + 1 })
-          .where(eq(mfaChallenges.id, row.challenge.id));
+        await failedAttempt(row.challenge.id, row.challenge.attempts);
         const message = 'That code isn’t right. Enter the current code from your app.';
         throw new AppError(401, 'INVALID_MFA_CODE', message, { code: message });
+      }
+      await db.delete(mfaChallenges).where(eq(mfaChallenges.id, row.challenge.id));
+      return { user: await signIn(db, config, request, reply, row.user) };
+    },
+  );
+
+  app.post(
+    '/login/security-key/options',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['auth'],
+        summary: 'Second step with a security key: WebAuthn options for the browser (FR-2.9)',
+        body: z.object({ challenge: z.string().min(1) }),
+        response: {
+          200: z.record(z.string(), z.unknown()),
+          401: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const row = await openChallenge(request.body.challenge);
+      const keys = await db.select().from(securityKeys).where(eq(securityKeys.userId, row.user.id));
+      if (keys.length === 0) throw conflict('This account has no security keys.');
+      const options = await authenticationOptions(await rp(), keys);
+      await db
+        .update(mfaChallenges)
+        .set({ webauthnChallenge: options.challenge })
+        .where(eq(mfaChallenges.id, row.challenge.id));
+      return options as unknown as Record<string, unknown>;
+    },
+  );
+
+  app.post(
+    '/login/security-key',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['auth'],
+        summary: 'Second step with a security key: the browser’s signed answer (FR-2.9)',
+        body: z.object({ challenge: z.string().min(1), response: webauthnResponseSchema }),
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { challenge, response } = request.body;
+      const row = await openChallenge(challenge);
+      // The WebAuthn challenge works once, whether or not the answer checks out.
+      const [taken] = await db
+        .update(mfaChallenges)
+        .set({ webauthnChallenge: null })
+        .where(
+          and(
+            eq(mfaChallenges.id, row.challenge.id),
+            eq(mfaChallenges.webauthnChallenge, row.challenge.webauthnChallenge ?? ''),
+          ),
+        )
+        .returning({ id: mfaChallenges.id });
+      const [key] = await db
+        .select()
+        .from(securityKeys)
+        .where(
+          and(
+            eq(securityKeys.userId, row.user.id),
+            eq(securityKeys.credentialId, credentialIdOf(response)),
+          ),
+        );
+      const counter =
+        taken && key && row.challenge.webauthnChallenge
+          ? await verifyKeyUse(await rp(), response, row.challenge.webauthnChallenge, key)
+          : null;
+      // Record the new counter only if no other sign-in used the key meanwhile.
+      const [used] =
+        key && counter !== null
+          ? await db
+              .update(securityKeys)
+              .set({ counter, lastUsedAt: new Date() })
+              .where(and(eq(securityKeys.id, key.id), eq(securityKeys.counter, key.counter)))
+              .returning({ id: securityKeys.id })
+          : [];
+      if (!used) {
+        await failedAttempt(row.challenge.id, row.challenge.attempts);
+        throw new AppError(
+          401,
+          'SECURITY_KEY_INVALID',
+          'That security key didn’t work. Try again, or use a code instead.',
+        );
       }
       await db.delete(mfaChallenges).where(eq(mfaChallenges.id, row.challenge.id));
       return { user: await signIn(db, config, request, reply, row.user) };

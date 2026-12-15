@@ -16,7 +16,7 @@ Someone can be a Coordinator of one race and an ordinary Operator in another.
 ## Getting Started
 
 1. The first Administrator gets an invitation link from whoever set up the server. Open it, choose a password and fill in your profile.
-2. On **Profile**, set up **two-step sign-in** with an authenticator app. Keep the recovery codes somewhere safe.
+2. On **Profile**, set up **two-step sign-in**: an authenticator app on your phone, a security key such as a YubiKey, or both. Keep the recovery codes somewhere safe.
 3. On **Settings**, fill in:
    - the organization's name and logo;
    - the default time zone for new races;
@@ -40,7 +40,8 @@ Someone can be a Coordinator of one race and an ordinary Operator in another.
 - When a race is over, mark it **Completed**, so it counts in people's participation history.
 
 **People (Users and Operators).**
-- **Users:** change someone's role or sign-in email, deactivate an account, or reset two-step sign-in for someone who lost their phone and recovery codes.
+- **Users:** change someone's role or sign-in email, deactivate an account, or reset two-step sign-in for someone who lost their phone or security key and their recovery codes. A reset removes their authenticator app, security keys and recovery codes.
+- **Sign-in emails:** people can change their own on **Profile**. The change happens when they use the link sent to the new address, and the old address is told. Changing someone's email on their **Operators** page takes effect at once, with no link.
 - **Operators:** everyone's profiles, gear and history.
 - RaceOrg won't let you remove the last active Administrator.
 
@@ -66,7 +67,8 @@ A preview is read-only. A banner on every page shows that you are previewing; ch
 | Situation | What to do |
 |---|---|
 | Someone forgot their password | They use **Forgot your password?** on the sign-in page; the reset link works once |
-| Someone lost their authenticator app | If they kept a recovery code, they sign in with it. Otherwise, reset their two-step sign-in on **Users** |
+| Someone lost their authenticator app or security key | If they have another method (an app or a second key) or a recovery code, they sign in with that and remove the lost one on **Profile**. Otherwise, reset their two-step sign-in on **Users** |
+| Someone can no longer reach their sign-in email | Change it for them on their **Operators** page; they can't confirm a link sent to an address they can't read |
 | Someone is locked out after wrong passwords | The lock lifts by itself after 15 minutes |
 | An email reports that "RaceOrg backup failed" | Tell whoever looks after the server (see [Deployment.md](Deployment.md) §6). Backups are retried; this email means every retry failed |
 | The site is down | Uptime alerts go to the Administrators set up in the monitor. Contact whoever looks after the server |

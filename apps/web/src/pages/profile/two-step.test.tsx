@@ -30,14 +30,37 @@ const profile = {
     },
   }),
   'GET /api/v1/settings': json({ tshirtSizes: ['M'] }),
+  'GET /api/v1/auth/email-change': json({ pending: null }),
 };
+
+const off: MfaStatus = {
+  enabled: false,
+  totp: false,
+  securityKeys: [],
+  recoveryCodesLeft: 0,
+  required: false,
+};
+
+/** Stands in for the browser's security-key prompts (WebAuthn). */
+const webauthn = vi.hoisted(() => ({
+  startRegistration: vi.fn(),
+  startAuthentication: vi.fn(),
+}));
+vi.mock('@simplewebauthn/browser', () => webauthn);
+
+/** jsdom has no WebAuthn; pretend the browser supports it. */
+const supportSecurityKeys = () => vi.stubGlobal('PublicKeyCredential', function () {});
 
 describe('two-step sign-in (FR-2.9)', () => {
   it('FR-2.9 signing in asks for a code when the account uses two-step sign-in', async () => {
     const sent: unknown[] = [];
     fakeApi({
       ...signedInAs(null),
-      'POST /api/v1/auth/login': json({ user: null, mfaChallenge: 'challenge-1' }),
+      'POST /api/v1/auth/login': json({
+        user: null,
+        mfaChallenge: 'challenge-1',
+        mfaMethods: { totp: true, securityKey: false },
+      }),
       'POST /api/v1/auth/login/mfa': (body) => {
         sent.push(body);
         return (body as { code: string }).code === '123456'
@@ -65,19 +88,22 @@ describe('two-step sign-in (FR-2.9)', () => {
 
     await screen.findByRole('heading', { name: 'Two-step sign-in' });
     await expectNoAxeViolations(container);
-    await user.type(screen.getByLabelText('Code'), '000000');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    // No security key on this account, so no key button.
+    expect(screen.queryByRole('button', { name: 'Use security key' })).not.toBeInTheDocument();
+    const code = screen.getByLabelText('Code from your app, or a recovery code');
+    await user.type(code, '000000');
+    await user.click(screen.getByRole('button', { name: 'Sign in with code' }));
     expect(await screen.findByText('That code isn’t right.')).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText('Code'));
-    await user.type(screen.getByLabelText('Code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.clear(code);
+    await user.type(code, '123456');
+    await user.click(screen.getByRole('button', { name: 'Sign in with code' }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/mine'));
     expect(sent.at(-1)).toEqual({ challenge: 'challenge-1', code: '123456' });
   });
 
   it('FR-2.9 TR-5.8 sets up an authenticator app and shows the recovery codes once', async () => {
-    let status: MfaStatus = { enabled: false, recoveryCodesLeft: 0, required: false };
+    let status: MfaStatus = off;
     fakeApi({
       ...signedInAs(parker),
       ...profile,
@@ -88,14 +114,14 @@ describe('two-step sign-in (FR-2.9)', () => {
         qr: { size: 29, path: 'M4 4h1v1h-1z' },
       }),
       'POST /api/v1/auth/mfa/enable': () => {
-        status = { enabled: true, recoveryCodesLeft: 10, required: false };
+        status = { ...off, enabled: true, totp: true, recoveryCodesLeft: 10 };
         return Response.json({ recoveryCodes: ['abcde-fghjk', 'mnpqr-stuvw'] });
       },
     });
     const user = userEvent.setup();
     const { container } = renderApp('/profile');
 
-    await user.click(await screen.findByRole('button', { name: 'Set up two-step sign-in' }));
+    await user.click(await screen.findByRole('button', { name: 'Set up an authenticator app' }));
     expect(
       await screen.findByRole('img', { name: 'QR code for your authenticator app' }),
     ).toBeInTheDocument();
@@ -109,14 +135,14 @@ describe('two-step sign-in (FR-2.9)', () => {
     await user.click(screen.getByRole('button', { name: 'I’ve saved them' }));
     expect(await screen.findByText('Two-step sign-in is on.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Recovery codes' })).not.toBeInTheDocument();
-    expect(await screen.findByText(/10 recovery codes left/)).toBeInTheDocument();
+    expect(await screen.findByText('10 codes left.')).toBeInTheDocument();
   });
 
   it('FR-2.9 an Administrator who must set it up is told, and keeps Operator rights until then', async () => {
     fakeApi({
       ...signedInAs(testUser({ isAdmin: false, mfaSetupNeeded: true })),
       ...profile,
-      'GET /api/v1/auth/mfa': json({ enabled: false, recoveryCodesLeft: 0, required: true }),
+      'GET /api/v1/auth/mfa': json({ ...off, required: true }),
       'GET /api/v1/assignments/mine': json({ assignments: [] }),
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
@@ -127,5 +153,110 @@ describe('two-step sign-in (FR-2.9)', () => {
     await user.click(screen.getByRole('link', { name: 'Set it up' }));
     expect(await screen.findByText(/requires it for Administrators/)).toBeInTheDocument();
     expect(banner).toBeInTheDocument();
+  });
+
+  it('FR-2.9 signs in with a security key, or a code if the key is lost', async () => {
+    supportSecurityKeys();
+    const sent: unknown[] = [];
+    fakeApi({
+      ...signedInAs(null),
+      'POST /api/v1/auth/login': json({
+        user: null,
+        mfaChallenge: 'challenge-2',
+        mfaMethods: { totp: false, securityKey: true },
+      }),
+      'POST /api/v1/auth/login/security-key/options': json({ challenge: 'webauthn-challenge' }),
+      'POST /api/v1/auth/login/security-key': (body) => {
+        sent.push(body);
+        return Response.json({ user: parker });
+      },
+      'GET /api/v1/assignments/mine': json({ assignments: [] }),
+      'GET /api/v1/requests/mine': json({ requests: [] }),
+    });
+    // First the person cancels the browser's prompt; then they touch the key.
+    webauthn.startAuthentication
+      .mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }))
+      .mockResolvedValueOnce({ id: 'key-1', type: 'public-key' });
+    const user = userEvent.setup();
+    const { container, router } = renderApp('/login');
+    await user.type(await screen.findByLabelText('Email'), parker.email);
+    await user.type(screen.getByLabelText('Password'), 'a-long-radio-phrase');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const useKey = await screen.findByRole('button', { name: 'Use security key' });
+    expect(screen.getByText(/Use your security key\./)).toBeInTheDocument();
+    // Without an authenticator app, only a recovery code goes in the box.
+    expect(screen.getByLabelText('Recovery code')).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+
+    await user.click(useKey);
+    // Cancelling isn't an error worth showing.
+    await vi.waitFor(() => expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use security key' }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/mine'));
+    expect(webauthn.startAuthentication).toHaveBeenLastCalledWith({
+      optionsJSON: { challenge: 'webauthn-challenge' },
+    });
+    expect(sent).toEqual([
+      { challenge: 'challenge-2', response: { id: 'key-1', type: 'public-key' } },
+    ]);
+  });
+
+  it('FR-2.9 adds a security key with a name, then removes it with the password', async () => {
+    supportSecurityKeys();
+    let status: MfaStatus = off;
+    const removed: unknown[] = [];
+    fakeApi({
+      ...signedInAs(parker),
+      ...profile,
+      'GET /api/v1/auth/mfa': () => Response.json(status),
+      'POST /api/v1/auth/mfa/security-keys/options': json({ challenge: 'add-challenge' }),
+      'POST /api/v1/auth/mfa/security-keys': (body) => {
+        const { name } = body as { name: string };
+        const key = { id: 'k1', name, createdAt: '2026-12-14T12:00:00Z', lastUsedAt: null };
+        status = { ...off, enabled: true, securityKeys: [key], recoveryCodesLeft: 10 };
+        return Response.json({ key, recoveryCodes: ['abcde-fghjk'] });
+      },
+      'DELETE /api/v1/auth/mfa/security-keys/k1': (body) => {
+        removed.push(body);
+        status = off;
+        return Response.json({ ok: true });
+      },
+    });
+    webauthn.startRegistration.mockResolvedValueOnce({ id: 'new-key', type: 'public-key' });
+    const user = userEvent.setup();
+    const { container } = renderApp('/profile');
+
+    // A key needs a name first.
+    await user.click(await screen.findByRole('button', { name: 'Add security key' }));
+    expect(await screen.findByText(/Give the key a name/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Name for a new key'), 'Blue YubiKey');
+    await user.click(screen.getByRole('button', { name: 'Add security key' }));
+    expect(await screen.findByRole('list', { name: 'Recovery codes' })).toHaveTextContent(
+      'abcde-fghjk',
+    );
+    await user.click(screen.getByRole('button', { name: 'I’ve saved them' }));
+    const keys = await screen.findByRole('list', { name: 'Your security keys' });
+    expect(keys).toHaveTextContent('Blue YubiKey');
+    expect(keys).toHaveTextContent('not used yet');
+    await expectNoAxeViolations(container);
+
+    await user.click(screen.getByRole('button', { name: 'Remove Blue YubiKey' }));
+    expect(screen.getByText(/Remove “Blue YubiKey”\?/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Your password'), 'a-long-radio-phrase');
+    await user.click(screen.getByRole('button', { name: 'Remove security key' }));
+    expect(await screen.findByText('Security key “Blue YubiKey” removed.')).toBeInTheDocument();
+    expect(removed).toEqual([{ password: 'a-long-radio-phrase' }]);
+  });
+
+  it('FR-2.9 a browser without security keys says so', async () => {
+    fakeApi({
+      ...signedInAs(parker),
+      ...profile,
+      'GET /api/v1/auth/mfa': json(off),
+    });
+    renderApp('/profile');
+    expect(await screen.findByText('This browser can’t use security keys.')).toBeInTheDocument();
   });
 });

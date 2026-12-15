@@ -6,6 +6,7 @@ import { canSeeInvitations } from './layout/nav.ts';
 import { RequireAuth, RequireRole } from './layout/RequireAuth.tsx';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.tsx';
 import { LoginPage } from './pages/auth/LoginPage.tsx';
+import { ConfirmEmailPage } from './pages/auth/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordResetPages.tsx';
 import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
@@ -50,7 +51,7 @@ export const routes: RouteObject[] = [
     // Shown while a lazily loaded page (e.g. the dev gallery) loads on first visit.
     hydrateFallbackElement: <LoadingState />,
     children: [
-      // Public pages (FR-2.1): sign-in, password reset, accepting an invitation.
+      // Public pages (FR-2.1): sign-in, password reset, accepting an invitation, confirming a new email.
       {
         element: <AuthLayout />,
         children: [
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
           { path: 'forgot-password', element: <ForgotPasswordPage /> },
           { path: 'reset-password', element: <ResetPasswordPage /> },
           { path: 'accept-invitation', element: <AcceptInvitationPage /> },
+          { path: 'confirm-email', element: <ConfirmEmailPage /> },
         ],
       },
       // Everything else requires sign-in.

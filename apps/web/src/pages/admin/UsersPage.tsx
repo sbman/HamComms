@@ -155,10 +155,10 @@ export function UsersPage() {
                           className={`${action} border-line text-text`}
                           disabled={resetMfa.isPending}
                           onClick={() => {
-                            // FR-2.9: for someone who lost their phone and recovery codes.
+                            // FR-2.9: for someone who lost their phone or key, and their recovery codes.
                             if (
                               !window.confirm(
-                                `Turn off two-step sign-in for ${u.fullName}? Do this only if you're sure it's them, for example after a lost phone. They can set it up again on their Profile.`,
+                                `Turn off two-step sign-in for ${u.fullName}? This removes their authenticator app, security keys and recovery codes. Do this only if you're sure it's them, for example after a lost phone or key. They can set it up again on their Profile.`,
                               )
                             )
                               return;

@@ -1,24 +1,38 @@
-import type { MfaSetup } from '@raceorg/shared';
-import { useState, type FormEvent } from 'react';
+import { securityKeyNameFormSchema, type MfaSetup, type MfaStatus } from '@raceorg/shared';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, DisplayField, FormMessage, LoadingState } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
-import { useMfa } from '../../lib/mfa.ts';
+import { securityKeyProblem, securityKeysSupported, useMfa } from '../../lib/mfa.ts';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
 const fieldError = (error: unknown, field: string) =>
   error instanceof ApiError ? error.fields?.[field] : undefined;
+const dateText = (iso: string) => new Date(iso).toLocaleDateString();
 
-/** Two-step sign-in with an authenticator app, and recovery codes (FR-2.9, TR-5.8). */
+type Message = { tone: 'error' | 'success'; text: string };
+/** Something that needs your password first. */
+type Confirming =
+  { kind: 'removeApp' } | { kind: 'removeKey'; id: string; name: string } | { kind: 'codes' };
+
+/**
+ * Two-step sign-in (FR-2.9, TR-5.8): an authenticator app, security keys such
+ * as a YubiKey, or both, with recovery codes for when neither is at hand.
+ */
 export function TwoStepSignIn() {
   const mfa = useMfa();
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
-  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
 
-  const body = () => {
-    if (mfa.status.isPending) return <LoadingState />;
-    if (mfa.status.isError) return <FormMessage tone="error">Couldn’t load this.</FormMessage>;
+  /** New recovery codes are shown once; none come back when two-step was already on. */
+  const turnedOn = (newCodes: string[], text: string) => {
+    if (newCodes.length > 0) setCodes(newCodes);
+    else setMessage({ tone: 'success', text });
+  };
+
+  const body = (status: MfaStatus) => {
     if (codes)
       return (
         <RecoveryCodes
@@ -29,55 +43,113 @@ export function TwoStepSignIn() {
           }}
         />
       );
-    if (setup)
+    if (confirming)
       return (
-        <SetupForm
-          setup={setup}
-          onCancel={() => setSetup(null)}
-          onEnabled={(newCodes) => {
-            setSetup(null);
-            setCodes(newCodes);
+        <ConfirmWithPassword
+          confirming={confirming}
+          onCancel={() => setConfirming(null)}
+          onDone={(result) => {
+            setConfirming(null);
+            if (result.codes) setCodes(result.codes);
+            else setMessage({ tone: 'success', text: result.text });
           }}
         />
       );
-    const { enabled, recoveryCodesLeft, required } = mfa.status.data;
-    if (!enabled)
-      return (
-        <div className="flex flex-col gap-3">
-          <p>
-            Off. When it’s on, signing in also asks for a code from an authenticator app on your
-            phone, so a stolen password isn’t enough.
-          </p>
-          {required && (
-            <p className="text-alert">
-              Your organization requires it for Administrators. Set it up to use your Administrator
-              rights.
-            </p>
-          )}
-          <div>
-            <Button
-              variant="secondary"
-              disabled={mfa.setup.isPending}
-              onClick={() => {
-                setMessage(null);
-                mfa.setup.mutate(undefined, {
-                  onSuccess: setSetup,
-                  onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
-                });
-              }}
-            >
-              Set up two-step sign-in
-            </Button>
-          </div>
-        </div>
-      );
+    // A method can go only if another remains, when the organization requires one.
+    const methods = (status.totp ? 1 : 0) + status.securityKeys.length;
+    const canRemove = !status.required || methods > 1;
     return (
-      <ManageForm
-        recoveryCodesLeft={recoveryCodesLeft}
-        required={required}
-        onCodes={setCodes}
-        onDisabled={() => setMessage({ tone: 'success', text: 'Two-step sign-in is off.' })}
-      />
+      <>
+        <Part title="Authenticator app">
+          {setup ? (
+            <SetupForm
+              setup={setup}
+              onCancel={() => setSetup(null)}
+              onEnabled={(newCodes) => {
+                setSetup(null);
+                turnedOn(newCodes, 'Authenticator app added.');
+              }}
+            />
+          ) : status.totp ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p>Set up.</p>
+              {canRemove && (
+                <Button variant="danger" onClick={() => setConfirming({ kind: 'removeApp' })}>
+                  Remove app
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div>
+              <Button
+                variant="secondary"
+                disabled={mfa.setup.isPending}
+                onClick={() => {
+                  setMessage(null);
+                  mfa.setup.mutate(undefined, {
+                    onSuccess: setSetup,
+                    onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
+                  });
+                }}
+              >
+                Set up an authenticator app
+              </Button>
+            </div>
+          )}
+        </Part>
+
+        <Part title="Security keys">
+          {status.securityKeys.length > 0 && (
+            <ul aria-label="Your security keys" className="flex flex-col gap-2">
+              {status.securityKeys.map((key) => (
+                <li
+                  key={key.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2"
+                >
+                  <span>
+                    <span className="font-semibold">{key.name}</span>
+                    <span className="block text-sm text-text-soft">
+                      Added {dateText(key.createdAt)} ·{' '}
+                      {key.lastUsedAt ? `last used ${dateText(key.lastUsedAt)}` : 'not used yet'}
+                    </span>
+                  </span>
+                  {canRemove && (
+                    <Button
+                      variant="danger"
+                      onClick={() =>
+                        setConfirming({ kind: 'removeKey', id: key.id, name: key.name })
+                      }
+                    >
+                      Remove <span className="sr-only">{key.name}</span>
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <AddKeyForm
+            onAdded={(newCodes, name) => {
+              setMessage(null);
+              turnedOn(newCodes, `Security key “${name}” added.`);
+            }}
+          />
+        </Part>
+
+        {status.enabled && (
+          <Part title="Recovery codes">
+            <div className="flex flex-wrap items-center gap-3">
+              <p>
+                {status.recoveryCodesLeft === 1
+                  ? '1 code left.'
+                  : `${status.recoveryCodesLeft} codes left.`}
+              </p>
+              <Button variant="secondary" onClick={() => setConfirming({ kind: 'codes' })}>
+                New recovery codes
+              </Button>
+            </div>
+          </Part>
+        )}
+      </>
     );
   };
 
@@ -86,9 +158,37 @@ export function TwoStepSignIn() {
       <h2 id="two-step-heading" className="label-caps">
         Two-step sign-in
       </h2>
-      {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-      {body()}
+      {mfa.status.isPending ? (
+        <LoadingState />
+      ) : mfa.status.isError ? (
+        <FormMessage tone="error">Couldn’t load this.</FormMessage>
+      ) : (
+        <>
+          <p>
+            {mfa.status.data.enabled
+              ? 'On. Signing in also needs your authenticator app or one of your security keys.'
+              : 'Off. When it’s on, signing in also needs a code from an authenticator app on your phone, or a touch of a security key such as a YubiKey, so a stolen password isn’t enough.'}
+          </p>
+          {mfa.status.data.required && !mfa.status.data.enabled && (
+            <p className="text-alert">
+              Your organization requires it for Administrators. Set it up to use your Administrator
+              rights.
+            </p>
+          )}
+          {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+          {body(mfa.status.data)}
+        </>
+      )}
     </section>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="font-display font-semibold">{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -150,12 +250,138 @@ function SetupForm({
   );
 }
 
+/** Names a new key, then the browser asks for a touch (FR-2.9). */
+function AddKeyForm({ onAdded }: { onAdded: (codes: string[], name: string) => void }) {
+  const { addKey } = useMfa();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<{ name?: string; other?: string } | null>(null);
+
+  if (!securityKeysSupported())
+    return <p className="text-text-soft">This browser can’t use security keys.</p>;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    const parsed = securityKeyNameFormSchema.safeParse({ name });
+    if (!parsed.success) {
+      setError({ name: parsed.error.issues[0]?.message });
+      return;
+    }
+    addKey.mutate(parsed.data.name, {
+      onSuccess: ({ recoveryCodes, key }) => {
+        setName('');
+        onAdded(recoveryCodes, key.name);
+      },
+      onError: (e) => {
+        if (e instanceof ApiError) return setError({ other: e.message });
+        const problem = securityKeyProblem(e);
+        if (problem) setError({ other: problem });
+      },
+    });
+  };
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-3">
+      {error?.other && <FormMessage tone="error">{error.other}</FormMessage>}
+      <DisplayField
+        label="Name for a new key"
+        hint="So you can tell your keys apart, e.g. “Blue YubiKey”."
+        autoComplete="off"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={error?.name}
+      />
+      <div>
+        <Button type="submit" variant="secondary" disabled={addKey.isPending}>
+          {addKey.isPending ? 'Touch your key…' : 'Add security key'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const CONFIRM_LABELS: Record<Confirming['kind'], string> = {
+  removeApp: 'Remove authenticator app',
+  removeKey: 'Remove security key',
+  codes: 'Make new recovery codes',
+};
+
+/** Removing a method, or replacing recovery codes, needs your password. */
+function ConfirmWithPassword({
+  confirming,
+  onCancel,
+  onDone,
+}: {
+  confirming: Confirming;
+  onCancel: () => void;
+  onDone: (result: { codes?: string[]; text: string }) => void;
+}) {
+  const { disable, removeKey, newCodes } = useMfa();
+  const [password, setPassword] = useState('');
+  const pending =
+    confirming.kind === 'removeApp'
+      ? disable
+      : confirming.kind === 'removeKey'
+        ? removeKey
+        : newCodes;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (confirming.kind === 'removeApp')
+      disable.mutate(password, {
+        onSuccess: () => onDone({ text: 'Authenticator app removed.' }),
+      });
+    if (confirming.kind === 'removeKey')
+      removeKey.mutate(
+        { id: confirming.id, password },
+        { onSuccess: () => onDone({ text: `Security key “${confirming.name}” removed.` }) },
+      );
+    if (confirming.kind === 'codes')
+      newCodes.mutate(password, {
+        onSuccess: ({ recoveryCodes }) => onDone({ codes: recoveryCodes, text: '' }),
+      });
+  };
+  const passwordError = pending.isError ? fieldError(pending.error, 'password') : undefined;
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <p>
+        {confirming.kind === 'removeKey'
+          ? `Remove “${confirming.name}”? Enter your password to confirm.`
+          : 'Enter your password to confirm.'}
+      </p>
+      {pending.isError && !passwordError && (
+        <FormMessage tone="error">{errorText(pending.error)}</FormMessage>
+      )}
+      <DisplayField
+        label="Your password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={passwordError}
+      />
+      <div className="flex flex-wrap gap-3">
+        <Button
+          type="submit"
+          variant={confirming.kind === 'codes' ? 'primary' : 'danger'}
+          disabled={pending.isPending}
+        >
+          {CONFIRM_LABELS[confirming.kind]}
+        </Button>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p>
         Save these recovery codes somewhere safe, such as a password manager or on paper. Each one
-        signs you in once if you don’t have your phone. They won’t be shown again.
+        signs you in once if you don’t have your phone or security key. They won’t be shown again.
       </p>
       <ul aria-label="Recovery codes" className="lcd grid grid-cols-2 gap-2 p-4 font-readout">
         {codes.map((code) => (
@@ -165,85 +391,6 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <div>
         <Button onClick={onDone}>I’ve saved them</Button>
       </div>
-    </div>
-  );
-}
-
-function ManageForm({
-  recoveryCodesLeft,
-  required,
-  onCodes,
-  onDisabled,
-}: {
-  recoveryCodesLeft: number;
-  required: boolean;
-  onCodes: (codes: string[]) => void;
-  onDisabled: () => void;
-}) {
-  const { disable, newCodes } = useMfa();
-  const [action, setAction] = useState<'disable' | 'codes' | null>(null);
-  const [password, setPassword] = useState('');
-  const pending = action === 'disable' ? disable : newCodes;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (action === 'disable') disable.mutate(password, { onSuccess: onDisabled });
-    if (action === 'codes')
-      newCodes.mutate(password, { onSuccess: ({ recoveryCodes }) => onCodes(recoveryCodes) });
-  };
-  const passwordError = pending.isError ? fieldError(pending.error, 'password') : undefined;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p>
-        On.{' '}
-        {recoveryCodesLeft === 1
-          ? '1 recovery code left.'
-          : `${recoveryCodesLeft} recovery codes left.`}
-      </p>
-      {action === null ? (
-        <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => setAction('codes')}>
-            New recovery codes
-          </Button>
-          {!required && (
-            <Button variant="danger" onClick={() => setAction('disable')}>
-              Turn off
-            </Button>
-          )}
-        </div>
-      ) : (
-        <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-          {pending.isError && !passwordError && (
-            <FormMessage tone="error">{errorText(pending.error)}</FormMessage>
-          )}
-          <DisplayField
-            label="Your password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={passwordError}
-          />
-          <div className="flex flex-wrap gap-3">
-            <Button
-              type="submit"
-              variant={action === 'disable' ? 'danger' : 'primary'}
-              disabled={pending.isPending}
-            >
-              {action === 'disable' ? 'Turn off two-step sign-in' : 'Make new recovery codes'}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAction(null);
-                setPassword('');
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
     </div>
   );
 }

@@ -45,7 +45,7 @@ All settings are environment variables, checked when the app starts (TR-11.6). I
 
 | Setting | Example | Notes |
 |---|---|---|
-| `APP_URL` | `https://raceorg.example.org` | The public address, used in email links |
+| `APP_URL` | `https://raceorg.example.org` | The public address, used in email links. Security keys are tied to its host name: if it changes, everyone's keys stop working and must be added again (recovery codes and authenticator apps keep working) |
 | `MIGRATION_DATABASE_URL` | `postgres://raceorg:…@host:5432/raceorg` | The database owner. Runs migrations and backups |
 | `DATABASE_APP_ROLE` | `raceorg_app` | The restricted role the app signs in as (TR-4.11) |
 | `DATABASE_APP_PASSWORD` | (generated) | The app role's password. Migrations create the role with it |
@@ -145,7 +145,7 @@ See §5. You need the provider's SMTP host, port, user and password, and the sen
 3. Wait for Render to show the domain as verified, with a certificate.
    - Render renews the certificate automatically and redirects HTTP to HTTPS (TR-11.4).
    - The app adds HSTS, which tells browsers to use HTTPS only (NFR-2.1).
-4. Make sure `APP_URL` matches the domain.
+4. Make sure `APP_URL` matches the domain. Settle the domain before people add security keys: keys work only on the host name they were added on.
 
 ### 3.6 If the app role can't be created automatically
 

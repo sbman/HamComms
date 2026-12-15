@@ -113,7 +113,16 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
       className="flex flex-col gap-5"
     >
       {message && <FormMessage tone="error">{message}</FormMessage>}
-      <DisplayField label="Email" value={invitation.email} readOnly hint="Your sign-in address." />
+      {/* The sign-in name for password managers; without it they guess (e.g. the phone number). */}
+      <DisplayField
+        label="Email"
+        type="email"
+        name="email"
+        autoComplete="username"
+        value={invitation.email}
+        readOnly
+        hint="Your sign-in address."
+      />
       <DisplayField
         label="Full name"
         autoComplete="name"

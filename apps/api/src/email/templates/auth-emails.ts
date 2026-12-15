@@ -61,3 +61,46 @@ ${button(resetUrl, 'Reset password')}
     text: `Someone asked to reset the password for your RaceOrg account. If it was you, choose a new password:\n${resetUrl}\n\n${expiry} If you didn't ask for this, ignore this email; your password won't change.\n`,
   };
 }
+
+/** FR-7.5: confirms a new sign-in email; sent to the new address. */
+export function emailChangeConfirmEmail({
+  confirmUrl,
+  newEmail,
+  expiresInHours,
+}: {
+  confirmUrl: string;
+  newEmail: string;
+  expiresInHours: number;
+}): RenderedEmail {
+  const subject = 'Confirm your new RaceOrg sign-in email';
+  const intro = `Someone asked to use ${newEmail} to sign in to their RaceOrg account.`;
+  const expiry = `The link works once and expires in ${expiresInHours} hours.`;
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      bodyHtml: `<p style="margin:0 0 12px">${escapeHtml(intro)}</p>
+<p style="margin:0">If it was you, confirm the change. You'll sign in with this address from then on.</p>
+${button(confirmUrl, 'Confirm email address')}
+<p style="margin:0;font-size:14px;color:#4A3A1C">${escapeHtml(expiry)} If you didn't ask for this, ignore this email; nothing will change.</p>`,
+    }),
+    text: `${intro}\n\nIf it was you, confirm the change. You'll sign in with this address from then on:\n${confirmUrl}\n\n${expiry} If you didn't ask for this, ignore this email; nothing will change.\n`,
+  };
+}
+
+/** FR-7.5: tells the current address about a requested change. No link, so it can't be misused. */
+export function emailChangeNoticeEmail({ newEmail }: { newEmail: string }): RenderedEmail {
+  const subject = 'Your RaceOrg sign-in email is being changed';
+  const intro = `Someone signed in to your RaceOrg account and asked to change its sign-in email to ${newEmail}. The change happens only when the link sent to that address is used.`;
+  const advice =
+    "If this was you, there's nothing to do here. If it wasn't, change your password now and tell one of your organization's Administrators.";
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      bodyHtml: `<p style="margin:0 0 12px">${escapeHtml(intro)}</p>
+<p style="margin:0">${escapeHtml(advice)}</p>`,
+    }),
+    text: `${intro}\n\n${advice}\n`,
+  };
+}

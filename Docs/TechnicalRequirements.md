@@ -120,7 +120,7 @@ RaceOrg is a **modular monolith**: one backend application, one database, and on
 | TR-5.5 | Passwords shall be at least 12 characters, with no composition rules. New passwords shall be checked against known data breaches using the Have I Been Pwned range API (k-anonymity: only a 5-character hash prefix is sent; if the service is unreachable the check is skipped and logged), and shall not contain the user's name, email or callsign. | NFR-2.4 |
 | TR-5.6 | Invitation, password-reset and email tokens shall be generated with a cryptographically secure random generator (at least 128 bits), stored only as SHA-256 hashes, and be single-use and time-limited. | FR-3.3, FR-3.4, NFR-2.8 |
 | TR-5.7 | Login, password reset and invitation acceptance shall be rate-limited per IP address and per account. | NFR-2.5 |
-| TR-5.8 | Multi-factor authentication, when implemented, shall use TOTP (RFC 6238) with one-time recovery codes. | FR-2.9 |
+| TR-5.8 | Multi-factor authentication shall use TOTP (RFC 6238), security keys through WebAuthn (W3C Web Authentication, FIDO2), or both, with one-time recovery codes. Security keys shall be a second factor after the password, store only public keys, and be checked against the site's own origin and the key's signature counter. | FR-2.9 |
 
 ### 6.2 Authorization
 

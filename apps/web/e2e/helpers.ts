@@ -31,6 +31,10 @@ export const SEEDED = {
   twoStep: 'operator12@raceorg.test',
   /** Used only by the password reset journey. */
   resetter: 'operator11@raceorg.test',
+  /** Used only by the security key journey. */
+  keyHolder: 'operator10@raceorg.test',
+  /** Used only by the email change journey; its new address is on the e2e domain the seed cleans. */
+  emailChanger: 'operator13@raceorg.test',
 };
 
 /** The current 6-digit TOTP code for a base32 secret (RFC 6238), as an authenticator app shows. */

@@ -1,7 +1,7 @@
 # RaceOrg — Software Requirements Specification
 
-**Version:** 0.3 (Draft)
-**Date:** 2026-12-01
+**Version:** 0.5 (Draft)
+**Date:** 2026-12-14
 **Source:** Original rough requirements notes (retired 2026-12-01; every item is incorporated into this document)
 
 ### Revision History
@@ -12,6 +12,7 @@
 | 0.2 | 2026-12-01 | Answered open questions: added Race Coordinator and Race Organizer roles, invitation-only registration, opt-in contact sharing, after-action reports visible to all operators, optional station gear requirements, and administrator-controlled archiving. |
 | 0.3 | 2026-12-01 | Race Coordinators can invite Race Organizers for their races; contact sharing covers email as well as phone; Race Organizers can see their race's Coordinators' contact details. |
 | 0.4 | 2026-12-13 | Added FR-1.13: Administrator role preview with live or sample data. |
+| 0.5 | 2026-12-14 | FR-2.9: security keys (such as a YubiKey) alongside authenticator apps. FR-7.5: users change their own sign-in email, confirmed by a link sent to the new address. |
 
 ---
 
@@ -86,7 +87,7 @@ The system is first used for races within a single county, but shall not contain
 | FR-2.6 | Users shall be able to change their own password after confirming their current password. | M |
 | FR-2.7 | The system shall end a session after a configurable period of inactivity (default 30 minutes). | M |
 | FR-2.8 | Users shall be able to log out explicitly, which ends their session. | M |
-| FR-2.9 | The system should support optional multi-factor authentication (e.g. TOTP authenticator app). Administrators should be able to require it for Administrator accounts. | S |
+| FR-2.9 | The system should support optional multi-factor authentication with an authenticator app (TOTP), security keys (e.g. a YubiKey), or both, with one-time recovery codes. Administrators should be able to require it for Administrator accounts. | S |
 
 ### 3.2 Invitations
 
@@ -160,7 +161,7 @@ The system is first used for races within a single county, but shall not contain
 | FR-7.2 | Callsigns shall be unique across the system and stored in upper case. The system shall not validate callsigns against an external license database. | M |
 | FR-7.3 | Each operator profile shall record T-shirt size from a configurable list (e.g. XS, S, M, L, XL, 2XL, 3XL). | M |
 | FR-7.4 | Each operator profile should record license class and emergency contact (name and phone). | S |
-| FR-7.5 | Operators shall be able to view and edit their own profile information. | M |
+| FR-7.5 | Operators shall be able to view and edit their own profile information. Every user shall be able to change their own sign-in email after confirming their password; the change shall take effect only when a one-time link sent to the new address is used, and the current address shall be told of the request. | M |
 | FR-7.6 | Administrators shall be able to view and edit any operator's profile. | M |
 | FR-7.7 | Race Coordinators shall be able to view the full contact information of operators who have requested or are assigned to a race they coordinate. | M |
 | FR-7.8 | During invitation acceptance, an operator shall choose whether to opt in to contact sharing. The option shall be off unless the operator selects it, and the screen shall explain who will be able to see their mobile phone number and email address. | M |

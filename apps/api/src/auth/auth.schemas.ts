@@ -30,6 +30,8 @@ export const sessionResponseSchema = z.object({ user: sessionUserSchema.nullable
 /** Sign-in either succeeds or asks for the second step (FR-2.9) with a short-lived challenge. */
 export const loginResponseSchema = sessionResponseSchema.extend({
   mfaChallenge: z.string().optional(),
+  /** The second-step methods this account can use; recovery codes always work. */
+  mfaMethods: z.object({ totp: z.boolean(), securityKey: z.boolean() }).optional(),
 });
 
 export const okSchema = z.object({ ok: z.literal(true) });

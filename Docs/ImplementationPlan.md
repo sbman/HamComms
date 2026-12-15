@@ -31,8 +31,8 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 9 | After-action reports and participation history | Complete (`8a35935`) |
 | 10 | Archiving, audit log and data administration | Complete (`c6e9ba8`) |
 | 11 | Hardening, and Administrator role preview | Complete (`3342dd6`) |
-| 12 | Deployment and go-live | In progress: repository work done; hosting set-up by the owner |
-| 13 | Security keys, self-service email change and password managers | Not started |
+| 12 | Deployment and go-live | In progress: repository work committed (`2562c19`); test server running; production hosting set-up by the owner |
+| 13 | Security keys, self-service email change and password managers | In progress: built and tested; release to the test server and Bitwarden retest by the owner |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -538,7 +538,7 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 - [x] Browser tests against the production build (`pnpm test:e2e:prod`); CI builds the image
 
 **Tasks — the owner's set-up** (step by step in [Deployment.md](Deployment.md))
-- [ ] Test deployment on the owner's own server behind nginx (§4.2), before Render
+- [x] Test deployment on the owner's own server behind nginx (§4.2), before Render
 - [ ] Branch protection on `main` (GitHub Free offers it for public repositories only; see Notes)
 - [ ] Cloudflare: domain, DNS, two private R2 buckets with scoped tokens (§3.1–3.2)
 - [ ] Transactional email provider, with SPF, DKIM and DMARC records (TR-6.5; §5)
@@ -592,23 +592,39 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 **Goal:** members can sign in with a security key such as a YubiKey, change their own sign-in email, and use password managers on every password form. This is also the first update to the live site, and tests the update process.
 
 **Tasks**
-- [ ] Update the requirements: FR-2.9 and TR-5.8 add security keys (WebAuthn/FIDO2) alongside TOTP; FR-7.5 adds self-service email change with verification
-- [ ] Security keys: register one or more keys on Profile, each with a name; remove a key (needs the password); sign in with a key as the second step (WebAuthn, e.g. `@simplewebauthn/server` and `/browser`, if their licenses are AGPL-compatible)
-- [ ] A key counts as two-step sign-in for "Administrators must use two-step sign-in"; recovery codes cover both methods; an Administrator's reset clears keys too
-- [ ] The sign-in second step offers whichever methods the person has set up
-- [ ] Page CSP and the production browser test still pass with WebAuthn
-- [ ] Self-service email change: enter the new address and your password; a one-time link to the new address confirms it; a notice to the old address, with no link; the change is audited; sessions elsewhere end
-- [ ] **Password managers** (found on the test server, 2026-12-14; moved from the backlog). Start with the invitation page. Check the other password forms too (sign-in, reset, profile password change) and test with Bitwarden:
-  - **Generated password doesn't fill:** choosing Bitwarden's generator "fill" on the new-password fields does nothing. Cause not yet known. Check whether the fill's `input`/`change` events reach react-hook-form's registered inputs, and whether the two `autocomplete="new-password"` fields need `name` attributes or a hidden `username` field to be recognized as a sign-up form.
-  - **Wrong username detected:** Bitwarden saves the mobile phone number as the username. Likely cause: the email is a read-only input with no `type="email"`, `name` or `autocomplete="username"`, so the phone field (`autocomplete="tel"`) is the only identity-like field. Mark the email field as the username.
-- [ ] Tests: API (registration and assertion with test credentials, replay and counter checks, email change token expiry and reuse), web, and browser (Chromium's virtual authenticator)
-- [ ] Release through the update process in [Deployment.md](Deployment.md) §3.7: migrations on start, no downtime; note anything learned
+- [x] Update the requirements: FR-2.9 and TR-5.8 add security keys (WebAuthn/FIDO2) alongside TOTP; FR-7.5 adds self-service email change with verification
+- [x] Security keys: register one or more keys on Profile, each with a name; remove a key (needs the password); sign in with a key as the second step (`@simplewebauthn/server` and `/browser`, MIT)
+- [x] A key counts as two-step sign-in for "Administrators must use two-step sign-in"; recovery codes cover both methods; an Administrator's reset clears keys too
+- [x] The sign-in second step offers whichever methods the person has set up
+- [x] Page CSP and the production browser test still pass with WebAuthn
+- [x] Self-service email change: enter the new address and your password; a one-time link to the new address confirms it; a notice to the old address, with no link; the change is audited; sessions elsewhere end
+- [ ] **Password managers** (found on the test server, 2026-12-14; moved from the backlog):
+  - [x] **Wrong username detected:** Bitwarden saved the mobile phone number as the username. The invitation page's email is now `type="email"` with `autocomplete="username"`; the sign-in form uses `username` too; the change-password and change-email forms have a hidden username field with the account's email.
+  - [ ] **Generated password doesn't fill:** choosing Bitwarden's generator "fill" on the invitation page's new-password fields did nothing. Not reproducible here (no Bitwarden in the test browser). The username field is the likeliest missing piece, since password managers recognize a sign-up form by it; the owner retests with Bitwarden after the release. If it still fails, look next at how the fill's events reach react-hook-form.
+- [x] Tests: API (registration and sign-in with a software key, replay, cloned-key counter, other site, other account; email change expiry, reuse, replacement and races), web, and browser (Chromium's virtual authenticator)
+- [ ] Release through the update process in [Deployment.md](Deployment.md) §4 (the test server): migrations on start; note anything learned
 
 **Exit criteria**
 - Both features work on the live site after a normal update; all tests pass.
 
 **Notes**
--
+- **Two-step state:** "on" means an authenticator app or at least one security key (`hasSecondFactor()` in `auth/mfa.service.ts`). Every place that used `totpEnabledAt` alone now asks that: sign-in, the Administrator requirement (`mfaSetupNeeded()`, now async), the settings check, the Users list and the reset.
+  - Recovery codes are made when the first method is added and shown once. Adding a second method keeps them (the API returns an empty list).
+  - Removing the last method turns two-step sign-in off and deletes the codes. An Administrator who must use it can't remove their last method.
+  - "Turn off" became per-method removal: "Remove app" and "Remove" per key, each needing the password.
+- **Security keys** (`auth/security-keys.ts`, SimpleWebAuthn 14):
+  - "none" attestation; no user verification and no resident key, so a YubiKey needs only a touch and uses no passkey slot.
+  - Only public keys are stored (`security_keys`, base64url). The signature counter is updated only if it hasn't changed meanwhile, so two sign-ins can't race the same answer.
+  - Challenges work once: for adding a key, on the session row (5 minutes); for signing in, on the `mfa_challenges` row, which keeps its five-attempt limit for codes and keys together.
+  - Origin and RP ID come from `APP_URL`. The development-mode browser tests' API now gets `APP_URL=http://localhost:5180`, the address the browser uses.
+  - The browser library is loaded on demand. The production CSP needed no change.
+  - API tests use `test/soft-key.ts`, a P-256 software key that builds real attestation objects and signatures, so the library's checks run for real. Browser tests use Chromium's virtual authenticator over the DevTools protocol.
+- **Email change** (`auth/email-change.routes.ts`, `email_change_tokens`):
+  - The link lasts 24 hours and needs a click on the confirmation page, because mail scanners open links.
+  - It stops working if the account's email changed some other way since (the token records the old address).
+  - Using it changes the email, records the audit entry with the person as actor, drops unused password-reset links (they went to the old address), and ends other sessions. The browser that confirms stays signed in if it was the same person's.
+  - A clash with an address taken in the meantime gives 409.
+  - The request reveals whether an address already has an account, to a signed-in member only (as the Administrator's edit does).
 
 ---
 

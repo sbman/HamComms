@@ -5,19 +5,25 @@ import type { Config } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import { raceRoles, users, type User } from '../db/schema/index.ts';
 import { getSettingsCached } from '../modules/settings/settings.repository.ts';
+import { hasSecondFactor } from './mfa.service.ts';
 import { createSession, setSessionCookies } from './sessions.ts';
 
 /**
  * FR-2.9: when the organization requires it, an Administrator without
- * two-step sign-in has only Operator rights until they set it up.
+ * two-step sign-in (an authenticator app or a security key) has only Operator
+ * rights until they set it up.
  */
-export const mfaSetupNeeded = (
-  user: Pick<User, 'isAdmin' | 'totpEnabledAt'>,
-  settings: { requireAdminMfa: boolean },
-) => settings.requireAdminMfa && user.isAdmin && user.totpEnabledAt === null;
+export async function mfaSetupNeeded(
+  db: Database,
+  user: Pick<User, 'id' | 'isAdmin' | 'totpEnabledAt'>,
+): Promise<boolean> {
+  if (!user.isAdmin || user.totpEnabledAt !== null) return false;
+  if (!(await getSettingsCached(db)).requireAdminMfa) return false;
+  return !(await hasSecondFactor(db, user));
+}
 
 export async function sessionUserFor(db: Database, user: User): Promise<SessionUser> {
-  const setupNeeded = mfaSetupNeeded(user, await getSettingsCached(db));
+  const setupNeeded = await mfaSetupNeeded(db, user);
   const roles = await db
     .select({ raceId: raceRoles.raceId, role: raceRoles.role })
     .from(raceRoles)

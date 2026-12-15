@@ -67,7 +67,7 @@ async function loadActor(
   }
 
   const fromSession = { sessionId, csrfToken: session.csrfToken };
-  const setupNeeded = mfaSetupNeeded(user, await getSettingsCached(db));
+  const setupNeeded = await mfaSetupNeeded(db, user);
   const effective = setupNeeded ? { ...user, isAdmin: false } : user;
   const { previewRole, previewData, previewRaceId } = session;
   if (previewRole && previewData) {

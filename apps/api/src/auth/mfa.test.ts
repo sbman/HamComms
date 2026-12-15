@@ -77,6 +77,8 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     expect(res.json().recoveryCodes).toHaveLength(10);
     expect((await call(asUser, 'GET', '/api/v1/auth/mfa')).json()).toEqual({
       enabled: true,
+      totp: true,
+      securityKeys: [],
       recoveryCodesLeft: 10,
       required: false,
     });
