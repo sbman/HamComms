@@ -27,7 +27,7 @@ Around the image you need:
 |---|---|---|
 | App | Render web service, Starter plan | `app` container |
 | PostgreSQL 17+ | Render PostgreSQL | `postgres` container |
-| HTTPS | Render | Caddy container |
+| HTTPS | Render | Caddy container, or your own proxy (e.g. nginx) |
 | Uploaded files | Cloudflare R2 bucket | `data` volume, or R2 |
 | Backups | Second R2 bucket | Second R2 bucket |
 | Email | Transactional email provider | Same |
@@ -69,7 +69,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 
 | Setting | Default | Notes |
 |---|---|---|
-| `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render or Caddy. Needed for correct client addresses in rate limits and logs |
+| `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render, Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
 | `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
 | `UPLOAD_MAX_MB` | `20` | Largest upload |
@@ -174,10 +174,9 @@ If two instances start at once, they take turns migrating.
 
 ## 4. Self-Hosted with Docker Compose
 
-This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner or DigitalOcean server with 2 GB of memory. The files are in `deploy/`.
+This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner or DigitalOcean server with 2 GB of memory, or a server of your own. The files are in `deploy/`. HTTPS comes either from Caddy in the same stack (§4.1) or from a reverse proxy you already run, such as nginx (§4.2).
 
-1. Point your domain's DNS `A` (and `AAAA`) records at the server.
-2. On the server, clone the repository:
+1. On the server, clone the repository:
 
    ```sh
    git clone https://github.com/sbman/RaceOrg.git
@@ -185,24 +184,77 @@ This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner o
    cp env.example .env
    ```
 
-3. Fill in `.env`:
-   - the domain;
+2. Fill in `.env`:
+   - `APP_URL`, the site's public `https://` address;
    - two database passwords (`openssl rand -hex 24` each);
    - email;
    - backups (the R2 backups bucket);
-   - `MFA_SECRET_KEY` (`openssl rand -base64 32`).
+   - `MFA_SECRET_KEY` (`openssl rand -base64 32`);
+   - the HTTPS lines, as §4.1 or §4.2 describes.
 
    Uploads can stay on the server (`STORAGE_DRIVER=local`, in the `data` volume); backups copy them off-site.
-4. Start everything:
+3. Start everything:
 
    ```sh
    docker compose up -d --build
    ```
 
-   - Caddy gets a Let's Encrypt certificate for the domain.
-   - The app creates its database role and applies the migrations.
+   The app creates its database role and applies the migrations.
+4. Create the first Administrator: `docker compose exec app raceorg invite-admin you@example.org`.
 5. **Updates:** `git pull && docker compose up -d --build`.
-6. **The server itself:** keep the operating system updated, for example with unattended security upgrades. Allow only ports 22, 80 and 443 through the firewall. PostgreSQL is not exposed outside Docker.
+6. **The server itself:**
+   - Keep the operating system updated, for example with unattended security upgrades.
+   - Allow only ports 22, 80 and 443 through the firewall.
+   - PostgreSQL is not exposed outside Docker. The app's port is published on `127.0.0.1` only, for a proxy on the same server.
+
+### 4.1 HTTPS with Caddy (in the stack)
+
+Keep `COMPOSE_PROFILES=caddy` and set `DOMAIN` in `.env`, and point the domain's DNS `A` (and `AAAA`) records at the server.
+- Caddy gets a Let's Encrypt certificate for the domain, renews it, and redirects HTTP to HTTPS.
+- Ports 80 and 443 must be free on the server.
+
+### 4.2 HTTPS with a reverse proxy you already run (nginx)
+
+If the server already has nginx (or another proxy) handling HTTPS for other sites, leave Caddy out and point the proxy at the app:
+
+1. In `.env`, delete `COMPOSE_PROFILES=caddy` and `DOMAIN`. Caddy then doesn't start.
+2. If port 3000 is taken on the server, set `APP_PORT` to a free one.
+3. `TRUST_PROXY_HOPS` stays `1` when nginx is the only proxy. Use `2` if another proxy that adds `X-Forwarded-For` sits in front of nginx (a CDN, or a second proxy). Firewalls doing NAT don't count. Wrong values make every visitor share one sign-in rate limit, or let visitors choose their own address.
+4. Add a site to nginx, with your existing certificate:
+
+   ```nginx
+   server {
+       listen 443 ssl;
+       http2 on;
+       server_name raceorg.example.org;
+       ssl_certificate     /etc/letsencrypt/live/raceorg.example.org/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/raceorg.example.org/privkey.pem;
+
+       # nginx's default of 1 MB would refuse uploads; the app allows UPLOAD_MAX_MB (20).
+       client_max_body_size 25m;
+
+       location / {
+           proxy_pass http://127.0.0.1:3000;
+           proxy_set_header Host              $host;
+           proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+
+   server {
+       listen 80;
+       server_name raceorg.example.org;
+       return 301 https://$host$request_uri;
+   }
+   ```
+
+   Then `sudo nginx -t && sudo systemctl reload nginx`.
+
+Things to know:
+- **Don't add security or caching headers in nginx.** The app sends its own Content-Security-Policy, HSTS and other security headers, and the right caching for each file. A second CSP added by nginx is enforced as well and can break the page.
+- **Use HTTPS, even for a test.** In production, sign-in cookies are marked Secure, so over plain HTTP sign-in appears to do nothing.
+- **Outbound access** (for a server in a DMZ): the app needs your SMTP server (port 587 or 465); HTTPS to `api.pwnedpasswords.com` for the breached-password check (skipped if blocked); and HTTPS to R2 or S3 and to error tracking, if you use them. Nothing outside the server needs to reach the app except through nginx.
+- **Check it:** `curl -sI https://raceorg.example.org/ | grep -i content-security` shows one policy, and `curl -s https://raceorg.example.org/api/health` answers `ok`.
 
 ---
 

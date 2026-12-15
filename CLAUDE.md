@@ -44,7 +44,7 @@ Docs/              Requirements, plans, style guide
 Docs/ui-assets/    Icons (production SVGs) and style guide reference images
 tools/             Project scripts (license check, UI asset generator)
 docker/            Development database init script; raceorg.sh, the production image's entry point
-deploy/            Self-hosting: compose.yml (app, PostgreSQL, Caddy), Caddyfile, env.example
+deploy/            Self-hosting: compose.yml (app, PostgreSQL, Caddy behind the `caddy` profile), Caddyfile, env.example
 Dockerfile         Production image; render.yaml is the Render Blueprint
 .github/           CI workflow and Dependabot configuration
 .vscode/           Launch configurations, tasks, recommended extensions
@@ -240,6 +240,7 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-14 | Backups run inside the app as a pg-boss scheduled job (pg_dump, custom format, the `sample` and `pgboss` schemas left out; migrations rebuild both), to a second bucket; uploads copied once each and kept; Administrators emailed after the last retry fails | TR-11.7–11.9 with no extra service or cron host; one instance runs each job; queued jobs can hold one-time links |
 | 2026-12-14 | Error tracking without an SDK: Sentry's envelope format over `fetch`, optional (`ERROR_TRACKING_DSN`); browser errors relayed through `POST /api/v1/client-errors` | TR-11.13; works with Sentry and GlitchTip, adds no dependencies, and browsers never contact a third party (keeps `connect-src 'self'` and members' privacy) |
 | 2026-12-14 | Recommended production: Render web service and PostgreSQL, Cloudflare DNS (DNS only, not proxied), R2 for uploads and backups; self-hosting with Compose and Caddy also supported | Hosting.md "least maintenance"; Render already terminates HTTPS, so a second proxy would only complicate client addresses |
+| 2026-12-14 | Self-hosted Compose: Caddy is behind a `caddy` profile (on in `env.example`); the app's port is published on `127.0.0.1` for an existing reverse proxy such as nginx, documented in Deployment.md §4.2 | Owner's test server already runs nginx for HTTPS; no code changes were needed, only configuration |
 | 2026-12-14 | S3 storage tests use Adobe S3Mock (Testcontainers, pinned by digest) | MinIO no longer publishes container images |
 
 ## Open Items

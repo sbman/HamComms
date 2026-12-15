@@ -527,6 +527,7 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 - [x] Production database roles: owner for migrations, restricted app role, created by the migrations from `DATABASE_APP_PASSWORD` (TR-4.11)
 - [x] Production Docker image: API plus built frontend, with `pg_dump`/`pg_restore` (TR-11.1)
 - [x] Production Docker Compose file, as the self-hosting option: app, PostgreSQL, Caddy (TR-11.2, TR-11.4)
+- [x] Self-hosting behind an existing reverse proxy: Caddy behind a Compose profile, app port on `127.0.0.1`, nginx example (Deployment.md §4.2)
 - [x] Render Blueprint (`render.yaml`) for the planned hosting (TR-11.3)
 - [x] The API serves the web app with its own strict Content-Security-Policy; trusted-proxy setting (TR-5.14, TR-1.6)
 - [x] Uploaded files on S3-compatible storage (Cloudflare R2) (TR-7.1)
@@ -537,6 +538,7 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 - [x] Browser tests against the production build (`pnpm test:e2e:prod`); CI builds the image
 
 **Tasks — the owner's set-up** (step by step in [Deployment.md](Deployment.md))
+- [ ] Test deployment on the owner's own server behind nginx (§4.2), before Render
 - [ ] Branch protection on `main` (GitHub Free offers it for public repositories only; see Notes)
 - [ ] Cloudflare: domain, DNS, two private R2 buckets with scoped tokens (§3.1–3.2)
 - [ ] Transactional email provider, with SPF, DKIM and DMARC records (TR-6.5; §5)
@@ -579,6 +581,7 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
   - **What it catches:** unhandled server errors (500s, uncaught exceptions) and backup failures.
   - **From the browser:** the web app sends route crashes and unhandled errors to `POST /api/v1/client-errors`, at most five per page load and rate-limited per address. The server forwards them, so browsers never contact a third party and the CSP stays `connect-src 'self'`.
   - **Privacy:** no names, email addresses, bodies or cookies are sent.
+- **Existing reverse proxy:** the owner's test server already terminates HTTPS in nginx, so Caddy moved behind the `caddy` Compose profile. `env.example` turns it on with `COMPOSE_PROFILES=caddy`, so the Caddy path is unchanged. The app's port is published on `127.0.0.1:${APP_PORT:-3000}` only, because ports Docker publishes skip host firewalls like UFW. Compose checks every service's variables even when its profile is off, so `DOMAIN` can't be required in the file. Caddy's start command refuses to run without it instead. No code changes were needed: the app already expects a proxy in front of it for HTTPS (`TRUST_PROXY_HOPS`, Secure cookies, its own security headers).
 - **Branch protection:** GitHub offers branch protection and rulesets for private repositories only on paid plans. Options: make the repository public (it is kept free of secrets and personal data for this), upgrade, or rely on CI and the owner-commits rule.
 
 ---

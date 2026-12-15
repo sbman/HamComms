@@ -1,8 +1,13 @@
-# Self-hosting RaceOrg on one server (TR-11.2): the app, PostgreSQL and Caddy
-# (HTTPS with automatic certificates, TR-11.4). See Docs/Deployment.md.
+# Self-hosting RaceOrg on one server (TR-11.2): the app, PostgreSQL and,
+# optionally, Caddy (HTTPS with automatic certificates, TR-11.4).
+# See Docs/Deployment.md §4.
 #
 #   cp env.example .env    # then fill it in
 #   docker compose up -d --build
+#
+# Caddy starts only with the `caddy` profile, which env.example turns on
+# (COMPOSE_PROFILES=caddy). Behind a proxy you already run (e.g. nginx, §4.2),
+# leave the profile off and point the proxy at 127.0.0.1:${APP_PORT:-3000}.
 #   docker compose exec app raceorg invite-admin you@example.org
 name: raceorg
 
@@ -15,8 +20,12 @@ services:
       MIGRATION_DATABASE_URL: postgres://raceorg:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD in .env}@postgres:5432/raceorg
       DATABASE_APP_ROLE: raceorg_app
       DATABASE_APP_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
-      # Caddy is the one proxy in front of the app.
-      TRUST_PROXY_HOPS: '1'
+      # One proxy (Caddy or your own) in front of the app.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    # Reachable from this server only, for a reverse proxy on the host.
+    # Ports Docker publishes bypass host firewalls such as UFW, so keep 127.0.0.1.
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
     volumes:
       - data:/data
     depends_on:
@@ -41,8 +50,14 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    profiles: [caddy]
     environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      DOMAIN: ${DOMAIN:-}
+    # Compose can't require DOMAIN only when this profile is on, so check here.
+    command:
+      - sh
+      - -c
+      - '[ -n "$$DOMAIN" ] || { echo "Set DOMAIN in deploy/.env" >&2; exit 1; }; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'
     ports:
       - '80:80'
       - '443:443'

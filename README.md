@@ -106,7 +106,7 @@ The **Testing** panel (beaker icon, from the Vitest extension) lists every test;
 RaceOrg ships as one Docker image (`Dockerfile`): the API, which also serves the built web app, configured entirely through environment variables. [Docs/Deployment.md](Docs/Deployment.md) covers everything needed to run it in production:
 
 - **Render and Cloudflare (recommended):** the `render.yaml` blueprint, with uploads and backups in Cloudflare R2.
-- **Self-hosting:** Docker Compose with PostgreSQL and Caddy (`deploy/`).
+- **Self-hosting:** Docker Compose with PostgreSQL, and HTTPS from Caddy in the stack or from a reverse proxy you already run, such as nginx (`deploy/`).
 - **Running it:** email setup, daily backups and restoring, uptime monitoring and error tracking, and the go-live checklist.
 
 ## Repository Layout
@@ -116,7 +116,7 @@ apps/web/          React frontend
 apps/api/          Fastify API server
 packages/shared/   Validation schemas, types and constants shared by web and api
 docker/            Development database setup; the image's `raceorg` command
-deploy/            Self-hosting: Docker Compose (app, PostgreSQL, Caddy)
+deploy/            Self-hosting: Docker Compose (app, PostgreSQL, optional Caddy)
 Docs/              Requirements, plans and the UI style guide
 tools/             Project scripts
 ```
