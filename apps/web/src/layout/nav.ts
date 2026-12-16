@@ -30,6 +30,8 @@ export function adminNav(user: SessionUser | null | undefined) {
           { to: '/admin/audit', label: 'Audit log' },
           { to: '/admin/settings', label: 'Settings' },
           { to: '/admin/preview', label: 'Role preview' },
+          // The user guide (Phase 13); also opened per page from the top bar's Help button.
+          { to: '/help', label: 'Help' },
         ]
       : []),
   ];

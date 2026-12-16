@@ -28,7 +28,7 @@ const changeSchema = passwordChangeSchema
   });
 
 /** FR-2.6: change your password. Ends your other sessions (TR-5.2). */
-function ChangePassword({ email }: { email: string }) {
+function ChangePassword() {
   const setUser = useSetSignedInUser();
   const [result, setResult] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const form = useForm<z.infer<typeof changeSchema>>({
@@ -67,8 +67,6 @@ function ChangePassword({ email }: { email: string }) {
         className="flex flex-col gap-5"
       >
         {result && <FormMessage tone={result.tone}>{result.text}</FormMessage>}
-        {/* Tells password managers whose password this is (they look for a username field). */}
-        <input type="email" autoComplete="username" value={email} readOnly hidden />
         <DisplayField
           label="Current password"
           type="password"
@@ -156,7 +154,7 @@ export function ProfileDetailsPage() {
       )}
 
       <ChangeEmail email={user.email} />
-      <ChangePassword email={user.email} />
+      <ChangePassword />
       <TwoStepSignIn />
 
       <div>

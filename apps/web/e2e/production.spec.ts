@@ -8,10 +8,22 @@ import { PRODUCTION_BUILD, SEEDED, signInWithForm } from './helpers.ts';
 test.skip(!PRODUCTION_BUILD, 'production build only');
 
 /** Collects CSP violations and uncaught errors on the page. */
-function watch(page: Page) {
+async function watch(page: Page) {
   const problems: string[] = [];
   page.on('console', (m) => {
     if (/Content.Security.Policy/i.test(m.text())) problems.push(`CSP: ${m.text()}`);
+  });
+  // Some violations never reach the console, e.g. a blocked `new Function` that
+  // the code catches; the page's own violation event reports every one.
+  await page.exposeFunction('reportCspViolation', (text: string) =>
+    problems.push(`CSP event: ${text}`),
+  );
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      const report = (window as unknown as { reportCspViolation: (t: string) => void })
+        .reportCspViolation;
+      report(`${e.effectiveDirective} blocked ${e.blockedURI} at ${e.sourceFile}:${e.lineNumber}`);
+    });
   });
   page.on('pageerror', (e) => problems.push(`Error: ${e.message}`));
   return problems;
@@ -35,7 +47,7 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
   page,
 }) => {
   test.setTimeout(120_000);
-  const problems = watch(page);
+  const problems = await watch(page);
   const response = await page.goto('/login');
   expect(response?.headers()['content-security-policy']).toMatch(/script-src 'self' [^;]*'sha256-/);
   await signInWithForm(page, SEEDED.admin);

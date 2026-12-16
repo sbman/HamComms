@@ -72,8 +72,6 @@ export function ChangeEmail({ email }: { email: string }) {
         {message && !errors.newEmail && !errors.password && (
           <FormMessage tone="error">{message}</FormMessage>
         )}
-        {/* Tells password managers whose password this is, so they don't save the new address as the login. */}
-        <input type="email" autoComplete="username" value={email} readOnly hidden />
         <DisplayField
           label="New email address"
           type="email"

@@ -122,6 +122,19 @@ export const routes: RouteObject[] = [
               },
               // Administration pages load on demand: most users never open them (TR-2.12).
               {
+                path: 'help',
+                lazy: async () => {
+                  const { UserGuidePage } = await import('./pages/help/UserGuidePage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <UserGuidePage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
                 path: 'admin/users',
                 lazy: async () => {
                   const { UsersPage } = await import('./pages/admin/UsersPage.tsx');

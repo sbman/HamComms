@@ -32,7 +32,7 @@ This plan breaks the RaceOrg build into phases. Each phase ends with working, te
 | 10 | Archiving, audit log and data administration | Complete (`c6e9ba8`) |
 | 11 | Hardening, and Administrator role preview | Complete (`3342dd6`) |
 | 12 | Deployment and go-live | In progress: repository work committed (`2562c19`); test server running; production hosting set-up by the owner |
-| 13 | Security keys, self-service email change and password managers | In progress: built and tested; release to the test server and Bitwarden retest by the owner |
+| 13 | Security keys, self-service email change, password managers and help | In progress: built and tested; release to the test server and the Bitwarden username check by the owner |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -587,9 +587,9 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 
 ---
 
-## Phase 13 — Security Keys, Self-Service Email Change and Password Managers
+## Phase 13 — Security Keys, Self-Service Email Change, Password Managers and Help
 
-**Goal:** members can sign in with a security key such as a YubiKey, change their own sign-in email, and use password managers on every password form. This is also the first update to the live site, and tests the update process.
+**Goal:** members can sign in with a security key such as a YubiKey, change their own sign-in email, and use password managers on every password form. Administrators get an in-app user guide with context-sensitive help, and everyone gets a profile menu in the top bar. This is also the first update to the live site, and tests the update process.
 
 **Tasks**
 - [x] Update the requirements: FR-2.9 and TR-5.8 add security keys (WebAuthn/FIDO2) alongside TOTP; FR-7.5 adds self-service email change with verification
@@ -599,8 +599,19 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
 - [x] Page CSP and the production browser test still pass with WebAuthn
 - [x] Self-service email change: enter the new address and your password; a one-time link to the new address confirms it; a notice to the old address, with no link; the change is audited; sessions elsewhere end
 - [ ] **Password managers** (found on the test server, 2026-12-14; moved from the backlog):
-  - [x] **Wrong username detected:** Bitwarden saved the mobile phone number as the username. The invitation page's email is now `type="email"` with `autocomplete="username"`; the sign-in form uses `username` too; the change-password and change-email forms have a hidden username field with the account's email.
-  - [ ] **Generated password doesn't fill:** choosing Bitwarden's generator "fill" on the invitation page's new-password fields did nothing. Not reproducible here (no Bitwarden in the test browser). The username field is the likeliest missing piece, since password managers recognize a sign-up form by it; the owner retests with Bitwarden after the release. If it still fails, look next at how the fill's events reach react-hook-form.
+  - [ ] **Wrong username detected:** Bitwarden saved the mobile phone number as the username. What Bitwarden's source shows:
+    - When **filling**, it takes the nearest text, email or phone field before the password, skipping read-only fields on the first look (`findUsernameField` in its `autofill.service.ts`).
+    - When **saving**, it uses only the fields it recorded as "filled by the user" (`userFilledFields` in its `autofill-overlay-content.service.ts`): a field holding a value when Bitwarden sets it up, or one typed into. A username-like field typed in the **same form as a new password** replaces the pre-filled email. That's why reordering the fields didn't help.
+    - A hidden username field and `data-bwignore` were tried or ruled out. Hidden fields are never typed into, and `data-bwignore` only works if the person turns on a Bitwarden setting.
+    - **Fix (owner's design):** accepting an invitation now takes two screens. Screen 1 has the read-only email and the two password fields; "Continue" checks the password (`POST /invitations/check-password`). Screen 2 has the profile: name, callsign, phone, contact sharing and, newly, a **required T-shirt size** (FR-3.7 updated; the sizes come with the invitation lookup). Screen 2 sends everything to `/invitations/accept` in one request, so an account never exists without its profile and no database change was needed. The password stays only in the page's memory. If the server refuses it at the end (e.g. it contains the name), the page returns to screen 1 with the reason. Each screen's heading takes focus when it appears.
+    - **Result on the test server:** the phone number is no longer saved, but Bitwarden saved no username at all. A read-only, pre-filled email isn't something the person typed, so Bitwarden doesn't count it.
+    - **Follow-up (2026-12-16, the owner's fallback):** screen 1's email is now an empty field the person types, with the invited address shown in its hint. The browser checks that the typed address matches the invitation, ignoring case and spaces, and `check-password` checks again (`EMAIL_MISMATCH`, on the email field). If the person is sent back to screen 1, the typed email is kept.
+    - To be confirmed by the owner with Bitwarden.
+  - [x] **Generated password doesn't fill: not a RaceOrg problem.** It failed in development too, so not because of the page CSP. A control test settled it: a plain HTML sign-up form with no scripts and no CSP, served from the owner's workstation, failed the same way. Bitwarden's menu took several seconds and showed "No items to show" there too, and Bitwarden's background logged `TimeoutError`s. So it was Bitwarden in the owner's browser, not our form. **Cause found:** an old RoboForm extension was still installed alongside Bitwarden. With it removed, Bitwarden's generated password fills both test forms. Our fields meet Bitwarden's new-password rules (`isNewPasswordField`, `setQualifiedAccountCreationFillType` in its source).
+- [x] **User guide (Administrators only):** one long page at `/help` explaining how each part of the app works, with an anchor per major section and a table of contents; opened from **Help** at the end of the Administration list
+- [x] **Context-sensitive Help button** in the top bar, beside the theme switch (Administrators only): opens the guide at the section for the current page
+- [x] **Profile menu** in the top bar for everyone signed in: shows who is signed in, with **Profile** and **Sign out**
+- [x] **Browser tab icon:** the VFO knob, amber on the dark panel (found missing on the test server)
 - [x] Tests: API (registration and sign-in with a software key, replay, cloned-key counter, other site, other account; email change expiry, reuse, replacement and races), web, and browser (Chromium's virtual authenticator)
 - [ ] Release through the update process in [Deployment.md](Deployment.md) §4 (the test server): migrations on start; note anything learned
 
@@ -619,6 +630,12 @@ Removed by the owner (2026-12-13): testing on phones and browsers is done by the
   - Origin and RP ID come from `APP_URL`. The development-mode browser tests' API now gets `APP_URL=http://localhost:5180`, the address the browser uses.
   - The browser library is loaded on demand. The production CSP needed no change.
   - API tests use `test/soft-key.ts`, a P-256 software key that builds real attestation objects and signatures, so the library's checks run for real. Browser tests use Chromium's virtual authenticator over the DevTools protocol.
+- **Zod and the page CSP:** the owner saw a blocked `eval` in the console on the test server. Zod 4 probes for `new Function` to speed up validation; the probe is caught, but the browser reports a CSP violation each time. `src/zod-config.ts` (imported first in `main.tsx`) sets `z.config({ jitless: true })`. The production CSP test missed it because such violations reach only the page's `securitypolicyviolation` event, not the console; the test now listens for that event too.
+- **User guide and Help:**
+  - **The guide:** one page at `/help`, Administrators only (`RequireRole`), loaded on demand. Its text is `pages/help/guide-content.tsx` (`GUIDE_SECTIONS`), written from the code, the requirements and the decision log. Each section heading is the anchor; there's a table of contents and "Back to contents" links. Opening `/help#section` scrolls there and moves focus to the heading.
+  - **Help button:** in the top bar, beside the theme switch, for Administrators only. `helpSectionFor()` maps the current page to a section (each race page to its own section; unknown pages to Getting started). A test checks that every mapped section exists in the guide. It opens a new tab, so a half-filled form isn't lost.
+- **Profile menu:** in the top bar for everyone signed in (`layout/TopBarMenus.tsx`): callsign (or name) on the button; the panel shows name, email and role, with **Profile** and **Sign out**. It's a disclosure (`aria-expanded`), closed by Escape (focus returns to the button), a click outside, or choosing an item. The side navigation's user block and Sign out button moved into it. A phone-width browser check makes sure the top bar wraps instead of widening the page.
+- **Tab icon:** `apps/web/public/favicon.svg` (the VFO knob in the dark-theme colors), with PNG copies for browsers without SVG icons (`favicon-32.png`) and for phone home screens (`apple-touch-icon.png`, 180 px, square; the phone rounds the corners). The PNGs were rendered from the SVG with Playwright's Chromium; redo them if the SVG changes.
 - **Email change** (`auth/email-change.routes.ts`, `email_change_tokens`):
   - The link lasts 24 hours and needs a click on the confirmation page, because mail scanners open links.
   - It stops working if the account's email changed some other way since (the token records the old address).

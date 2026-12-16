@@ -93,6 +93,11 @@ test('navigation shows the right layout for the screen size', async ({ page, isM
     const box = await nav.boundingBox();
     expect(box?.y).toBeGreaterThan(page.viewportSize()!.height / 2); // bottom navigation
   }
+  // The top bar (theme switch, profile menu) wraps rather than widening the page.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test('signed out, the theme choice is remembered in this browser', async ({ page }) => {

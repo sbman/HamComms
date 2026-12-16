@@ -1,6 +1,8 @@
 import {
   acceptInvitationSchema,
   createInvitationsSchema,
+  INVITATION_EMAIL_MISMATCH,
+  invitationPasswordSchema,
   INVITATION_ROLES,
   ROLE_LABELS,
 } from '@raceorg/shared';
@@ -8,7 +10,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
-import { sessionResponseSchema } from '../../auth/auth.schemas.ts';
+import { okSchema, sessionResponseSchema } from '../../auth/auth.schemas.ts';
 import { signIn } from '../../auth/auth.service.ts';
 import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
@@ -258,6 +260,8 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             organizationName: z.string(),
             races: z.array(z.object({ id: z.string(), name: z.string() })),
             expiresAt: z.string(),
+            /** For the T-shirt size choice on the profile screen (FR-7.3). */
+            tshirtSizes: z.array(z.string()),
           }),
           404: errorResponseSchema,
         },
@@ -266,9 +270,10 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
     async (request) => {
       const invitation = await findOpenInvitation(db, request.query.token);
       if (!invitation) throw invalidLink();
-      const { organizationName } = await getSettings(db);
+      const { organizationName, tshirtSizes } = await getSettings(db);
       const racesById = await racesForInvitations(db, [invitation.id]);
       return {
+        tshirtSizes,
         email: invitation.email,
         role: invitation.role,
         roleLabel: ROLE_LABELS[invitation.role],
@@ -276,6 +281,34 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         races: racesById.get(invitation.id) ?? [],
         expiresAt: invitation.expiresAt.toISOString(),
       };
+    },
+  );
+
+  app.post(
+    '/check-password',
+    {
+      config: { access: 'public', rateLimit: authRateLimit(config) },
+      schema: {
+        tags: ['invitations'],
+        summary:
+          'Check a new password before the profile screen of accepting an invitation (TR-5.5)',
+        body: invitationPasswordSchema,
+        response: { 200: okSchema, 400: errorResponseSchema, 404: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      const { token, email, password } = request.body;
+      const invitation = await findOpenInvitation(db, token);
+      if (!invitation) throw invalidLink();
+      if (email !== invitation.email.toLowerCase()) {
+        throw new AppError(400, 'EMAIL_MISMATCH', INVITATION_EMAIL_MISMATCH, {
+          email: INVITATION_EMAIL_MISMATCH,
+        });
+      }
+      // Name and callsign come on the next screen; acceptance checks against them too.
+      const problem = await passwordProblem(password, { email: invitation.email }, breachCheck);
+      if (problem) throw new AppError(400, 'WEAK_PASSWORD', problem, { password: problem });
+      return { ok: true as const };
     },
   );
 
@@ -296,7 +329,8 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       },
     },
     async (request, reply) => {
-      const { token, password, fullName, callsign, mobilePhone, contactSharing } = request.body;
+      const { token, password, fullName, callsign, mobilePhone, contactSharing, tshirtSize } =
+        request.body;
       const invitation = await findOpenInvitation(db, token);
       if (!invitation) throw invalidLink();
 
@@ -305,6 +339,11 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         const missing: Record<string, string> = {};
         if (!callsign) missing.callsign = 'Enter your callsign.';
         if (!mobilePhone) missing.mobilePhone = 'Enter your mobile phone number.';
+        // FR-7.3: chosen from the organization's list.
+        const { tshirtSizes } = await getSettings(db);
+        if (!tshirtSize) missing.tshirtSize = 'Choose your T-shirt size.';
+        else if (!tshirtSizes.includes(tshirtSize))
+          missing.tshirtSize = 'Choose a size from the list.';
         if (Object.keys(missing).length > 0) {
           throw new AppError(
             400,
@@ -353,6 +392,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             callsign: isOperator ? callsign : null,
             mobilePhone: isOperator ? mobilePhone : null,
             contactSharing: isOperator ? (contactSharing ?? false) : false,
+            tshirtSize: isOperator ? (tshirtSize ?? null) : null,
           })
           .returning();
         if (!created) throw new Error('Account was not created.');

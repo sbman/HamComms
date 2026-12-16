@@ -2,6 +2,10 @@
 
 A short guide for the people who run RaceOrg for the organization. Everything here is under **Administration** in the side menu. On a phone, open the menu first.
 
+## The In-App User Guide
+
+RaceOrg has a fuller guide built in, for Administrators only. Open it whole from **Administration › Help**, or press **Help** in the top bar to open the section about the page you're on. It opens in a new tab, so you don't lose your place.
+
 ## The Roles
 
 | Role | Can |
@@ -31,7 +35,7 @@ Someone can be a Coordinator of one race and an ordinary Operator in another.
 
 ## Everyday Tasks
 
-**Inviting people (Invitations).** Choose the role, and for a Coordinator or Organizer, the race. The person gets an email with a link that works once.
+**Inviting people (Invitations).** Choose the role (Operator, Race Organizer or Administrator), and for a Race Organizer, their races. The person gets an email with a link that works once. To make someone a Race Coordinator, invite them as an Operator, then add them on the race's page.
 - If the email didn't arrive, resend it from the invitation list.
 - Unused invitations expire after the number of days in Settings.
 
@@ -40,9 +44,9 @@ Someone can be a Coordinator of one race and an ordinary Operator in another.
 - When a race is over, mark it **Completed**, so it counts in people's participation history.
 
 **People (Users and Operators).**
-- **Users:** change someone's role or sign-in email, deactivate an account, or reset two-step sign-in for someone who lost their phone or security key and their recovery codes. A reset removes their authenticator app, security keys and recovery codes.
+- **Users:** make someone an Administrator or remove the role, deactivate an account, or reset two-step sign-in for someone who lost their phone or security key and their recovery codes. A reset removes their authenticator app, security keys and recovery codes.
 - **Sign-in emails:** people can change their own on **Profile**. The change happens when they use the link sent to the new address, and the old address is told. Changing someone's email on their **Operators** page takes effect at once, with no link.
-- **Operators:** everyone's profiles, gear and history.
+- **Operators:** everyone's profiles, gear and history. Change someone's sign-in email here.
 - RaceOrg won't let you remove the last active Administrator.
 
 **Gear categories.** The kinds of gear operators can list and stations can require. Radio categories also have bands, modes and power.

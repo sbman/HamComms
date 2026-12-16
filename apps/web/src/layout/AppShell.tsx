@@ -1,13 +1,13 @@
-import { primaryRoleLabel } from '@raceorg/shared';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
-import { useSession, useSignOut } from '../lib/auth.ts';
+import { useSession } from '../lib/auth.ts';
 import { adminNav, extraNav, MAIN_NAV } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
 import { MfaSetupBanner, PreviewBanner } from './PreviewBanner.tsx';
+import { HelpLink, ProfileMenu } from './TopBarMenus.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
   return (
@@ -31,13 +31,12 @@ function SideLink({ to, label }: { to: string; label: string }) {
 
 /**
  * Page frame: top bar, then side navigation on desktop (1024 px and up) or a
- * bottom navigation bar on phones and tablets (Style Guide §8). On phones the
- * administration links and sign-out are on the Profile page.
+ * bottom navigation bar on phones and tablets (Style Guide §8). The top bar's
+ * profile menu has Profile and Sign out; on phones the administration links
+ * are on the Profile page.
  */
 export function AppShell() {
   const { data: user } = useSession();
-  const signOut = useSignOut();
-  const navigate = useNavigate();
   const admin = adminNav(user);
   useThemeFromProfile();
 
@@ -55,9 +54,11 @@ export function AppShell() {
 
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6 print:hidden">
         <Brand />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <DevTools />
+          <HelpLink />
           <ThemeSwitch />
+          <ProfileMenu />
         </div>
       </header>
 
@@ -84,25 +85,6 @@ export function AppShell() {
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-
-          {user && (
-            <div className="mt-auto border-t border-line pt-4">
-              <p className="font-readout text-lg text-accent-text">
-                {user.callsign ?? user.fullName}
-              </p>
-              <p className="text-sm text-text">{user.fullName}</p>
-              <p className="label-caps mt-1">{primaryRoleLabel(user)}</p>
-              <button
-                type="button"
-                onClick={() =>
-                  signOut.mutate(undefined, { onSuccess: () => void navigate('/login') })
-                }
-                className="focus-ring mt-3 h-11 w-full rounded border border-line font-display text-xs font-semibold tracking-[0.1em] text-text uppercase"
-              >
-                Sign out
-              </button>
             </div>
           )}
 

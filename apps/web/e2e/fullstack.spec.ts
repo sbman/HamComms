@@ -4,6 +4,7 @@ import {
   PRODUCTION_BUILD,
   SEEDED,
   signInWithForm,
+  signOut,
   totpCode,
   waitForEmail,
 } from './helpers.ts';
@@ -15,11 +16,24 @@ test('FR-2.2 FR-2.8 an operator signs in and out', async ({ page }) => {
   await signInWithForm(page, SEEDED.operator);
 
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByText('N2OPA')).toBeVisible();
+  const account = page.getByRole('button', { name: /^Account menu/ });
+  await expect(account).toContainText('N2OPA');
   await expect(nav.getByText('Administration')).toHaveCount(0);
+  // Help is for Administrators only.
+  await expect(page.getByRole('banner').getByRole('link', { name: /^Help/ })).toHaveCount(0);
 
-  await nav.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  // The profile menu shows who is signed in, and leads to Profile and Sign out.
+  await account.click();
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('operator1@raceorg.test')).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(account).toHaveAttribute('aria-expanded', 'false');
+  await expect(account).toBeFocused();
+  await account.click();
+  await page.getByRole('banner').getByRole('link', { name: 'Profile', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
+  await signOut(page);
   await page.goto('/profile');
   await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
 });
@@ -54,17 +68,22 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   expect(link).toBeTruthy();
   const { pathname, search } = new URL(link!);
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await signOut(page);
   await page.goto(pathname + search);
   await expect(page.getByText(/invited to .* as an Operator/)).toBeVisible();
+  // Two screens: the email (typed again) and password first, so password
+  // managers save the email as the username; then the profile.
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('a-long-radio-phrase');
+  await page.getByLabel('Confirm password').fill('a-long-radio-phrase');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Step 2 of 2: Your details' })).toBeFocused();
   await page.getByLabel('Full name').fill('Sam Newcomer');
   await page.getByLabel('Callsign').fill(callsign.toLowerCase());
   await page.getByLabel('Mobile phone').fill('(555) 010-0199');
-  await page.getByLabel('Password', { exact: true }).fill('a-long-radio-phrase');
-  await page.getByLabel('Confirm password').fill('a-long-radio-phrase');
+  await page.getByLabel('T-shirt size').selectOption('L');
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
@@ -81,7 +100,8 @@ test('TR-12.5 the development role switcher signs in as each role', async ({ pag
   await page.getByRole('button', { name: /Casey Coordinator/ }).click();
 
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByText('N1CRD')).toBeVisible();
+  const account = page.getByRole('button', { name: /^Account menu/ });
+  await expect(account).toContainText('N1CRD');
   await expect(nav.getByRole('link', { name: /Invitations/ })).toBeVisible();
   await expect(nav.getByRole('link', { name: /Users/ })).toHaveCount(0);
 
@@ -89,7 +109,7 @@ test('TR-12.5 the development role switcher signs in as each role', async ({ pag
   await expect(switcher).toContainText('N1CRD');
   await switcher.click();
   await page.getByRole('button', { name: /Oakley Organizer/ }).click();
-  await expect(nav.getByText('Race Organizer')).toBeVisible();
+  await expect(account).toContainText('Oakley Organizer');
   await page.goto('/admin/users');
   await expect(page.getByText('Not available')).toBeVisible();
 });
@@ -566,13 +586,33 @@ test('FR-1.13 an Administrator previews roles with live and sample data, in both
   await page.getByRole('button', { name: 'Switch preview' }).click();
   await expect(banner).toContainText('Operator · Sample data · read-only');
   // The made-up operator from the sample data, assigned to Ridge Top.
-  await expect(nav.getByText('N3OPB')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Account menu/ })).toContainText('N3OPB');
   await expect(page.getByText('Ridge Top').first()).toBeVisible();
 
   await banner.getByRole('button', { name: 'End preview' }).click();
   await expect(banner).toHaveCount(0);
-  await expect(nav.getByText('N0ADM')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Account menu/ })).toContainText('N0ADM');
   await expect(nav.getByText('Administration')).toBeVisible();
+});
+
+test('an Administrator opens the user guide from Administration, and at the right section from Help', async ({
+  page,
+  context,
+}) => {
+  await signInWithForm(page, SEEDED.admin);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Help' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'User guide' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Contents' })).toBeVisible();
+  await expectAccessible(page);
+
+  // Context-sensitive help opens the section for the page, in a new tab.
+  await page.goto('/admin/users');
+  const opened = context.waitForEvent('page');
+  await page.getByRole('banner').getByRole('link', { name: /^Help/ }).click();
+  const guide = await opened;
+  await expect(guide).toHaveURL(/\/help#users$/);
+  await expect(guide.getByRole('heading', { level: 2, name: 'Users' })).toBeFocused();
+  await guide.close();
 });
 
 test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a recovery code', async ({
@@ -593,10 +633,7 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   await page.getByRole('button', { name: 'I’ve saved them' }).click();
   await expect(page.getByText('Two-step sign-in is on.')).toBeVisible();
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await signOut(page);
   await page.goto('/login');
   await page.getByLabel('Email').fill(SEEDED.twoStep);
   await page.getByLabel('Password').fill('radio-check-one-two');
@@ -643,10 +680,7 @@ test('FR-2.9 an operator adds a security key and signs in with it', async ({ pag
   await expect(keys).toContainText('not used yet');
   await expectAccessible(page);
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await signOut(page);
   await page.goto('/login');
   await page.getByLabel('Email').fill(SEEDED.keyHolder);
   await page.getByLabel('Password').fill('radio-check-one-two');
@@ -698,10 +732,7 @@ test('FR-7.5 an operator changes their sign-in email with a link sent to the new
 
   await page.getByRole('link', { name: 'Back to your profile' }).click();
   await expect(page.getByText(`You sign in with ${newEmail}.`)).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await signOut(page);
   await signInWithForm(page, newEmail);
 });
 

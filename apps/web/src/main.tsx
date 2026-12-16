@@ -1,3 +1,4 @@
+import './zod-config.ts';
 import '@fontsource/chakra-petch/600.css';
 import '@fontsource/chakra-petch/700.css';
 import '@fontsource/ibm-plex-sans/400.css';

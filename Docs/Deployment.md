@@ -256,6 +256,19 @@ Things to know:
 - **Outbound access** (for a server in a DMZ): the app needs your SMTP server (port 587 or 465); HTTPS to `api.pwnedpasswords.com` for the breached-password check (skipped if blocked); and HTTPS to R2 or S3 and to error tracking, if you use them. Nothing outside the server needs to reach the app except through nginx.
 - **Check it:** `curl -sI https://raceorg.example.org/ | grep -i content-security` shows one policy, and `curl -s https://raceorg.example.org/api/health` answers `ok`.
 
+### 4.3 Resetting a test server
+
+To try an update on a clean slate, `deploy/reset-test-server.sh` rebuilds the image from the current files, deletes the database and uploads volumes, waits for the app to start, and prints a first-Administrator invitation:
+
+```sh
+cd ~/RaceOrg/deploy
+./reset-test-server.sh you@example.org     # asks you to type "reset" first; --yes skips that
+```
+
+- Put `TEST_ADMIN_EMAIL=you@example.org` in `deploy/.env` to leave out the address.
+- **Everything is deleted**: accounts, races, uploaded files and local backups. Never run it on a server with real data.
+- A Mailpit container started for testing keeps running.
+
 ---
 
 ## 5. Email (TR-6.5)

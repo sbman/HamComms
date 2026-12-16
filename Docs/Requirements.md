@@ -12,7 +12,7 @@
 | 0.2 | 2026-12-01 | Answered open questions: added Race Coordinator and Race Organizer roles, invitation-only registration, opt-in contact sharing, after-action reports visible to all operators, optional station gear requirements, and administrator-controlled archiving. |
 | 0.3 | 2026-12-01 | Race Coordinators can invite Race Organizers for their races; contact sharing covers email as well as phone; Race Organizers can see their race's Coordinators' contact details. |
 | 0.4 | 2026-12-13 | Added FR-1.13: Administrator role preview with live or sample data. |
-| 0.5 | 2026-12-14 | FR-2.9: security keys (such as a YubiKey) alongside authenticator apps. FR-7.5: users change their own sign-in email, confirmed by a link sent to the new address. |
+| 0.5 | 2026-12-14 | FR-2.9: security keys (such as a YubiKey) alongside authenticator apps. FR-7.5: users change their own sign-in email, confirmed by a link sent to the new address. FR-3.7: T-shirt size required for Operators; the password on its own screen, with the email typed again. |
 
 ---
 
@@ -101,7 +101,7 @@ The system is first used for races within a single county, but shall not contain
 | FR-3.6 | An Administrator shall be able to view all invitations with their status (Pending, Accepted, Expired, Revoked), and resend or revoke pending invitations. Resending shall make the previous link invalid. | M |
 | FR-3.10 | A Race Coordinator shall be able to invite Race Organizers, linked only to races the Coordinator coordinates. A Coordinator shall be able to view, resend and revoke only the invitations they sent. | M |
 | FR-3.11 | A Race Coordinator shall be able to link and unlink existing Race Organizer accounts to and from the races they coordinate. | S |
-| FR-3.7 | On accepting an invitation, the recipient shall set a password and complete the required profile fields for their role. For Operators, this includes callsign, name, contact information and the contact-sharing choice (FR-7.8). | M |
+| FR-3.7 | On accepting an invitation, the recipient shall set a password and complete the required profile fields for their role. For Operators, this includes callsign, name, contact information, T-shirt size and the contact-sharing choice (FR-7.8). The password shall be set on its own screen, before the profile, together with the email address typed by the recipient and checked against the invitation, so password managers save the email address as the username. | M |
 | FR-3.8 | The account shall become active as soon as the invitation is accepted, with no further approval step. | M |
 | FR-3.9 | An Administrator should be able to invite several people at once by entering a list of email addresses with the same role. | S |
 

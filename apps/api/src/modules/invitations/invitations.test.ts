@@ -41,6 +41,7 @@ describe('invitations (FR-3)', () => {
     callsign: 'n2opa',
     mobilePhone: '(555) 010-0101',
     contactSharing: true,
+    tshirtSize: 'L',
   };
 
   it('FR-3.1 FR-3.3 an Administrator invites by email, and the link leads to sign-up', async () => {
@@ -83,7 +84,7 @@ describe('invitations (FR-3)', () => {
     expect(res.json().user.contactSharing).toBe(false);
   });
 
-  it('FR-3.7 requires callsign and phone from operators, but not from Race Organizers', async () => {
+  it('FR-3.7 FR-7.3 requires callsign, phone and T-shirt size from operators, but not from Race Organizers', async () => {
     const race = await createRace(t.db);
     await invite(admin, { emails: ['op@example.org'], role: 'operator' });
     await invite(admin, { emails: ['org@example.org'], role: 'organizer', raceIds: [race.id] });
@@ -94,13 +95,64 @@ describe('invitations (FR-3)', () => {
     const organizer = await accept({ token: orgToken, ...base });
 
     expect(operator.statusCode).toBe(400);
-    expect(Object.keys(operator.json().error.fields)).toEqual(['callsign', 'mobilePhone']);
+    expect(Object.keys(operator.json().error.fields)).toEqual([
+      'callsign',
+      'mobilePhone',
+      'tshirtSize',
+    ]);
     expect(organizer.statusCode).toBe(201);
     expect(organizer.json().user).toMatchObject({
       kind: 'organizer',
       callsign: null,
       organizerRaceIds: [race.id],
     });
+  });
+
+  it('FR-7.3 the T-shirt size comes from the organization’s list, offered with the invitation', async () => {
+    await invite(admin, { emails: ['new.op@example.org'], role: 'operator' });
+    const token = tokenFromEmail(t.emails[0]);
+    expect((await lookup(token)).json().tshirtSizes).toEqual([
+      'XS',
+      'S',
+      'M',
+      'L',
+      'XL',
+      '2XL',
+      '3XL',
+    ]);
+    const odd = await accept({ token, ...operatorDetails, tshirtSize: 'Huge' });
+    expect(odd.json().error.fields.tshirtSize).toBe('Choose a size from the list.');
+    const ok = await accept({ token, ...operatorDetails });
+    expect(ok.statusCode).toBe(201);
+    const [row] = await t.db.select().from(users).where(eq(users.email, 'new.op@example.org'));
+    expect(row?.tshirtSize).toBe('L');
+  });
+
+  it('TR-5.5 checks the new password on its own first screen, before the profile', async () => {
+    await invite(admin, { emails: ['new.op@example.org'], role: 'operator' });
+    const token = tokenFromEmail(t.emails[0]);
+    const check = (password: string, withToken = token, email = 'new.op@example.org') =>
+      t.app.inject({
+        method: 'POST',
+        url: '/api/v1/invitations/check-password',
+        payload: { token: withToken, email, password },
+      });
+    expect((await check('a-good-long-password')).json()).toEqual({ ok: true });
+    // The email is typed again (for password managers) and must be the invited one.
+    expect((await check('a-good-long-password', token, ' New.Op@Example.org ')).statusCode).toBe(
+      200,
+    );
+    const other = await check('a-good-long-password', token, 'someone.else@example.org');
+    expect(other.statusCode).toBe(400);
+    expect(other.json().error.code).toBe('EMAIL_MISMATCH');
+    expect(other.json().error.fields.email).toBeDefined();
+    const personal = await check('new.op-is-my-password');
+    expect(personal.statusCode).toBe(400);
+    expect(personal.json().error.fields.password).toContain('email address');
+    expect((await check('short')).statusCode).toBe(400);
+    expect((await check('a-good-long-password', 'not-a-token')).statusCode).toBe(404);
+    // Checking doesn't use up the invitation.
+    expect((await lookup(token)).statusCode).toBe(200);
   });
 
   it('FR-3.1 can invite an Administrator', async () => {

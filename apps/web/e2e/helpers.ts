@@ -61,6 +61,14 @@ export async function signInWithForm(page: Page, email: string, password = SEED_
   await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
 }
 
+/** Signs out through the profile menu in the top bar. */
+export async function signOut(page: Page) {
+  const topBar = page.getByRole('banner');
+  await topBar.getByRole('button', { name: /^Account menu/ }).click();
+  await topBar.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+}
+
 const MAILPIT = 'http://127.0.0.1:8025';
 
 /** Waits for an email to arrive in Mailpit and returns its plain-text body. */

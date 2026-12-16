@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   callsignSchema,
+  emailSchema,
   fullNameSchema,
+  INVITATION_EMAIL_MISMATCH,
   passwordSchema,
   phoneSchema,
   type InvitationRole,
@@ -9,7 +11,7 @@ import {
   type SessionUser,
 } from '@raceorg/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -21,6 +23,7 @@ import {
   FormMessage,
   LedSwitch,
   LoadingState,
+  Select,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, useSetSignedInUser } from '../../lib/auth.ts';
@@ -33,26 +36,165 @@ interface InvitationDetails {
   organizationName: string;
   races: { id: string; name: string }[];
   expiresAt: string;
+  tshirtSizes: string[];
 }
 
 /**
- * One form for every role. Operators and Administrators must also give their
- * callsign and phone (FR-3.7); Race Organizers don't have those fields.
+ * Accepting an invitation takes two screens: first the email and password, then
+ * the profile. Password managers decide the saved username from the fields typed
+ * in the same form as a new password, so a phone number there would be saved as
+ * the username, and a filled-in, read-only email isn't counted at all. So the
+ * email is typed (and must match the invitation), beside the password.
  */
-const acceptFormSchema = (isOperator: boolean) =>
+function AcceptForm({ token, invitation }: { token: string; invitation: InvitationDetails }) {
+  const [password, setPassword] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  // Kept if the person comes back to the first screen, so they needn't type it again.
+  const [typedEmail, setTypedEmail] = useState('');
+  return password === null ? (
+    <PasswordStep
+      token={token}
+      email={invitation.email}
+      typedEmail={typedEmail}
+      serverError={passwordError}
+      onDone={(chosen, emailTyped) => {
+        setPasswordError(null);
+        setTypedEmail(emailTyped);
+        setPassword(chosen);
+      }}
+    />
+  ) : (
+    <ProfileStep
+      token={token}
+      invitation={invitation}
+      password={password}
+      onBack={(error) => {
+        setPasswordError(error ?? null);
+        setPassword(null);
+      }}
+    />
+  );
+}
+
+/** Moves focus to a step's heading when the step appears, for screen readers and keyboards. */
+function StepHeading({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <h2 ref={ref} tabIndex={-1} className="label-caps outline-none">
+      {children}
+    </h2>
+  );
+}
+
+const passwordStepSchema = (invitedEmail: string) =>
+  z
+    .object({ email: emailSchema, password: passwordSchema, confirm: z.string() })
+    .refine((v) => v.email === invitedEmail.toLowerCase(), {
+      path: ['email'],
+      error: INVITATION_EMAIL_MISMATCH,
+    })
+    .refine((v) => v.password === v.confirm, {
+      path: ['confirm'],
+      error: 'The passwords don’t match.',
+    });
+
+function PasswordStep({
+  token,
+  email,
+  typedEmail,
+  serverError,
+  onDone,
+}: {
+  token: string;
+  /** The invited address, which the person types again. */
+  email: string;
+  typedEmail: string;
+  serverError: string | null;
+  onDone: (password: string, typedEmail: string) => void;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const form = useForm<
+    z.input<ReturnType<typeof passwordStepSchema>>,
+    unknown,
+    z.output<ReturnType<typeof passwordStepSchema>>
+  >({
+    resolver: zodResolver(passwordStepSchema(email)),
+    defaultValues: { email: typedEmail, password: '', confirm: '' },
+  });
+  // A password refused at the end (e.g. it contains the name given later) comes back here.
+  const { setError } = form;
+  useEffect(() => {
+    if (serverError) setError('password', { type: 'server', message: serverError });
+  }, [serverError, setError]);
+  const check = useMutation({
+    mutationFn: (values: { email: string; password: string }) =>
+      api('/api/v1/invitations/check-password', {
+        method: 'POST',
+        body: { token, ...values },
+      }),
+    onSuccess: (_data, values) => onDone(values.password, values.email),
+    onError: (error) => setMessage(applyServerErrors(error, form.setError)),
+  });
+  const { errors } = form.formState;
+
+  return (
+    <form
+      noValidate
+      onSubmit={form.handleSubmit(({ email: typed, password }) => {
+        setMessage(null);
+        check.mutate({ email: typed, password });
+      })}
+      className="flex flex-col gap-5"
+    >
+      <StepHeading>Step 1 of 2: Choose a password</StepHeading>
+      {message && !errors.password && !errors.email && (
+        <FormMessage tone="error">{message}</FormMessage>
+      )}
+      <DisplayField
+        label="Email"
+        type="email"
+        autoComplete="username"
+        hint={`Type the address this invitation was sent to, ${email}. You’ll sign in with it.`}
+        error={errors.email?.message}
+        {...form.register('email')}
+      />
+      <DisplayField
+        label="Password"
+        type="password"
+        autoComplete="new-password"
+        hint="At least 12 characters. A short phrase is easy to remember."
+        error={errors.password?.message}
+        {...form.register('password')}
+      />
+      <DisplayField
+        label="Confirm password"
+        type="password"
+        autoComplete="new-password"
+        error={errors.confirm?.message}
+        {...form.register('confirm')}
+      />
+      <Button type="submit" disabled={check.isPending}>
+        {check.isPending ? 'Checking…' : 'Continue'}
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Operators and Administrators also give their callsign, phone and T-shirt
+ * size (FR-3.7, FR-7.3); Race Organizers don't have those fields.
+ */
+const profileStepSchema = (isOperator: boolean) =>
   z
     .object({
       fullName: fullNameSchema,
-      password: passwordSchema,
-      confirm: z.string(),
       callsign: z.string(),
       mobilePhone: z.string(),
       contactSharing: z.boolean(),
+      tshirtSize: z.string(),
     })
     .superRefine((v, ctx) => {
-      if (v.password !== v.confirm) {
-        ctx.addIssue({ code: 'custom', path: ['confirm'], message: 'The passwords don’t match.' });
-      }
       if (!isOperator) return;
       for (const [field, schema] of [
         ['callsign', callsignSchema],
@@ -67,39 +209,62 @@ const acceptFormSchema = (isOperator: boolean) =>
           });
         }
       }
+      if (!v.tshirtSize) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tshirtSize'],
+          message: 'Choose your T-shirt size.',
+        });
+      }
     });
 
-type FormValues = z.infer<ReturnType<typeof acceptFormSchema>>;
+type ProfileValues = z.infer<ReturnType<typeof profileStepSchema>>;
 
-function AcceptForm({ token, invitation }: { token: string; invitation: InvitationDetails }) {
+function ProfileStep({
+  token,
+  invitation,
+  password,
+  onBack,
+}: {
+  token: string;
+  invitation: InvitationDetails;
+  password: string;
+  onBack: (passwordError?: string) => void;
+}) {
   const isOperator = invitation.role !== 'organizer';
   const navigate = useNavigate();
   const setUser = useSetSignedInUser();
   const [message, setMessage] = useState<string | null>(null);
-  const form = useForm<FormValues>({
-    resolver: zodResolver(acceptFormSchema(isOperator)),
+  const form = useForm<ProfileValues>({
+    resolver: zodResolver(profileStepSchema(isOperator)),
     defaultValues: {
       fullName: '',
-      password: '',
-      confirm: '',
       callsign: '',
       mobilePhone: '',
       contactSharing: false,
+      tshirtSize: '',
     },
   });
   const accept = useMutation({
-    mutationFn: ({ confirm: _confirm, ...values }: FormValues) =>
+    mutationFn: (values: ProfileValues) =>
       api<{ user: SessionUser }>('/api/v1/invitations/accept', {
         method: 'POST',
         body: isOperator
-          ? { token, ...values }
-          : { token, fullName: values.fullName, password: values.password },
+          ? { token, password, ...values }
+          : { token, password, fullName: values.fullName },
       }),
     onSuccess: ({ user }) => {
       setUser(user);
       void navigate('/mine', { replace: true });
     },
-    onError: (error) => setMessage(applyServerErrors(error, form.setError)),
+    onError: (error) => {
+      // e.g. the password contains the name given here: choose another one.
+      if (error instanceof ApiError && error.fields?.password) {
+        onBack(error.fields.password);
+        return;
+      }
+      setMessage(applyServerErrors(error, form.setError));
+    },
   });
   const { errors } = form.formState;
 
@@ -112,17 +277,8 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
       })}
       className="flex flex-col gap-5"
     >
+      <StepHeading>Step 2 of 2: Your details</StepHeading>
       {message && <FormMessage tone="error">{message}</FormMessage>}
-      {/* The sign-in name for password managers; without it they guess (e.g. the phone number). */}
-      <DisplayField
-        label="Email"
-        type="email"
-        name="email"
-        autoComplete="username"
-        value={invitation.email}
-        readOnly
-        hint="Your sign-in address."
-      />
       <DisplayField
         label="Full name"
         autoComplete="name"
@@ -161,31 +317,29 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
               Coordinators can always see them. You can change this later in your profile.
             </p>
           </div>
+          <Select
+            label="T-shirt size"
+            error={errors.tshirtSize?.message}
+            options={[
+              { value: '', label: 'Choose a size' },
+              ...invitation.tshirtSizes.map((size) => ({ value: size, label: size })),
+            ]}
+            {...form.register('tshirtSize')}
+          />
         </>
       )}
-      <DisplayField
-        label="Password"
-        type="password"
-        autoComplete="new-password"
-        hint="At least 12 characters. A short phrase is easy to remember."
-        error={errors.password?.message}
-        {...form.register('password')}
-      />
-      <DisplayField
-        label="Confirm password"
-        type="password"
-        autoComplete="new-password"
-        error={errors.confirm?.message}
-        {...form.register('confirm')}
-      />
-      <Button type="submit" disabled={accept.isPending}>
-        {accept.isPending ? 'Creating account…' : 'Create account'}
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={accept.isPending}>
+          {accept.isPending ? 'Creating account…' : 'Create account'}
+        </Button>
+        <Button variant="secondary" onClick={() => onBack()}>
+          Back
+        </Button>
+      </div>
     </form>
   );
 }
 
-/** FR-3.7: accept an invitation, set a password and complete the profile. */
 export function AcceptInvitationPage() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';

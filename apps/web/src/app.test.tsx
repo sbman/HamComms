@@ -47,8 +47,11 @@ describe('app shell', () => {
     renderApp('/mine');
 
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    expect(within(nav).getByText('N0ADM')).toBeInTheDocument();
-    expect(within(nav).getByText('Administrator')).toBeInTheDocument();
+    // Who is signed in is in the top bar's profile menu.
+    await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0ADM' }));
+    expect(screen.getByRole('banner')).toHaveTextContent('Avery Admin');
+    expect(screen.getByRole('banner')).toHaveTextContent('Administrator');
+    expect(within(nav).getByRole('link', { name: /Help/ })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /Users/ })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
   });

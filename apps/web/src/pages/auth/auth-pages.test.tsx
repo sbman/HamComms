@@ -77,72 +77,179 @@ describe('accept invitation page (FR-3.7)', () => {
       organizationName: 'County ARES',
       races: role === 'organizer' ? [{ id: 'r1', name: 'Ridgeline 100K' }] : [],
       expiresAt: '2027-01-01T00:00:00Z',
+      tshirtSizes: ['S', 'M', 'L'],
     });
+  const passwordOk = { 'POST /api/v1/invitations/check-password': json({ ok: true }) };
 
-  it('asks operators for callsign, phone and the contact-sharing choice (off by default)', async () => {
+  /** Fills in the first screen and continues to the profile screen. */
+  async function choosePassword(password = 'a-good-long-password') {
+    const email = await screen.findByLabelText('Email');
+    if (!(email as HTMLInputElement).value) await userEvent.type(email, 'new@example.org');
+    await userEvent.type(screen.getByLabelText('Password'), password);
+    await userEvent.type(screen.getByLabelText('Confirm password'), password);
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Step 2 of 2: Your details' });
+  }
+
+  it('the first screen is only the email and password, so password managers save the email as the username', async () => {
     fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('operator') });
     const { container } = renderApp('/accept-invitation?token=abc');
-
-    expect(await screen.findByLabelText('Callsign')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mobile phone')).toBeInTheDocument();
     expect(
-      screen.getByRole('switch', { name: 'Share my phone and email with my race team' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    await expectNoAxeViolations(container);
-  });
-
-  it('marks the email as the sign-in name, so password managers save the right username', async () => {
-    fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('operator') });
-    renderApp('/accept-invitation?token=abc');
-    const email = await screen.findByLabelText('Email');
+      await screen.findByRole('heading', { name: 'Step 1 of 2: Choose a password' }),
+    ).toHaveFocus();
+    const email = screen.getByLabelText('Email');
     expect(email).toHaveAttribute('autocomplete', 'username');
-    expect(email).toHaveAttribute('type', 'email');
-    expect(screen.getByLabelText('Mobile phone')).toHaveAttribute('autocomplete', 'tel');
+    // Typed, not filled in: a read-only or pre-filled email isn't saved as the username.
+    expect(email).toHaveValue('');
+    expect(email).not.toHaveAttribute('readonly');
+    expect(screen.getByText(/sent to, new@example\.org\./)).toBeInTheDocument();
+    // Bitwarden saves the username-like field typed in the same form as a new
+    // password; the phone number must not be in this form.
+    const form = email.closest('form')!;
+    expect([...form.querySelectorAll('input')]).toEqual([
+      email,
+      screen.getByLabelText('Password'),
+      screen.getByLabelText('Confirm password'),
+    ]);
     for (const field of [
       screen.getByLabelText('Password'),
       screen.getByLabelText('Confirm password'),
     ])
       expect(field).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.queryByLabelText('Mobile phone')).not.toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 
-  it('does not ask Race Organizers for operator details', async () => {
-    fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('organizer') });
-    renderApp('/accept-invitation?token=abc');
-
-    expect(await screen.findByText(/Ridgeline 100K/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Callsign')).not.toBeInTheDocument();
-  });
-
-  it('checks that the passwords match and sends the details', async () => {
+  it('checks the email and password before the profile screen, and stays on the first screen if either is wrong', async () => {
     const api = fakeApi({
       ...signedInAs(null),
       'GET /api/v1/invitations/lookup': lookup('operator'),
-      'POST /api/v1/invitations/accept': json({ user: testUser() }, 201),
+      'POST /api/v1/invitations/check-password': json(
+        {
+          error: {
+            code: 'WEAK_PASSWORD',
+            message: 'This password has appeared in a known data breach.',
+            fields: { password: 'This password has appeared in a known data breach.' },
+          },
+        },
+        400,
+      ),
+    });
+    renderApp('/accept-invitation?token=abc');
+    // The typed email must be the invited address.
+    await userEvent.type(await screen.findByLabelText('Email'), 'someone.else@example.org');
+    await userEvent.type(screen.getByLabelText('Password'), 'a-good-long-password');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-good-long-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByText('This isn’t the address your invitation was sent to.'),
+    ).toBeInTheDocument();
+    expect(api.mock.calls.some(([url]) => String(url).includes('check-password'))).toBe(false);
+    await userEvent.clear(screen.getByLabelText('Email'));
+    await userEvent.type(screen.getByLabelText('Email'), ' New@Example.org ');
+    await userEvent.clear(screen.getByLabelText('Password'));
+    await userEvent.clear(screen.getByLabelText('Confirm password'));
+    await userEvent.type(screen.getByLabelText('Password'), 'a-good-long-password');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-different-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('The passwords don’t match.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Confirm password'));
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-good-long-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText(/known data breach/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument();
+  });
+
+  it('FR-3.7 FR-7.3 asks operators for callsign, phone, contact sharing (off by default) and a required T-shirt size', async () => {
+    fakeApi({
+      ...signedInAs(null),
+      'GET /api/v1/invitations/lookup': lookup('operator'),
+      ...passwordOk,
+    });
+    const { container } = renderApp('/accept-invitation?token=abc');
+    await choosePassword();
+
+    expect(screen.getByRole('heading', { name: 'Step 2 of 2: Your details' })).toHaveFocus();
+    expect(screen.getByLabelText('Callsign')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mobile phone')).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Share my phone and email with my race team' }),
+    ).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    await expectNoAxeViolations(container);
+
+    await userEvent.type(screen.getByLabelText('Full name'), 'Parker Operator');
+    await userEvent.type(screen.getByLabelText('Callsign'), 'n2opa');
+    await userEvent.type(screen.getByLabelText('Mobile phone'), '(555) 010-0101');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText('Choose your T-shirt size.')).toBeInTheDocument();
+  });
+
+  it('does not ask Race Organizers for operator details', async () => {
+    fakeApi({
+      ...signedInAs(null),
+      'GET /api/v1/invitations/lookup': lookup('organizer'),
+      ...passwordOk,
     });
     renderApp('/accept-invitation?token=abc');
 
-    await userEvent.type(await screen.findByLabelText('Full name'), 'Parker Operator');
-    await userEvent.type(screen.getByLabelText('Callsign'), 'n2opa');
-    await userEvent.type(screen.getByLabelText('Mobile phone'), '(555) 010-0101');
-    await userEvent.type(screen.getByLabelText('Password'), 'a-good-long-password');
-    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-different-password');
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('The passwords don’t match.')).toBeInTheDocument();
+    expect(await screen.findByText(/Ridgeline 100K/)).toBeInTheDocument();
+    await choosePassword();
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Callsign')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('T-shirt size')).not.toBeInTheDocument();
+  });
 
-    await userEvent.clear(screen.getByLabelText('Confirm password'));
-    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-good-long-password');
+  it('sends the password and the details together, and goes back if the password is refused', async () => {
+    let refuse = true;
+    const api = fakeApi({
+      ...signedInAs(null),
+      'GET /api/v1/invitations/lookup': lookup('operator'),
+      ...passwordOk,
+      'POST /api/v1/invitations/accept': () => {
+        if (refuse) {
+          refuse = false;
+          const message = 'Don’t include your name, email address or callsign in your password.';
+          return Response.json(
+            { error: { code: 'WEAK_PASSWORD', message, fields: { password: message } } },
+            { status: 400 },
+          );
+        }
+        return Response.json({ user: testUser() }, { status: 201 });
+      },
+    });
+    renderApp('/accept-invitation?token=abc');
+    await choosePassword('parker-radio-password');
+
+    const fill = async () => {
+      await userEvent.type(screen.getByLabelText('Full name'), 'Parker Operator');
+      await userEvent.type(screen.getByLabelText('Callsign'), 'n2opa');
+      await userEvent.type(screen.getByLabelText('Mobile phone'), '(555) 010-0101');
+      await userEvent.selectOptions(screen.getByLabelText('T-shirt size'), 'L');
+    };
+    await fill();
     await userEvent.click(screen.getByRole('switch'));
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    // The password contains the name: back to the first screen to choose another.
+    expect(await screen.findByText(/Don’t include your name/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Step 1 of 2: Choose a password' }),
+    ).toBeInTheDocument();
 
+    await userEvent.clear(screen.getByLabelText('Password'));
+    await choosePassword('a-good-long-password');
+    await fill();
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
-    const call = api.mock.calls.find(([url]) => String(url).includes('/accept'));
+    const call = api.mock.calls.findLast(([url]) => String(url).includes('/accept'));
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({
       token: 'abc',
-      fullName: 'Parker Operator',
       password: 'a-good-long-password',
+      fullName: 'Parker Operator',
       callsign: 'N2OPA',
       mobilePhone: '(555) 010-0101',
-      contactSharing: true,
+      contactSharing: false,
+      tshirtSize: 'L',
     });
   });
 

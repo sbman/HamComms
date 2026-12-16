@@ -155,7 +155,26 @@ export const acceptInvitationSchema = z.object({
   callsign: callsignSchema.optional(),
   mobilePhone: phoneSchema.optional(),
   contactSharing: z.boolean().optional(),
+  /** Required for operators; one of the organization's sizes. */
+  tshirtSize: z.string().trim().max(20).optional(),
 });
+
+/**
+ * The first screen of accepting an invitation: the password alone, checked
+ * before the profile screen (so password managers see a plain sign-up form).
+ */
+/**
+ * The first screen of accepting an invitation. The email is typed again, and
+ * must be the invited address, so password managers save it as the username
+ * (they take the username from fields typed beside a new password).
+ */
+export const invitationPasswordSchema = z.object({
+  token: z.string().min(1),
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const INVITATION_EMAIL_MISMATCH = 'This isn’t the address your invitation was sent to.';
 
 export const createInvitationsSchema = z.object({
   /** One or more addresses with the same role (FR-3.9). */
