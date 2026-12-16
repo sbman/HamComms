@@ -2,7 +2,7 @@
 
 A secure, web-based platform for coordinating the volunteer amateur (ham) radio operators who provide communications support at ultra-marathons and similar races. It tracks races and their stations, operator profiles and gear, requests to work, staffing, printable schedules, after-action reports and participation history.
 
-> **Status:** feature-complete and being deployed. See the [implementation plan](Docs/ImplementationPlan.md) for progress.
+> **Status:** version 1 (RaceOrg) is complete and tagged `v1.0.0`. Version 2, renamed HamComms, is being built on the `next` branch; see the [implementation plan](Docs/ImplementationPlan.md) for progress.
 
 ## Documentation
 

@@ -15,6 +15,8 @@ A secure, web-based platform for coordinating volunteer amateur (ham) radio oper
 | [Docs/UIStyleGuide.md](Docs/UIStyleGuide.md) | Colors, type, icons, components, the VFO knob, Tailwind setup |
 | [Docs/Hosting.md](Docs/Hosting.md) | Hosting options and costs |
 | [Docs/ImplementationPlan.md](Docs/ImplementationPlan.md) | Phased build plan with task checklists: **the current state of work** |
+| [Docs/policies/](Docs/policies/) | Drafts of the terms of use, privacy policy and Event Administrator agreement |
+| [Docs/archive/](Docs/archive/) | Version 1's implementation plan (Phases 0–13), kept as a record |
 
 ## Working Agreements
 
@@ -272,6 +274,7 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-16 | A group becomes a verified **club** only after an Administrator confirms with the club's representative, through contact details from an independent public source, that the club is involved; club names and callsigns are protected | Owner decision: stops people using a club's name for recognition |
 | 2026-12-16 | Data retention policy with Administrator tools: events due for archiving 12 months and removal 5 years after they end (history kept as short entries), dormant accounts after 3 years, audit log 3 years; nothing is removed without an Administrator starting it | Owner decision: data must eventually expire, under Administrators' control. Replaces the 2026-12-01 "never deleted automatically" rule for events (FR-15.2) |
 | 2026-12-16 | Draft terms of use, privacy policy and Event Administrator agreement in `Docs/policies/`, for the owner's review; published texts live in the database with versions | Open question 8. They need checking by someone qualified before launch (minimum age, liability, GDPR if non-U.S. members) |
+| 2026-12-16 | Version 2 plan: Phases 14–22 on `next`, building on version 1's code (rename first, then roles, events, groups, invitation requests, search and public page, privacy and retention, hardening, go-live); version 1's plan moved to `Docs/archive/` | Phase numbers continue so commits stay unambiguous; the rename alone first, so broken tests point at rename mistakes rather than new features |
 
 ## Open Items
 
