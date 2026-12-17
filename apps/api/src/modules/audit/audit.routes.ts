@@ -1,4 +1,11 @@
-import { AUDIT_PAGE_SIZE, auditQuerySchema, type AuditEntityType } from '@hamcomms/shared';
+import {
+  AUDIT_ACTION_LABELS,
+  AUDIT_ENTITY_LABELS,
+  AUDIT_PAGE_SIZE,
+  auditQuerySchema,
+  type AuditActionType,
+  type AuditEntityType,
+} from '@hamcomms/shared';
 import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -22,17 +29,12 @@ export const auditRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db })
                 id: z.string(),
                 at: z.string(),
                 actor: z.string(),
-                action: z.enum(['create', 'update', 'delete', 'archive', 'unarchive']),
-                entityType: z.enum([
-                  'event',
-                  'station',
-                  'assignment',
-                  'invitation',
-                  'user',
-                  'report',
-                  'settings',
-                  'history',
-                ]),
+                action: z.enum(
+                  Object.keys(AUDIT_ACTION_LABELS) as [AuditActionType, ...AuditActionType[]],
+                ),
+                entityType: z.enum(
+                  Object.keys(AUDIT_ENTITY_LABELS) as [AuditEntityType, ...AuditEntityType[]],
+                ),
                 entityId: z.string().nullable(),
                 label: z.string(),
                 changes: z.record(z.string(), z.unknown()),

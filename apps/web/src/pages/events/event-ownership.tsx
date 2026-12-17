@@ -1,0 +1,192 @@
+import type { EventDetail } from '@hamcomms/shared';
+import { useState } from 'react';
+import { Button, FormMessage, Select, TextAreaField } from '../../components/ui/index.ts';
+import { api, ApiError } from '../../lib/api.ts';
+import { useTransferCandidates } from '../../lib/event-admin.ts';
+import { useEventChange } from '../../lib/events.ts';
+import { Section } from './event-parts.tsx';
+
+const errorText = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'The change could not be saved.';
+
+/** Notices at the top of an event: suspended (FR-4.17), or without an owner (FR-1.17). */
+export function EventNotices({ event }: { event: EventDetail }) {
+  return (
+    <>
+      {event.suspension && (
+        <FormMessage tone="error">
+          An Administrator suspended this event, so only its managers and the Administrators can see
+          it. Reason: {event.suspension.reason}
+        </FormMessage>
+      )}
+      {!event.owner && !event.archived && (
+        <FormMessage tone="error">
+          This event has no Event Administrator, so it is read-only until an Administrator transfers
+          it to one.
+        </FormMessage>
+      )}
+    </>
+  );
+}
+
+/**
+ * Handing the event to another Event Administrator, who must accept
+ * (FR-4.16): its Event Administrator, or an Administrator.
+ */
+export function TransferSection({ event }: { event: EventDetail }) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState('');
+  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const candidates = useTransferCandidates(event.id, open && !event.transfer);
+  const offer = useEventChange(event.id, (toUserId: string) =>
+    api(`/api/v1/events/${event.id}/transfer`, { method: 'PUT', body: { toUserId } }),
+  );
+  const withdraw = useEventChange(event.id, () =>
+    api(`/api/v1/events/${event.id}/transfer`, { method: 'DELETE' }),
+  );
+
+  return (
+    <Section title="Transfer">
+      {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
+      {event.transfer ? (
+        <div className="lcd flex flex-col gap-3 p-4">
+          <p>
+            Offered to {event.transfer.toName}. Nothing changes until they accept; we emailed them.
+          </p>
+          <div>
+            <Button
+              variant="secondary"
+              disabled={withdraw.isPending}
+              onClick={() => {
+                setMessage(null);
+                withdraw.mutate(undefined, {
+                  onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
+                });
+              }}
+            >
+              Withdraw the offer
+            </Button>
+          </div>
+        </div>
+      ) : !open ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-text-soft">
+            Hand this event to another Event Administrator. They run it once they accept.
+          </p>
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            Transfer event
+          </Button>
+        </div>
+      ) : (
+        <form
+          aria-label="Transfer event"
+          className="lcd flex flex-col gap-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!chosen) return;
+            setMessage(null);
+            offer.mutate(chosen, {
+              onSuccess: () => {
+                setOpen(false);
+                setChosen('');
+              },
+              onError: (err) => setMessage({ tone: 'error', text: errorText(err) }),
+            });
+          }}
+        >
+          <Select
+            label="Offer it to"
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value)}
+            hint="Only Event Administrators can take over an event."
+            options={[
+              {
+                value: '',
+                label: candidates.isPending ? 'Loading…' : 'Choose an Event Administrator',
+              },
+              ...(candidates.data ?? []).map((c) => ({
+                value: c.id,
+                label: c.callsign ? `${c.callsign} – ${c.fullName}` : c.fullName,
+              })),
+            ]}
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={!chosen || offer.isPending}>
+              Send offer
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Section>
+  );
+}
+
+/** Suspending an event, or lifting the suspension: Administrators (FR-4.17). */
+export function SuspensionSection({ event }: { event: EventDetail }) {
+  const [reason, setReason] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const suspend = useEventChange(event.id, (text: string) =>
+    api(`/api/v1/events/${event.id}/suspension`, { method: 'PUT', body: { reason: text } }),
+  );
+  const lift = useEventChange(event.id, () =>
+    api(`/api/v1/events/${event.id}/suspension`, { method: 'DELETE' }),
+  );
+
+  return (
+    <Section title="Suspension">
+      {message && <FormMessage tone="error">{message}</FormMessage>}
+      {event.suspended ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-text-soft">
+            Lifting the suspension shows the event to operators again and emails its Event
+            Administrator.
+          </p>
+          <Button
+            variant="secondary"
+            disabled={lift.isPending}
+            onClick={() => {
+              setMessage(null);
+              lift.mutate(undefined, { onError: (e) => setMessage(errorText(e)) });
+            }}
+          >
+            Lift the suspension
+          </Button>
+        </div>
+      ) : (
+        <form
+          aria-label="Suspend event"
+          className="lcd flex flex-col gap-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (
+              !window.confirm(
+                `Suspend ${event.name}? Only its managers and the Administrators will see it.`,
+              )
+            )
+              return;
+            setMessage(null);
+            suspend.mutate(reason, {
+              onSuccess: () => setReason(''),
+              onError: (err) => setMessage(errorText(err)),
+            });
+          }}
+        >
+          <TextAreaField
+            label="Reason"
+            hint="Emailed to the event’s Event Administrator."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div>
+            <Button type="submit" variant="danger" disabled={!reason.trim() || suspend.isPending}>
+              Suspend event
+            </Button>
+          </div>
+        </form>
+      )}
+    </Section>
+  );
+}

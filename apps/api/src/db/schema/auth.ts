@@ -15,9 +15,8 @@ import { archivedAt, id, timestamps, timestamptz } from '../columns.ts';
 import { events } from './events.ts';
 
 /**
- * Accounts. Operators (including Administrators, FR-1.2) have a callsign;
- * Event Organizers have no operator profile (FR-1.8). Phase 4 adds the rest
- * of the operator profile.
+ * Accounts. Operators (including Event Administrators and Administrators,
+ * FR-1.2) have a callsign and a profile; Event Organizers have neither (FR-1.8).
  */
 export const users = pgTable(
   'users',
@@ -28,6 +27,11 @@ export const users = pgTable(
     passwordHash: text().notNull(),
     kind: text({ enum: ['operator', 'organizer'] }).notNull(),
     isAdmin: boolean().notNull().default(false),
+    /**
+     * FR-1.14: upgraded to Event Administrator. The rights apply only with
+     * two-step sign-in and the current agreement accepted (TR-5.20).
+     */
+    isEventAdmin: boolean().notNull().default(false),
     fullName: text().notNull(),
     callsign: text(),
     mobilePhone: text(),
@@ -66,6 +70,7 @@ export const users = pgTable(
     check('users_operator_callsign', sql`${t.kind} = 'organizer' OR ${t.callsign} IS NOT NULL`),
     check('users_callsign_upper', sql`${t.callsign} = upper(${t.callsign})`),
     check('users_admin_is_operator', sql`NOT ${t.isAdmin} OR ${t.kind} = 'operator'`),
+    check('users_event_admin_is_operator', sql`NOT ${t.isEventAdmin} OR ${t.kind} = 'operator'`),
     check('users_theme', sql`${t.themePreference} IN ('system', 'dark', 'light')`),
   ],
 );
@@ -90,7 +95,7 @@ export const sessions = pgTable(
     ipAddress: text(),
     userAgent: text(),
     /** Role an Administrator is previewing in this session (FR-1.13), or null. */
-    previewRole: text({ enum: ['operator', 'coordinator', 'organizer', 'admin'] }),
+    previewRole: text({ enum: ['operator', 'coordinator', 'organizer', 'eventadmin', 'admin'] }),
     previewData: text({ enum: ['live', 'sample'] }),
     /** The event for a live Coordinator or Organizer preview. */
     previewEventId: uuid(),
@@ -102,7 +107,7 @@ export const sessions = pgTable(
     index('sessions_user_id').on(t.userId),
     check(
       'sessions_preview',
-      sql`(${t.previewRole} IS NULL AND ${t.previewData} IS NULL AND ${t.previewEventId} IS NULL) OR (${t.previewRole} IN ('operator', 'coordinator', 'organizer', 'admin') AND ${t.previewData} IN ('live', 'sample'))`,
+      sql`(${t.previewRole} IS NULL AND ${t.previewData} IS NULL AND ${t.previewEventId} IS NULL) OR (${t.previewRole} IN ('operator', 'coordinator', 'organizer', 'eventadmin', 'admin') AND ${t.previewData} IN ('live', 'sample'))`,
     ),
   ],
 );

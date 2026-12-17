@@ -127,19 +127,19 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       const emails = [...new Set(request.body.emails)];
       const eventIds = role === 'organizer' ? [...new Set(request.body.eventIds)] : [];
 
+      if (role === 'organizer' && eventIds.length === 0) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Choose at least one event.', {
+          eventIds: 'Choose at least one event for this Event Organizer.',
+        });
+      }
       if (!can.invite(actor, role, eventIds)) {
         throw forbidden(
-          actor.isAdmin || actor.coordinatorEventIds.size === 0
-            ? undefined
-            : 'Event Coordinators can invite only Event Organizers, for the events they coordinate.',
+          role === 'organizer'
+            ? 'You can invite Event Organizers only to events you manage.'
+            : 'Only Administrators can invite Operators and Administrators.',
         );
       }
       if (role === 'organizer') {
-        if (eventIds.length === 0) {
-          throw new AppError(400, 'VALIDATION_ERROR', 'Choose at least one event.', {
-            eventIds: 'Choose at least one event for this Event Organizer.',
-          });
-        }
         const found = await db
           .select({ id: events.id })
           .from(events)

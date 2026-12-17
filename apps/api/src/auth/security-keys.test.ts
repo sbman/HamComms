@@ -20,15 +20,6 @@ const codeFor = (secret: string, steps = 0) =>
     timestamp: Date.now() + steps * 30_000,
   });
 
-const SETTINGS = {
-  organizationName: 'HamComms',
-  defaultTimeZone: 'UTC',
-  tshirtSizes: ['M'],
-  invitationExpiryDays: 7,
-  sessionInactivityMinutes: 30,
-  reportEditDays: 14,
-};
-
 describe('security keys (FR-2.9, TR-5.8)', () => {
   let t: TestContext;
   let user: User;
@@ -221,13 +212,12 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
     expect(theirs.statusCode).toBe(404);
   });
 
-  it('FR-2.9 a key counts when Administrators must use two-step sign-in, and an Administrator reset removes keys', async () => {
-    const admin = await createUser(t.db, { isAdmin: true });
+  it('FR-2.9 a key counts as the two-step sign-in Administrators need, and an Administrator reset removes keys', async () => {
+    const admin = await createUser(t.db, { isAdmin: true, secondFactor: false });
     const asAdmin = await signIn(t.app, admin.email);
+    expect((await call(asAdmin, 'GET', '/api/v1/auth/session')).json().user.isAdmin).toBe(false);
     const adminKey = new SoftKey();
     const { key } = (await addKey(asAdmin, adminKey)).json();
-    const required = { ...SETTINGS, requireAdminMfa: true };
-    expect((await call(asAdmin, 'PUT', '/api/v1/admin/settings', required)).statusCode).toBe(200);
     const me = (await call(asAdmin, 'GET', '/api/v1/auth/session')).json().user;
     expect(me.isAdmin).toBe(true);
     expect(me.mfaSetupNeeded).toBeUndefined();
@@ -246,9 +236,6 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
       [],
     );
     expect((await login()).json().user.id).toBe(user.id);
-
-    const relaxed = { ...SETTINGS, requireAdminMfa: false };
-    expect((await call(asAdmin, 'PUT', '/api/v1/admin/settings', relaxed)).statusCode).toBe(200);
   });
 
   it('FR-2.9 a recovery code still signs in when the key is lost', async () => {

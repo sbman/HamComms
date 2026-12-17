@@ -27,6 +27,8 @@ import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
 import { operatorRoutes } from './modules/operators/operators.routes.ts';
 import { profileRoutes } from './modules/profile/profile.routes.ts';
 import { eventFileRoutes } from './modules/events/files.routes.ts';
+import { eventAdminRoutes } from './modules/event-admin/event-admin.routes.ts';
+import { eventOwnershipRoutes } from './modules/events/ownership.routes.ts';
 import { eventRoutes } from './modules/events/events.routes.ts';
 import { requestRoutes } from './modules/requests/requests.routes.ts';
 import { archiveRoutes } from './modules/archive/archive.routes.ts';
@@ -130,6 +132,8 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(eventRoutes, { ...routeDeps, prefix: '/events' });
+      await v1.register(eventOwnershipRoutes, { ...routeDeps, prefix: '/events' });
+      await v1.register(eventAdminRoutes, routeDeps);
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(frequencyRoutes, { ...routeDeps, prefix: '/events' });

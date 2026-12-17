@@ -44,21 +44,24 @@ export function PreviewBanner() {
   );
 }
 
-/** FR-2.9: an Administrator who must set up two-step sign-in before their rights apply. */
-export function MfaSetupBanner() {
+/**
+ * FR-1.15, FR-1.16, TR-5.20: an Administrator or Event Administrator whose
+ * rights wait for two-step sign-in or the current agreement.
+ */
+export function RoleSetupBanner() {
   const { data: user } = useSession();
-  if (!user?.mfaSetupNeeded) return null;
+  if (!user || user.preview || (!user.mfaSetupNeeded && !user.agreementNeeded)) return null;
+  const text = user.mfaSetupNeeded
+    ? 'Administrators and Event Administrators must use two-step sign-in. Until you set it up, you have Operator rights only.'
+    : 'The Event Administrator agreement has changed. Read and accept the new version to run your events again.';
   return (
     <section
-      aria-label="Two-step sign-in needed"
+      aria-label={user.mfaSetupNeeded ? 'Two-step sign-in needed' : 'Agreement to accept'}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-accent px-4 py-2 text-on-accent lg:px-6 print:hidden"
     >
-      <p>
-        Your organization requires two-step sign-in for Administrators. Until you set it up, you
-        have Operator rights only.
-      </p>
-      <Link to="/profile" className={action}>
-        Set it up
+      <p>{text}</p>
+      <Link to={user.mfaSetupNeeded ? '/profile' : '/profile/event-admin'} className={action}>
+        {user.mfaSetupNeeded ? 'Set it up' : 'Read the agreement'}
       </Link>
     </section>
   );

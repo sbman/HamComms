@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { LoadingState } from './components/ui/index.ts';
 import { AppShell } from './layout/AppShell.tsx';
 import { AuthLayout } from './layout/AuthLayout.tsx';
-import { canSeeInvitations } from './layout/nav.ts';
+import { canSeeHelp, canSeeInvitations, canSeeOperators } from './layout/nav.ts';
 import { RequireAuth, RequireRole } from './layout/RequireAuth.tsx';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.tsx';
 import { LoginPage } from './pages/auth/LoginPage.tsx';
@@ -14,6 +14,7 @@ import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
 import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
+import { EventAdminPage } from './pages/profile/EventAdminPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 import { EventDocumentPage } from './pages/events/EventDocumentPage.tsx';
 import { EventLayout } from './pages/events/EventLayout.tsx';
@@ -31,6 +32,7 @@ import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
 import { EventOverviewPage } from './pages/events/EventOverviewPage.tsx';
 import { EventRequestPage } from './pages/events/EventRequestPage.tsx';
 import { EventsPage } from './pages/events/EventsPage.tsx';
+import { ManagePage } from './pages/events/ManagePage.tsx';
 import { StationsPage } from './pages/events/StationsPage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
@@ -83,7 +85,7 @@ export const routes: RouteObject[] = [
                   const { EventCreatePage } = await import('./pages/events/EventCreatePage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={(u) => u.isEventAdmin}>
                         <EventCreatePage />
                       </RequireRole>
                     ),
@@ -118,8 +120,10 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <ProfileDetailsPage /> },
                   { path: 'gear', element: <GearPage /> },
+                  { path: 'event-admin', element: <EventAdminPage /> },
                 ],
               },
+              { path: 'manage', element: <ManagePage /> },
               // Administration pages load on demand: most users never open them (TR-2.12).
               {
                 path: 'help',
@@ -127,7 +131,7 @@ export const routes: RouteObject[] = [
                   const { UserGuidePage } = await import('./pages/help/UserGuidePage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={canSeeHelp}>
                         <UserGuidePage />
                       </RequireRole>
                     ),
@@ -153,7 +157,7 @@ export const routes: RouteObject[] = [
                   const { OperatorsPage } = await import('./pages/admin/OperatorsPage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={canSeeOperators}>
                         <OperatorsPage />
                       </RequireRole>
                     ),
@@ -167,7 +171,7 @@ export const routes: RouteObject[] = [
                     await import('./pages/admin/OperatorDetailPage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={canSeeOperators}>
                         <OperatorDetailPage />
                       </RequireRole>
                     ),
@@ -236,6 +240,19 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <GearCategoriesPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/agreement',
+                lazy: async () => {
+                  const { AgreementPage } = await import('./pages/admin/AgreementPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <AgreementPage />
                       </RequireRole>
                     ),
                   };

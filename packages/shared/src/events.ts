@@ -165,15 +165,25 @@ export interface EventSummary {
   status: EventStatus;
   stationCount: number;
   slotCount: number;
-  /** The viewer's roles in this event. */
-  myRoles: ('coordinator' | 'organizer')[];
+  /** The viewer's roles in this event: owner is its Event Administrator (FR-1.18). */
+  myRoles: EventRole[];
+  /** FR-4.17: suspended by an Administrator; only its managers and Administrators see it. */
+  suspended: boolean;
   /** The viewer's request status for this event, if they made one (FR-9.3). */
   myRequest: { status: RequestStatus; availability: Availability } | null;
 }
 
+export type EventRole = 'owner' | 'coordinator' | 'organizer';
+
 export interface EventDetail extends EventSummary {
-  /** Archived events are read-only and seen only by Administrators (FR-15.4, FR-15.6). */
+  /** Archived events are read-only, seen only by their Event Administrators and Administrators (FR-15.4, FR-15.6). */
   archived: boolean;
+  /** The Event Administrator who owns it; null when it has none and is read-only (FR-1.17). */
+  owner: EventPerson | null;
+  /** Why it was suspended; shown to its managers and Administrators (FR-4.17). */
+  suspension: { at: string; reason: string } | null;
+  /** An offer to hand it to another Event Administrator, waiting for them (FR-4.16). */
+  transfer: { toUserId: string; toName: string; offeredAt: string } | null;
   trackingMethod: string | null;
   contacts: EventContact[];
   coordinators: EventPerson[];
@@ -181,9 +191,17 @@ export interface EventDetail extends EventSummary {
   organizers: EventPerson[];
   /** What the viewer may do (the API enforces the same rules). */
   permissions: {
+    /** Edit the event: its Event Administrator and Event Coordinators (FR-1.6). */
     manage: boolean;
+    /** Cancel, copy, delete, archive, transfer, appoint Coordinators: its Event Administrator (FR-1.18). */
     administer: boolean;
     linkOrganizers: boolean;
+    /** Archive or unarchive it: its Event Administrator (FR-1.18, FR-15.1). */
+    archive: boolean;
+    /** Offer it to another Event Administrator: its Event Administrator, or an Administrator (FR-4.16). */
+    transfer: boolean;
+    /** Suspend it or lift a suspension: Administrators (FR-4.17). */
+    suspend: boolean;
     /** See the coverage screen (event managers; Event Organizers read-only). */
     viewStaffing: boolean;
     /** See the event team (FR-10.3). */

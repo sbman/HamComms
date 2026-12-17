@@ -200,7 +200,7 @@ This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner o
    ```
 
    The app creates its database role and applies the migrations.
-4. Create the first Administrator: `docker compose exec app hamcomms invite-admin you@example.org`.
+4. Create the first Administrator: `docker compose exec app hamcomms invite-admin you@example.org`. Their Administrator rights start once they set up two-step sign-in on their Profile.
 5. **Updates:** `git pull && docker compose up -d --build`.
 6. **The server itself:**
    - Keep the operating system updated, for example with unattended security upgrades.
@@ -436,7 +436,8 @@ Work through this list before telling members the site is open.
 
 **Organization**
 - [ ] The first Administrator has been invited (`hamcomms invite-admin`), has signed in and has set up two-step sign-in.
-- [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes. Turn on "Administrators must use two-step sign-in" if wanted.
+- [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes.
+- [ ] The Event Administrator agreement has been reviewed (Administration › Agreement).
 - [ ] A second Administrator is invited, so the organization never depends on one person.
 - [ ] The Cloudflare, Render, email-provider and GitHub logins are shared with a second trusted person.
 - [ ] Administrators have read the [Administrator Guide](AdministratorGuide.md).

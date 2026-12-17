@@ -1,12 +1,19 @@
 import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from '@hamcomms/shared';
-import { and, asc, eq, exists, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
-import { gearCategories, gearItems, users } from '../../db/schema/index.ts';
+import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
+import {
+  assignments,
+  eventRequests,
+  gearCategories,
+  gearItems,
+  users,
+} from '../../db/schema/index.ts';
 import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
-import { errorResponseSchema, notFound } from '../../lib/errors.ts';
+import { errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { gearItemResponseSchema, knownIcon, listGear } from '../gear/gear.service.ts';
 import { profileSchema, toProfile, updateProfile } from '../profile/profile.service.ts';
 
@@ -31,14 +38,44 @@ const operatorSummarySchema = z.object({
 const idParams = z.object({ id: z.uuid() });
 
 /**
- * The Administrator's operator directory: every operator's profile and gear,
- * searchable and filterable by gear category (FR-7.6, FR-8.5).
+ * Operators who requested or are assigned to the events an event manager
+ * manages (FR-7.7). Administrators see everyone (FR-7.6).
+ */
+function involvedIn(db: RouteDeps['db'], actor: Actor): SQL | undefined {
+  if (can.manageProfiles(actor)) return undefined;
+  const managed = [...managedEventIds(actor)];
+  if (managed.length === 0) return sql`false`;
+  return or(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(eventRequests)
+        .where(and(eq(eventRequests.userId, users.id), inArray(eventRequests.eventId, managed))),
+    ),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(assignments)
+        .where(and(eq(assignments.userId, users.id), inArray(assignments.eventId, managed))),
+    ),
+  );
+}
+
+/**
+ * The operator directory: profiles and gear, searchable and filterable by gear
+ * category (FR-7.6, FR-8.5). Administrators see every operator and edit
+ * profiles; event managers see, read-only, the operators involved in their
+ * events (FR-7.7). Searching all operators comes with Phase 19.
  */
 export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+  const requireDirectory = (actor: Actor) => {
+    if (!can.viewOperators(actor)) throw forbidden();
+  };
+
   app.get(
     '/',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['operators'],
         summary: 'Operators with their gear, optionally filtered (FR-8.5)',
@@ -46,10 +83,15 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
           categoryId: z.uuid().optional(),
           q: z.string().trim().max(100).optional(),
         }),
-        response: { 200: z.object({ operators: z.array(operatorSummarySchema) }) },
+        response: {
+          200: z.object({ operators: z.array(operatorSummarySchema) }),
+          403: errorResponseSchema,
+        },
       },
     },
     async (request) => {
+      const actor = requireActor(request);
+      requireDirectory(actor);
       const { categoryId, q } = request.query;
       const pattern = q ? `%${q.replace(/[%_\\]/g, '\\$&')}%` : undefined;
       const rows = await db
@@ -59,6 +101,7 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
           and(
             eq(users.kind, 'operator'),
             isNull(users.archivedAt),
+            involvedIn(db, actor),
             pattern
               ? or(
                   ilike(users.fullName, pattern),
@@ -122,21 +165,30 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
   app.get(
     '/:id',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['operators'],
         summary: "Someone's full profile and gear (FR-7.6, FR-8.5)",
         params: idParams,
         response: {
           200: z.object({ profile: profileSchema, gear: z.array(gearItemResponseSchema) }),
+          403: errorResponseSchema,
           404: errorResponseSchema,
         },
       },
     },
     async (request) => {
-      const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
+      const actor = requireActor(request);
+      requireDirectory(actor);
+      const [user] = await db
+        .select()
+        .from(users)
+        .where(and(eq(users.id, request.params.id), involvedIn(db, actor)));
       if (!user) throw notFound('Person not found.');
-      return { profile: toProfile(user), gear: await listGear(db, user.id) };
+      const profile = toProfile(user);
+      // An event manager needs to reach them, not to know where they live.
+      if (!can.manageProfiles(actor)) profile.mailingAddress = null;
+      return { profile, gear: await listGear(db, user.id) };
     },
   );
 

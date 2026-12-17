@@ -6,6 +6,7 @@ import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEvent } from '../../lib/events.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
+import { EventNotices } from './event-ownership.tsx';
 import { EventStatusTag } from './event-parts.tsx';
 
 /** One event, with its sections switched by softkeys (Style Guide §6.2). */
@@ -58,8 +59,13 @@ export function EventLayout() {
           className="mb-4 max-w-5xl rounded border border-dashed border-label p-3 text-text-soft print:hidden"
         >
           <span className="label-caps mr-2">Archived</span>
-          This event is read-only. An Administrator can unarchive it from the Overview.
+          This event is read-only. Its Event Administrator can unarchive it from the Overview.
         </p>
+      )}
+      {(r.suspension || (!r.owner && !r.archived)) && (
+        <div role="status" className="mb-4 flex max-w-5xl flex-col gap-2 print:hidden">
+          <EventNotices event={r} />
+        </div>
       )}
       <nav aria-label="Event sections" className="mb-6 max-w-5xl print:hidden">
         <SoftkeyBar label="Event sections" wrap>

@@ -49,18 +49,22 @@ Run `pnpm db:seed` once (and again any time) to create test users for every role
 
 | Email                                             | Role                                                                |
 | ------------------------------------------------- | ------------------------------------------------------------------- |
-| admin@hamcomms.test                               | Administrator                                                       |
+| admin@hamcomms.test                               | Administrator (two-step sign-in, see below)                         |
+| eventadmin1@hamcomms.test                         | Event Administrator who owns "Ridgeline 100K" and "Desert Sky 50K"  |
+| eventadmin2@hamcomms.test                         | Event Administrator who owns "Canyon Rim 50"                        |
 | coordinator@hamcomms.test                         | Event Coordinator of the "Ridgeline 100K" sample event              |
 | organizer@hamcomms.test                           | Event Organizer linked to that event                                |
 | operator1@hamcomms.test – operator3@hamcomms.test | Operators with some sample gear (operator2 has contact sharing off) |
 
-The seed also creates two sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact) and **Canyon Rim 50** (no Coordinator or Organizer, to show how event roles limit access).
+The seed also creates sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact), **Canyon Rim 50** (another Event Administrator's, with no Coordinator or Organizer, to show how event roles limit access) and **Desert Sky 50K** (eight weeks ago, with a report).
 
-With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click. It exists only in development builds.
+Administrators and Event Administrators must use two-step sign-in, so the seeded `admin` and `eventadmin` accounts have it. To sign in with the form, add the authenticator secret the seed prints to an authenticator app, or use a recovery code such as `admin-code-01` (`<name>-code-01` to `-40`; each works once until you seed again).
 
-Administrators can also see the app as another role, in any build, from **Administration › Role preview**: an Operator, or an Event Coordinator or Event Organizer of a chosen event, with live data; or any role with built-in sample data (made-up people and events, kept in the database's `sample` schema, rebuilt by `pnpm db:migrate`). A preview is read-only.
+With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click, without the second step. It exists only in development builds.
 
-To create a real first Administrator on a new installation, run `pnpm admin:invite you@example.org` and open the printed link.
+Administrators can also see the app as another role, in any build, from **Administration › Role preview**: an Operator, an Event Administrator, or an Event Coordinator or Event Organizer of a chosen event, with live data; or any role with built-in sample data (made-up people and events, kept in the database's `sample` schema, rebuilt by `pnpm db:migrate`). A preview is read-only.
+
+To create a real first Administrator on a new installation, run `pnpm admin:invite you@example.org` and open the printed link. Their Administrator rights start once they set up two-step sign-in.
 
 ## Commands
 

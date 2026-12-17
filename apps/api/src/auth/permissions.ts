@@ -9,23 +9,49 @@ export interface Actor {
   fullName: string;
   callsign: string | null;
   kind: 'operator' | 'organizer';
+  /** Administrator rights in effect: the role, with two-step sign-in (TR-5.20). */
   isAdmin: boolean;
+  /** Event Administrator rights in effect: the role, two-step sign-in and the current agreement (TR-5.20). */
+  isEventAdmin: boolean;
   contactSharing: boolean;
   themePreference: 'system' | 'dark' | 'light';
+  /** Events the actor owns as their Event Administrator; empty while the rights lapse (FR-1.18). */
+  ownedEventIds: ReadonlySet<string>;
   coordinatorEventIds: ReadonlySet<string>;
   organizerEventIds: ReadonlySet<string>;
   /** Events the viewer is assigned to work. */
   assignedEventIds?: readonly string[];
   /** Set while an Administrator previews a role (FR-1.13); the rest describes the previewed role. */
   preview?: PreviewInfo;
-  /** FR-2.9: an Administrator acting as an Operator until they set up two-step sign-in. */
+  /** FR-1.16: holds a role that needs two-step sign-in, and hasn't set it up. */
   mfaSetupNeeded?: boolean;
+  /** FR-1.15: an Event Administrator who hasn't accepted the current agreement. */
+  agreementNeeded?: boolean;
 }
+
+/** The facts about an event that decide who may see it (FR-4.9, FR-4.17). */
+export interface EventVisibility {
+  id: string;
+  suspendedAt: Date | null;
+}
+
+/** Event managers (FR-1.6): the event's Event Administrator and its Event Coordinators. */
+const manages = (actor: Actor, eventId: string) =>
+  actor.ownedEventIds.has(eventId) || actor.coordinatorEventIds.has(eventId);
+
+/** Every event the actor manages. */
+export const managedEventIds = (actor: Actor): ReadonlySet<string> =>
+  new Set([...actor.ownedEventIds, ...actor.coordinatorEventIds]);
 
 /**
  * The central authorization module (TR-5.9). Every permission decision goes
  * through these functions, so the rules live in one place and are covered by
  * the permission-matrix tests (TR-5.12).
+ *
+ * Event Administrators run only the events they own (FR-1.18); Event
+ * Coordinators manage the events they coordinate (FR-1.6). Administrators run
+ * the system and can see, suspend and transfer any event, but don't edit an
+ * event unless they are also one of its managers (FR-1.19).
  */
 export const can = {
   /**
@@ -34,50 +60,69 @@ export const can = {
    */
   previewRoles: (actor: Actor) => actor.isAdmin || actor.preview !== undefined,
 
-  /** FR-1.3, FR-2.4: manage accounts and roles. */
+  /** FR-1.3, FR-1.19, FR-2.4: manage accounts and roles. */
   manageUsers: (actor: Actor) => actor.isAdmin,
 
-  /** FR-3.6, FR-3.10: see invitations (Administrators: all; Coordinators: their own). */
-  viewInvitations: (actor: Actor) => actor.isAdmin || actor.coordinatorEventIds.size > 0,
+  /** FR-3.6, FR-3.10: see invitations (Administrators: all; event managers: their own). */
+  viewInvitations: (actor: Actor) => actor.isAdmin || managedEventIds(actor).size > 0,
 
   /**
-   * FR-3.1, FR-3.10: Administrators invite any role. Event Coordinators invite
-   * only Event Organizers, and only for events they coordinate.
+   * FR-3.1, FR-3.2, FR-3.10: Administrators invite Operators and
+   * Administrators. Event Organizers are invited by event managers, linked
+   * only to events they manage (Administrators included: they don't manage
+   * other people's events, FR-1.19).
    */
   invite: (actor: Actor, role: InvitationRole, eventIds: readonly string[]) =>
-    actor.isAdmin ||
-    (role === 'organizer' &&
-      eventIds.length > 0 &&
-      eventIds.every((eventId) => actor.coordinatorEventIds.has(eventId))),
+    role === 'organizer'
+      ? eventIds.length > 0 && eventIds.every((eventId) => manages(actor, eventId))
+      : actor.isAdmin,
 
   /** FR-3.6, FR-3.10: resend or revoke an invitation. */
   manageInvitation: (actor: Actor, invitation: { invitedBy: string | null }) =>
     actor.isAdmin || invitation.invitedBy === actor.userId,
 
-  /** FR-4.9: Operators see every event; Event Organizers see only their linked events. */
-  viewEvent: (actor: Actor, eventId: string) =>
-    actor.kind === 'operator' || actor.organizerEventIds.has(eventId),
-
-  /** FR-1.6, FR-4.2: event managers are Administrators and that event's Coordinators. */
-  manageEvent: (actor: Actor, eventId: string) =>
-    actor.isAdmin || actor.coordinatorEventIds.has(eventId),
+  /** FR-1.14, FR-4.1: Event Administrators create events, which they then own. */
+  createEvents: (actor: Actor) => actor.isEventAdmin,
 
   /**
-   * FR-4.1, FR-4.10, FR-1.5, FR-1.7: create, cancel, copy and delete events, and
-   * appoint Event Coordinators. Coordinators can't.
+   * FR-4.9, FR-4.17, FR-1.19: Operators see every event, Event Organizers only
+   * their linked events. A suspended event is hidden from all but its managers
+   * and Administrators, who see every event.
    */
-  administerEvents: (actor: Actor) => actor.isAdmin,
+  viewEvent: (actor: Actor, event: EventVisibility) => {
+    if (actor.isAdmin || manages(actor, event.id)) return true;
+    if (event.suspendedAt) return false;
+    return actor.kind === 'operator' || actor.organizerEventIds.has(event.id);
+  },
+
+  /** FR-1.6, FR-4.2: event managers edit the event, its stations, staffing and documents. */
+  manageEvent: (actor: Actor, eventId: string) => manages(actor, eventId),
+
+  /**
+   * FR-1.18, FR-1.7: the event's own Event Administrator cancels, copies,
+   * deletes, archives and unarchives it, and appoints its Event Coordinators.
+   */
+  administerEvent: (actor: Actor, eventId: string) => actor.ownedEventIds.has(eventId),
+
+  /** FR-4.16: offer an event to another Event Administrator. */
+  transferEvent: (actor: Actor, eventId: string) =>
+    actor.isAdmin || actor.ownedEventIds.has(eventId),
+
+  /** FR-4.17, FR-15.4: suspend events, and see archived and suspended ones. */
+  superviseEvents: (actor: Actor) => actor.isAdmin,
 
   /** FR-1.8, FR-3.11: link Event Organizer accounts to an event. */
-  linkOrganizers: (actor: Actor, eventId: string) =>
-    actor.isAdmin || actor.coordinatorEventIds.has(eventId),
+  linkOrganizers: (actor: Actor, eventId: string) => manages(actor, eventId),
 
-  /** FR-10, FR-1.8: operators (including Coordinators and Administrators) request to work events. */
+  /** FR-10, FR-1.8: operators (including Event Administrators and Administrators) request to work events. */
   requestToWork: (actor: Actor) => actor.kind === 'operator',
 
-  /** Event Organizers can view staffing (read-only); event managers manage it (FR-11). */
+  /**
+   * Staffing (FR-11): event managers manage it; Event Organizers and
+   * Administrators see it read-only (FR-1.9, FR-1.19).
+   */
   viewStaffing: (actor: Actor, eventId: string) =>
-    can.manageEvent(actor, eventId) || actor.organizerEventIds.has(eventId),
+    manages(actor, eventId) || actor.organizerEventIds.has(eventId) || actor.isAdmin,
 
   /** FR-10.3: the event team is visible to its assigned operators, event managers and organizers. */
   viewTeam: (actor: Actor, eventId: string) =>
@@ -87,10 +132,10 @@ export const can = {
   readReports: (actor: Actor) => actor.kind === 'operator',
 
   /** FR-13.7: event managers write an event-level report. */
-  writeEventReport: (actor: Actor, eventId: string) => can.manageEvent(actor, eventId),
+  writeEventReport: (actor: Actor, eventId: string) => manages(actor, eventId),
 
   /** FR-14.4: event managers mark who worked an event. */
-  markAttendance: (actor: Actor, eventId: string) => can.manageEvent(actor, eventId),
+  markAttendance: (actor: Actor, eventId: string) => manages(actor, eventId),
 
   /** FR-14.2, FR-14.3: your own history; Administrators see anyone's. */
   viewHistory: (actor: Actor, userId: string) => actor.userId === userId || actor.isAdmin,
@@ -102,18 +147,24 @@ export const can = {
   manageProfiles: (actor: Actor) => actor.isAdmin,
 
   /**
-   * How much of someone's contact information the viewer may see (FR-7.7,
-   * FR-7.10, FR-10.3, FR-12.2, FR-1.11, TR-5.11). The caller supplies the event
-   * relationships; screens from Phase 6 on look them up.
+   * FR-7.7, FR-8.5: the operator directory. Administrators see everyone;
+   * event managers see the operators involved in the events they manage.
+   */
+  viewOperators: (actor: Actor) => actor.isAdmin || managedEventIds(actor).size > 0,
+
+  /**
+   * How much of someone's contact information the viewer may see (FR-7.6,
+   * FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11, TR-5.11). The caller supplies
+   * the event relationships.
    */
   seeContact: (viewer: Actor, subject: ContactSubject): ContactAccess => {
     if (viewer.userId === subject.id || viewer.isAdmin) return 'full';
     const shares = (ids: readonly string[], set: ReadonlySet<string>) =>
       ids.some((id) => set.has(id));
-    // FR-7.7: Coordinators see everyone who requested or was assigned to their events.
-    if (shares(subject.workingEventIds, viewer.coordinatorEventIds)) return 'full';
-    // FR-1.11: Organizers always see their event's Coordinators.
-    if (shares(subject.coordinatorEventIds, viewer.organizerEventIds)) return 'full';
+    // FR-7.7: event managers see everyone who requested or was assigned to their events.
+    if (shares(subject.workingEventIds, managedEventIds(viewer))) return 'full';
+    // FR-1.11: Organizers always see their event's managers.
+    if (shares(subject.managedEventIds, viewer.organizerEventIds)) return 'full';
     if (!subject.contactSharing) return 'none';
     // FR-12.2: Organizers see assigned operators who opted in.
     if (shares(subject.assignedEventIds, viewer.organizerEventIds)) return 'shared';
@@ -139,11 +190,11 @@ export interface ContactSubject {
   workingEventIds: readonly string[];
   /** Events they are assigned to (Phase 7). */
   assignedEventIds: readonly string[];
-  /** Events they coordinate. */
-  coordinatorEventIds: readonly string[];
+  /** Events they manage: own as Event Administrator or coordinate. */
+  managedEventIds: readonly string[];
 }
 
-export function toSessionUser(actor: Actor): SessionUser {
+export function toSessionUser(actor: Omit<Actor, 'sessionId' | 'csrfToken'>): SessionUser {
   return {
     id: actor.userId,
     email: actor.email,
@@ -151,11 +202,14 @@ export function toSessionUser(actor: Actor): SessionUser {
     callsign: actor.callsign,
     kind: actor.kind,
     isAdmin: actor.isAdmin,
+    isEventAdmin: actor.isEventAdmin,
+    ownedEventIds: [...actor.ownedEventIds],
     coordinatorEventIds: [...actor.coordinatorEventIds],
     organizerEventIds: [...actor.organizerEventIds],
     contactSharing: actor.contactSharing,
     themePreference: actor.themePreference,
     ...(actor.preview ? { preview: actor.preview } : {}),
     ...(actor.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
+    ...(actor.agreementNeeded ? { agreementNeeded: true } : {}),
   };
 }

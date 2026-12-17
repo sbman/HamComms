@@ -40,6 +40,7 @@ const PAGES = [
   '/admin/settings',
   '/admin/audit',
   '/admin/preview',
+  '/admin/agreement',
 ];
 const EVENT_PAGES = ['', '/stations', '/documentation', '/coverage', '/team', '/schedule'];
 
@@ -65,7 +66,14 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
     });
   }
 
-  // The rich-text editor and the PDF are loaded on demand (TR-2.9, FR-12.6).
+  // The rich-text editor and the PDF are loaded on demand (TR-2.9, FR-12.6), as the
+  // event's Event Administrator (an Administrator doesn't edit events, FR-1.19).
+  await page.context().clearCookies();
+  await signInWithForm(page, SEEDED.eventAdmin);
+  for (const path of ['/manage', '/profile/event-admin']) {
+    await page.goto(path);
+    await expect(page.locator('main h1').first()).toBeVisible();
+  }
   await page.goto(`${event}/documentation`);
   await page.getByRole('button', { name: 'Edit documentation' }).click();
   await expect(page.locator('.ProseMirror').first()).toBeVisible();

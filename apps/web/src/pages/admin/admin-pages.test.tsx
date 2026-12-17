@@ -61,8 +61,8 @@ describe('operator directory (FR-8.5)', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('is only for Administrators', async () => {
-    fakeApi(signedInAs(testUser({ coordinatorEventIds: ['r1'] })));
+  it('is only for Administrators and event managers (FR-7.7)', async () => {
+    fakeApi(signedInAs(testUser()));
     renderApp('/admin/operators');
 
     expect(await screen.findByText('Not available')).toBeInTheDocument();

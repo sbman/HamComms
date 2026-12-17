@@ -85,12 +85,11 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
       return row.expiresAt && row.expiresAt > new Date() ? row.challenge : null;
     });
 
-  /** Administrators can't remove their last method when the organization requires one. */
-  const checkNotLast = async (user: User, remaining: boolean) => {
-    const { requireAdminMfa } = await getSettingsCached(db);
-    if (requireAdminMfa && user.isAdmin && !remaining) {
+  /** FR-2.9: Administrators and Event Administrators can't remove their last method. */
+  const checkNotLast = (user: User, remaining: boolean) => {
+    if ((user.isAdmin || user.isEventAdmin) && !remaining) {
       throw conflict(
-        'Administrators must use two-step sign-in in this organization. Add another method first.',
+        'Administrators and Event Administrators must use two-step sign-in. Add another method first, or give up the role.',
       );
     }
   };
@@ -116,7 +115,6 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
         .from(securityKeys)
         .where(eq(securityKeys.userId, user.id))
         .orderBy(asc(securityKeys.createdAt));
-      const { requireAdminMfa } = await getSettingsCached(db);
       const totp = user.totpEnabledAt !== null;
       return {
         enabled: totp || keys.length > 0,
@@ -128,7 +126,7 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
           lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
         })),
         recoveryCodesLeft: left?.n ?? 0,
-        required: requireAdminMfa && user.isAdmin,
+        required: user.isAdmin || user.isEventAdmin,
       };
     },
   );
@@ -229,7 +227,7 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
       const user = await me(actor.userId);
       await checkPassword(user, request.body.password);
       if (!user.totpEnabledAt) throw conflict('No authenticator app is set up.');
-      await checkNotLast(user, (await mfaMethods(db, user)).securityKey);
+      checkNotLast(user, (await mfaMethods(db, user)).securityKey);
       await db.transaction(async (tx) => {
         await tx
           .update(users)
@@ -384,7 +382,7 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
         .select({ n: count() })
         .from(securityKeys)
         .where(eq(securityKeys.userId, user.id));
-      await checkNotLast(user, user.totpEnabledAt !== null || (others?.n ?? 0) > 1);
+      checkNotLast(user, user.totpEnabledAt !== null || (others?.n ?? 0) > 1);
       await db.transaction(async (tx) => {
         await tx.delete(securityKeys).where(eq(securityKeys.id, securityKey.id));
         const off = await removeCodesIfOff(tx, user.id);

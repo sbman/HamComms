@@ -30,16 +30,27 @@ function actor(overrides: Partial<Actor>): Actor {
     callsign: 'N0CALL',
     kind: 'operator',
     isAdmin: false,
+    isEventAdmin: false,
     contactSharing: false,
     themePreference: 'system',
+    ownedEventIds: new Set(),
     coordinatorEventIds: new Set(),
     organizerEventIds: new Set(),
     ...overrides,
   };
 }
 
+const eventA = { id: EVENT_A, suspendedAt: null };
+const eventB = { id: EVENT_B, suspendedAt: null };
+const suspendedA = { id: EVENT_A, suspendedAt: new Date() };
+
 const ACTORS = {
+  /** A system Administrator, not an Event Administrator (the roles are independent, FR-1.2). */
   administrator: actor({ isAdmin: true }),
+  /** The Event Administrator who owns event A: "own event" (FR-1.18). */
+  ownerOfA: actor({ isEventAdmin: true, ownedEventIds: new Set([EVENT_A]) }),
+  /** An Event Administrator who owns event B: event A is "someone else's event". */
+  ownerOfB: actor({ isEventAdmin: true, ownedEventIds: new Set([EVENT_B]) }),
   coordinatorOfA: actor({ coordinatorEventIds: new Set([EVENT_A]) }),
   operator: actor({}),
   organizerOfA: actor({ kind: 'organizer', callsign: null, organizerEventIds: new Set([EVENT_A]) }),
@@ -52,107 +63,326 @@ describe('permission matrix (TR-5.12)', () => {
     [
       'preview roles (FR-1.13)',
       (a) => can.previewRoles(a),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
-      'manage users',
+      'manage users (FR-1.19)',
       (a) => can.manageUsers(a),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'view invitations',
       (a) => can.viewInvitations(a),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'create events (FR-1.14, FR-4.1)',
+      (a) => can.createEvents(a),
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'view event A',
-      (a) => can.viewEvent(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: true },
+      (a) => can.viewEvent(a, eventA),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: true,
+        organizerOfA: true,
+      },
     ],
     [
       'view event B',
-      (a) => can.viewEvent(a, EVENT_B),
-      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
+      (a) => can.viewEvent(a, eventB),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: true,
+        organizerOfA: false,
+      },
     ],
     [
-      'manage event A',
+      'view event A while suspended (FR-4.17)',
+      (a) => can.viewEvent(a, suspendedA),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'manage event A (FR-1.6)',
       (a) => can.manageEvent(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
-    ],
-    [
-      'create, cancel, copy and delete events; appoint coordinators',
-      (a) => can.administerEvents(a),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
-    ],
-    [
-      'link organizers to event A',
-      (a) => can.linkOrganizers(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
-    ],
-    [
-      'link organizers to event B',
-      (a) => can.linkOrganizers(a, EVENT_B),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
-    ],
-    [
-      'request to work events',
-      (a) => can.requestToWork(a),
-      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
-    ],
-    [
-      'view staffing for event A',
-      (a) => can.viewStaffing(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
-    ],
-    [
-      'view the event A team (operator not assigned)',
-      (a) => can.viewTeam(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
-    ],
-    [
-      'view the event B team',
-      (a) => can.viewTeam(a, EVENT_B),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
-    ],
-    [
-      'read after-action reports',
-      (a) => can.readReports(a),
-      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
-    ],
-    [
-      'write an event-level report for event A',
-      (a) => can.writeEventReport(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
-    ],
-    [
-      'mark attendance for event A',
-      (a) => can.markAttendance(a, EVENT_A),
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
-    ],
-    [
-      'view someone else’s history',
-      (a) => can.viewHistory(a, 'someone-else'),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
-    ],
-    [
-      'add history entries',
-      (a) => can.addHistory(a),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'manage event B',
       (a) => can.manageEvent(a, EVENT_B),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: false,
+        ownerOfA: false,
+        ownerOfB: true,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'administer event A: cancel, copy, delete, archive, appoint Coordinators (FR-1.18)',
+      (a) => can.administerEvent(a, EVENT_A),
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'transfer event A (FR-4.16)',
+      (a) => can.transferEvent(a, EVENT_A),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'suspend events (FR-4.17)',
+      (a) => can.superviseEvents(a),
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'link organizers to event A',
+      (a) => can.linkOrganizers(a, EVENT_A),
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'link organizers to event B',
+      (a) => can.linkOrganizers(a, EVENT_B),
+      {
+        administrator: false,
+        ownerOfA: false,
+        ownerOfB: true,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'request to work events',
+      (a) => can.requestToWork(a),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: true,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'view staffing for event A',
+      (a) => can.viewStaffing(a, EVENT_A),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: true,
+      },
+    ],
+    [
+      'view the event A team (operator not assigned)',
+      (a) => can.viewTeam(a, EVENT_A),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: true,
+      },
+    ],
+    [
+      'view the event B team',
+      (a) => can.viewTeam(a, EVENT_B),
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: true,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'read after-action reports',
+      (a) => can.readReports(a),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: true,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'write an event-level report for event A',
+      (a) => can.writeEventReport(a, EVENT_A),
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'mark attendance for event A',
+      (a) => can.markAttendance(a, EVENT_A),
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'view someone else’s history',
+      (a) => can.viewHistory(a, 'someone-else'),
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'add history entries',
+      (a) => can.addHistory(a),
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'edit anyone’s profile (FR-7.6)',
+      (a) => can.manageProfiles(a),
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'open the operator directory (FR-7.7)',
+      (a) => can.viewOperators(a),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'manage an invitation they sent',
       (a) => can.manageInvitation(a, { invitedBy: a.userId }),
-      { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: true },
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: true,
+        coordinatorOfA: true,
+        operator: true,
+        organizerOfA: true,
+      },
     ],
     [
       "manage someone else's invitation",
       (a) => can.manageInvitation(a, { invitedBy: 'someone-else' }),
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
   ];
 
@@ -160,27 +390,62 @@ describe('permission matrix (TR-5.12)', () => {
     [
       'operator',
       [],
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'administrator',
       [],
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: true,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'organizer',
       [EVENT_A],
-      { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
+      {
+        administrator: false,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'organizer',
       [EVENT_B],
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: false,
+        ownerOfA: false,
+        ownerOfB: true,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
     [
       'organizer',
       [EVENT_A, EVENT_B],
-      { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
+      {
+        administrator: false,
+        ownerOfA: false,
+        ownerOfB: false,
+        coordinatorOfA: false,
+        operator: false,
+        organizerOfA: false,
+      },
     ],
   ];
 
@@ -325,13 +590,13 @@ describe('development role switcher (TR-12.4–12.7)', () => {
  * TR-5.12 / TR-5.11: who sees whose contact details. 'full' = all contact
  * fields; 'shared' = phone and email; 'none' = neither.
  */
-describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () => {
+describe('contact visibility (FR-7.6, FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () => {
   const subject = (overrides: Partial<ContactSubject> = {}): ContactSubject => ({
     id: 'subject',
     contactSharing: true,
     workingEventIds: [],
     assignedEventIds: [],
-    coordinatorEventIds: [],
+    managedEventIds: [],
     ...overrides,
   });
   const onTeamA = subject({ workingEventIds: [EVENT_A], assignedEventIds: [EVENT_A] });
@@ -341,7 +606,7 @@ describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () =
     contactSharing: false,
   });
   const requestedA = subject({ workingEventIds: [EVENT_A] });
-  const coordinatorOfA = subject({ coordinatorEventIds: [EVENT_A], contactSharing: false });
+  const managerOfA = subject({ managedEventIds: [EVENT_A], contactSharing: false });
   const teammateOnA = actor({ assignedEventIds: [EVENT_A] });
 
   const cases: [string, Actor, ContactSubject, ContactAccess][] = [
@@ -386,10 +651,22 @@ describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () =
     ],
     ['Organizers do not see operators who opted out', ACTORS.organizerOfA, privateOnTeamA, 'none'],
     [
-      "Organizers always see their event's Coordinators",
+      "Organizers always see their event's managers (its Event Administrator and Coordinators)",
       ACTORS.organizerOfA,
-      coordinatorOfA,
+      managerOfA,
       'full',
+    ],
+    [
+      'Event Administrators see operators who requested or work their events',
+      ACTORS.ownerOfA,
+      privateOnTeamA,
+      'full',
+    ],
+    [
+      'Event Administrators do not see operators of someone else’s event',
+      ACTORS.ownerOfB,
+      privateOnTeamA,
+      'none',
     ],
     [
       'requesting an event does not share contact with Organizers',

@@ -11,6 +11,8 @@ const OPERATOR = {
   callsign: 'N2OPA',
   kind: 'operator',
   isAdmin: false,
+  isEventAdmin: false,
+  ownedEventIds: [],
   coordinatorEventIds: [],
   organizerEventIds: [],
   contactSharing: true,

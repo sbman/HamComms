@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 /** Roles an Administrator can preview (FR-1.13). */
-export const PREVIEW_ROLES = ['operator', 'coordinator', 'organizer', 'admin'] as const;
+export const PREVIEW_ROLES = [
+  'operator',
+  'coordinator',
+  'organizer',
+  'eventadmin',
+  'admin',
+] as const;
 export type PreviewRole = (typeof PREVIEW_ROLES)[number];
 
 /** Live data, or the built-in sample data. */
@@ -12,6 +18,7 @@ export const PREVIEW_ROLE_LABELS: Record<PreviewRole, string> = {
   operator: 'Operator',
   coordinator: 'Event Coordinator',
   organizer: 'Event Organizer',
+  eventadmin: 'Event Administrator',
   admin: 'Administrator',
 };
 

@@ -19,6 +19,7 @@ import {
   type Event,
   type StationRow,
   type User,
+  users,
 } from '../../db/schema/index.ts';
 
 const DAY = 86_400_000;
@@ -215,7 +216,8 @@ describe('after-action reports (FR-13)', () => {
   it('FR-4.11 reports count as history when deleting an event', async () => {
     await t.db.delete(assignments);
     await write(asCoordinator, null);
-    const admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
-    expect((await call(admin, 'DELETE', `/events/${event.id}`)).statusCode).toBe(409);
+    const [owner] = await t.db.select().from(users).where(eq(users.id, event.ownerId!));
+    const eventAdmin = await signIn(t.app, owner!.email);
+    expect((await call(eventAdmin, 'DELETE', `/events/${event.id}`)).statusCode).toBe(409);
   });
 });

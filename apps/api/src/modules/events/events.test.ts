@@ -16,6 +16,10 @@ describe('events (FR-4)', () => {
   let t: TestContext;
   let event: Event;
   let other: Event;
+  /** The Event Administrator who owns both events (FR-1.18). */
+  let owner: SignedIn;
+  let ownerId: string;
+  /** A system Administrator, who manages neither event (FR-1.19). */
   let admin: SignedIn;
   let coordinator: SignedIn;
   let operator: SignedIn;
@@ -29,14 +33,17 @@ describe('events (FR-4)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    event = await createEvent(t.db, 'Ridgeline 100K');
-    other = await createEvent(t.db, 'Canyon 50');
+    const ownerUser = await createUser(t.db, { isEventAdmin: true, fullName: 'Ellis Eventadmin' });
+    ownerId = ownerUser.id;
+    event = await createEvent(t.db, 'Ridgeline 100K', ownerId);
+    other = await createEvent(t.db, 'Canyon 50', ownerId);
     const coord = await createUser(t.db, { fullName: 'Casey Coordinator', contactSharing: false });
     const org = await createUser(t.db, { kind: 'organizer', fullName: 'Oakley Organizer' });
     coordinatorId = coord.id;
     organizerId = org.id;
     await giveEventRole(t.db, coord.id, event.id, 'coordinator');
     await giveEventRole(t.db, org.id, event.id, 'organizer');
+    owner = await signIn(t.app, ownerUser.email);
     admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
     coordinator = await signIn(t.app, coord.email);
     operator = await signIn(t.app, (await createUser(t.db)).email);
@@ -60,10 +67,12 @@ describe('events (FR-4)', () => {
     status: 'open',
   };
 
-  it('FR-4.1 FR-4.3 FR-4.4 FR-4.6 an Administrator creates a multi-day event', async () => {
-    const res = await request(admin, 'POST', '/events', { ...details, name: 'High Desert 200' });
+  it('FR-4.1 FR-4.3 FR-4.4 FR-4.6 an Event Administrator creates a multi-day event, which they own', async () => {
+    const res = await request(owner, 'POST', '/events', { ...details, name: 'High Desert 200' });
     expect(res.statusCode).toBe(201);
-    const detail = (await request(admin, 'GET', `/events/${res.json().id}`)).json().event;
+    const detail = (await request(owner, 'GET', `/events/${res.json().id}`)).json().event;
+    expect(detail.owner).toMatchObject({ id: ownerId, fullName: 'Ellis Eventadmin' });
+    expect(detail.myRoles).toEqual(['owner']);
     expect(detail).toMatchObject({
       name: 'High Desert 200',
       startDate: '2027-06-14',
@@ -72,22 +81,57 @@ describe('events (FR-4)', () => {
       trackingMethod: 'Paper logs',
       status: 'open',
       stationCount: 0,
-      permissions: { manage: true, administer: true, linkOrganizers: true },
+      permissions: {
+        manage: true,
+        administer: true,
+        linkOrganizers: true,
+        archive: true,
+        transfer: true,
+        suspend: false,
+      },
     });
   });
 
-  it('FR-1.7 only Administrators create and delete events', async () => {
+  it('FR-1.7 FR-1.18 only Event Administrators create events, and only the owner deletes one', async () => {
     expect((await request(coordinator, 'POST', '/events', details)).statusCode).toBe(403);
+    expect((await request(operator, 'POST', '/events', details)).statusCode).toBe(403);
+    // An Administrator isn't an Event Administrator unless they upgrade too (FR-1.2).
+    expect((await request(admin, 'POST', '/events', details)).statusCode).toBe(403);
     expect((await request(coordinator, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
-    expect((await request(admin, 'DELETE', `/events/${event.id}`)).statusCode).toBe(200);
-    expect((await request(admin, 'GET', `/events/${event.id}`)).statusCode).toBe(404);
+    expect((await request(admin, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
+    const stranger = await signIn(t.app, (await createUser(t.db, { isEventAdmin: true })).email);
+    expect((await request(stranger, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
+    expect((await request(owner, 'DELETE', `/events/${event.id}`)).statusCode).toBe(200);
+    expect((await request(owner, 'GET', `/events/${event.id}`)).statusCode).toBe(404);
+  });
+
+  it('FR-1.18 FR-1.19 another Event Administrator can’t change the event; an Administrator sees it but doesn’t edit it', async () => {
+    const stranger = await signIn(t.app, (await createUser(t.db, { isEventAdmin: true })).email);
+    expect((await request(stranger, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(403);
+    const seen = await request(admin, 'GET', `/events/${event.id}`);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json().event.permissions).toMatchObject({
+      manage: false,
+      administer: false,
+      transfer: true,
+      suspend: true,
+      viewStaffing: true,
+    });
+    expect((await request(admin, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(403);
+    expect(
+      (
+        await request(admin, 'PUT', `/events/${event.id}/documents/documentation`, {
+          html: '<p>x</p>',
+        })
+      ).statusCode,
+    ).toBe(403);
   });
 
   it('rejects an event that ends before it starts, or an unknown time zone', async () => {
-    const res = await request(admin, 'POST', '/events', { ...details, endDate: '2027-06-13' });
+    const res = await request(owner, 'POST', '/events', { ...details, endDate: '2027-06-13' });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.fields).toHaveProperty('endDate');
-    const zone = await request(admin, 'POST', '/events', { ...details, timeZone: 'Moon/Base' });
+    const zone = await request(owner, 'POST', '/events', { ...details, timeZone: 'Moon/Base' });
     expect(zone.json().error.fields).toHaveProperty('timeZone');
   });
 
@@ -102,12 +146,12 @@ describe('events (FR-4)', () => {
     expect((await request(organizer, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(403);
   });
 
-  it('FR-4.1 only an Administrator cancels an event', async () => {
+  it('FR-4.1 FR-1.7 only the event’s Event Administrator cancels it', async () => {
     const cancel = { ...details, status: 'cancelled' };
     const res = await request(coordinator, 'PUT', `/events/${event.id}`, cancel);
     expect(res.statusCode).toBe(403);
     expect(res.json().error.fields).toHaveProperty('status');
-    expect((await request(admin, 'PUT', `/events/${event.id}`, cancel)).statusCode).toBe(200);
+    expect((await request(owner, 'PUT', `/events/${event.id}`, cancel)).statusCode).toBe(200);
     // The Coordinator can still edit the cancelled event, but not bring it back.
     expect((await request(coordinator, 'PUT', `/events/${event.id}`, cancel)).statusCode).toBe(200);
     expect((await request(coordinator, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(
@@ -143,6 +187,9 @@ describe('events (FR-4)', () => {
         manage: false,
         administer: false,
         linkOrganizers: false,
+        archive: false,
+        transfer: false,
+        suspend: false,
         // Organizers see staffing and the team, read-only (FR-11, FR-12.2).
         viewStaffing: true,
         viewTeam: true,
@@ -155,22 +202,42 @@ describe('events (FR-4)', () => {
       expect(detail.coordinators[0]).not.toHaveProperty('mobilePhone');
     });
 
-    it('FR-1.5 FR-1.12 an Administrator appoints a Coordinator, who is told about contact visibility', async () => {
+    it('FR-1.5 FR-1.12 the Event Administrator appoints a Coordinator, who is told about contact visibility', async () => {
       const op = await createUser(t.db, { fullName: 'Parker Operator' });
-      const res = await request(admin, 'PUT', `/events/${other.id}/coordinators/${op.id}`);
+      const res = await request(owner, 'PUT', `/events/${other.id}/coordinators/${op.id}`);
       expect(res.statusCode).toBe(200);
       const email = t.emails.at(-1)!;
       expect(email.to).toBe(op.email);
       expect(email.subject).toContain('Canyon 50');
       expect(email.text).toContain('visible to the event’s Event Organizers');
 
-      const detail = (await request(admin, 'GET', `/events/${other.id}`)).json().event;
+      const detail = (await request(owner, 'GET', `/events/${other.id}`)).json().event;
       expect(detail.coordinators.map((c: { id: string }) => c.id)).toEqual([op.id]);
 
-      await request(admin, 'DELETE', `/events/${other.id}/coordinators/${op.id}`);
+      await request(owner, 'DELETE', `/events/${other.id}/coordinators/${op.id}`);
       expect(
-        (await request(admin, 'GET', `/events/${other.id}`)).json().event.coordinators,
+        (await request(owner, 'GET', `/events/${other.id}`)).json().event.coordinators,
       ).toEqual([]);
+    });
+
+    it('FR-1.5 appoints a Coordinator by callsign', async () => {
+      await createUser(t.db, { fullName: 'Quinn Operator', callsign: 'N3OPB' });
+      const res = await request(owner, 'POST', `/events/${other.id}/coordinators`, {
+        callsign: ' n3opb ',
+      });
+      expect(res.json()).toEqual({ fullName: 'Quinn Operator' });
+      const missing = await request(owner, 'POST', `/events/${other.id}/coordinators`, {
+        callsign: 'N0NONE',
+      });
+      expect(missing.statusCode).toBe(404);
+      expect(missing.json().error.fields).toHaveProperty('callsign');
+      expect(
+        (
+          await request(coordinator, 'POST', `/events/${event.id}/coordinators`, {
+            callsign: 'N3OPB',
+          })
+        ).statusCode,
+      ).toBe(403);
     });
 
     it('FR-1.7 Coordinators can’t appoint Coordinators; organizers can’t be Coordinators', async () => {
@@ -179,7 +246,7 @@ describe('events (FR-4)', () => {
         (await request(coordinator, 'PUT', `/events/${event.id}/coordinators/${op.id}`)).statusCode,
       ).toBe(403);
       expect(
-        (await request(admin, 'PUT', `/events/${event.id}/coordinators/${organizerId}`)).statusCode,
+        (await request(owner, 'PUT', `/events/${event.id}/coordinators/${organizerId}`)).statusCode,
       ).toBe(400);
     });
 
@@ -272,27 +339,27 @@ describe('events (FR-4)', () => {
         (await request(operator, 'PUT', `/events/${event.id}/documents/documentation`, html))
           .statusCode,
       ).toBe(403);
-      await request(admin, 'PUT', `/events/${event.id}/documents/documentation`, html);
+      await request(owner, 'PUT', `/events/${event.id}/documents/documentation`, html);
       const docs = (await request(organizer, 'GET', `/events/${event.id}/documents`)).json();
       expect(docs).toEqual({ documentation: '<p>Bring water.</p>', guidelines: '' });
     });
   });
 
-  it('FR-4.10 an Administrator copies an event to a new date, with stations, gear, contacts and documents', async () => {
-    const categories = (await request(admin, 'GET', '/gear-categories')).json().categories;
+  it('FR-4.10 the Event Administrator copies an event to a new date, with stations, gear, contacts and documents', async () => {
+    const categories = (await request(owner, 'GET', '/gear-categories')).json().categories;
     const battery = categories.find((c: { name: string }) => c.name === 'Battery');
-    await request(admin, 'PUT', `/events/${event.id}`, { ...details, name: event.name });
-    await request(admin, 'PUT', `/events/${event.id}/documents/documentation`, {
+    await request(owner, 'PUT', `/events/${event.id}`, { ...details, name: event.name });
+    await request(owner, 'PUT', `/events/${event.id}/documents/documentation`, {
       html: '<p>Course notes</p>',
     });
-    await request(admin, 'POST', `/events/${event.id}/contacts`, {
+    await request(owner, 'POST', `/events/${event.id}/contacts`, {
       name: 'Riley Event-Director',
       phone: null,
       email: null,
       notes: null,
       userId: organizerId,
     });
-    await request(admin, 'POST', `/events/${event.id}/stations`, {
+    await request(owner, 'POST', `/events/${event.id}/stations`, {
       number: 4,
       name: 'Ridge Top',
       location: 'Mile 18',
@@ -305,7 +372,7 @@ describe('events (FR-4)', () => {
       isNetControl: true,
       requiredGear: [{ categoryId: battery.id, quantity: 2, notes: null }],
     });
-    await request(admin, 'POST', `/events/${event.id}/frequencies`, {
+    await request(owner, 'POST', `/events/${event.id}/frequencies`, {
       name: 'Course net',
       priority: 'primary',
       kind: 'simplex',
@@ -319,13 +386,13 @@ describe('events (FR-4)', () => {
       notes: null,
     });
 
-    const res = await request(admin, 'POST', `/events/${event.id}/copy`, {
+    const res = await request(owner, 'POST', `/events/${event.id}/copy`, {
       name: 'Ridgeline 100K 2028',
       startDate: '2028-06-12',
     });
     expect(res.statusCode).toBe(201);
     const id = res.json().id;
-    const copy = (await request(admin, 'GET', `/events/${id}`)).json().event;
+    const copy = (await request(owner, 'GET', `/events/${id}`)).json().event;
     expect(copy).toMatchObject({
       name: 'Ridgeline 100K 2028',
       startDate: '2028-06-12',
@@ -336,10 +403,10 @@ describe('events (FR-4)', () => {
     });
     // Contacts are copied without their account link: organizer access is granted per event.
     expect(copy.contacts).toEqual([expect.objectContaining({ name: 'Riley Event-Director' })]);
-    expect((await request(admin, 'GET', `/events/${id}/frequencies`)).json().frequencies).toEqual([
+    expect((await request(owner, 'GET', `/events/${id}/frequencies`)).json().frequencies).toEqual([
       expect.objectContaining({ name: 'Course net', frequencyHz: 146_520_000 }),
     ]);
-    const [station] = (await request(admin, 'GET', `/events/${id}/stations`)).json().stations;
+    const [station] = (await request(owner, 'GET', `/events/${id}/stations`)).json().stations;
     expect(station).toMatchObject({
       number: 4,
       isNetControl: true,
@@ -348,7 +415,7 @@ describe('events (FR-4)', () => {
       closesAt: '2028-06-13T08:00:00.000Z',
       requiredGear: [expect.objectContaining({ categoryName: 'Battery', quantity: 2 })],
     });
-    expect((await request(admin, 'GET', `/events/${id}/documents`)).json().documentation).toBe(
+    expect((await request(owner, 'GET', `/events/${id}/documents`)).json().documentation).toBe(
       '<p>Course notes</p>',
     );
     expect(

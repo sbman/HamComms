@@ -12,12 +12,13 @@ import {
   FormMessage,
   LoadingState,
 } from '../../components/ui/index.ts';
-import { adminNav } from '../../layout/nav.ts';
+import { roleNavSections } from '../../layout/nav.ts';
 import { api } from '../../lib/api.ts';
 import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../../lib/auth.ts';
 import { useProfile, useSettings, useUpdateProfile } from '../../lib/profile.ts';
 import { ProfileForm } from './ProfileForm.tsx';
 import { ChangeEmail } from './ChangeEmail.tsx';
+import { EventAdminSummary } from './EventAdminPage.tsx';
 import { TwoStepSignIn } from './TwoStepSignIn.tsx';
 
 const changeSchema = passwordChangeSchema
@@ -107,7 +108,7 @@ export function ProfileDetailsPage() {
   const signOut = useSignOut();
   const navigate = useNavigate();
   if (!user) return null;
-  const admin = adminNav(user);
+  const sections = roleNavSections(user);
 
   return (
     <div className="flex max-w-xl flex-col gap-10">
@@ -123,12 +124,16 @@ export function ProfileDetailsPage() {
         <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
       </section>
 
-      {admin.length > 0 && (
-        <nav aria-labelledby="admin-heading" className="flex flex-col gap-2 lg:hidden">
-          <h2 id="admin-heading" className="label-caps">
-            Administration
+      {sections.map((section) => (
+        <nav
+          key={section.heading}
+          aria-labelledby={`${section.heading.toLowerCase()}-heading`}
+          className="flex flex-col gap-2 lg:hidden"
+        >
+          <h2 id={`${section.heading.toLowerCase()}-heading`} className="label-caps">
+            {section.heading}
           </h2>
-          {admin.map((item) => (
+          {section.items.map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -138,7 +143,7 @@ export function ProfileDetailsPage() {
             </Link>
           ))}
         </nav>
-      )}
+      ))}
 
       {profile.isPending || settings.isPending ? (
         <LoadingState />
@@ -156,6 +161,7 @@ export function ProfileDetailsPage() {
       <ChangeEmail email={user.email} />
       <ChangePassword />
       <TwoStepSignIn />
+      {user.kind === 'operator' && <EventAdminSummary />}
 
       <div>
         <Button

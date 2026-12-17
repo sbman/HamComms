@@ -4,7 +4,7 @@ import { PageHeader } from '../PageHeader.tsx';
 import { GUIDE_SECTIONS } from './guide-content.tsx';
 
 /**
- * The user guide for Administrators: one page, a section per part of the app,
+ * The user guide for Event Administrators and Administrators: one page, a section per part of the app,
  * each with an anchor the top bar's Help button links to.
  */
 export function UserGuidePage() {

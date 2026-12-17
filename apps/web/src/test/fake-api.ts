@@ -39,6 +39,8 @@ export function testUser(overrides: Partial<SessionUser> = {}): SessionUser {
     callsign: 'N2OPA',
     kind: 'operator',
     isAdmin: false,
+    isEventAdmin: false,
+    ownedEventIds: [],
     coordinatorEventIds: [],
     organizerEventIds: [],
     contactSharing: true,

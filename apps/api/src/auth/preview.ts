@@ -4,12 +4,21 @@ import type { Database } from '../db/client.ts';
 import { SAMPLE_PERSONAS, SAMPLE_EVENT } from '../db/sample-data.ts';
 import { assignments, eventRoles, events, sessions, users, type User } from '../db/schema/index.ts';
 import type { Actor } from './permissions.ts';
+import { trustedStanding, type RoleStanding } from './standing.ts';
 
 /** An Actor without the session it came from. */
 export type ActorFields = Omit<Actor, 'sessionId' | 'csrfToken'>;
 
-/** A user's roles and assignments, as an Actor. */
-export async function actorFor(db: Database, user: User): Promise<ActorFields> {
+/** A user's roles in effect (from `roleStanding`) and assignments, as an Actor. */
+export async function actorFor(
+  db: Database,
+  user: User,
+  standing: RoleStanding,
+): Promise<ActorFields> {
+  // FR-1.18: an Event Administrator's own events, only while their rights apply (TR-5.20).
+  const owned = standing.isEventAdmin
+    ? await db.select({ id: events.id }).from(events).where(eq(events.ownerId, user.id))
+    : [];
   const roles = await db
     .select({ eventId: eventRoles.eventId, role: eventRoles.role })
     .from(eventRoles)
@@ -24,14 +33,18 @@ export async function actorFor(db: Database, user: User): Promise<ActorFields> {
     fullName: user.fullName,
     callsign: user.callsign,
     kind: user.kind,
-    isAdmin: user.isAdmin,
+    isAdmin: standing.isAdmin,
+    isEventAdmin: standing.isEventAdmin,
     contactSharing: user.contactSharing,
     themePreference: user.themePreference,
+    ownedEventIds: new Set(owned.map((e) => e.id)),
     coordinatorEventIds: new Set(
       roles.filter((r) => r.role === 'coordinator').map((r) => r.eventId),
     ),
     organizerEventIds: new Set(roles.filter((r) => r.role === 'organizer').map((r) => r.eventId)),
     assignedEventIds: assigned.map((a) => a.eventId),
+    ...(standing.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
+    ...(standing.agreementNeeded ? { agreementNeeded: true } : {}),
   };
 }
 
@@ -47,7 +60,8 @@ interface PreviewSession {
  * sample data).
  *
  * - Live data: the Administrator themselves, with only the previewed role's
- *   rights (never more than they already have).
+ *   rights (never more than they already have: an Event Administrator
+ *   preview runs only the events the Administrator owns, if any).
  * - Sample data: one of the made-up people in the sample schema; every query
  *   in the request then runs against that schema (see `switchableDb`).
  */
@@ -55,6 +69,7 @@ export async function previewActor(
   db: Database,
   sampleDb: Database | undefined,
   admin: User,
+  standing: RoleStanding,
   { previewRole: role, previewData: data, previewEventId }: PreviewSession,
 ): Promise<ActorFields | null> {
   const administrator = { fullName: admin.fullName, callsign: admin.callsign };
@@ -73,7 +88,7 @@ export async function previewActor(
       .from(users)
       .where(eq(users.email, SAMPLE_PERSONAS[role]));
     if (!person) return null;
-    const actor = await actorFor(sampleDb, person);
+    const actor = await actorFor(sampleDb, person, trustedStanding(person));
     let event: { id: string; name: string } | undefined;
     if (role === 'coordinator' || role === 'organizer') {
       [event] = await sampleDb
@@ -89,14 +104,22 @@ export async function previewActor(
     };
   }
 
-  const own = await actorFor(db, admin);
+  const own = await actorFor(db, admin, standing);
   const none = new Set<string>();
-  if (role === 'operator') {
+  const operator = {
+    ...own,
+    isAdmin: false,
+    isEventAdmin: false,
+    ownedEventIds: none,
+    coordinatorEventIds: none,
+    organizerEventIds: none,
+  };
+  if (role === 'operator') return { ...operator, preview: info(null, null) };
+  if (role === 'eventadmin') {
     return {
-      ...own,
-      isAdmin: false,
-      coordinatorEventIds: none,
-      organizerEventIds: none,
+      ...operator,
+      isEventAdmin: true,
+      ownedEventIds: own.ownedEventIds,
       preview: info(null, null),
     };
   }
@@ -108,21 +131,13 @@ export async function previewActor(
   if (!event) return null;
   const only = new Set([event.id]);
   if (role === 'coordinator') {
-    return {
-      ...own,
-      isAdmin: false,
-      coordinatorEventIds: only,
-      organizerEventIds: none,
-      preview: info(event.id, event.name),
-    };
+    return { ...operator, coordinatorEventIds: only, preview: info(event.id, event.name) };
   }
   // An Event Organizer has no operator profile, callsign or assignments (FR-1.8).
   return {
-    ...own,
+    ...operator,
     kind: 'organizer',
     callsign: null,
-    isAdmin: false,
-    coordinatorEventIds: none,
     organizerEventIds: only,
     assignedEventIds: [],
     preview: info(event.id, event.name),

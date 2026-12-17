@@ -24,8 +24,10 @@ describe('event frequencies (FR-4.12)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    event = await createEvent(t.db, 'Ridgeline 100K');
-    admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
+    const owner = await createUser(t.db, { isEventAdmin: true });
+    event = await createEvent(t.db, 'Ridgeline 100K', owner.id);
+    // The event's Event Administrator (FR-1.18).
+    admin = await signIn(t.app, owner.email);
     operator = await signIn(t.app, (await createUser(t.db)).email);
   });
 

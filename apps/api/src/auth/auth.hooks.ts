@@ -6,9 +6,9 @@ import { sessions, users } from '../db/schema/index.ts';
 import { AppError } from '../lib/errors.ts';
 import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import type { Actor } from './permissions.ts';
-import { mfaSetupNeeded } from './auth.service.ts';
 import { actorFor, previewActor, setSessionPreview } from './preview.ts';
 import { clearSessionCookies, CSRF_HEADER, deleteSession, SESSION_COOKIE } from './sessions.ts';
+import { roleStanding } from './standing.ts';
 import { hashToken, safeEqual } from './tokens.ts';
 
 /**
@@ -67,23 +67,23 @@ async function loadActor(
   }
 
   const fromSession = { sessionId, csrfToken: session.csrfToken };
-  const setupNeeded = await mfaSetupNeeded(db, user);
-  const effective = setupNeeded ? { ...user, isAdmin: false } : user;
+  // TR-5.20: only the roles in effect for this request.
+  const standing = await roleStanding(db, user);
   const { previewRole, previewData, previewEventId } = session;
   if (previewRole && previewData) {
     // FR-1.13: checked on every request, so a preview ends the moment its
     // Administrator loses the role.
-    const preview = effective.isAdmin
-      ? await previewActor(db, sampleDb, effective, { previewRole, previewData, previewEventId })
+    const preview = standing.isAdmin
+      ? await previewActor(db, sampleDb, user, standing, {
+          previewRole,
+          previewData,
+          previewEventId,
+        })
       : null;
     if (preview) return { ...preview, ...fromSession };
     await setSessionPreview(db, sessionId, null);
   }
-  return {
-    ...(await actorFor(db, effective)),
-    ...fromSession,
-    ...(setupNeeded ? { mfaSetupNeeded: true } : {}),
-  };
+  return { ...(await actorFor(db, user, standing)), ...fromSession };
 }
 
 /** Narrows `request.actor` inside handlers of routes declared 'authenticated' or 'admin'. */

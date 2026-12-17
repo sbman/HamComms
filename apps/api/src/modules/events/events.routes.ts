@@ -1,4 +1,5 @@
 import {
+  callsignSchema,
   EVENT_DOCUMENT_KINDS,
   eventContactSchema,
   eventCopySchema,
@@ -11,7 +12,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
-import { can } from '../../auth/permissions.ts';
+import { can, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   files,
@@ -35,6 +36,7 @@ import { assignedPeople } from '../staffing/staffing.service.ts';
 import {
   idParams,
   listEvents,
+  loadAdministeredEvent,
   loadManagedEvent,
   loadEvent,
   eventDetail,
@@ -54,10 +56,9 @@ const errors = {
 const userParams = z.object({ id: z.uuid(), userId: z.uuid() });
 const contactParams = z.object({ id: z.uuid(), contactId: z.uuid() });
 
-const onlyAdminsCancel = () =>
-  new AppError(403, 'FORBIDDEN', 'Only an Administrator can cancel an event or bring it back.', {
-    status: 'Only an Administrator can cancel an event or bring it back.',
-  });
+const CANCEL_MESSAGE = 'Only the event’s Event Administrator can cancel it or bring it back.';
+const onlyOwnerCancels = () =>
+  new AppError(403, 'FORBIDDEN', CANCEL_MESSAGE, { status: CANCEL_MESSAGE });
 
 /** Event details that matter to assigned operators, described when they change (FR-11.6). */
 function eventChanges(before: Event, after: z.output<typeof eventSchema>): string[] {
@@ -127,27 +128,36 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
-        summary: 'Events the signed-in user can see (FR-4.9)',
+        summary:
+          'Events the signed-in user can see (FR-4.9); with archived=true, the archived events they may open (FR-15.4)',
+        querystring: z.object({ archived: z.stringbool().default(false) }),
         response: { 200: z.object({ events: z.array(eventSummarySchema) }) },
       },
     },
-    async (request) => ({ events: await listEvents(db, requireActor(request)) }),
+    async (request) => ({
+      events: await listEvents(db, requireActor(request), { archived: request.query.archived }),
+    }),
   );
 
   app.post(
     '/',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
-        summary: 'Create an event (FR-4.1)',
+        summary: 'Create an event, owned by its creator (FR-4.1, FR-1.18)',
         body: eventSchema,
         response: { 201: created, ...errors },
       },
     },
     async (request, reply) => {
-      const [event] = await db.insert(events).values(request.body).returning({ id: events.id });
-      await recordAudit(db, requireActor(request), {
+      const actor = requireActor(request);
+      if (!can.createEvents(actor)) throw forbidden('Only Event Administrators can create events.');
+      const [event] = await db
+        .insert(events)
+        .values({ ...request.body, ownerId: actor.userId })
+        .returning({ id: events.id });
+      await recordAudit(db, actor, {
         action: 'create',
         entityType: 'event',
         entityId: event!.id,
@@ -190,10 +200,14 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       const event = await loadManagedEvent(db, actor, request.params.id);
-      // FR-4.1: cancelling is an Administrator's decision.
+      // FR-4.1, FR-1.7: cancelling is the Event Administrator's decision, not a Coordinator's.
       const cancelling = event.status === 'cancelled' || request.body.status === 'cancelled';
-      if (cancelling && event.status !== request.body.status && !can.administerEvents(actor))
-        throw onlyAdminsCancel();
+      if (
+        cancelling &&
+        event.status !== request.body.status &&
+        !can.administerEvent(actor, event.id)
+      )
+        throw onlyOwnerCancels();
       await db.update(events).set(request.body).where(eq(events.id, event.id));
       await recordAudit(db, actor, {
         action: 'update',
@@ -229,7 +243,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app.delete(
     '/:id',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
         summary: 'Delete an event (FR-4.1, FR-4.11)',
@@ -240,7 +254,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const actor = requireActor(request);
-      const event = await loadEvent(db, actor, request.params.id);
+      const event = await loadAdministeredEvent(db, actor, request.params.id, { write: false });
       // FR-4.11: deleting history needs confirmation; archiving keeps it.
       if ((await eventHistoryCount(db, event.id)) > 0 && !request.query.confirm)
         throw new AppError(
@@ -267,10 +281,10 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app.post(
     '/:id/copy',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
-        summary: 'Copy an event as the start of a new one (FR-4.10)',
+        summary: 'Copy one of your events as the start of a new one, which you own (FR-4.10)',
         params: idParams,
         body: eventCopySchema,
         response: { 201: created, ...errors },
@@ -278,7 +292,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request, reply) => {
       const actor = requireActor(request);
-      const source = await loadEvent(db, actor, request.params.id);
+      const source = await loadAdministeredEvent(db, actor, request.params.id, { write: false });
       const days = daysBetween(source.startDate, request.body.startDate);
       const endDate = new Date(`${source.endDate}T00:00:00Z`);
       endDate.setUTCDate(endDate.getUTCDate() + days);
@@ -290,6 +304,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             .insert(events)
             .values({
               name: request.body.name,
+              ownerId: actor.userId,
               startDate: request.body.startDate,
               endDate: endDate.toISOString().slice(0, 10),
               timeZone: source.timeZone,
@@ -532,11 +547,41 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
   );
 
-  // Event Coordinators (FR-1.5, FR-1.12): appointed by Administrators.
+  // Event Coordinators (FR-1.5, FR-1.12): appointed by the event's Event Administrator.
+  async function appointCoordinator(
+    actor: Actor,
+    event: Event,
+    user: { id: string; fullName: string; email: string },
+  ) {
+    const added = await db
+      .insert(eventRoles)
+      .values({ userId: user.id, eventId: event.id, role: 'coordinator' })
+      .onConflictDoNothing()
+      .returning({ userId: eventRoles.userId });
+    if (added.length === 0) return;
+    await recordAudit(db, actor, {
+      action: 'update',
+      entityType: 'event',
+      entityId: event.id,
+      label: event.name,
+      changes: { coordinatorAdded: user.fullName },
+    });
+    // FR-1.12: tell them their contact details will be visible to the event's organizers.
+    const { organizationName } = await getSettings(db);
+    await sendEmail({
+      to: user.email,
+      ...coordinatorAppointedEmail({
+        organizationName,
+        eventName: event.name,
+        eventUrl: new URL(`/events/${event.id}`, config.APP_URL).toString(),
+      }),
+    });
+  }
+
   app.put(
     '/:id/coordinators/:userId',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
         summary: 'Make an operator an Event Coordinator for this event (FR-1.5, FR-1.12)',
@@ -545,41 +590,54 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      const event = await loadEvent(db, requireActor(request), request.params.id, { write: true });
+      const actor = requireActor(request);
+      const event = await loadAdministeredEvent(db, actor, request.params.id);
       const user = await requireActiveUser(db, request.params.userId, 'operator');
-      const added = await db
-        .insert(eventRoles)
-        .values({ userId: user.id, eventId: event.id, role: 'coordinator' })
-        .onConflictDoNothing()
-        .returning({ userId: eventRoles.userId });
-      if (added.length > 0)
-        await recordAudit(db, requireActor(request), {
-          action: 'update',
-          entityType: 'event',
-          entityId: event.id,
-          label: event.name,
-          changes: { coordinatorAdded: user.fullName },
-        });
-      // FR-1.12: tell them their contact details will be visible to the event's organizers.
-      if (added.length > 0) {
-        const { organizationName } = await getSettings(db);
-        await sendEmail({
-          to: user.email,
-          ...coordinatorAppointedEmail({
-            organizationName,
-            eventName: event.name,
-            eventUrl: new URL(`/events/${event.id}`, config.APP_URL).toString(),
-          }),
-        });
-      }
+      await appointCoordinator(actor, event, user);
       return { ok: true as const };
+    },
+  );
+
+  app.post(
+    '/:id/coordinators',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['events'],
+        summary:
+          'Make an operator an Event Coordinator by their callsign, e.g. someone not yet involved in your events (FR-1.5)',
+        params: idParams,
+        body: z.object({ callsign: callsignSchema }),
+        response: { 200: z.object({ fullName: z.string() }), ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const event = await loadAdministeredEvent(db, actor, request.params.id);
+      const [user] = await db
+        .select()
+        .from(users)
+        .where(
+          and(
+            eq(users.callsign, request.body.callsign),
+            eq(users.kind, 'operator'),
+            isNull(users.archivedAt),
+            isNull(users.deactivatedAt),
+          ),
+        );
+      if (!user) {
+        const message = 'No active member has that callsign.';
+        throw new AppError(404, 'NOT_FOUND', message, { callsign: message });
+      }
+      await appointCoordinator(actor, event, user);
+      return { fullName: user.fullName };
     },
   );
 
   app.delete(
     '/:id/coordinators/:userId',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
         summary: 'Remove an Event Coordinator from this event (FR-1.5)',
@@ -589,7 +647,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const actor = requireActor(request);
-      const event = await loadEvent(db, actor, request.params.id, { write: true });
+      const event = await loadAdministeredEvent(db, actor, request.params.id);
       const removed = await db
         .delete(eventRoles)
         .where(
@@ -612,7 +670,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
   );
 
-  // Event Organizer accounts (FR-1.8, FR-3.11): linked by Administrators and the event's Coordinators.
+  // Event Organizer accounts (FR-1.8, FR-3.11): linked by the event's managers.
   async function loadEventForOrganizers(
     request: Parameters<typeof requireActor>[0],
     id: string,

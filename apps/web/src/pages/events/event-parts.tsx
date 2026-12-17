@@ -5,13 +5,15 @@ import {
   eventSchema,
   type EventPerson,
   type EventStatus,
+  type EventSummary,
 } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router';
 import type { z } from 'zod';
 import { Button, DisplayField, FormMessage, Select } from '../../components/ui/index.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
-import { TIME_ZONES } from '../../lib/format.ts';
+import { formatEventDates, TIME_ZONES } from '../../lib/format.ts';
 
 const STATUS_STYLES: Record<EventStatus, string> = {
   planned: 'border border-label text-label',
@@ -29,6 +31,45 @@ export function EventStatusTag({ status }: { status: EventStatus }) {
     >
       {EVENT_STATUS_LABELS[status]}
     </span>
+  );
+}
+
+/** The viewer's part in an event, in words (FR-1.18, FR-1.5). */
+function roleText(event: EventSummary): string | null {
+  if (event.myRoles.includes('owner')) return 'You run this';
+  if (event.myRoles.includes('coordinator')) return 'You coordinate';
+  return null;
+}
+
+/** One event in a list: name, status, dates, venue, size and the viewer's role. */
+export function EventCard({ event }: { event: EventSummary }) {
+  const role = roleText(event);
+  return (
+    <li className="lcd flex flex-col gap-2 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Link
+          to={`/events/${event.id}`}
+          className="focus-ring font-display text-xl font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
+        >
+          {event.name}
+        </Link>
+        <span className="flex flex-wrap gap-2">
+          {event.suspended && (
+            <span className="inline-flex items-center rounded-[2px] border border-alert px-2.5 py-1 font-readout text-sm text-alert uppercase">
+              Suspended
+            </span>
+          )}
+          <EventStatusTag status={event.status} />
+        </span>
+      </div>
+      <p className="font-readout text-text">{formatEventDates(event.startDate, event.endDate)}</p>
+      {event.venue && <p className="text-text-soft">{event.venue}</p>}
+      <p className="label-caps">
+        {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'} · {event.slotCount}{' '}
+        {event.slotCount === 1 ? 'slot' : 'slots'}
+        {role && ` · ${role}`}
+      </p>
+    </li>
   );
 }
 

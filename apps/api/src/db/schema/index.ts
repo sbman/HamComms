@@ -7,3 +7,4 @@ export * from './requests.ts';
 export * from './assignments.ts';
 export * from './reports.ts';
 export * from './audit.ts';
+export * from './roles.ts';

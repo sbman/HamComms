@@ -8,6 +8,8 @@ interface RichTextEditorProps {
   initialHtml: string;
   onSave: (html: string) => Promise<unknown>;
   onCancel: () => void;
+  /** The save button's text; "Save" by default. */
+  saveLabel?: string;
 }
 
 const toolKey = (on: boolean) =>
@@ -18,7 +20,13 @@ const toolKey = (on: boolean) =>
  * only what the server keeps after sanitizing (TR-5.15): headings, emphasis,
  * lists, quotes and links. Loaded on demand, since only event managers use it.
  */
-export function RichTextEditor({ label, initialHtml, onSave, onCancel }: RichTextEditorProps) {
+export function RichTextEditor({
+  label,
+  initialHtml,
+  onSave,
+  onCancel,
+  saveLabel = 'Save',
+}: RichTextEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editor = useEditor({
@@ -111,7 +119,7 @@ export function RichTextEditor({ label, initialHtml, onSave, onCancel }: RichTex
             }
           }}
         >
-          Save
+          {saveLabel}
         </Button>
         <Button variant="secondary" onClick={onCancel}>
           Cancel

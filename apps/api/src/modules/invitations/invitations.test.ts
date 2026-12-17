@@ -16,6 +16,7 @@ import { invitations, eventRoles, users } from '../../db/schema/index.ts';
 describe('invitations (FR-3)', () => {
   let t: TestContext;
   let admin: SignedIn;
+  let adminId: string;
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -24,7 +25,13 @@ describe('invitations (FR-3)', () => {
   beforeEach(async () => {
     await resetDatabase();
     t.emails.length = 0;
-    const adminUser = await createUser(t.db, { isAdmin: true, fullName: 'Avery Admin' });
+    // Also an Event Administrator (FR-1.2), so they can invite Event Organizers to their own events.
+    const adminUser = await createUser(t.db, {
+      isAdmin: true,
+      isEventAdmin: true,
+      fullName: 'Avery Admin',
+    });
+    adminId = adminUser.id;
     admin = await signIn(t.app, adminUser.email);
   });
 
@@ -85,7 +92,7 @@ describe('invitations (FR-3)', () => {
   });
 
   it('FR-3.7 FR-7.3 requires callsign, phone and T-shirt size from operators, but not from Event Organizers', async () => {
-    const event = await createEvent(t.db);
+    const event = await createEvent(t.db, 'Test Event', adminId);
     await invite(admin, { emails: ['op@example.org'], role: 'operator' });
     await invite(admin, { emails: ['org@example.org'], role: 'organizer', eventIds: [event.id] });
     const [opToken, orgToken] = t.emails.map(tokenFromEmail);
@@ -155,7 +162,7 @@ describe('invitations (FR-3)', () => {
     expect((await lookup(token)).statusCode).toBe(200);
   });
 
-  it('FR-3.1 can invite an Administrator', async () => {
+  it('FR-3.1 FR-1.16 can invite an Administrator, whose rights wait for two-step sign-in', async () => {
     await invite(admin, { emails: ['boss@example.org'], role: 'administrator' });
     const res = await accept({
       token: tokenFromEmail(t.emails[0]),
@@ -163,7 +170,19 @@ describe('invitations (FR-3)', () => {
       callsign: 'N5BOS',
     });
 
-    expect(res.json().user.isAdmin).toBe(true);
+    expect(res.json().user).toMatchObject({ isAdmin: false, mfaSetupNeeded: true });
+    const [boss] = await t.db.select().from(users).where(eq(users.email, 'boss@example.org'));
+    expect(boss!.isAdmin).toBe(true);
+  });
+
+  it('FR-3.2 FR-1.19 an Administrator invites Event Organizers only to events they manage', async () => {
+    const someoneElses = await createEvent(t.db, 'Someone Else’s');
+    const res = await invite(admin, {
+      emails: ['org@example.org'],
+      role: 'organizer',
+      eventIds: [someoneElses.id],
+    });
+    expect(res.statusCode).toBe(403);
   });
 
   it('FR-3.9 invites several people at once', async () => {
@@ -336,7 +355,7 @@ describe('invitations (FR-3)', () => {
   });
 
   it('FR-3.2 links an accepted Event Organizer to the invitation events', async () => {
-    const event = await createEvent(t.db);
+    const event = await createEvent(t.db, 'Test Event', adminId);
     await invite(admin, { emails: ['org@example.org'], role: 'organizer', eventIds: [event.id] });
 
     const res = await accept({

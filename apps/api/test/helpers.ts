@@ -6,10 +6,19 @@ import type { LightMyRequestResponse } from 'fastify';
 import { inject } from 'vitest';
 import { buildApp, type App } from '../src/app.ts';
 import { hashPassword, noBreachCheck, type BreachCheck } from '../src/auth/passwords.ts';
-import { CSRF_COOKIE, SESSION_COOKIE } from '../src/auth/sessions.ts';
+import { newTotpSecret } from '../src/auth/mfa.ts';
+import { createSession, CSRF_COOKIE, SESSION_COOKIE } from '../src/auth/sessions.ts';
+import { currentAgreement } from '../src/auth/standing.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { closeDb, createDb, type Database } from '../src/db/client.ts';
-import { eventRoles, events, stations, users, type User } from '../src/db/schema/index.ts';
+import {
+  agreementAcceptances,
+  eventRoles,
+  events,
+  stations,
+  users,
+  type User,
+} from '../src/db/schema/index.ts';
 import { SAMPLE_SCHEMA } from '../src/db/sample-data.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
 import type { ErrorReporter } from '../src/lib/error-tracking.ts';
@@ -58,6 +67,9 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
+/** Each test app's database, so `signIn` can finish a two-step sign-in. */
+const databases = new WeakMap<App, Database>();
+
 /** An app wired to the test database, recording emails instead of sending them. */
 export async function createTestApp(
   options: {
@@ -79,6 +91,7 @@ export async function createTestApp(
     ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
   });
   await app.ready();
+  databases.set(app, db);
   return {
     app,
     db,
@@ -96,10 +109,10 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers CASCADE`,
   );
-  // Restore the default gear categories the migrations install.
-  for (const file of GEAR_CATEGORY_SEEDS) {
+  // Restore the gear categories and agreement the migrations install.
+  for (const file of MIGRATION_SEEDS) {
     await owner.execute(
       sql.raw(readFileSync(file, 'utf8').replaceAll('--> statement-breakpoint', '')),
     );
@@ -107,22 +120,37 @@ export async function resetDatabase(): Promise<void> {
   await closeDb(owner);
 }
 
-const GEAR_CATEGORY_SEEDS = ['0001_seed_gear_categories.sql'].map((name) =>
-  path.resolve(import.meta.dirname, '../drizzle', name),
-);
+const MIGRATION_SEEDS = [
+  '0001_seed_gear_categories.sql',
+  '0003_seed_event_admin_agreement.sql',
+].map((name) => path.resolve(import.meta.dirname, '../drizzle', name));
 
 export const TEST_PASSWORD = 'correct-horse-battery';
 
 let userCounter = 0;
 
-/** Creates an account directly in the database. */
+/**
+ * Creates an account directly in the database. Administrators and Event
+ * Administrators get an authenticator app (their rights need one, TR-5.20)
+ * unless `secondFactor` is false, and Event Administrators accept the
+ * current agreement unless `agreement` is false.
+ */
 export async function createUser(
   db: Database,
-  overrides: Partial<typeof users.$inferInsert> & { password?: string } = {},
+  overrides: Partial<typeof users.$inferInsert> & {
+    password?: string;
+    secondFactor?: boolean;
+    agreement?: boolean;
+  } = {},
 ): Promise<User> {
   userCounter += 1;
-  const { password = TEST_PASSWORD, ...fields } = overrides;
+  const { password = TEST_PASSWORD, secondFactor, agreement, ...fields } = overrides;
   const kind = fields.kind ?? 'operator';
+  const needsRoleSetup = fields.isAdmin === true || fields.isEventAdmin === true;
+  if (secondFactor ?? needsRoleSetup) {
+    fields.totpSecret ??= newTotpSecret();
+    fields.totpEnabledAt ??= new Date();
+  }
   const [user] = await db
     .insert(users)
     .values({
@@ -135,13 +163,35 @@ export async function createUser(
     })
     .returning();
   if (!user) throw new Error('User was not created.');
+  if (user.isEventAdmin && agreement !== false) await acceptAgreement(db, user.id);
   return user;
 }
 
-export async function createEvent(db: Database, name = 'Test Event') {
+/** Records that someone accepted the current Event Administrator agreement. */
+export async function acceptAgreement(db: Database, userId: string) {
+  const current = await currentAgreement(db);
+  if (!current) throw new Error('No agreement installed.');
+  await db
+    .insert(agreementAcceptances)
+    .values({ userId, agreementId: current.id })
+    .onConflictDoNothing();
+}
+
+/**
+ * An event owned by `ownerId`, or by a new Event Administrator when omitted
+ * (an event without an owner is read-only, FR-1.17; pass null for one).
+ */
+export async function createEvent(db: Database, name = 'Test Event', ownerId?: string | null) {
+  if (ownerId === undefined) ownerId = (await createUser(db, { isEventAdmin: true })).id;
   const [event] = await db
     .insert(events)
-    .values({ name, startDate: '2027-06-14', endDate: '2027-06-14', timeZone: 'America/Denver' })
+    .values({
+      name,
+      startDate: '2027-06-14',
+      endDate: '2027-06-14',
+      timeZone: 'America/Denver',
+      ownerId,
+    })
     .returning();
   if (!event) throw new Error('Event was not created.');
   return event;
@@ -189,7 +239,11 @@ export interface SignedIn {
   res: LightMyRequestResponse;
 }
 
-/** Signs in through the real login endpoint. */
+/**
+ * Signs in through the real login endpoint. When the account has two-step
+ * sign-in, the second step is skipped by starting the session directly (the
+ * two-step tests use the real endpoints).
+ */
 export async function signIn(app: App, email: string, password = TEST_PASSWORD): Promise<SignedIn> {
   const res = await app.inject({
     method: 'POST',
@@ -197,7 +251,17 @@ export async function signIn(app: App, email: string, password = TEST_PASSWORD):
     payload: { email, password },
   });
   if (res.statusCode !== 200) throw new Error(`Sign-in failed: ${res.statusCode} ${res.body}`);
-  const cookies = cookiesFrom(res);
+  let cookies = cookiesFrom(res);
+  if (res.json<{ mfaChallenge?: string }>().mfaChallenge) {
+    const db = databases.get(app);
+    if (!db) throw new Error('Two-step sign-in needs an app from createTestApp.');
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email.toLowerCase()}`);
+    const session = await createSession(db, user!.id, { maxAgeDays: 1 });
+    cookies = { [SESSION_COOKIE]: session.token, [CSRF_COOKIE]: session.csrfToken };
+  }
   return {
     res,
     headers: {

@@ -15,6 +15,20 @@
       "when": 1797434790060,
       "tag": "0001_seed_gear_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797523659628,
+      "tag": "0002_event_admins",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797523677006,
+      "tag": "0003_seed_event_admin_agreement",
+      "breakpoints": true
     }
   ]
 }

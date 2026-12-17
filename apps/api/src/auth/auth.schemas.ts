@@ -9,6 +9,8 @@ export const sessionUserSchema = z.object({
   callsign: z.string().nullable(),
   kind: z.enum(['operator', 'organizer']),
   isAdmin: z.boolean(),
+  isEventAdmin: z.boolean(),
+  ownedEventIds: z.array(z.string()),
   coordinatorEventIds: z.array(z.string()),
   organizerEventIds: z.array(z.string()),
   contactSharing: z.boolean(),
@@ -23,6 +25,7 @@ export const sessionUserSchema = z.object({
     })
     .optional(),
   mfaSetupNeeded: z.boolean().optional(),
+  agreementNeeded: z.boolean().optional(),
 });
 
 export const sessionResponseSchema = z.object({ user: sessionUserSchema.nullable() });

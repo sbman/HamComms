@@ -37,6 +37,7 @@ const summary: EventSummary = {
   slotCount: 4,
   myRoles: [],
   myRequest: null,
+  suspended: false,
 };
 const past: EventSummary = {
   ...summary,
@@ -51,6 +52,9 @@ const detail: EventDetail = {
   ...summary,
   trackingMethod: null,
   archived: false,
+  owner: null,
+  suspension: null,
+  transfer: null,
   contacts: [],
   coordinators: [],
   organizers: [],
@@ -58,6 +62,9 @@ const detail: EventDetail = {
     manage: false,
     administer: false,
     linkOrganizers: false,
+    archive: false,
+    transfer: false,
+    suspend: false,
     viewStaffing: false,
     viewTeam: false,
   },

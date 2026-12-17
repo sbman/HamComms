@@ -27,6 +27,7 @@ const summary: EventSummary = {
   slotCount: 2,
   myRoles: [],
   myRequest: null,
+  suspended: false,
 };
 
 function event(overrides: Partial<EventDetail> = {}): EventDetail {
@@ -34,6 +35,9 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
     ...summary,
     trackingMethod: 'Paper logs',
     archived: false,
+    owner: null,
+    suspension: null,
+    transfer: null,
     contacts: [
       {
         id: 'k1',
@@ -50,6 +54,9 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
       manage: false,
       administer: false,
       linkOrganizers: false,
+      archive: false,
+      transfer: false,
+      suspend: false,
       viewStaffing: false,
       viewTeam: false,
     },
@@ -121,9 +128,9 @@ describe('event list (FR-4.9)', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('FR-4.1 Administrators create an event', async () => {
+  it('FR-4.1 Event Administrators create an event', async () => {
     const api = fakeApi({
-      ...signedInAs(testUser({ isAdmin: true })),
+      ...signedInAs(testUser({ isEventAdmin: true })),
       'GET /api/v1/events': json({ events: [] }),
       'GET /api/v1/settings': settings,
       'POST /api/v1/events': json({ id: EVENT_ID }, 201),
@@ -134,7 +141,7 @@ describe('event list (FR-4.9)', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'New event' }));
     await userEvent.type(await screen.findByLabelText('Event name'), 'High Desert 200');
     expect(screen.getByLabelText('Time zone')).toHaveValue('America/Denver');
-    // Administrators can't create an event as cancelled.
+    // An event can't be created as cancelled.
     expect(
       within(screen.getByLabelText('Status')).queryByRole('option', { name: 'Cancelled' }),
     ).not.toBeInTheDocument();
@@ -186,6 +193,9 @@ describe('event page', () => {
             manage: true,
             administer: false,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -224,6 +234,9 @@ describe('event page', () => {
             manage: true,
             administer: true,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -268,11 +281,17 @@ describe('event page', () => {
       [`GET /api/v1/events/${EVENT_ID}`]: json({
         event: event({
           archived: false,
+          owner: null,
+          suspension: null,
+          transfer: null,
           contacts: [],
           permissions: {
             manage: true,
             administer: false,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -341,6 +360,9 @@ describe('stations (FR-5, FR-6)', () => {
             manage: true,
             administer: false,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -392,6 +414,9 @@ describe('stations (FR-5, FR-6)', () => {
             manage: true,
             administer: true,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -427,6 +452,9 @@ describe('stations (FR-5, FR-6)', () => {
             manage: true,
             administer: true,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -495,6 +523,9 @@ describe('documentation (FR-4.7, FR-4.8)', () => {
             manage: true,
             administer: false,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },
@@ -531,6 +562,9 @@ describe('documentation (FR-4.7, FR-4.8)', () => {
             manage: true,
             administer: false,
             linkOrganizers: true,
+            archive: false,
+            transfer: false,
+            suspend: false,
             viewStaffing: false,
             viewTeam: false,
           },

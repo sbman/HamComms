@@ -25,6 +25,8 @@ const ROLE_HELP: Record<PreviewRole, string> = {
   coordinator:
     'Everything an Operator sees, plus managing one event: stations, requests, staffing.',
   organizer: 'One event, read-only: details, stations, staffing and the schedule.',
+  eventadmin:
+    'Everything an Operator sees, plus creating events and running the events they own. With live data, the events you own, if any.',
   admin: 'Every screen, including administration.',
 };
 

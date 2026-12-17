@@ -20,6 +20,7 @@ import {
   type Event,
   type StationRow,
   type User,
+  users,
 } from '../../db/schema/index.ts';
 
 describe('staffing (FR-11)', () => {
@@ -462,8 +463,9 @@ describe('staffing (FR-11)', () => {
 
   it('FR-4.11 assignments count as history when deleting an event', async () => {
     await assign(ridgeTop.id, parker.id);
-    const admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
-    const res = await call(admin, 'DELETE', `/events/${event.id}`);
+    const [owner] = await t.db.select().from(users).where(eq(users.id, event.ownerId!));
+    const eventAdmin = await signIn(t.app, owner!.email);
+    const res = await call(eventAdmin, 'DELETE', `/events/${event.id}`);
     expect(res.statusCode).toBe(409);
   });
 

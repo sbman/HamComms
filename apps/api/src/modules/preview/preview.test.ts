@@ -196,6 +196,28 @@ describe('Administrator role preview (FR-1.13)', () => {
     expect(requests.statusCode).toBe(200);
   });
 
+  it('FR-1.13 an Event Administrator preview runs the sample events that person owns', async () => {
+    await start(asAdmin, { role: 'eventadmin', data: 'sample' });
+    const me = await session(asAdmin);
+    expect(me).toMatchObject({
+      isAdmin: false,
+      isEventAdmin: true,
+      preview: { role: 'eventadmin' },
+    });
+    expect(me.ownedEventIds.length).toBeGreaterThan(0);
+    const owned = (await call(asAdmin, 'GET', '/api/v1/events'))
+      .json()
+      .events.filter((e: { myRoles: string[] }) => e.myRoles.includes('owner'));
+    expect(owned.map((e: { name: string }) => e.name)).toContain(SAMPLE_EVENT);
+    expect((await call(asAdmin, 'GET', '/api/v1/users')).statusCode).toBe(403);
+  });
+
+  it('FR-1.13 a live Event Administrator preview has no events unless the Administrator owns some', async () => {
+    const res = await start(asAdmin, { role: 'eventadmin', data: 'live' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user).toMatchObject({ isEventAdmin: true, ownedEventIds: [] });
+  });
+
   it('FR-1.13 a preview ends when its Administrator loses the role', async () => {
     await start(asAdmin, { role: 'operator', data: 'sample' });
     await t.db.update(users).set({ isAdmin: false }).where(eq(users.id, admin.id));

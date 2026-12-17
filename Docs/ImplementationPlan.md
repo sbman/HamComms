@@ -24,8 +24,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 
 | Phase | Name | Status |
 |---|---|---|
-| 14 | The rename: HamComms and events | In progress: built and tested; the owner commits and renames the GitHub repository |
-| 15 | Event Administrators and the system Administrator | Not started |
+| 14 | The rename: HamComms and events | Complete (`b57095a`) |
+| 15 | Event Administrators and the system Administrator | In progress: built and tested; the owner reviews and commits |
 | 16 | Events of every kind: types, locations, drafts | Not started |
 | 17 | Groups and verified clubs | Not started |
 | 18 | Invitation requests, vouching and the licence check | Not started |
@@ -72,7 +72,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Names in operations: database and role names (`hamcomms`, `hamcomms_app`), cookie names, the theme's `localStorage` key, Docker image and Compose project, the `raceorg` command in the image (`hamcomms`), `render.yaml`, `deploy/` files, environment variable examples, `.vscode/` configurations
 - [x] Seed data and browser tests renamed; seeded events keep their names ("Ridgeline 100K" is still a race, now an event of type foot race in Phase 16)
 - [x] Test names keep their requirement IDs (the IDs didn't change)
-- [ ] The owner renames the GitHub repository (GitHub redirects the old address) and updates the local remote
+- [x] The owner renames the GitHub repository (GitHub redirects the old address) and updates the local remote
 
 **Exit criteria**
 - [x] `git grep -i -E 'raceorg|race ?org'` finds only the archived plan, the decision log's history, the revision histories and the version 1 tag's notes; `git grep -w -i race` finds only places where a race really is meant (e.g. the "foot race" event type, seed data)
@@ -95,28 +95,44 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** today's Administrator splits into the Event Administrator, who runs only their own events, and a system-wide Administrator. Any Operator can become an Event Administrator after setting up two-step sign-in and accepting the agreement.
 
 **Tasks**
-- [ ] Event ownership: every event has an owning Event Administrator (a group as owner comes in Phase 17); database rule of one owner per event (TR-4.5)
-- [ ] Permissions rewritten around ownership: `can` checks for own events, Coordinator scope and Administrator powers; the permission-matrix test extended to own event / someone else's event (FR-1.18, FR-1.19, TR-5.9, TR-5.12)
-- [ ] Versioned agreement texts in the database (site settings), with acceptance records (version, time); the Event Administrator agreement loaded from the reviewed draft (FR-1.15, NFR-3.5)
-- [ ] Upgrade to Event Administrator from the profile: checks two-step sign-in, shows and records the agreement, takes effect at once (FR-1.14)
-- [ ] Rights only with a second factor (and the current agreement): generalize `mfaSetupNeeded()` to Event Administrators and Administrators; two-step sign-in required for both (FR-1.16, FR-2.9, TR-5.20)
-- [ ] Giving up the role, and revocation by an Administrator with an emailed reason; events left without an owner become read-only until transferred (FR-1.17)
-- [ ] Transferring an event to another Event Administrator, who must accept; Administrators can transfer any event (FR-4.16)
-- [ ] Suspending an event, with an emailed reason, and lifting the suspension (FR-4.17)
-- [ ] Administrators: no event editing unless they are an event manager; can view every event (FR-1.19)
-- [ ] Event Coordinators appointed by the event's Event Administrators (FR-1.5–FR-1.7); manager notices (FR-1.12)
-- [ ] Contact visibility: event managers see contacts of operators in their events only; Administrators see all (FR-7.6, FR-7.7, TR-5.11)
-- [ ] Event Organizer invitations and links by event managers for their own events (FR-3.2, FR-3.10, FR-3.11)
-- [ ] Gear and operator lists: Administrators see everyone; Event Administrators see only operators involved in their events (operator search comes in Phase 19)
-- [ ] Navigation: "Events I manage" for Event Administrators; Administration split into system pages (Administrators) and event pages (Event Administrators)
-- [ ] Role preview: add Event Administrator; previews of Coordinator and Organizer keep working (FR-1.13)
-- [ ] Audit log: role upgrades, revocations, transfers, suspensions, agreement acceptances (FR-16.3)
-- [ ] Seed: two Event Administrators with their own events; the dev role switcher lists them (TR-12.4)
+- [x] Event ownership: every event has an owning Event Administrator (a group as owner comes in Phase 17); database rule of one owner per event (TR-4.5)
+- [x] Permissions rewritten around ownership: `can` checks for own events, Coordinator scope and Administrator powers; the permission-matrix test extended to own event / someone else's event (FR-1.18, FR-1.19, TR-5.9, TR-5.12)
+- [x] Versioned agreement texts in the database (site settings), with acceptance records (version, time); the Event Administrator agreement loaded from the reviewed draft (FR-1.15, NFR-3.5)
+- [x] Upgrade to Event Administrator from the profile: checks two-step sign-in, shows and records the agreement, takes effect at once (FR-1.14)
+- [x] Rights only with a second factor (and the current agreement): generalize `mfaSetupNeeded()` to Event Administrators and Administrators; two-step sign-in required for both (FR-1.16, FR-2.9, TR-5.20)
+- [x] Giving up the role, and revocation by an Administrator with an emailed reason; events left without an owner become read-only until transferred (FR-1.17)
+- [x] Transferring an event to another Event Administrator, who must accept; Administrators can transfer any event (FR-4.16)
+- [x] Suspending an event, with an emailed reason, and lifting the suspension (FR-4.17)
+- [x] Administrators: no event editing unless they are an event manager; can view every event (FR-1.19)
+- [x] Event Coordinators appointed by the event's Event Administrators (FR-1.5–FR-1.7); manager notices (FR-1.12)
+- [x] Contact visibility: event managers see contacts of operators in their events only; Administrators see all (FR-7.6, FR-7.7, TR-5.11)
+- [x] Event Organizer invitations and links by event managers for their own events (FR-3.2, FR-3.10, FR-3.11)
+- [x] Gear and operator lists: Administrators see everyone; Event Administrators see only operators involved in their events (operator search comes in Phase 19)
+- [x] Navigation: "Events I manage" for Event Administrators; Administration split into system pages (Administrators) and event pages (Event Administrators)
+- [x] Role preview: add Event Administrator; previews of Coordinator and Organizer keep working (FR-1.13)
+- [x] Audit log: role upgrades, revocations, transfers, suspensions, agreement acceptances (FR-16.3)
+- [x] Seed: two Event Administrators with their own events; the dev role switcher lists them (TR-12.4)
 
 **Exit criteria**
-- [ ] An Event Administrator can run only their own events; an Administrator can manage accounts and suspend or transfer any event but not edit it; an Operator without two-step sign-in can't become an Event Administrator (API and browser tests)
+- [x] An Event Administrator can run only their own events; an Administrator can manage accounts and suspend or transfer any event but not edit it; an Operator without two-step sign-in can't become an Event Administrator (API and browser tests)
 
 **Notes**
+- **Data:** `users.is_event_admin`; `events.owner_id` (nullable, `ON DELETE SET NULL`), `suspended_at` and `suspension_reason`; new tables `agreements` (versioned, kind `event_admin`), `agreement_acceptances` and `event_transfers` (one open offer per event). Migration `0002_event_admins` (generated) and `0003_seed_event_admin_agreement` (version 1 of the agreement, from the draft in `Docs/policies/`, without the draft notes and the contact-address placeholder). The `require_admin_mfa` setting is dropped. New audit actions: `transfer`, `suspend`, `unsuspend`, `accept`; new audit subject `agreement`.
+- **Rights per request (TR-5.20):** `roleStanding()` in `auth/standing.ts` replaces `mfaSetupNeeded()`. The Actor and the session carry the rights in effect (`isAdmin`, `isEventAdmin`, `ownedEventIds`) plus `mfaSetupNeeded`/`agreementNeeded`; a banner tells the member what's missing. Without a second factor, or with an out-of-date agreement, an Event Administrator's own events are not theirs to run until they fix it.
+- **Permissions:** `can.manageEvent` is now the owner or a Coordinator (Administrators are no longer event managers); `can.administerEvent` (owner only) covers cancel, copy, delete, archive and appointing Coordinators; `can.transferEvent` (owner or Administrator); `can.superviseEvents` (Administrators: suspend, see archived and suspended events); `can.createEvents`; `can.viewOperators`. Administrators keep a read-only view of staffing and the team. Event Organizer invitations need the inviter to manage every chosen event, Administrators included. The permission matrix now has six actors (Administrator, owner of A, owner of B, Coordinator of A, Operator, Organizer of A).
+- **No owner (FR-1.17):** giving up the role (Profile) or revocation (Users, with an emailed reason) clears `owner_id` on the member's events and drops offers made to them; such events refuse changes with `EVENT_NO_OWNER` until an Administrator transfers them.
+- **Transfers (FR-4.16):** `PUT/DELETE /events/:id/transfer` (owner or Administrator), `POST /events/:id/transfer/accept|decline` (the recipient, who must have Event Administrator rights to accept), `GET /events/transfer-offers`; emails to the recipient on offer and to the offerer and previous owner on the answer. Offers appear on **Events I manage** (`/manage`).
+- **Suspension (FR-4.17):** `PUT/DELETE /events/:id/suspension` (Administrators), reason emailed to the owner; suspended events are left out of lists and return 404 for everyone but their managers and Administrators.
+- **Archiving:** the owner archives and unarchives from the Overview (`PUT /events/:id/archived`); `GET /events?archived=true` lists the archived events they may open (all of them for Administrators). The Administrators' Archive page is unchanged.
+- **Coordinators:** besides choosing from the operators involved in their events, an Event Administrator can appoint anyone by exact callsign (`POST /events/:id/coordinators`).
+- **Operator directory:** event managers see, read-only, the operators who requested or work their events, without mailing addresses; Administrators still see and edit everyone.
+- **Navigation:** a **Manage** section (Events I manage, Invitations, Operators, Help) for Event Administrators and Coordinators, and **Administration** for Administrators, which gains **Agreement** (publish new versions). The user guide and Help are open to Event Administrators, with new sections "Event Administrators" and "The Event Administrator agreement".
+- **Role preview:** an Event Administrator role, with sample data (the sample `eventadmin1`, owner of the sample events) or live data (the events the Administrator owns, if any).
+- **Seed:** `eventadmin1` (owns Ridgeline 100K and Desert Sky 50K) and `eventadmin2` (owns Canyon Rim 50). The seeded Administrator and Event Administrators have two-step sign-in: a fixed development authenticator secret and recovery codes `<name>-code-01`…`-40`. The role switcher signs in without the second step.
+- **Tests:** API test helpers give role holders a second factor and the agreement, give every `createEvent` an owner unless told otherwise, and skip the second step in `signIn`; browser tests sign the seeded two-step accounts in with recovery codes, each claimed once per run. New API tests for upgrading, agreement versions, giving up and revocation, transfers, suspension and archiving; new web tests for the upgrade page, Events I manage, transfer and suspension controls and navigation; new browser journeys for the upgrade and a transfer between two Event Administrators.
+- **Email worker:** three workers polling every half second (was one job every 2 s); a burst of staffing emails had delayed the password-reset email in the browser tests past their 20-second wait.
+- **Checks:** `pnpm check` passes (481 API, 153 web, 21 shared tests); browser tests 49 passed in development (2 skipped) and 44 against the production build (7 skipped).
+- **For the owner:** the agreement text is the unreviewed draft; Administrators can publish a reviewed version under Administration › Agreement (Phase 20 reviews all the policies). After pulling, run `pnpm db:migrate` and `pnpm db:seed`.
 
 ---
 

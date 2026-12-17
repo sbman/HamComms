@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
-import { useArchiveChange } from '../../lib/admin.ts';
-import { EVENTS_KEY } from '../../lib/events.ts';
+import { SESSION_KEY } from '../../lib/auth.ts';
+import { EVENTS_KEY, useEventChange } from '../../lib/events.ts';
 import { Section } from './event-parts.tsx';
 
-/** Administrator-only: copy an event for next year (FR-4.10), archive it (FR-15.1) or delete it (FR-4.1, FR-4.11). */
+/**
+ * The event's own Event Administrator (FR-1.18): copy it for next year
+ * (FR-4.10), archive it (FR-15.1) or delete it (FR-4.1, FR-4.11).
+ */
 export function EventAdminActions({ event, nextYear }: { event: EventDetail; nextYear: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -34,6 +37,8 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
         method: 'POST',
         body: { name: name.trim(), startDate },
       });
+      // The copy is among the session's owned events (FR-1.18).
+      await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
       await queryClient.invalidateQueries({ queryKey: EVENTS_KEY });
       await navigate(`/events/${id}`);
     } catch (e) {
@@ -43,24 +48,20 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
     }
   };
 
-  const archive = useArchiveChange();
+  const archive = useEventChange(event.id, (archived: boolean) =>
+    api(`/api/v1/events/${event.id}/archived`, { method: 'PUT', body: { archived } }),
+  );
   const setArchived = (archived: boolean) => {
     // FR-15.8: archiving needs confirmation.
     const question = archived
-      ? `Archive ${event.name}? It and its stations, requests, assignments and reports leave everyday lists and become read-only. Its history is kept, and you can unarchive it from Administration › Archive.`
+      ? `Archive ${event.name}? It and its stations, requests, assignments and reports leave everyday lists and become read-only. Its history is kept, and you can unarchive it from Events I manage.`
       : `Unarchive ${event.name}? It returns to the event lists exactly as it was.`;
     if (!window.confirm(question)) return;
     setError(null);
-    archive.mutate(
-      { type: 'events', ids: [event.id], archived },
-      {
-        onSuccess: () =>
-          void queryClient
-            .invalidateQueries({ queryKey: ['event', event.id] })
-            .then(() => (archived ? navigate('/admin/archive') : undefined)),
-        onError: fail,
-      },
-    );
+    archive.mutate(archived, {
+      onSuccess: () => (archived ? void navigate('/manage') : undefined),
+      onError: fail,
+    });
   };
 
   const remove = async () => {
@@ -85,40 +86,42 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
   };
 
   return (
-    <Section title="Administration">
+    <Section title="Event Administrator">
       {error && <FormMessage tone="error">{error.text}</FormMessage>}
-      <form
-        aria-label="Copy event"
-        className="lcd flex flex-col gap-4 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void copy();
-        }}
-      >
-        <p className="text-sm text-text-soft">
-          Start a new event from this one, e.g. next year’s event. Stations (moved to the new
-          dates), required gear, contacts, documentation, guidelines and files are copied.
-          Coordinators and staffing are not.
-        </p>
-        <DisplayField
-          label="New event name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={error?.fields?.name}
-        />
-        <DisplayField
-          label="New first day"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          error={error?.fields?.startDate}
-        />
-        <div>
-          <Button type="submit" variant="secondary" disabled={busy || !name.trim()}>
-            Copy event
-          </Button>
-        </div>
-      </form>
+      {event.permissions.administer && (
+        <form
+          aria-label="Copy event"
+          className="lcd flex flex-col gap-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void copy();
+          }}
+        >
+          <p className="text-sm text-text-soft">
+            Start a new event from this one, e.g. next year’s event. Stations (moved to the new
+            dates), required gear, contacts, documentation, guidelines and files are copied.
+            Coordinators and staffing are not.
+          </p>
+          <DisplayField
+            label="New event name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={error?.fields?.name}
+          />
+          <DisplayField
+            label="New first day"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            error={error?.fields?.startDate}
+          />
+          <div>
+            <Button type="submit" variant="secondary" disabled={busy || !name.trim()}>
+              Copy event
+            </Button>
+          </div>
+        </form>
+      )}
       <div className="flex flex-col items-start gap-2">
         {event.archived ? (
           <Button

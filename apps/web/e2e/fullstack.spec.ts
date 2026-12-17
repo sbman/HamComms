@@ -167,11 +167,11 @@ test('FR-8.5 an Administrator finds operators by gear', async ({ page }) => {
   await expect(page.getByLabel('Email (sign-in)')).toHaveValue('operator2@hamcomms.test');
 });
 
-test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up an event with stations, documentation and a file', async ({
+test('FR-4.1 FR-5.1 FR-4.7 an Event Administrator sets up an event with stations, documentation and a file', async ({
   page,
 }, testInfo) => {
   const name = `E2E Event ${testInfo.project.name} ${Date.now()}`;
-  await signInWithForm(page, SEEDED.admin);
+  await signInWithForm(page, SEEDED.eventAdmin);
   await page.goto('/events');
   await page.getByRole('link', { name: 'New event' }).click();
   await page.getByLabel('Event name').fill(name);
@@ -495,11 +495,11 @@ test('FR-13 FR-14 after an event is marked complete, an operator files a report 
   await expectAccessible(operator);
 });
 
-test('FR-15 FR-16.3 an Administrator archives and unarchives an event, restoring everything, and both appear in the audit log', async ({
+test('FR-15 FR-16.3 an Event Administrator archives and unarchives their event, restoring everything, and both appear in the audit log', async ({
   page,
 }) => {
   page.on('dialog', (dialog) => void dialog.accept());
-  await signInWithForm(page, SEEDED.admin);
+  await signInWithForm(page, SEEDED.eventAdmin);
   // A copy of the sample event, so other tests' events are left alone.
   await page.goto('/events');
   await page
@@ -521,30 +521,29 @@ test('FR-15 FR-16.3 an Administrator archives and unarchives an event, restoring
   // Archive: it leaves the event list and becomes read-only.
   await page.getByRole('link', { name: /Overview/ }).click();
   await page.getByRole('button', { name: 'Archive event' }).click();
-  await expect(page).toHaveURL(/\/admin\/archive/);
-  await page.goto('/events');
-  await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(name);
-
-  // Find it in the archive and unarchive it.
-  await page.goto('/admin/archive');
-  await page.getByLabel('Search').fill('archive');
-  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/\/manage$/);
   const archived = page.getByRole('list', { name: 'Archived events' });
   await expect(archived).toContainText(name);
   await expectAccessible(page);
-  await archived.getByRole('button', { name: `Unarchive ${name}` }).click();
-  await expect(page.getByText(`${name} unarchived.`)).toBeVisible();
+  await page.goto('/events');
+  await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(name);
+
+  // Open it from Events I manage and unarchive it.
+  await page.goto('/manage');
+  await archived.getByRole('link', { name }).click();
+  await expect(page.getByText('This event is read-only.')).toBeVisible();
+  await page.getByRole('button', { name: 'Unarchive event' }).click();
+  await expect(page.getByText('This event is read-only.')).toHaveCount(0);
 
   // Everything is back.
-  await page.goto('/events');
-  await page.getByRole('list', { name: 'Events' }).getByRole('link', { name }).click();
-  await expect(page.getByText('This event is read-only.')).toHaveCount(0);
   await page.getByRole('link', { name: /Stations/ }).click();
   await expect(stations.locator(':scope > li')).toHaveCount(6);
   await page.getByRole('link', { name: /Frequencies/ }).click();
   await expect(frequencies).toHaveCount(frequencyCount);
 
-  // The audit log has the copy, the archive and the unarchive.
+  // The audit log, which only Administrators see, has the copy, the archive and the unarchive.
+  await signOut(page);
+  await signInWithForm(page, SEEDED.admin);
   await page.goto('/admin/audit?entityType=event');
   const log = page.getByRole('table', { name: 'Audit log entries' });
   await expect(log.getByRole('row').filter({ hasText: name })).toHaveCount(3);
@@ -552,6 +551,74 @@ test('FR-15 FR-16.3 an Administrator archives and unarchives an event, restoring
     'Unarchived event',
   );
   await expectAccessible(page);
+});
+
+test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Administrator and creates an event', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.upgrader);
+  await page.goto('/profile/event-admin');
+  await expect(page.getByText('Set up two-step sign-in first')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Become an Event Administrator' })).toBeDisabled();
+
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
+  const secret = await page.locator('p', { hasText: 'Key:' }).locator('span').textContent();
+  await page.getByLabel('Code from your app').fill(totpCode(secret!.trim()));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'I’ve saved them' }).click();
+
+  await page.getByRole('link', { name: 'Become an Event Administrator' }).click();
+  await expect(
+    page.getByRole('article', { name: /Event Administrator agreement, version/ }),
+  ).toContainText('volunteers');
+  await expectAccessible(page);
+  await page.getByRole('checkbox', { name: /accept the Event Administrator agreement/ }).check();
+  await page.getByRole('button', { name: 'Become an Event Administrator' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Events I manage' })).toBeVisible();
+
+  const name = `E2E Upgrade ${Date.now()}`;
+  await page.getByRole('link', { name: 'New event' }).click();
+  await page.getByLabel('Event name').fill(name);
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete event' })).toBeVisible();
+});
+
+test('FR-4.16 an Event Administrator transfers an event to another, who accepts it', async ({
+  page,
+  browser,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  await signInWithForm(page, SEEDED.eventAdmin);
+  await page.goto('/events');
+  await page
+    .getByRole('list', { name: 'Events' })
+    .getByRole('link', { name: 'Ridgeline 100K' })
+    .click();
+  const name = `E2E Transfer ${Date.now()}`;
+  await page.getByLabel('New event name').fill(name);
+  await page.getByRole('button', { name: 'Copy event' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('button', { name: 'Transfer event' }).click();
+  const offer = page.getByRole('form', { name: 'Transfer event' });
+  await offer.getByLabel('Offer it to').selectOption({ label: 'N2EVB – Rowan Eventadmin' });
+  await offer.getByRole('button', { name: 'Send offer' }).click();
+  await expect(page.getByText('Offered to Rowan Eventadmin.')).toBeVisible();
+
+  const other = await (await browser.newContext()).newPage();
+  await signInWithForm(other, SEEDED.eventAdmin2);
+  await other.goto('/manage');
+  const offers = other.getByRole('list', { name: 'Events offered to you' });
+  await expect(offers).toContainText(name);
+  await expectAccessible(other);
+  await offers.getByRole('button', { name: `Accept ${name}` }).click();
+  await expect(other.getByRole('list', { name: 'Events you run' })).toContainText(name);
+  await other.close();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+  await expect(page.getByText('Rowan Eventadmin')).toBeVisible();
 });
 
 test('FR-1.13 an Administrator previews roles with live and sample data, in both themes', async ({

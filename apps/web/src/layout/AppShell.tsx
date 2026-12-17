@@ -2,11 +2,11 @@ import { NavLink, Outlet } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession } from '../lib/auth.ts';
-import { adminNav, extraNav, MAIN_NAV } from './nav.ts';
+import { extraNav, MAIN_NAV, roleNavSections } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
-import { MfaSetupBanner, PreviewBanner } from './PreviewBanner.tsx';
+import { PreviewBanner, RoleSetupBanner } from './PreviewBanner.tsx';
 import { HelpLink, ProfileMenu } from './TopBarMenus.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
@@ -32,12 +32,12 @@ function SideLink({ to, label }: { to: string; label: string }) {
 /**
  * Page frame: top bar, then side navigation on desktop (1024 px and up) or a
  * bottom navigation bar on phones and tablets (Style Guide §8). The top bar's
- * profile menu has Profile and Sign out; on phones the administration links
- * are on the Profile page.
+ * profile menu has Profile and Sign out; on phones the Manage and
+ * Administration links are on the Profile page.
  */
 export function AppShell() {
   const { data: user } = useSession();
-  const admin = adminNav(user);
+  const sections = roleNavSections(user);
   useThemeFromProfile();
 
   return (
@@ -50,7 +50,7 @@ export function AppShell() {
       </a>
 
       <PreviewBanner />
-      <MfaSetupBanner />
+      <RoleSetupBanner />
 
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6 print:hidden">
         <Brand />
@@ -75,18 +75,18 @@ export function AppShell() {
             ))}
           </ul>
 
-          {admin.length > 0 && (
-            <div>
-              <p className="label-caps mb-2">Administration</p>
+          {sections.map((section) => (
+            <div key={section.heading}>
+              <p className="label-caps mb-2">{section.heading}</p>
               <ul className="flex flex-col gap-2">
-                {admin.map((item) => (
+                {section.items.map((item) => (
                   <li key={item.to}>
                     <SideLink {...item} />
                   </li>
                 ))}
               </ul>
             </div>
-          )}
+          ))}
 
           {import.meta.env.DEV && (
             <div className="border-t border-line pt-4">

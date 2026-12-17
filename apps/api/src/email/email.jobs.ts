@@ -12,13 +12,18 @@ export async function enqueueEmail(boss: Queue, message: EmailMessage): Promise<
   return id;
 }
 
-/** Starts the worker that delivers queued email. */
+/**
+ * Starts the worker that delivers queued email. One email per job, so a failed
+ * send retries only itself; a few workers polling every half second keep a
+ * burst (e.g. a message to a whole event team) from delaying a password reset.
+ */
 export async function startEmailWorker(
   boss: Queue,
   mailer: Mailer,
   log: Pick<FastifyBaseLogger, 'info'>,
 ): Promise<void> {
-  await boss.work<EmailMessage>(QUEUES.email, async (jobs) => {
+  const options = { batchSize: 1, localConcurrency: 3, pollingIntervalSeconds: 0.5 };
+  await boss.work<EmailMessage>(QUEUES.email, options, async (jobs) => {
     for (const job of jobs) {
       await mailer.send(job.data);
       log.info({ jobId: job.id, subject: job.data.subject }, 'Email sent');

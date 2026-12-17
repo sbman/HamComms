@@ -17,6 +17,7 @@ import {
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
+import { useEvents } from '../../lib/events.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const INVITATIONS_KEY = ['invitations'];
@@ -44,10 +45,12 @@ function parseEmails(text: string) {
 function InviteForm({ isAdmin, events }: { isAdmin: boolean; events: EventSummary[] }) {
   const queryClient = useQueryClient();
   const emailsId = useId();
-  // FR-3.10: Event Coordinators can invite only Event Organizers.
-  const roles: InvitationRole[] = isAdmin
-    ? ['operator', 'organizer', 'administrator']
-    : ['organizer'];
+  // FR-3.1, FR-3.10: Administrators invite Operators and Administrators; Event
+  // Organizers are invited by the managers of the events they'll see.
+  const roles: InvitationRole[] = [
+    ...(isAdmin ? (['operator', 'administrator'] as const) : []),
+    ...(events.length > 0 ? (['organizer'] as const) : []),
+  ];
   const [role, setRole] = useState<InvitationRole>(roles[0]!);
   const [emailsText, setEmailsText] = useState('');
   const [eventIds, setEventIds] = useState<string[]>([]);
@@ -163,10 +166,7 @@ export function InvitationsPage() {
     queryFn: ({ signal }) =>
       api<{ invitations: InvitationSummary[] }>('/api/v1/invitations', { signal }),
   });
-  const events = useQuery({
-    queryKey: ['events'],
-    queryFn: ({ signal }) => api<{ events: EventSummary[] }>('/api/v1/events', { signal }),
-  });
+  const events = useEvents();
   const manage = useMutation({
     mutationFn: ({ id, verb }: { id: string; verb: 'resend' | 'revoke' }) =>
       api(`/api/v1/invitations/${id}/${verb}`, { method: 'POST' }),
@@ -182,9 +182,9 @@ export function InvitationsPage() {
 
   if (!me) return null;
   const isAdmin = me.isAdmin;
-  // Coordinators may invite Event Organizers only for their own events.
-  const invitableEvents = (events.data?.events ?? []).filter(
-    (r) => isAdmin || me.coordinatorEventIds.includes(r.id),
+  // Event Organizers only for events the inviter manages (FR-3.2).
+  const invitableEvents = (events.data ?? []).filter(
+    (r) => r.myRoles.includes('owner') || r.myRoles.includes('coordinator'),
   );
 
   return (
@@ -192,7 +192,7 @@ export function InvitationsPage() {
       <PageHeader title="Invitations">
         {isAdmin
           ? 'Invite people to join. Each person gets a link that works once.'
-          : 'Invite Event Organizers for the events you coordinate.'}
+          : 'Invite Event Organizers for the events you manage.'}
       </PageHeader>
       <div className="flex flex-col gap-8">
         <div className="max-w-2xl">

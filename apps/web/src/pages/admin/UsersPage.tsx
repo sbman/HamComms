@@ -5,19 +5,30 @@ import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index
 import { useArchiveChange } from '../../lib/admin.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
+import { useRevokeEventAdmin } from '../../lib/event-admin.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const USERS_KEY = ['users'];
 
-const roleText = (u: UserSummary) =>
-  u.isAdmin ? 'Administrator' : u.kind === 'organizer' ? 'Event Organizer' : 'Operator';
+/** Every role held; Administrator and Event Administrator are independent (FR-1.2). */
+const roleText = (u: UserSummary) => {
+  if (u.kind === 'organizer') return 'Event Organizer';
+  const roles = [
+    ...(u.isAdmin ? ['Administrator'] : []),
+    ...(u.isEventAdmin ? ['Event Administrator'] : []),
+  ];
+  return roles.length ? roles.join(', ') : 'Operator';
+};
 
 const th = 'label-caps border-b border-line px-3 py-2.5 text-left font-semibold';
 const td = 'border-b border-line-subtle px-3 py-3 align-middle';
 const action =
   'focus-ring h-11 rounded border px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase';
 
-/** FR-1.3, FR-1.4, FR-2.4: Administrators manage accounts and the Administrator role. */
+/**
+ * FR-1.3, FR-1.4, FR-1.17, FR-2.4: Administrators manage accounts and the
+ * Administrator role, and can remove the Event Administrator role.
+ */
 export function UsersPage() {
   const { data: me } = useSession();
   const queryClient = useQueryClient();
@@ -35,6 +46,26 @@ export function UsersPage() {
   });
 
   const archive = useArchiveChange();
+  const revoke = useRevokeEventAdmin();
+  const revokeEventAdmin = (user: UserSummary) => {
+    // FR-1.17: the reason is emailed to them.
+    const reason = window.prompt(
+      `Why are you removing ${user.fullName}'s Event Administrator role? Your reason is emailed to them. Events they own become read-only until you transfer them.`,
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setMessage('Give a reason; it is sent to them by email.');
+      return;
+    }
+    setMessage(null);
+    revoke.mutate(
+      { userId: user.id, reason },
+      {
+        onError: (error) =>
+          setMessage(error instanceof ApiError ? error.message : 'The change could not be saved.'),
+      },
+    );
+  };
   const resetMfa = useMutation({
     mutationFn: (id: string) => api(`/api/v1/users/${id}/mfa-reset`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
@@ -56,7 +87,8 @@ export function UsersPage() {
     <>
       <PageHeader title="Users">
         Everyone with an account. Deactivated accounts can't sign in. Archived accounts are in
-        Administration › Archive. New people join by invitation.
+        Administration › Archive. New people join by invitation. Members become Event Administrators
+        themselves, from their Profile.
       </PageHeader>
       {message && (
         <div className="mb-4">
@@ -130,6 +162,16 @@ export function UsersPage() {
                         >
                           {u.isAdmin ? 'Remove admin' : 'Make admin'}{' '}
                           <span className="sr-only">({u.fullName})</span>
+                        </button>
+                      )}
+                      {u.isEventAdmin && (
+                        <button
+                          type="button"
+                          className={`${action} border-alert text-alert`}
+                          disabled={revoke.isPending}
+                          onClick={() => revokeEventAdmin(u)}
+                        >
+                          Remove Event Admin <span className="sr-only">({u.fullName})</span>
                         </button>
                       )}
                       <button

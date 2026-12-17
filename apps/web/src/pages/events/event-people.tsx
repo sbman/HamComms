@@ -10,7 +10,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage, Select } from '../../components/ui/index.ts';
+import {
+  Button,
+  CallsignInput,
+  DisplayField,
+  FormMessage,
+  Select,
+} from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useEventChange } from '../../lib/events.ts';
@@ -230,6 +236,7 @@ export function CoordinatorsSection({ event }: { event: EventDetail }) {
   // Archived events are read-only (FR-15.6).
   const admin = event.permissions.administer && !event.archived;
   const [chosen, setChosen] = useState('');
+  const [callsign, setCallsign] = useState('');
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const operators = useQuery({
     queryKey: ['operators', 'all'],
@@ -239,6 +246,12 @@ export function CoordinatorsSection({ event }: { event: EventDetail }) {
   });
   const appoint = useEventChange(event.id, (userId: string) =>
     api(`/api/v1/events/${event.id}/coordinators/${userId}`, { method: 'PUT' }),
+  );
+  const appointByCallsign = useEventChange(event.id, (sign: string) =>
+    api<{ fullName: string }>(`/api/v1/events/${event.id}/coordinators`, {
+      method: 'POST',
+      body: { callsign: sign },
+    }),
   );
   const remove = useEventChange(event.id, (userId: string) =>
     api(`/api/v1/events/${event.id}/coordinators/${userId}`, { method: 'DELETE' }),
@@ -297,7 +310,7 @@ export function CoordinatorsSection({ event }: { event: EventDetail }) {
             label="Add an Event Coordinator"
             value={chosen}
             onChange={(e) => setChosen(e.target.value)}
-            hint="Their name, callsign, email and mobile phone will be visible to this event’s Event Organizers. We’ll email them to let them know."
+            hint="Operators involved in your events. Their name, callsign, email and mobile phone will be visible to this event’s Event Organizers; we’ll email them to let them know."
             options={[
               { value: '', label: 'Choose an operator' },
               ...candidates.map((o) => ({
@@ -309,6 +322,41 @@ export function CoordinatorsSection({ event }: { event: EventDetail }) {
           <div>
             <Button type="submit" variant="secondary" disabled={!chosen || appoint.isPending}>
               Add coordinator
+            </Button>
+          </div>
+        </form>
+      )}
+      {admin && (
+        <form
+          aria-label="Add a Coordinator by callsign"
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!callsign.trim()) return;
+            setMessage(null);
+            appointByCallsign.mutate(callsign, {
+              onSuccess: (added) => {
+                setCallsign('');
+                const { fullName } = added as { fullName: string };
+                setMessage({ tone: 'success', text: `${fullName} added and emailed.` });
+              },
+              onError: (err) => setMessage({ tone: 'error', text: errorText(err) }),
+            });
+          }}
+        >
+          <CallsignInput
+            label="Or add one by callsign"
+            hint="For someone who hasn’t asked to work your events yet."
+            value={callsign}
+            onChange={(e) => setCallsign(e.target.value)}
+          />
+          <div>
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={!callsign.trim() || appointByCallsign.isPending}
+            >
+              Add by callsign
             </Button>
           </div>
         </form>

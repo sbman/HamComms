@@ -2,6 +2,8 @@ import { zonedToUtc } from '@hamcomms/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from './client.ts';
 import {
+  agreementAcceptances,
+  agreements,
   assignments,
   gearCategories,
   gearItems,
@@ -20,7 +22,7 @@ import {
 
 /** Names of the sample events. */
 export const SAMPLE_EVENT = 'Ridgeline 100K';
-/** A second event with no Coordinator or Organizer, to show how event roles limit access. */
+/** A second event, run by another Event Administrator, with no Coordinator or Organizer. */
 export const SECOND_EVENT = 'Canyon Rim 50';
 /** An event that has already happened, for reports and history (Phase 9). */
 export const PAST_EVENT = 'Desert Sky 50K';
@@ -56,10 +58,53 @@ export async function insertSampleData(
 ) {
   const email = (name: string) => `${name}@${emailDomain}`;
   const nextDay = addDays(eventDate, 1);
+  // Event owners (FR-1.18): the events' Event Administrators, created first.
+  const [eventAdmin1, eventAdmin2] = await db
+    .insert(users)
+    .values(
+      [
+        ['eventadmin1', 'Ellis Eventadmin', 'N1EVA', '(555) 010-0190'],
+        ['eventadmin2', 'Rowan Eventadmin', 'N2EVB', '(555) 010-0191'],
+      ].map(([who, fullName, callsign, mobilePhone]) => ({
+        email: email(who!),
+        passwordHash,
+        kind: 'operator' as const,
+        isEventAdmin: true,
+        fullName: fullName!,
+        callsign: callsign!,
+        mobilePhone: mobilePhone!,
+        contactSharing: true,
+        tshirtSize: 'M',
+      })),
+    )
+    .returning();
+  // They have accepted the current agreement (FR-1.15); the sample schema gets a short one.
+  let [agreement] = await db
+    .select()
+    .from(agreements)
+    .where(eq(agreements.kind, 'event_admin'))
+    .orderBy(sql`${agreements.version} DESC`)
+    .limit(1);
+  agreement ??= (
+    await db
+      .insert(agreements)
+      .values({
+        kind: 'event_admin',
+        version: 1,
+        body: '<p>Sample agreement: use volunteers’ details only for your events.</p>',
+      })
+      .returning()
+  )[0];
+  await db.insert(agreementAcceptances).values([
+    { userId: eventAdmin1!.id, agreementId: agreement!.id },
+    { userId: eventAdmin2!.id, agreementId: agreement!.id },
+  ]);
+
   const [event] = await db
     .insert(events)
     .values({
       name: SAMPLE_EVENT,
+      ownerId: eventAdmin1!.id,
       startDate: eventDate,
       endDate: eventDate,
       timeZone,
@@ -75,6 +120,7 @@ export async function insertSampleData(
   if (!event) throw new Error('Sample event was not created.');
   await db.insert(events).values({
     name: SECOND_EVENT,
+    ownerId: eventAdmin2!.id,
     startDate: secondEventDate,
     endDate: secondEventDate,
     timeZone,
@@ -430,6 +476,7 @@ export async function insertSampleData(
     .insert(events)
     .values({
       name: PAST_EVENT,
+      ownerId: eventAdmin1!.id,
       startDate: pastDate,
       endDate: pastDate,
       timeZone,
@@ -513,7 +560,7 @@ export async function insertSampleData(
       .where(eq(users.id, byEmail.get(email(who!))!));
   }
 
-  return created;
+  return [...created, eventAdmin1!, eventAdmin2!];
 }
 
 /** The schema holding the role preview's sample data (FR-1.13); same tables as `public`. */
@@ -528,6 +575,7 @@ export const SAMPLE_PERSONAS = {
   operator: `operator2@${SAMPLE_EMAIL_DOMAIN}`,
   coordinator: `coordinator@${SAMPLE_EMAIL_DOMAIN}`,
   organizer: `organizer@${SAMPLE_EMAIL_DOMAIN}`,
+  eventadmin: `eventadmin1@${SAMPLE_EMAIL_DOMAIN}`,
   admin: `admin@${SAMPLE_EMAIL_DOMAIN}`,
 } as const;
 

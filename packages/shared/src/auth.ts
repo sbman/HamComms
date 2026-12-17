@@ -5,11 +5,12 @@ import { z } from 'zod';
 export const INVITATION_ROLES = ['operator', 'organizer', 'administrator'] as const;
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
 
-export const ROLE_LABELS: Record<InvitationRole | 'coordinator', string> = {
+export const ROLE_LABELS: Record<InvitationRole | 'coordinator' | 'eventAdmin', string> = {
   operator: 'Operator',
   organizer: 'Event Organizer',
   administrator: 'Administrator',
   coordinator: 'Event Coordinator',
+  eventAdmin: 'Event Administrator',
 };
 
 export const PASSWORD_MIN_LENGTH = 12;
@@ -79,7 +80,7 @@ export interface MfaStatus {
   securityKeys: SecurityKeySummary[];
   /** Unused recovery codes. */
   recoveryCodesLeft: number;
-  /** The organization requires it for this account (an Administrator). */
+  /** Required for this account: an Administrator or Event Administrator (FR-2.9). */
   required: boolean;
 }
 
@@ -194,7 +195,12 @@ export interface SessionUser {
   fullName: string;
   callsign: string | null;
   kind: 'operator' | 'organizer';
+  /** Administrator rights in effect (TR-5.20). */
   isAdmin: boolean;
+  /** Event Administrator rights in effect (FR-1.14, TR-5.20). */
+  isEventAdmin: boolean;
+  /** Events this user owns as an Event Administrator (FR-1.18); empty while the rights lapse. */
+  ownedEventIds: string[];
   /** Events this user coordinates (FR-1.5). */
   coordinatorEventIds: string[];
   /** Events this Event Organizer is linked to (FR-1.8). */
@@ -205,10 +211,12 @@ export interface SessionUser {
   /** Set while an Administrator previews a role (FR-1.13). */
   preview?: PreviewInfo;
   /**
-   * FR-2.9: an Administrator who must set up two-step sign-in before their
-   * Administrator rights apply (they act as an Operator until then).
+   * FR-1.16, FR-2.9: an Administrator or Event Administrator who must set up
+   * two-step sign-in before their rights apply (they act as an Operator until then).
    */
   mfaSetupNeeded?: boolean;
+  /** FR-1.15: an Event Administrator who must accept the current agreement first. */
+  agreementNeeded?: boolean;
 }
 
 /** "an Operator", "an Event Organizer": the role label with the right article. */
@@ -218,9 +226,10 @@ export function withArticle(label: string): string {
 
 /** Human-readable role for display, most senior first. */
 export function primaryRoleLabel(
-  user: Pick<SessionUser, 'kind' | 'isAdmin' | 'coordinatorEventIds'>,
+  user: Pick<SessionUser, 'kind' | 'isAdmin' | 'isEventAdmin' | 'coordinatorEventIds'>,
 ) {
   if (user.isAdmin) return ROLE_LABELS.administrator;
+  if (user.isEventAdmin) return ROLE_LABELS.eventAdmin;
   if (user.kind === 'organizer') return ROLE_LABELS.organizer;
   if (user.coordinatorEventIds.length > 0) return ROLE_LABELS.coordinator;
   return ROLE_LABELS.operator;
@@ -246,6 +255,8 @@ export interface UserSummary {
   callsign: string | null;
   kind: 'operator' | 'organizer';
   isAdmin: boolean;
+  /** Holds the Event Administrator role (FR-1.14). */
+  isEventAdmin: boolean;
   active: boolean;
   lastLoginAt: string | null;
   /** Uses two-step sign-in (FR-2.9). */

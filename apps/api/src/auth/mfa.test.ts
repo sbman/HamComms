@@ -174,26 +174,8 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     expect((await login(user.email)).json().user.id).toBe(user.id);
   });
 
-  it('FR-2.9 when required, Administrators without it have Operator rights until they set it up', async () => {
-    const admin = await createUser(t.db, { isAdmin: true });
-    const asAdmin = await signIn(t.app, admin.email);
-    const settings = {
-      organizationName: 'HamComms',
-      defaultTimeZone: 'UTC',
-      tshirtSizes: ['M'],
-      invitationExpiryDays: 7,
-      sessionInactivityMinutes: 30,
-      reportEditDays: 14,
-      requireAdminMfa: true,
-    };
-    // An Administrator can't require it before setting it up themselves.
-    const refused = await call(asAdmin, 'PUT', '/api/v1/admin/settings', settings);
-    expect(refused.statusCode).toBe(400);
-    expect(refused.json().error.fields.requireAdminMfa).toContain('first');
-    await enable(asAdmin);
-    expect((await call(asAdmin, 'PUT', '/api/v1/admin/settings', settings)).statusCode).toBe(200);
-
-    const other = await createUser(t.db, { isAdmin: true });
+  it('FR-2.9 FR-1.16 TR-5.20 Administrators and Event Administrators without it have Operator rights until they set it up', async () => {
+    const other = await createUser(t.db, { isAdmin: true, secondFactor: false });
     const asOther = await signIn(t.app, other.email);
     const me = (await call(asOther, 'GET', '/api/v1/auth/session')).json().user;
     expect(me).toMatchObject({ isAdmin: false, mfaSetupNeeded: true });
@@ -203,13 +185,20 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     const after = (await call(asOther, 'GET', '/api/v1/auth/session')).json().user;
     expect(after.isAdmin).toBe(true);
     expect(after.mfaSetupNeeded).toBeUndefined();
+    // The last method can't be removed while the role needs it.
     const keep = await call(asOther, 'POST', '/api/v1/auth/mfa/disable', {
       password: TEST_PASSWORD,
     });
     expect(keep.statusCode).toBe(409);
-    // Through the API, which also clears the settings cache for the next tests.
-    const reset = { ...settings, requireAdminMfa: false };
-    expect((await call(asAdmin, 'PUT', '/api/v1/admin/settings', reset)).statusCode).toBe(200);
+
+    const eventAdmin = await createUser(t.db, { isEventAdmin: true, secondFactor: false });
+    const asEventAdmin = await signIn(t.app, eventAdmin.email);
+    const ea = (await call(asEventAdmin, 'GET', '/api/v1/auth/session')).json().user;
+    expect(ea).toMatchObject({ isEventAdmin: false, mfaSetupNeeded: true });
+    await enable(asEventAdmin);
+    expect((await call(asEventAdmin, 'GET', '/api/v1/auth/session')).json().user.isEventAdmin).toBe(
+      true,
+    );
   });
 
   it('FR-2.9 an Administrator turns off two-step sign-in for someone who lost their phone', async () => {

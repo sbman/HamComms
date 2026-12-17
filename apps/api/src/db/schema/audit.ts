@@ -2,7 +2,17 @@ import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamptz } from '../columns.ts';
 import { users } from './auth.ts';
 
-export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'archive', 'unarchive'] as const;
+export const AUDIT_ACTIONS = [
+  'create',
+  'update',
+  'delete',
+  'archive',
+  'unarchive',
+  'transfer',
+  'suspend',
+  'unsuspend',
+  'accept',
+] as const;
 
 /**
  * Who did what, when (FR-16.3, TR-4.10). Append-only: the application's

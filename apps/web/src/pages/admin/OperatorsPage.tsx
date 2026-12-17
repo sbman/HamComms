@@ -5,13 +5,18 @@ import { Link, useSearchParams } from 'react-router';
 import { ErrorState, GearIcon, LoadingState, Select } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { useGearCategories } from '../../lib/profile.ts';
+import { useSession } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const th = 'label-caps border-b border-line px-3 py-2.5 text-left font-semibold';
 const td = 'border-b border-line-subtle px-3 py-3 align-middle';
 
-/** FR-8.5: every operator's contact details and gear, filterable by gear category. */
+/**
+ * FR-8.5, FR-7.7: operators' contact details and gear, filterable by gear
+ * category. Administrators see everyone; event managers, their events' operators.
+ */
 export function OperatorsPage() {
+  const { data: user } = useSession();
   const [params, setParams] = useSearchParams();
   const searchId = useId();
   const categoryId = params.get('category') ?? '';
@@ -43,7 +48,9 @@ export function OperatorsPage() {
   return (
     <>
       <PageHeader title="Operators">
-        Everyone's contact details and the gear they could bring.
+        {user?.isAdmin
+          ? 'Everyone’s contact details and the gear they could bring.'
+          : 'The operators who asked to work, or work, the events you manage: their contact details and the gear they could bring.'}
       </PageHeader>
       <div className="mb-6 grid max-w-3xl gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">

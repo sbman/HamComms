@@ -38,13 +38,14 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    event = await createEvent(t.db, 'Desert Sky 50K');
+    // An Administrator who is also an Event Administrator (FR-1.2) and owns the event.
+    admin = await createUser(t.db, { isAdmin: true, isEventAdmin: true, fullName: 'Avery Admin' });
+    event = await createEvent(t.db, 'Desert Sky 50K', admin.id);
     await t.db
       .update(events)
       .set({ status: 'completed', startDate: '2026-10-17', endDate: '2026-10-17' })
       .where(eq(events.id, event.id));
     const station = await createStation(t.db, event.id, { number: 2, name: 'Mesa Top' });
-    admin = await createUser(t.db, { isAdmin: true, fullName: 'Avery Admin' });
     asAdmin = await signIn(t.app, admin.email);
     parker = await createUser(t.db, { fullName: 'Parker Operator' });
     asParker = await signIn(t.app, parker.email);
@@ -350,7 +351,7 @@ describe('organization settings (NFR-3.5)', () => {
       headers: asAdmin.headers,
       payload: settings,
     });
-    expect(res.json()).toEqual({ ...settings, requireAdminMfa: false, hasLogo: false });
+    expect(res.json()).toEqual({ ...settings, hasLogo: false });
     const branding = await t.app.inject({ method: 'GET', url: '/api/v1/branding' });
     expect(branding.json()).toEqual({ organizationName: 'County ARES', hasLogo: false });
     const log = (

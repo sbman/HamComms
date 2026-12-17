@@ -138,7 +138,7 @@ describe('two-step sign-in (FR-2.9)', () => {
     expect(await screen.findByText('10 codes left.')).toBeInTheDocument();
   });
 
-  it('FR-2.9 an Administrator who must set it up is told, and keeps Operator rights until then', async () => {
+  it('FR-2.9 FR-1.16 an Administrator who must set it up is told, and keeps Operator rights until then', async () => {
     fakeApi({
       ...signedInAs(testUser({ isAdmin: false, mfaSetupNeeded: true })),
       ...profile,
@@ -151,7 +151,7 @@ describe('two-step sign-in (FR-2.9)', () => {
     const banner = await screen.findByRole('region', { name: 'Two-step sign-in needed' });
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Set it up' }));
-    expect(await screen.findByText(/requires it for Administrators/)).toBeInTheDocument();
+    expect(await screen.findByText(/Event Administrators must use it/)).toBeInTheDocument();
     expect(banner).toBeInTheDocument();
   });
 

@@ -6,9 +6,21 @@ import {
   type EventPerson,
   type EventSummary,
 } from '@hamcomms/shared';
-import { and, asc, count, eq, inArray, isNull, sum } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sum,
+  type SQL,
+} from 'drizzle-orm';
 import { z } from 'zod';
-import { can, type Actor } from '../../auth/permissions.ts';
+import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   assignments,
@@ -17,6 +29,7 @@ import {
   eventRequests,
   eventRoles,
   events,
+  eventTransfers,
   stations,
   users,
   type Event,
@@ -43,7 +56,8 @@ export const eventSummarySchema = z.object({
   status: z.enum(EVENT_STATUSES),
   stationCount: z.number(),
   slotCount: z.number(),
-  myRoles: z.array(z.enum(['coordinator', 'organizer'])),
+  myRoles: z.array(z.enum(['owner', 'coordinator', 'organizer'])),
+  suspended: z.boolean(),
   myRequest: z
     .object({ status: z.enum(REQUEST_STATUSES), availability: z.enum(AVAILABILITIES) })
     .nullable(),
@@ -51,6 +65,11 @@ export const eventSummarySchema = z.object({
 
 export const eventDetailSchema = eventSummarySchema.extend({
   archived: z.boolean(),
+  owner: eventPersonSchema.nullable(),
+  suspension: z.object({ at: z.string(), reason: z.string() }).nullable(),
+  transfer: z
+    .object({ toUserId: z.string(), toName: z.string(), offeredAt: z.string() })
+    .nullable(),
   trackingMethod: z.string().nullable(),
   contacts: z.array(
     z.object({
@@ -70,13 +89,17 @@ export const eventDetailSchema = eventSummarySchema.extend({
     manage: z.boolean(),
     administer: z.boolean(),
     linkOrganizers: z.boolean(),
+    archive: z.boolean(),
+    transfer: z.boolean(),
+    suspend: z.boolean(),
   }),
 });
 
 /**
- * An event the actor may see (FR-4.9), or 404. Archived events are hidden from
- * everyone but Administrators, who see them read-only (FR-15.4, FR-15.6).
- * Pass `write` for any change: an archived event refuses it.
+ * An event the actor may see (FR-4.9, FR-4.17), or 404. Archived events are
+ * hidden from everyone but their Event Administrator and Administrators, who
+ * see them read-only (FR-15.4, FR-15.6). Pass `write` for any change: an
+ * archived event refuses it, and so does an event with no owner (FR-1.17).
  */
 export async function loadEvent(
   db: Database,
@@ -85,15 +108,25 @@ export async function loadEvent(
   options: { write?: boolean } = {},
 ): Promise<Event> {
   const [event] = await db.select().from(events).where(eq(events.id, eventId));
-  if (!event || !can.viewEvent(actor, event.id)) throw notFound('Event not found.');
-  if (event.archivedAt && !actor.isAdmin) throw notFound('Event not found.');
+  if (!event || !can.viewEvent(actor, event)) throw notFound('Event not found.');
+  if (event.archivedAt && !can.superviseEvents(actor) && !can.administerEvent(actor, event.id))
+    throw notFound('Event not found.');
   if (event.archivedAt && options.write) throw archivedEvent();
+  if (event.ownerId === null && options.write) throw ownerlessEvent();
   return event;
 }
 
 /** FR-15.6: archived events are read-only until unarchived. */
 export const archivedEvent = () =>
   new AppError(409, 'EVENT_ARCHIVED', 'This event is archived. Unarchive it to make changes.');
+
+/** FR-1.17: an event whose Event Administrator gave up the role is read-only until transferred. */
+export const ownerlessEvent = () =>
+  new AppError(
+    409,
+    'EVENT_NO_OWNER',
+    'This event has no Event Administrator, so it can’t be changed until an Administrator transfers it.',
+  );
 
 /** An event the actor manages (FR-1.6, FR-4.2), for making changes. */
 export async function loadManagedEvent(db: Database, actor: Actor, eventId: string) {
@@ -102,8 +135,22 @@ export async function loadManagedEvent(db: Database, actor: Actor, eventId: stri
   return event;
 }
 
+/** An event the actor administers (FR-1.18): its own Event Administrator. */
+export async function loadAdministeredEvent(
+  db: Database,
+  actor: Actor,
+  eventId: string,
+  options: { write?: boolean } = { write: true },
+) {
+  const event = await loadEvent(db, actor, eventId, options);
+  if (!can.administerEvent(actor, event.id))
+    throw forbidden('Only the event’s Event Administrator can do that.');
+  return event;
+}
+
 function myRoles(actor: Actor, eventId: string): EventSummary['myRoles'] {
   return [
+    ...(actor.ownedEventIds.has(eventId) ? (['owner'] as const) : []),
     ...(actor.coordinatorEventIds.has(eventId) ? (['coordinator'] as const) : []),
     ...(actor.organizerEventIds.has(eventId) ? (['organizer'] as const) : []),
   ];
@@ -151,23 +198,43 @@ function toSummary(actor: Actor, event: Event, extras: Extras): EventSummary {
     slotCount: t?.slots ?? 0,
     myRoles: myRoles(actor, event.id),
     myRequest: extras.requests.get(event.id) ?? null,
+    suspended: event.suspendedAt !== null,
   };
 }
 
-/** Events the actor can see (FR-4.9), soonest first. */
-export async function listEvents(db: Database, actor: Actor): Promise<EventSummary[]> {
-  const linked = [...actor.organizerEventIds];
-  if (actor.kind === 'organizer' && linked.length === 0) return [];
+/**
+ * Events the actor can see (FR-4.9, FR-4.17), soonest first. With `archived`,
+ * the archived events they may open instead (FR-15.4): their own, or every
+ * one for Administrators.
+ */
+export async function listEvents(
+  db: Database,
+  actor: Actor,
+  options: { archived?: boolean } = {},
+): Promise<EventSummary[]> {
+  const managed = [...managedEventIds(actor)];
+  let visible: SQL | undefined;
+  if (options.archived) {
+    const owned = [...actor.ownedEventIds];
+    if (!can.superviseEvents(actor) && owned.length === 0) return [];
+    visible = can.superviseEvents(actor) ? undefined : inArray(events.id, owned);
+  } else if (!can.superviseEvents(actor)) {
+    const linked = [...actor.organizerEventIds];
+    if (actor.kind === 'organizer' && linked.length === 0 && managed.length === 0) return [];
+    const ordinary =
+      actor.kind === 'organizer'
+        ? and(inArray(events.id, linked), isNull(events.suspendedAt))
+        : isNull(events.suspendedAt);
+    // Suspended events stay visible to their managers.
+    visible = managed.length ? or(ordinary, inArray(events.id, managed)) : ordinary;
+  }
   const rows = await db
     .select()
     .from(events)
     .where(
-      and(
-        isNull(events.archivedAt),
-        actor.kind === 'organizer' ? inArray(events.id, linked) : undefined,
-      ),
+      and(options.archived ? isNotNull(events.archivedAt) : isNull(events.archivedAt), visible),
     )
-    .orderBy(asc(events.startDate), asc(events.name));
+    .orderBy(options.archived ? desc(events.startDate) : asc(events.startDate), asc(events.name));
   const extras = await summaryExtras(
     db,
     actor,
@@ -215,7 +282,7 @@ async function eventPeople(
             contactSharing: row.contactSharing,
             workingEventIds: [],
             assignedEventIds: [],
-            coordinatorEventIds: [eventId],
+            managedEventIds: [eventId],
           });
     if (access !== 'none') {
       person.email = row.email;
@@ -225,11 +292,32 @@ async function eventPeople(
   });
 }
 
+/** The event's Event Administrator, with contact details as the viewer may see them (FR-1.11). */
+async function eventOwner(db: Database, viewer: Actor, event: Event): Promise<EventPerson | null> {
+  if (!event.ownerId) return null;
+  const [row] = await db.select().from(users).where(eq(users.id, event.ownerId));
+  if (!row) return null;
+  const person: EventPerson = { id: row.id, fullName: row.fullName, callsign: row.callsign };
+  const access = can.seeContact(viewer, {
+    id: row.id,
+    contactSharing: row.contactSharing,
+    workingEventIds: [],
+    assignedEventIds: [],
+    managedEventIds: [event.id],
+  });
+  if (access !== 'none') {
+    person.email = row.email;
+    person.mobilePhone = row.mobilePhone;
+  }
+  return person;
+}
+
 /** Everything on the event page except stations and documents (FR-4.3–4.6, FR-1.5–1.11). */
 export async function eventDetail(db: Database, actor: Actor, event: Event): Promise<EventDetail> {
   const extras = await summaryExtras(db, actor, [event.id]);
   const archived = event.archivedAt !== null;
-  const manage = can.manageEvent(actor, event.id) && !archived;
+  const writable = !archived && event.ownerId !== null;
+  const manage = can.manageEvent(actor, event.id) && writable;
   const contacts = await db
     .select({
       id: eventContacts.id,
@@ -242,17 +330,39 @@ export async function eventDetail(db: Database, actor: Actor, event: Event): Pro
     .from(eventContacts)
     .where(eq(eventContacts.eventId, event.id))
     .orderBy(asc(eventContacts.createdAt));
+  const canTransfer = can.transferEvent(actor, event.id) && !archived;
+  const seesSuspension = can.manageEvent(actor, event.id) || can.superviseEvents(actor);
+  const [offer] = canTransfer
+    ? await db
+        .select({
+          toUserId: eventTransfers.toUserId,
+          toName: users.fullName,
+          offeredAt: eventTransfers.createdAt,
+        })
+        .from(eventTransfers)
+        .innerJoin(users, eq(users.id, eventTransfers.toUserId))
+        .where(eq(eventTransfers.eventId, event.id))
+    : [];
   return {
     ...toSummary(actor, event, extras),
     trackingMethod: event.trackingMethod,
     archived,
+    owner: await eventOwner(db, actor, event),
+    suspension:
+      seesSuspension && event.suspendedAt
+        ? { at: event.suspendedAt.toISOString(), reason: event.suspensionReason ?? '' }
+        : null,
+    transfer: offer ? { ...offer, offeredAt: offer.offeredAt.toISOString() } : null,
     contacts,
     coordinators: await eventPeople(db, actor, event.id, 'coordinator'),
     organizers: manage ? await eventPeople(db, actor, event.id, 'organizer') : [],
     permissions: {
       manage,
-      administer: can.administerEvents(actor),
-      linkOrganizers: can.linkOrganizers(actor, event.id),
+      administer: can.administerEvent(actor, event.id) && writable,
+      linkOrganizers: can.linkOrganizers(actor, event.id) && writable,
+      archive: can.administerEvent(actor, event.id) && event.ownerId !== null,
+      transfer: canTransfer,
+      suspend: can.superviseEvents(actor) && !archived,
       viewStaffing: can.viewStaffing(actor, event.id) && !archived,
       viewTeam: can.viewTeam(actor, event.id),
     },

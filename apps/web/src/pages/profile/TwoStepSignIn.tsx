@@ -55,7 +55,7 @@ export function TwoStepSignIn() {
           }}
         />
       );
-    // A method can go only if another remains, when the organization requires one.
+    // A method can go only if another remains, while your role requires one (FR-2.9).
     const methods = (status.totp ? 1 : 0) + status.securityKeys.length;
     const canRemove = !status.required || methods > 1;
     return (
@@ -171,8 +171,7 @@ export function TwoStepSignIn() {
           </p>
           {mfa.status.data.required && !mfa.status.data.enabled && (
             <p className="text-alert">
-              Your organization requires it for Administrators. Set it up to use your Administrator
-              rights.
+              Administrators and Event Administrators must use it. Set it up to use your rights.
             </p>
           )}
           {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}

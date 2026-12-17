@@ -16,6 +16,7 @@ import {
   gearItems,
   eventRequests,
   eventRoles,
+  events,
   requestGear,
   requestStations,
   stationGear,
@@ -49,13 +50,17 @@ const personColumns = {
   contactSharing: users.contactSharing,
 };
 
-/** The event's Coordinators, whose details Event Organizers always see (FR-1.11). */
-async function coordinatorIds(db: Db, eventId: string) {
+/** The event's managers, whose details Event Organizers always see (FR-1.11). */
+async function managerIds(db: Db, eventId: string) {
   const rows = await db
     .select({ userId: eventRoles.userId })
     .from(eventRoles)
     .where(and(eq(eventRoles.eventId, eventId), eq(eventRoles.role, 'coordinator')));
-  return new Set(rows.map((r) => r.userId));
+  const [event] = await db
+    .select({ ownerId: events.ownerId })
+    .from(events)
+    .where(eq(events.id, eventId));
+  return new Set([...rows.map((r) => r.userId), ...(event?.ownerId ? [event.ownerId] : [])]);
 }
 
 /**
@@ -66,7 +71,7 @@ function member(
   viewer: Actor,
   eventId: string,
   person: Person,
-  coordinators: Set<string>,
+  managers: Set<string>,
   assigned: boolean,
 ): StaffMember {
   const access = can.seeContact(viewer, {
@@ -74,7 +79,7 @@ function member(
     contactSharing: person.contactSharing,
     workingEventIds: [eventId],
     assignedEventIds: assigned ? [eventId] : [],
-    coordinatorEventIds: coordinators.has(person.id) ? [eventId] : [],
+    managedEventIds: managers.has(person.id) ? [eventId] : [],
   });
   const show = access !== 'none';
   return {
@@ -157,7 +162,7 @@ async function requestReviews(
   db: Db,
   viewer: Actor,
   eventId: string,
-  coordinators: Set<string>,
+  managers: Set<string>,
   assignedStations: Map<string, string[]>,
 ): Promise<RequestReview[]> {
   const rows = await db
@@ -197,7 +202,7 @@ async function requestReviews(
   return rows.map(({ request, person }) => {
     const assignedStationIds = assignedStations.get(person.id) ?? [];
     return {
-      ...member(viewer, eventId, person, coordinators, assignedStationIds.length > 0),
+      ...member(viewer, eventId, person, managers, assignedStationIds.length > 0),
       id: request.id,
       availability: request.availability,
       status: request.status,
@@ -224,7 +229,7 @@ async function requestReviews(
 /** Stations with their assignments and gear coverage, and (for managers) the requests. */
 export async function loadStaffing(db: Database, viewer: Actor, event: Event): Promise<Staffing> {
   const canManage = can.manageEvent(viewer, event.id);
-  const coordinators = await coordinatorIds(db, event.id);
+  const managers = await managerIds(db, event.id);
   const stationList = await listStations(db, event.id);
   const rows = await db
     .select({
@@ -251,7 +256,7 @@ export async function loadStaffing(db: Database, viewer: Actor, event: Event): P
         .filter((r) => r.stationId === s.id)
         .map((r) => ({
           id: r.id,
-          ...member(viewer, event.id, r.person, coordinators, true),
+          ...member(viewer, event.id, r.person, managers, true),
           startsAt: r.startsAt.toISOString(),
           endsAt: r.endsAt.toISOString(),
           attendance: r.attendance,
@@ -259,7 +264,7 @@ export async function loadStaffing(db: Database, viewer: Actor, event: Event): P
       gearCoverage: coverage.get(s.id) ?? [],
     })),
     requests: canManage
-      ? await requestReviews(db, viewer, event.id, coordinators, assignedStations)
+      ? await requestReviews(db, viewer, event.id, managers, assignedStations)
       : null,
   };
 }
@@ -403,7 +408,7 @@ export async function assignmentCandidates(
     .select({ userId: assignments.userId })
     .from(assignments)
     .where(eq(assignments.stationId, station.id));
-  const coordinators = await coordinatorIds(db, event.id);
+  const managers = await managerIds(db, event.id);
   const suggestions = new Map(
     people.map((p) => [
       p.id,
@@ -425,7 +430,7 @@ export async function assignmentCandidates(
     const rank = request ? ranks.find((r) => r.requestId === request.id)?.rank : undefined;
     const suggested = suggestions.get(person.id) ?? null;
     return {
-      ...member(viewer, event.id, person, coordinators, false),
+      ...member(viewer, event.id, person, managers, false),
       request: request
         ? {
             id: request.id,

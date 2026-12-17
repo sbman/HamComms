@@ -4,8 +4,9 @@ import { api } from '../../lib/api.ts';
 import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEventChange } from '../../lib/events.ts';
 import { EventAdminActions } from './event-admin.tsx';
+import { SuspensionSection, TransferSection } from './event-ownership.tsx';
 import { ContactsSection, CoordinatorsSection, OrganizersSection } from './event-people.tsx';
-import { EventForm, Section, type EventInput } from './event-parts.tsx';
+import { EventForm, PersonLine, Section, type EventInput } from './event-parts.tsx';
 import { useCurrentEvent } from './event-context.ts';
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
@@ -67,6 +68,9 @@ export function EventOverviewPage() {
               </Detail>
               <Detail term="Venue">{event.venue ?? 'Not set'}</Detail>
               <Detail term="Tracking method">{event.trackingMethod ?? 'Not set'}</Detail>
+              <Detail term="Event Administrator">
+                {event.owner ? <PersonLine person={event.owner} /> : 'None (read-only)'}
+              </Detail>
               <Detail term="Stations">
                 {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'},{' '}
                 {event.slotCount} operator {event.slotCount === 1 ? 'slot' : 'slots'}
@@ -79,9 +83,11 @@ export function EventOverviewPage() {
       <div className="flex flex-col gap-10">
         <CoordinatorsSection event={event} />
         {event.permissions.manage && <OrganizersSection event={event} />}
-        {event.permissions.administer && (
+        {(event.permissions.administer || event.permissions.archive) && (
           <EventAdminActions event={event} nextYear={nextYearDate(event.startDate)} />
         )}
+        {event.permissions.transfer && <TransferSection event={event} />}
+        {event.permissions.suspend && <SuspensionSection event={event} />}
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { mkdirSync, openSync, closeSync } from 'node:fs';
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -19,7 +21,14 @@ export const PRODUCTION_BUILD = process.env.E2E_TARGET === 'production';
 // Matches the development seed (apps/api/src/scripts/seed.ts).
 export const SEED_PASSWORD = 'radio-check-one-two';
 export const SEEDED = {
+  /** An Administrator, with two-step sign-in (seeded recovery codes). */
   admin: 'admin@hamcomms.test',
+  /** The Event Administrator who owns Ridgeline 100K and Desert Sky 50K (two-step sign-in). */
+  eventAdmin: 'eventadmin1@hamcomms.test',
+  /** Owns Canyon Rim 50 (two-step sign-in). */
+  eventAdmin2: 'eventadmin2@hamcomms.test',
+  /** Used only by the Event Administrator upgrade journey. */
+  upgrader: 'operator9@hamcomms.test',
   coordinator: 'coordinator@hamcomms.test',
   organizer: 'organizer@hamcomms.test',
   operator: 'operator1@hamcomms.test',
@@ -53,11 +62,42 @@ export function totpCode(secret: string, at = Date.now()): string {
   return String(value).padStart(6, '0');
 }
 
+/** Folder for recovery-code claims; global setup empties it when it re-seeds. */
+export const CLAIMS_DIR = path.resolve(import.meta.dirname, '../test-results/.recovery-codes');
+
+/**
+ * A seeded recovery code no other test has used this run. The seed gives the
+ * accounts whose roles need two-step sign-in 40 codes each (`admin-code-01`,
+ * …); tests run in parallel, so each code is claimed by creating a file.
+ */
+function claimRecoveryCode(email: string): string {
+  const name = email.split('@')[0]!;
+  mkdirSync(CLAIMS_DIR, { recursive: true });
+  for (let i = 1; i <= 40; i++) {
+    const code = `${name}-code-${String(i).padStart(2, '0')}`;
+    try {
+      closeSync(openSync(path.join(CLAIMS_DIR, code), 'wx'));
+      return code;
+    } catch {
+      // Taken by another test; try the next.
+    }
+  }
+  throw new Error(`No recovery codes left for ${email}; re-run pnpm db:seed.`);
+}
+
+/** Seeded accounts with two-step sign-in (FR-2.9): their roles require it. */
+const SEEDED_TWO_STEP = new Set([SEEDED.admin, SEEDED.eventAdmin, SEEDED.eventAdmin2]);
+
 export async function signInWithForm(page: Page, email: string, password = SEED_PASSWORD) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  if (SEEDED_TWO_STEP.has(email)) {
+    await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
+    await page.getByLabel('Code from your app, or a recovery code').fill(claimRecoveryCode(email));
+    await page.getByRole('button', { name: 'Sign in with code' }).click();
+  }
   await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
 }
 

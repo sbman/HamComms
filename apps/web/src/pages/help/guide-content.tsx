@@ -7,7 +7,8 @@ export interface GuideSection {
 }
 
 /**
- * The in-app user guide, written for the organization’s Administrators.
+ * The in-app user guide, written for Event Administrators (who run events)
+ * and Administrators (who run HamComms).
  * Each section’s title is rendered by the help page as an h2, so content
  * starts with paragraphs and uses h3 for sub-headings.
  */
@@ -18,16 +19,33 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          HamComms helps a group of amateur radio operators provide communications at
-          ultra-marathons and similar events. It keeps track of events and their stations, operators
-          and their gear, requests to work, who is assigned where and when, printable schedules,
-          after-action reports and everyone’s participation history.
+          HamComms helps amateur radio operators provide communications at public events of every
+          kind: foot races, bicycle rides, parades, exercises and more. It keeps track of events and
+          their stations, operators and their gear, requests to work, who is assigned where and
+          when, printable schedules, after-action reports and everyone’s participation history.
         </p>
         <p>
-          This guide is for Administrators, the people who run HamComms for the organization. Most
-          of the administration pages are under <strong>Administration</strong> in the side menu. On
-          a phone, the Administration links are on the <strong>Profile</strong> page.
+          This guide is for <strong>Event Administrators</strong>, who create and run events, and{' '}
+          <strong>Administrators</strong>, who run HamComms itself. Event Administrators find their
+          pages under <strong>Manage</strong> in the side menu, Administrators under{' '}
+          <strong>Administration</strong>. On a phone, these links are on the{' '}
+          <strong>Profile</strong> page.
         </p>
+        <h3>First steps for a new Event Administrator</h3>
+        <ol>
+          <li>
+            On <strong>Profile</strong>, set up <strong>Two-step sign-in</strong>. Event
+            Administrators must use it.
+          </li>
+          <li>
+            Under <strong>Event Administrator</strong> on the Profile, read and accept the
+            agreement. See <a href="#event-admins">Event Administrators</a>.
+          </li>
+          <li>
+            Create your first event (see <a href="#events">Events and the calendar</a>), add its
+            stations, and appoint Event Coordinators to help you run it.
+          </li>
+        </ol>
         <h3>First steps for a new Administrator</h3>
         <ol>
           <li>
@@ -36,8 +54,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             On <strong>Profile</strong>, set up <strong>Two-step sign-in</strong>: an authenticator
-            app on your phone, a security key such as a YubiKey, or both. Keep your recovery codes
-            somewhere safe. See <a href="#signing-in">Signing in and account security</a>.
+            app on your phone, a security key such as a YubiKey, or both. Administrators must use
+            it: until you do, you have only Operator rights. Keep your recovery codes somewhere
+            safe. See <a href="#signing-in">Signing in and account security</a>.
           </li>
           <li>
             On <strong>Settings</strong>, enter the organization’s name, upload a logo, and check
@@ -50,18 +69,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             person.
           </li>
           <li>
-            If you wish, turn on <strong>Administrators must use two-step sign-in</strong> in
-            Settings. You can only do this once you have set up two-step sign-in yourself.
-          </li>
-          <li>
-            Check the <a href="#gear-categories">Gear categories</a>, create your first event (see{' '}
-            <a href="#events">Events and the calendar</a>) and invite your operators.
+            Check the <a href="#gear-categories">Gear categories</a> and the{' '}
+            <a href="#agreement">Event Administrator agreement</a>, then invite your operators.
           </li>
         </ol>
         <h3>Using this guide</h3>
         <p>
           The <strong>Help</strong> button in the top bar opens this guide at the section for the
-          page you are on. The whole guide is under <strong>Administration › Help</strong>. Links
+          page you are on. The whole guide is under <strong>Help</strong> in the side menu. Links
           inside the guide take you to related sections.
         </p>
       </>
@@ -72,7 +87,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: 'Roles and what they can do',
     content: (
       <>
-        <p>HamComms has four roles.</p>
+        <p>HamComms has five roles.</p>
         <ul>
           <li>
             <strong>Operator</strong>: keeps a profile and gear list, asks to work events, sees
@@ -82,8 +97,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Event Coordinator</strong> (for a particular event): everything an Operator can
             do, plus running that event: its details, stations, frequencies, documentation,
             requests, staffing, attendance and schedule. Coordinators can also invite and link Event
-            Organizers for their events. They can’t create, copy, delete or cancel events, or
-            appoint other Coordinators.
+            Organizers for their events. They can’t create, copy, delete, archive, cancel or
+            transfer events, or appoint other Coordinators.
           </li>
           <li>
             <strong>Event Organizer</strong> (for particular events, read-only): usually someone
@@ -93,15 +108,26 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             events.
           </li>
           <li>
-            <strong>Administrator</strong>: everything, for every event, plus the Administration
-            pages.
+            <strong>Event Administrator</strong>: an Operator who has upgraded their account (see{' '}
+            <a href="#event-admins">Event Administrators</a>). They create events and have every
+            right over the events they own: details, stations, Coordinators, Event Organizers,
+            staffing, copying, cancelling, archiving, deleting and transferring. They have no rights
+            over other people’s events.
+          </li>
+          <li>
+            <strong>Administrator</strong>: runs HamComms: accounts and roles, gear categories,
+            settings, the Event Administrator agreement, the archive and the audit log. They can see
+            every event, suspend one, or transfer it to another Event Administrator, but they don’t
+            edit an event unless they also manage it.
           </li>
         </ul>
         <p>
-          The Coordinator role belongs to an event, not to a person’s account. An operator can be
-          Coordinator of one event and an ordinary Operator in another. Administrators appoint
-          Coordinators on the event’s Overview (see <a href="#events">Events and the calendar</a>).
-          Event Organizers have their own kind of account, created by invitation.
+          A member can hold both Administrator and Event Administrator, either, or neither. Both
+          need two-step sign-in. The Coordinator role belongs to an event, not to a person’s
+          account: an operator can coordinate one event and be an ordinary Operator in another. An
+          event’s Event Administrator appoints its Coordinators on the event’s Overview (see{' '}
+          <a href="#events">Events and the calendar</a>). Event Organizers have their own kind of
+          account, created by invitation.
         </p>
         <h3>Who sees contact details</h3>
         <p>
@@ -112,10 +138,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ul>
           <li>Administrators always see everyone’s full contact details.</li>
           <li>
-            Event Coordinators always see the full details of everyone who asked to work, or is
-            assigned to, their events.
+            An event’s managers (its Event Administrator and Coordinators) always see the full
+            details of everyone who asked to work, or is assigned to, that event.
           </li>
-          <li>Event Organizers always see their event’s Coordinators’ details.</li>
+          <li>Event Organizers always see their event’s managers’ details.</li>
           <li>
             If an operator shares, the other operators assigned to the same event, and that event’s
             Event Organizers, see their phone number and email address.
@@ -184,14 +210,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <strong>Sign in with code</strong>). This second step must be finished within a few
           minutes. Removing a method or making new recovery codes needs your password.
         </p>
-        <h3>Requiring it for Administrators</h3>
+        <h3>Required for Administrators and Event Administrators</h3>
         <p>
-          In <a href="#settings">Settings</a>,{' '}
-          <strong>Administrators must use two-step sign-in</strong> can be turned on only by an
-          Administrator who has set it up. While it’s on, an Administrator without two-step sign-in
-          is not locked out: they keep only Operator rights, and a banner on every page tells them
-          to set it up. While it’s required, an Administrator can’t remove their last two-step
-          method.
+          Administrators and Event Administrators must use two-step sign-in. One without it is not
+          locked out: they keep only Operator rights, and a banner on every page tells them to set
+          it up. While they hold the role, they can’t remove their last two-step method.
         </p>
         <h3>Resetting someone’s two-step sign-in</h3>
         <p>
@@ -332,9 +355,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       <>
         <p>
           <strong>Events</strong> lists every event (Event Organizers see only theirs), soonest
-          first, with its dates, status, number of stations and slots, and whether you coordinate
-          it. <strong>Calendar</strong> shows the same events three ways, chosen with the keys at
-          the top:
+          first, with its dates, status, number of stations and slots, and whether you run or
+          coordinate it. <strong>Calendar</strong> shows the same events three ways, chosen with the
+          keys at the top:
         </p>
         <ul>
           <li>
@@ -352,19 +375,20 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <h3>Creating an event</h3>
         <p>
-          On <strong>Events</strong>, choose <strong>New event</strong> (Administrators only). Enter
-          the Event name, First day, Last day, Time zone (station times are entered and shown in
-          this zone), and optionally the Venue and Tracking method, then{' '}
+          On <strong>Events</strong> or <strong>Events I manage</strong>, choose{' '}
+          <strong>New event</strong> (Event Administrators only). You own the events you create.
+          Enter the Event name, First day, Last day, Time zone (station times are entered and shown
+          in this zone), and optionally the Venue and Tracking method, then{' '}
           <strong>Create event</strong>. Add stations and documentation next.
         </p>
         <h3>Copying an event</h3>
         <p>
           To start next year’s event from this year’s, open the event’s <strong>Overview</strong>{' '}
-          and, under <strong>Administration</strong>, enter a <strong>New event name</strong> and{' '}
-          <strong>New first day</strong>, then choose <strong>Copy event</strong>. Stations (moved
-          to the new dates), their required gear, frequencies, contacts, documentation, guidelines
-          and files are copied. Coordinators, Event Organizer logins, requests and staffing are not;
-          each event gets its own.
+          and, under <strong>Event Administrator</strong>, enter a <strong>New event name</strong>{' '}
+          and <strong>New first day</strong>, then choose <strong>Copy event</strong>. Stations
+          (moved to the new dates), their required gear, frequencies, contacts, documentation,
+          guidelines and files are copied. Coordinators, Event Organizer logins, requests and
+          staffing are not; each event gets its own.
         </p>
         <h3>An event’s pages</h3>
         <p>
@@ -376,7 +400,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ul>
           <li>
             <strong>Details</strong>: <strong>Edit details</strong> changes the name, dates, time
-            zone, venue, tracking method and status.
+            zone, venue, tracking method and status. The details also show the event’s{' '}
+            <strong>Event Administrator</strong>.
           </li>
           <li>
             <strong>Event organizer contacts</strong>: people at the event, such as the event
@@ -384,20 +409,32 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             sees them. A contact can be linked to their Event Organizer login.
           </li>
           <li>
-            <strong>Event Coordinators</strong>: Administrators choose an operator under{' '}
-            <strong>Add an Event Coordinator</strong> and choose <strong>Add coordinator</strong>.
-            The new Coordinator is emailed, and their name, callsign, email and mobile phone become
-            visible to the event’s Event Organizers.
+            <strong>Event Coordinators</strong>: the event’s Event Administrator chooses an operator
+            involved in their events under <strong>Add an Event Coordinator</strong>, or types
+            anyone’s callsign under <strong>Or add one by callsign</strong>. The new Coordinator is
+            emailed, and their name, callsign, email and mobile phone become visible to the event’s
+            Event Organizers.
           </li>
           <li>
             <strong>Event Organizer logins</strong> (event managers only): see{' '}
             <a href="#invitations">Invitations</a>.
           </li>
           <li>
-            <strong>Administration</strong> (Administrators only): Copy event,{' '}
+            <strong>Event Administrator</strong> (the event’s own Event Administrator): Copy event,{' '}
             <strong>Archive event</strong> and <strong>Delete event</strong>. Deleting removes the
             event’s stations, documentation and files and can’t be undone; archiving keeps its
             history (see <a href="#archive">Archive</a>).
+          </li>
+          <li>
+            <strong>Transfer</strong> (its Event Administrator, or an Administrator): see{' '}
+            <a href="#event-admins">Event Administrators</a>.
+          </li>
+          <li>
+            <strong>Suspension</strong> (Administrators): a suspended event is hidden from everyone
+            except its managers and the Administrators. Enter a <strong>Reason</strong>, which is
+            emailed to the event’s Event Administrator, and choose <strong>Suspend event</strong>;{' '}
+            <strong>Lift the suspension</strong> shows it again. Its managers see the reason at the
+            top of the event.
           </li>
         </ul>
         <h3>Event status</h3>
@@ -418,10 +455,60 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             done: only completed events count in people’s participation history.
           </li>
           <li>
-            <strong>Cancelled</strong>: only Administrators can cancel an event, or un-cancel it.
-            Coordinators can change the other statuses.
+            <strong>Cancelled</strong>: only the event’s Event Administrator can cancel it, or
+            un-cancel it. Coordinators can change the other statuses.
           </li>
         </ul>
+      </>
+    ),
+  },
+  {
+    id: 'event-admins',
+    title: 'Event Administrators',
+    content: (
+      <>
+        <p>
+          Any Operator can become an Event Administrator; no approval is needed. Event
+          Administrators see volunteers’ contact details, so two steps come first.
+        </p>
+        <h3>Becoming one</h3>
+        <ol>
+          <li>
+            Set up <strong>Two-step sign-in</strong> on your <strong>Profile</strong>.
+          </li>
+          <li>
+            Under <strong>Event Administrator</strong> on the Profile, choose{' '}
+            <strong>Become an Event Administrator</strong>. Read the agreement, tick{' '}
+            <strong>I have read and accept</strong> and choose{' '}
+            <strong>Become an Event Administrator</strong>. It takes effect at once.
+          </li>
+        </ol>
+        <p>
+          When the Administrators publish a new version of the agreement, a banner asks you to
+          accept it, and your events are read-only to you until you do.
+        </p>
+        <h3>Events I manage</h3>
+        <p>
+          <strong>Events I manage</strong> (under Manage in the side menu) lists the events you run
+          and the events you coordinate, events other Event Administrators have offered you, and
+          your archived events.
+        </p>
+        <h3>Transferring an event</h3>
+        <p>
+          On the event’s Overview, under <strong>Transfer</strong>, choose{' '}
+          <strong>Transfer event</strong>, pick an Event Administrator under{' '}
+          <strong>Offer it to</strong> and choose <strong>Send offer</strong>. They are emailed, and
+          nothing changes until they choose <strong>Accept</strong> on Events I manage.{' '}
+          <strong>Withdraw the offer</strong> cancels it. Administrators can transfer any event the
+          same way.
+        </p>
+        <h3>Giving up the role</h3>
+        <p>
+          Under <strong>Event Administrator</strong> on your Profile, choose{' '}
+          <strong>Give up the role</strong>. Transfer your events first: events you still own become
+          read-only until an Administrator transfers them. An Administrator can also remove the
+          role, with a reason that is emailed to you (see <a href="#users">Users</a>).
+        </p>
       </>
     ),
   },
@@ -906,7 +993,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             or new lines. Everyone in one batch gets the same role.
           </li>
           <li>
-            Choose the <strong>Role</strong>: Operator, Event Organizer or Administrator.
+            Choose the <strong>Role</strong>: Operator or Administrator (Administrators only), or
+            Event Organizer (for the events you manage).
           </li>
           <li>
             For an Event Organizer, tick the <strong>Events they can see</strong> (at least one).
@@ -921,8 +1009,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           invite them as Operators, then appoint them on the event’s Overview.
         </p>
         <p>
-          Event Coordinators can use this page too, to invite Event Organizers for the events they
-          coordinate. They see only the invitations they sent.
+          Event Administrators and Event Coordinators use this page to invite Event Organizers for
+          the events they manage; Administrators too, but only for events they manage. They see only
+          the invitations they sent.
         </p>
         <h3>Following up</h3>
         <p>
@@ -986,6 +1075,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             accounts.
           </li>
           <li>
+            <strong>Remove Event Admin</strong>: takes away the Event Administrator role. Give a
+            reason when asked; it is emailed to them. Events they owned become read-only until you
+            transfer them (see <a href="#event-admins">Event Administrators</a>). Members become
+            Event Administrators themselves, from their Profile.
+          </li>
+          <li>
             <strong>Deactivate</strong>: signs the person out and stops them signing in until you{' '}
             <strong>Reactivate</strong> them. They stay in the lists.
           </li>
@@ -1017,8 +1112,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          The <strong>Operators</strong> page is the directory: everyone’s callsign, name, contact
-          details, T-shirt size and gear.
+          The <strong>Operators</strong> page is the directory: callsign, name, contact details,
+          T-shirt size and gear. Administrators see everyone and can edit profiles; Event
+          Administrators and Coordinators see, read-only, the operators who asked to work or work
+          the events they manage.
         </p>
         <ul>
           <li>
@@ -1096,18 +1193,20 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           Archiving tidies away old events, accounts and reports. Archived things disappear from
           everyday lists but are kept in full, and can be unarchived at any time. Nothing is ever
-          archived or deleted automatically; it’s always done by an Administrator.
+          archived or deleted automatically; it’s always done by a person.
         </p>
         <h3>What can be archived</h3>
         <ul>
           <li>
-            <strong>Events</strong>: from an event’s Overview (<strong>Archive event</strong>), or
-            several at once on the <strong>Archive</strong> page. There,{' '}
-            <strong>Archive events</strong> lists events not yet archived; enter a date in{' '}
-            <strong>Completed events that ended before</strong> to list only those, tick them (or{' '}
-            <strong>Select all listed</strong>) and choose <strong>Archive selected</strong>. A
-            event’s stations, requests, assignments and reports go with it and become read-only.
-            Administrators can still open an archived event; nobody else can.
+            <strong>Events</strong>: by the event’s Event Administrator, from its Overview (
+            <strong>Archive event</strong>; they unarchive it from there too, finding it under
+            Archived on Events I manage), or by Administrators, several at once on the{' '}
+            <strong>Archive</strong> page. There, <strong>Archive events</strong> lists events not
+            yet archived; enter a date in <strong>Completed events that ended before</strong> to
+            list only those, tick them (or <strong>Select all listed</strong>) and choose{' '}
+            <strong>Archive selected</strong>. A event’s stations, requests, assignments and reports
+            go with it and become read-only. Its Event Administrator and the Administrators can
+            still open an archived event; nobody else can.
           </li>
           <li>
             <strong>Accounts</strong>: from the <a href="#users">Users</a> page. The person is
@@ -1152,6 +1251,26 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
+    id: 'agreement',
+    title: 'The Event Administrator agreement',
+    content: (
+      <>
+        <p>
+          Members accept the Event Administrator agreement before they become Event Administrators.
+          It covers how they handle volunteers’ contact details and how they treat volunteers.{' '}
+          <strong>Administration › Agreement</strong> shows the current version, who published each
+          version and how many members accepted it.
+        </p>
+        <p>
+          To change it, choose <strong>Write a new version</strong>, edit the text and choose{' '}
+          <strong>Publish new version</strong>. Earlier versions are kept. Every Event Administrator
+          must then accept the new version before using their rights again, so publish only real
+          changes.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'settings',
     title: 'Settings',
     content: (
@@ -1182,11 +1301,6 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Reports can be edited for (days)</strong>: 1 to 365; 14 to start with. Counted
             from when each report was first submitted.
           </li>
-          <li>
-            <strong>Administrators must use two-step sign-in</strong>: Administrators without it
-            have only Operator rights until they set it up. Set it up on your own account first. See{' '}
-            <a href="#signing-in">Signing in and account security</a>.
-          </li>
         </ul>
         <h3>Logo</h3>
         <p>
@@ -1209,8 +1323,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       <>
         <p>
           <strong>Role preview</strong> shows HamComms as an Operator, Event Coordinator, Event
-          Organizer or another Administrator sees it. Use it to check what people can see, or to
-          help someone who is stuck.
+          Organizer, Event Administrator or another Administrator sees it. Use it to check what
+          people can see, or to help someone who is stuck.
         </p>
         <h3>Starting a preview</h3>
         <ol>
@@ -1223,7 +1337,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               <li>
                 <strong>Live data</strong>: the real events and people, through your own account
                 with only that role’s rights. For an Event Coordinator or Event Organizer, also
-                choose the <strong>Event</strong>.
+                choose the <strong>Event</strong>. An Event Administrator preview runs the events
+                you own, if any.
               </li>
               <li>
                 <strong>Sample data</strong>: made-up people and events, so you can look at anything

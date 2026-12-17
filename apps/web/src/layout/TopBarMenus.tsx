@@ -3,18 +3,19 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useSession, useSignOut } from '../lib/auth.ts';
 import { helpSectionFor } from '../pages/help/help-sections.ts';
+import { canSeeHelp } from './nav.ts';
 
 const TOP_BAR_KEY =
   'focus-ring flex h-11 items-center gap-2 rounded border border-accent-text px-3 font-display text-xs font-semibold tracking-[0.1em] text-accent-text uppercase';
 
 /**
- * Context-sensitive help (Administrators only): opens the user guide at the
+ * Context-sensitive help (Administrators and Event Administrators): opens the user guide at the
  * section for this page, in a new tab so work in progress isn't lost.
  */
 export function HelpLink() {
   const { data: user } = useSession();
   const { pathname } = useLocation();
-  if (!user?.isAdmin || pathname === '/help') return null;
+  if (!user || !canSeeHelp(user) || pathname === '/help') return null;
   return (
     <a
       href={`/help#${helpSectionFor(pathname)}`}

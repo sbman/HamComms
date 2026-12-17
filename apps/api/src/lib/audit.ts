@@ -6,7 +6,15 @@ type Db = Database | Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type AuditEntity =
-  'event' | 'station' | 'assignment' | 'invitation' | 'user' | 'report' | 'settings' | 'history';
+  | 'event'
+  | 'station'
+  | 'assignment'
+  | 'invitation'
+  | 'user'
+  | 'report'
+  | 'settings'
+  | 'history'
+  | 'agreement';
 
 export interface AuditEntry {
   action: AuditAction;

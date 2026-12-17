@@ -1,4 +1,4 @@
-import { previewStartSchema, type PreviewOptions } from '@hamcomms/shared';
+import { previewNeedsEvent, previewStartSchema, type PreviewOptions } from '@hamcomms/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -6,6 +6,7 @@ import { requireActor } from '../../auth/auth.hooks.ts';
 import { sessionResponseSchema } from '../../auth/auth.schemas.ts';
 import { can, toSessionUser, type Actor } from '../../auth/permissions.ts';
 import { actorFor, previewActor, setSessionPreview } from '../../auth/preview.ts';
+import { roleStanding } from '../../auth/standing.ts';
 import type { Database } from '../../db/client.ts';
 import { refreshSampleData } from '../../db/sample-data.ts';
 import { events, sessions, users } from '../../db/schema/index.ts';
@@ -25,7 +26,8 @@ const optionsSchema = z.object({
 
 /**
  * Administrator role preview (FR-1.13): see the app as an Operator, Event
- * Coordinator, Event Organizer or (with sample data) Administrator. The
+ * Coordinator, Event Organizer, Event Administrator or (with sample data)
+ * Administrator. The
  * preview lives in the session; the auth hooks build the previewed Actor on
  * every request and refuse changes while it lasts.
  */
@@ -90,8 +92,7 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
       checkAllowed(actor);
       const admin = await sessionUser(actor);
       const { role, data } = request.body;
-      const eventId =
-        data === 'live' && role !== 'operator' ? (request.body.eventId ?? null) : null;
+      const eventId = previewNeedsEvent(role, data) ? (request.body.eventId ?? null) : null;
 
       if (eventId) {
         const [event] = await db
@@ -108,17 +109,19 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
       }
 
       const session = { previewRole: role, previewData: data, previewEventId: eventId };
-      const previewed = await previewActor(db, sampleDb, admin, session);
+      const previewed = await previewActor(
+        db,
+        sampleDb,
+        admin,
+        await roleStanding(db, admin),
+        session,
+      );
       if (!previewed)
         throw new AppError(400, 'PREVIEW_UNAVAILABLE', 'That preview is not available.');
       await setSessionPreview(db, actor.sessionId, { role, data, eventId });
       request.log.info({ adminId: admin.id, role, data, eventId }, 'Role preview started');
       return {
-        user: toSessionUser({
-          ...previewed,
-          sessionId: actor.sessionId,
-          csrfToken: actor.csrfToken,
-        }),
+        user: toSessionUser(previewed),
       };
     },
   );
@@ -139,11 +142,7 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
       const admin = await sessionUser(actor);
       await setSessionPreview(db, actor.sessionId, null);
       return {
-        user: toSessionUser({
-          ...(await actorFor(db, admin)),
-          sessionId: actor.sessionId,
-          csrfToken: actor.csrfToken,
-        }),
+        user: toSessionUser(await actorFor(db, admin, await roleStanding(db, admin))),
       };
     },
   );

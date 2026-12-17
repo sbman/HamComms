@@ -52,6 +52,7 @@ export const AUDIT_ENTITY_LABELS = {
   report: 'Report',
   settings: 'Settings',
   history: 'History entry',
+  agreement: 'Agreement',
 } as const;
 export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
 
@@ -61,6 +62,10 @@ export const AUDIT_ACTION_LABELS = {
   delete: 'Deleted',
   archive: 'Archived',
   unarchive: 'Unarchived',
+  transfer: 'Transferred',
+  suspend: 'Suspended',
+  unsuspend: 'Suspension lifted',
+  accept: 'Accepted',
 } as const;
 export type AuditActionType = keyof typeof AUDIT_ACTION_LABELS;
 
@@ -118,13 +123,10 @@ export const settingsSchema = z.object({
     .int()
     .min(1, { error: 'At least 1 day.' })
     .max(365, { error: 'At most 365 days.' }),
-  /** FR-2.9: Administrators need two-step sign-in for their Administrator rights. Omit to leave unchanged. */
-  requireAdminMfa: z.boolean().optional(),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {
   hasLogo: boolean;
-  requireAdminMfa: boolean;
 }
 
 /** What anyone, signed in or not, may know about the organization. */
