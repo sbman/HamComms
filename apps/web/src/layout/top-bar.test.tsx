@@ -90,10 +90,10 @@ describe('context-sensitive help (Administrators only)', () => {
     const ids = new Set(GUIDE_SECTIONS.map((s) => s.id));
     for (const id of HELP_TARGETS) expect(ids, `guide section "${id}"`).toContain(id);
     expect(GUIDE_SECTIONS.length).toBe(ids.size); // no duplicate anchors
-    expect(helpSectionFor('/races/abc/coverage')).toBe('coverage');
-    expect(helpSectionFor('/races/abc')).toBe('races');
-    expect(helpSectionFor('/races/abc/reports/new')).toBe('reports');
-    expect(helpSectionFor('/races/new')).toBe('races');
+    expect(helpSectionFor('/events/abc/coverage')).toBe('coverage');
+    expect(helpSectionFor('/events/abc')).toBe('events');
+    expect(helpSectionFor('/events/abc/reports/new')).toBe('reports');
+    expect(helpSectionFor('/events/new')).toBe('events');
     expect(helpSectionFor('/mine/history')).toBe('history');
     expect(helpSectionFor('/admin/audit')).toBe('audit-log');
     expect(helpSectionFor('/somewhere-else')).toBe('getting-started');

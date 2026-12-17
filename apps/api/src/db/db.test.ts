@@ -18,7 +18,7 @@ describe('database', () => {
 
   it('migrations can be run again safely', async () => {
     await expect(
-      runMigrations({ ownerUrl: inject('ownerDatabaseUrl'), appRole: 'raceorg_app' }),
+      runMigrations({ ownerUrl: inject('ownerDatabaseUrl'), appRole: 'hamcomms_app' }),
     ).resolves.toBeUndefined();
   });
 
@@ -26,8 +26,8 @@ describe('database', () => {
     const ownerUrl = inject('ownerDatabaseUrl');
     await expect(
       Promise.all([
-        runMigrations({ ownerUrl, appRole: 'raceorg_app' }),
-        runMigrations({ ownerUrl, appRole: 'raceorg_app' }),
+        runMigrations({ ownerUrl, appRole: 'hamcomms_app' }),
+        runMigrations({ ownerUrl, appRole: 'hamcomms_app' }),
       ]),
     ).resolves.toHaveLength(2);
   });
@@ -36,7 +36,7 @@ describe('database', () => {
     const ownerUrl = inject('ownerDatabaseUrl');
     const signInAs = async (password: string) => {
       const url = new URL(ownerUrl);
-      url.username = 'raceorg_extra';
+      url.username = 'hamcomms_extra';
       url.password = password;
       const other = createDb(url.toString(), { max: 1 });
       try {
@@ -47,14 +47,14 @@ describe('database', () => {
     };
     const first = `it's a "quoted" pa$$word`;
     try {
-      await runMigrations({ ownerUrl, appRole: 'raceorg_extra', appPassword: first });
-      expect(await signInAs(first)).toBe('raceorg_extra');
-      await runMigrations({ ownerUrl, appRole: 'raceorg_extra', appPassword: 'rotated' });
-      expect(await signInAs('rotated')).toBe('raceorg_extra');
+      await runMigrations({ ownerUrl, appRole: 'hamcomms_extra', appPassword: first });
+      expect(await signInAs(first)).toBe('hamcomms_extra');
+      await runMigrations({ ownerUrl, appRole: 'hamcomms_extra', appPassword: 'rotated' });
+      expect(await signInAs('rotated')).toBe('hamcomms_extra');
       expect(await dbErrorMessage(signInAs(first))).toMatch(/password authentication failed/);
     } finally {
       // The sample schema was rebuilt for the other role; give it back to the app's.
-      await runMigrations({ ownerUrl, appRole: 'raceorg_app' });
+      await runMigrations({ ownerUrl, appRole: 'hamcomms_app' });
     }
   });
 
@@ -77,7 +77,7 @@ describe('database', () => {
     it('are created with defaults on first use', async () => {
       const settings = await getSettings(db);
 
-      expect(settings.organizationName).toBe('RaceOrg');
+      expect(settings.organizationName).toBe('HamComms');
       expect(settings.defaultTimeZone).toBe('UTC');
       expect(settings.tshirtSizes).toEqual(['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL']);
       expect(settings.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/); // UUID v7 (TR-4.4)

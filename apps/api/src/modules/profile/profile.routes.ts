@@ -1,4 +1,4 @@
-import { profileUpdateSchema } from '@raceorg/shared';
+import { profileUpdateSchema } from '@hamcomms/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

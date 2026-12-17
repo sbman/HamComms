@@ -22,7 +22,7 @@ describe('S3-compatible storage (TR-7.1)', () => {
     settings = {
       endpoint: `http://${container.getHost()}:${container.getMappedPort(9090)}`,
       region: 'auto',
-      bucket: 'raceorg-uploads',
+      bucket: 'hamcomms-uploads',
       accessKeyId: 'test',
       secretAccessKey: 'test',
     };

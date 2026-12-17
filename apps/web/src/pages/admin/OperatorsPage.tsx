@@ -1,4 +1,4 @@
-import type { OperatorSummary } from '@raceorg/shared';
+import type { OperatorSummary } from '@hamcomms/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useId } from 'react';
 import { Link, useSearchParams } from 'react-router';

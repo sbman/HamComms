@@ -4,7 +4,7 @@
 # See Docs/Deployment.md.
 services:
   - type: web
-    name: raceorg
+    name: hamcomms
     runtime: docker
     plan: starter
     region: oregon
@@ -19,10 +19,10 @@ services:
       # role that the migrations create with this generated password (TR-4.11).
       - key: MIGRATION_DATABASE_URL
         fromDatabase:
-          name: raceorg-db
+          name: hamcomms-db
           property: connectionString
       - key: DATABASE_APP_ROLE
-        value: raceorg_app
+        value: hamcomms_app
       - key: DATABASE_APP_PASSWORD
         generateValue: true
       - key: SMTP_HOST
@@ -64,9 +64,9 @@ services:
         sync: false
 
 databases:
-  - name: raceorg-db
+  - name: hamcomms-db
     plan: basic-256mb
     region: oregon
-    databaseName: raceorg
-    user: raceorg
+    databaseName: hamcomms
+    user: hamcomms
     postgresMajorVersion: '18'

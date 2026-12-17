@@ -1,4 +1,4 @@
-import type { PreviewOptions, SessionUser } from '@raceorg/shared';
+import type { PreviewOptions, SessionUser } from '@hamcomms/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,22 +11,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const RACE = '0198a000-0000-7000-8000-0000000000a1';
+const EVENT = '0198a000-0000-7000-8000-0000000000a1';
 const admin = testUser({ isAdmin: true, fullName: 'Avery Admin', callsign: 'N0ADM' });
 const options: PreviewOptions = {
-  races: [{ id: RACE, name: 'Ridgeline 100K', startDate: '2027-06-14' }],
+  events: [{ id: EVENT, name: 'Ridgeline 100K', startDate: '2027-06-14' }],
   sampleAvailable: true,
 };
 const previewing = (overrides: Partial<SessionUser['preview']> = {}): SessionUser =>
   testUser({
     ...admin,
     isAdmin: false,
-    coordinatorRaceIds: [RACE],
+    coordinatorEventIds: [EVENT],
     preview: {
       role: 'coordinator',
       data: 'live',
-      raceId: RACE,
-      raceName: 'Ridgeline 100K',
+      eventId: EVENT,
+      eventName: 'Ridgeline 100K',
       administrator: { fullName: 'Avery Admin', callsign: 'N0ADM' },
       ...overrides,
     },
@@ -37,7 +37,7 @@ const mineHandlers = {
 };
 
 describe('role preview (FR-1.13)', () => {
-  it('FR-1.13 an Administrator starts a live Race Coordinator preview for a race', async () => {
+  it('FR-1.13 an Administrator starts a live Event Coordinator preview for an event', async () => {
     const sent: unknown[] = [];
     fakeApi({
       ...signedInAs(admin),
@@ -54,17 +54,17 @@ describe('role preview (FR-1.13)', () => {
     await screen.findByRole('heading', { name: 'Role preview' });
     await user.selectOptions(screen.getByLabelText('Role'), 'coordinator');
     await user.click(screen.getByRole('button', { name: 'Start preview' }));
-    expect(await screen.findByText('Choose a race.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose an event.')).toBeInTheDocument();
     expect(sent).toHaveLength(0);
 
-    await user.selectOptions(screen.getByLabelText('Race'), RACE);
+    await user.selectOptions(screen.getByLabelText('Event'), EVENT);
     await expectNoAxeViolations(container);
     await user.click(screen.getByRole('button', { name: 'Start preview' }));
 
     expect(await screen.findByRole('region', { name: 'Role preview' })).toHaveTextContent(
-      'Preview: Race Coordinator of Ridgeline 100K · Live data · read-only',
+      'Preview: Event Coordinator of Ridgeline 100K · Live data · read-only',
     );
-    expect(sent).toEqual([{ role: 'coordinator', data: 'live', raceId: RACE }]);
+    expect(sent).toEqual([{ role: 'coordinator', data: 'live', eventId: EVENT }]);
     expect(router.state.location.pathname).toBe('/mine');
   });
 
@@ -77,7 +77,7 @@ describe('role preview (FR-1.13)', () => {
       'POST /api/v1/preview': (body) => {
         sent.push(body);
         return Response.json({
-          user: previewing({ role: 'admin', data: 'sample', raceId: null, raceName: null }),
+          user: previewing({ role: 'admin', data: 'sample', eventId: null, eventName: null }),
         });
       },
     });
@@ -87,16 +87,18 @@ describe('role preview (FR-1.13)', () => {
     await user.selectOptions(await screen.findByLabelText('Role'), 'admin');
     const data = screen.getByLabelText('Data');
     expect([...(data as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Sample data']);
-    expect(screen.queryByLabelText('Race')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Event')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start preview' }));
     await screen.findByRole('region', { name: 'Role preview' });
-    expect(sent).toEqual([{ role: 'admin', data: 'sample', raceId: null }]);
+    expect(sent).toEqual([{ role: 'admin', data: 'sample', eventId: null }]);
   });
 
   it('FR-1.13 the banner shows on every page and ends the preview', async () => {
     let ended = false;
     fakeApi({
-      ...signedInAs(previewing({ role: 'operator', data: 'sample', raceId: null, raceName: null })),
+      ...signedInAs(
+        previewing({ role: 'operator', data: 'sample', eventId: null, eventName: null }),
+      ),
       ...mineHandlers,
       'GET /api/v1/preview/options': json(options),
       'DELETE /api/v1/preview': () => {
@@ -121,7 +123,7 @@ describe('role preview (FR-1.13)', () => {
   });
 
   it('FR-1.13 other roles cannot open the preview page', async () => {
-    fakeApi({ ...signedInAs(testUser({ coordinatorRaceIds: [RACE] })) });
+    fakeApi({ ...signedInAs(testUser({ coordinatorEventIds: [EVENT] })) });
     renderApp('/admin/preview');
     expect(await screen.findByText('Not available')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Role preview' })).not.toBeInTheDocument();

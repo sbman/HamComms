@@ -8,7 +8,7 @@ import {
   gearItemSchema,
   type GearCategory,
   type GearItem,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';

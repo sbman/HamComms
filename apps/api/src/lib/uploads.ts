@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { AppError } from './errors.ts';
 
-// Uploads shared by race documentation and after-action reports (TR-7.2–7.4, NFR-2.7).
+// Uploads shared by event documentation and after-action reports (TR-7.2–7.4, NFR-2.7).
 
 /**
  * File types that may be uploaded (TR-7.3), identified from the

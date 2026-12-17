@@ -8,7 +8,7 @@ import { QUEUES, startQueue, stopQueue } from '../jobs/queue.ts';
 
 loadDotEnv();
 const config = loadConfig();
-const to = process.argv[2] ?? 'test@raceorg.local';
+const to = process.argv[2] ?? 'test@hamcomms.local';
 
 const queue = await startQueue(config.DATABASE_URL, { supervise: false });
 const id = await enqueueEmail(queue, {

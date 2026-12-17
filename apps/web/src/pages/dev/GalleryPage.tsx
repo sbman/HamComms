@@ -86,7 +86,7 @@ function Specimens({ themeName }: { themeName: string }) {
 
       <Section title="LED switch">
         <LedSwitch
-          label="Share my contact info with my race team"
+          label="Share my contact info with my event team"
           checked={share}
           onChange={setShare}
         />
@@ -198,7 +198,7 @@ function Specimens({ themeName }: { themeName: string }) {
         <div className="flex w-full flex-col gap-3">
           <LoadingState />
           <EmptyState title="No requests yet">
-            Requests appear here when operators ask to work this race.
+            Requests appear here when operators ask to work this event.
           </EmptyState>
           <ErrorState message="The server didn't respond." onRetry={() => {}} />
         </div>

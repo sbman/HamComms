@@ -3,7 +3,7 @@ import { isValidTimeZone } from './time.ts';
 
 // ---- Archive (FR-15) ----
 
-export const ARCHIVE_TYPES = ['races', 'users', 'reports'] as const;
+export const ARCHIVE_TYPES = ['events', 'users', 'reports'] as const;
 export type ArchiveType = (typeof ARCHIVE_TYPES)[number];
 
 /** Archive or unarchive one or more records (FR-15.1, FR-15.7). */
@@ -27,7 +27,7 @@ export interface ArchivedRecord {
   type: ArchiveType;
   title: string;
   detail: string;
-  /** The race date, or for people their last sign-in date (YYYY-MM-DD). */
+  /** The event date, or for people their last sign-in date (YYYY-MM-DD). */
   date: string | null;
   archivedAt: string;
 }
@@ -44,7 +44,7 @@ export const ARCHIVE_PAGE_SIZE = 25;
 // ---- Audit log (FR-16.3) ----
 
 export const AUDIT_ENTITY_LABELS = {
-  race: 'Race',
+  event: 'Event',
   station: 'Station',
   assignment: 'Assignment',
   invitation: 'Invitation',

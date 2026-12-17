@@ -1,17 +1,17 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createTestApp,
   createUser,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   tokenFromEmail,
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { invitations, raceRoles, users } from '../../db/schema/index.ts';
+import { invitations, eventRoles, users } from '../../db/schema/index.ts';
 
 describe('invitations (FR-3)', () => {
   let t: TestContext;
@@ -70,7 +70,7 @@ describe('invitations (FR-3)', () => {
       kind: 'operator',
       isAdmin: false,
     });
-    expect(res.cookies.map((c) => c.name)).toContain('raceorg_session');
+    expect(res.cookies.map((c) => c.name)).toContain('hamcomms_session');
     expect((await lookup(token)).statusCode).toBe(404);
     expect((await accept({ token, ...operatorDetails })).statusCode).toBe(404);
   });
@@ -84,10 +84,10 @@ describe('invitations (FR-3)', () => {
     expect(res.json().user.contactSharing).toBe(false);
   });
 
-  it('FR-3.7 FR-7.3 requires callsign, phone and T-shirt size from operators, but not from Race Organizers', async () => {
-    const race = await createRace(t.db);
+  it('FR-3.7 FR-7.3 requires callsign, phone and T-shirt size from operators, but not from Event Organizers', async () => {
+    const event = await createEvent(t.db);
     await invite(admin, { emails: ['op@example.org'], role: 'operator' });
-    await invite(admin, { emails: ['org@example.org'], role: 'organizer', raceIds: [race.id] });
+    await invite(admin, { emails: ['org@example.org'], role: 'organizer', eventIds: [event.id] });
     const [opToken, orgToken] = t.emails.map(tokenFromEmail);
     const base = { password: 'a-good-long-password', fullName: 'Someone Nice' };
 
@@ -104,7 +104,7 @@ describe('invitations (FR-3)', () => {
     expect(organizer.json().user).toMatchObject({
       kind: 'organizer',
       callsign: null,
-      organizerRaceIds: [race.id],
+      organizerEventIds: [event.id],
     });
   });
 
@@ -276,18 +276,18 @@ describe('invitations (FR-3)', () => {
     await strict.close();
   });
 
-  describe('Race Coordinators (FR-3.10, FR-3.11)', () => {
-    it('invite Race Organizers for races they coordinate, and see only their own invitations', async () => {
-      const race = await createRace(t.db, 'Coordinated Race');
+  describe('Event Coordinators (FR-3.10, FR-3.11)', () => {
+    it('invite Event Organizers for events they coordinate, and see only their own invitations', async () => {
+      const event = await createEvent(t.db, 'Coordinated Event');
       const coordinatorUser = await createUser(t.db);
-      await giveRaceRole(t.db, coordinatorUser.id, race.id, 'coordinator');
+      await giveEventRole(t.db, coordinatorUser.id, event.id, 'coordinator');
       const coordinator = await signIn(t.app, coordinatorUser.email);
       await invite(admin, { emails: ['admins-own@example.org'], role: 'operator' });
 
       const res = await invite(coordinator, {
         emails: ['organizer@example.org'],
         role: 'organizer',
-        raceIds: [race.id],
+        eventIds: [event.id],
       });
 
       expect(res.statusCode).toBe(201);
@@ -301,11 +301,11 @@ describe('invitations (FR-3)', () => {
       ]);
     });
 
-    it('cannot invite other roles, or Organizers for other races', async () => {
-      const mine = await createRace(t.db, 'Mine');
-      const other = await createRace(t.db, 'Not Mine');
+    it('cannot invite other roles, or Organizers for other events', async () => {
+      const mine = await createEvent(t.db, 'Mine');
+      const other = await createEvent(t.db, 'Not Mine');
       const coordinatorUser = await createUser(t.db);
-      await giveRaceRole(t.db, coordinatorUser.id, mine.id, 'coordinator');
+      await giveEventRole(t.db, coordinatorUser.id, mine.id, 'coordinator');
       const coordinator = await signIn(t.app, coordinatorUser.email);
 
       expect(
@@ -316,7 +316,7 @@ describe('invitations (FR-3)', () => {
           await invite(coordinator, {
             emails: ['y@example.org'],
             role: 'organizer',
-            raceIds: [other.id],
+            eventIds: [other.id],
           })
         ).statusCode,
       ).toBe(403);
@@ -335,9 +335,9 @@ describe('invitations (FR-3)', () => {
     ).toBe(403);
   });
 
-  it('FR-3.2 links an accepted Race Organizer to the invitation races', async () => {
-    const race = await createRace(t.db);
-    await invite(admin, { emails: ['org@example.org'], role: 'organizer', raceIds: [race.id] });
+  it('FR-3.2 links an accepted Event Organizer to the invitation events', async () => {
+    const event = await createEvent(t.db);
+    await invite(admin, { emails: ['org@example.org'], role: 'organizer', eventIds: [event.id] });
 
     const res = await accept({
       token: tokenFromEmail(t.emails[0]),
@@ -346,8 +346,8 @@ describe('invitations (FR-3)', () => {
     });
 
     const [user] = await t.db.select().from(users).where(eq(users.email, 'org@example.org'));
-    const roles = await t.db.select().from(raceRoles).where(eq(raceRoles.userId, user!.id));
+    const roles = await t.db.select().from(eventRoles).where(eq(eventRoles.userId, user!.id));
     expect(res.statusCode).toBe(201);
-    expect(roles).toMatchObject([{ raceId: race.id, role: 'organizer' }]);
+    expect(roles).toMatchObject([{ eventId: event.id, role: 'organizer' }]);
   });
 });

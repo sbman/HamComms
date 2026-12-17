@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createStation,
   createTestApp,
   createUser,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   type SignedIn,
@@ -14,17 +14,17 @@ import {
 import {
   gearCategories,
   gearItems,
-  raceRequests,
-  races,
+  eventRequests,
+  events,
   stationGear,
-  type Race,
+  type Event,
   type StationRow,
   type User,
 } from '../../db/schema/index.ts';
 
 describe('staffing (FR-11)', () => {
   let t: TestContext;
-  let race: Race;
+  let event: Event;
   let ridgeTop: StationRow; // 12:00–20:00 UTC, 2 slots
   let lookout: StationRow; // 14:00–22:00 UTC, 1 slot (overlaps Ridge Top)
   let dawn: StationRow; // 04:00–08:00 UTC, 1 slot (no overlap)
@@ -40,17 +40,17 @@ describe('staffing (FR-11)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    race = await createRace(t.db, 'Ridgeline 100K');
-    await t.db.update(races).set({ status: 'open' }).where(eq(races.id, race.id));
-    ridgeTop = await createStation(t.db, race.id, { number: 2, name: 'Ridge Top', slots: 2 });
-    lookout = await createStation(t.db, race.id, {
+    event = await createEvent(t.db, 'Ridgeline 100K');
+    await t.db.update(events).set({ status: 'open' }).where(eq(events.id, event.id));
+    ridgeTop = await createStation(t.db, event.id, { number: 2, name: 'Ridge Top', slots: 2 });
+    lookout = await createStation(t.db, event.id, {
       number: 4,
       name: 'Lookout',
       slots: 1,
       opensAt: new Date('2027-06-14T14:00:00Z'),
       closesAt: new Date('2027-06-14T22:00:00Z'),
     });
-    dawn = await createStation(t.db, race.id, {
+    dawn = await createStation(t.db, event.id, {
       number: 1,
       name: 'Aspen Flats',
       slots: 1,
@@ -58,7 +58,7 @@ describe('staffing (FR-11)', () => {
       closesAt: new Date('2027-06-14T08:00:00Z'),
     });
     const c = await createUser(t.db, { fullName: 'Casey Coordinator' });
-    await giveRaceRole(t.db, c.id, race.id, 'coordinator');
+    await giveEventRole(t.db, c.id, event.id, 'coordinator');
     coordinator = await signIn(t.app, c.email);
     parker = await createUser(t.db, { fullName: 'Parker Operator', mobilePhone: '555-0101' });
     quinn = await createUser(t.db, { fullName: 'Quinn Operator', contactSharing: true });
@@ -74,15 +74,15 @@ describe('staffing (FR-11)', () => {
     payload?: object,
   ) => t.app.inject({ method, url: `/api/v1${url}`, headers: as.headers, payload });
   const assign = (stationId: string, userId: string, confirmWarnings = false) =>
-    call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId,
       userId,
       confirmWarnings,
     });
   const staffing = async (as = coordinator) =>
-    (await call(as, 'GET', `/races/${race.id}/staffing`)).json();
+    (await call(as, 'GET', `/events/${event.id}/staffing`)).json();
   const request = (as: SignedIn, overrides: object = {}) =>
-    call(as, 'PUT', `/races/${race.id}/my-request`, {
+    call(as, 'PUT', `/events/${event.id}/my-request`, {
       availability: 'available',
       stationIds: [lookout.id],
       anyStation: true,
@@ -116,7 +116,7 @@ describe('staffing (FR-11)', () => {
     ]);
 
     expect(
-      (await call(coordinator, 'DELETE', `/races/${race.id}/assignments/${id}`)).statusCode,
+      (await call(coordinator, 'DELETE', `/events/${event.id}/assignments/${id}`)).statusCode,
     ).toBe(200);
     reviews = (await staffing()).requests;
     expect(reviews[0].status).toBe('pending');
@@ -145,7 +145,7 @@ describe('staffing (FR-11)', () => {
     expect(res.json().error.code).toBe('ASSIGNMENT_WARNINGS');
 
     const { candidates } = (
-      await call(coordinator, 'GET', `/races/${race.id}/stations/${lookout.id}/candidates`)
+      await call(coordinator, 'GET', `/events/${event.id}/stations/${lookout.id}/candidates`)
     ).json();
     const p = candidates.find((c: { userId: string }) => c.userId === parker.id);
     expect(p.suggested).toEqual({
@@ -159,7 +159,7 @@ describe('staffing (FR-11)', () => {
       }),
     ]);
     // Hours outside their availability get that warning too.
-    const late = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    const late = await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: dawn.id,
       userId: parker.id,
       startsAt: '2027-06-13T22:00',
@@ -184,7 +184,7 @@ describe('staffing (FR-11)', () => {
     });
 
     // Quinn takes the remaining hours in the same slot.
-    const rest = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    const rest = await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: lookout.id,
       userId: quinn.id,
       startsAt: '2027-06-14T11:00',
@@ -196,13 +196,13 @@ describe('staffing (FR-11)', () => {
   });
 
   it('TR-4.6 refuses a shift that would put more than the slots on duty at once', async () => {
-    await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: lookout.id,
       userId: parker.id,
       startsAt: '2027-06-14T08:00',
       endsAt: '2027-06-14T12:00',
     });
-    const overlapping = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    const overlapping = await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: lookout.id,
       userId: quinn.id,
       startsAt: '2027-06-14T11:00',
@@ -213,7 +213,7 @@ describe('staffing (FR-11)', () => {
   });
 
   it('keeps shifts within the station’s hours', async () => {
-    const res = await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    const res = await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: lookout.id,
       userId: parker.id,
       startsAt: '2027-06-14T06:00',
@@ -226,7 +226,7 @@ describe('staffing (FR-11)', () => {
   it('FR-11.6 changes someone’s hours and tells them', async () => {
     const { id } = (await assign(ridgeTop.id, parker.id)).json();
     t.emails.length = 0;
-    const res = await call(coordinator, 'PUT', `/races/${race.id}/assignments/${id}`, {
+    const res = await call(coordinator, 'PUT', `/events/${event.id}/assignments/${id}`, {
       stationId: ridgeTop.id,
       startsAt: '2027-06-14T09:00',
       endsAt: '2027-06-14T12:00',
@@ -238,7 +238,7 @@ describe('staffing (FR-11)', () => {
 
   it('moves shifts with the station’s hours, and removes those left outside', async () => {
     const whole = (await assign(ridgeTop.id, parker.id)).json().id;
-    await call(coordinator, 'POST', `/races/${race.id}/assignments`, {
+    await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
       stationId: ridgeTop.id,
       userId: quinn.id,
       startsAt: '2027-06-14T12:00',
@@ -246,7 +246,7 @@ describe('staffing (FR-11)', () => {
     });
     t.emails.length = 0;
     // Ridge Top now closes at 11:00 MDT: Parker's whole-window shift follows; Quinn's is gone.
-    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+    const res = await call(coordinator, 'PUT', `/events/${event.id}/stations/${ridgeTop.id}`, {
       number: 2,
       name: 'Ridge Top',
       location: null,
@@ -269,7 +269,7 @@ describe('staffing (FR-11)', () => {
 
   it('FR-11.2 moves an assignment, telling the operator both stations', async () => {
     const { id } = (await assign(dawn.id, parker.id)).json();
-    const moved = await call(coordinator, 'PUT', `/races/${race.id}/assignments/${id}`, {
+    const moved = await call(coordinator, 'PUT', `/events/${event.id}/assignments/${id}`, {
       stationId: ridgeTop.id,
     });
     expect(moved.statusCode).toBe(200);
@@ -296,7 +296,7 @@ describe('staffing (FR-11)', () => {
     await request(asParker, { gearItemIds: [item!.id] });
 
     const { candidates } = (
-      await call(coordinator, 'GET', `/races/${race.id}/stations/${lookout.id}/candidates`)
+      await call(coordinator, 'GET', `/events/${event.id}/stations/${lookout.id}/candidates`)
     ).json();
     expect(candidates[0]).toMatchObject({
       userId: parker.id,
@@ -314,11 +314,11 @@ describe('staffing (FR-11)', () => {
   it('FR-10.8 a manager marks a request Not Assigned, but not while it is assigned', async () => {
     const { request: mine } = (await request(asQuinn)).json();
     const decide = (status: string) =>
-      call(coordinator, 'PUT', `/races/${race.id}/requests/${mine.id}/decision`, { status });
+      call(coordinator, 'PUT', `/events/${event.id}/requests/${mine.id}/decision`, { status });
     expect((await decide('not_assigned')).statusCode).toBe(200);
-    expect((await call(asQuinn, 'GET', `/races/${race.id}/my-request`)).json().request.status).toBe(
-      'not_assigned',
-    );
+    expect(
+      (await call(asQuinn, 'GET', `/events/${event.id}/my-request`)).json().request.status,
+    ).toBe('not_assigned');
     await assign(lookout.id, quinn.id);
     expect((await decide('pending')).statusCode).toBe(409);
   });
@@ -327,7 +327,7 @@ describe('staffing (FR-11)', () => {
     await request(asQuinn);
     await assign(lookout.id, quinn.id);
     t.emails.length = 0;
-    expect((await call(asQuinn, 'DELETE', `/races/${race.id}/my-request`)).statusCode).toBe(200);
+    expect((await call(asQuinn, 'DELETE', `/events/${event.id}/my-request`)).statusCode).toBe(200);
     expect(
       (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id).assignments,
     ).toEqual([]);
@@ -338,10 +338,10 @@ describe('staffing (FR-11)', () => {
     ]);
   });
 
-  it('FR-11.6 emails assigned operators when their station or race changes', async () => {
+  it('FR-11.6 emails assigned operators when their station or event changes', async () => {
     await assign(ridgeTop.id, parker.id);
     t.emails.length = 0;
-    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+    const res = await call(coordinator, 'PUT', `/events/${event.id}/stations/${ridgeTop.id}`, {
       number: 2,
       name: 'Ridge Top',
       location: 'Mile 18',
@@ -363,7 +363,7 @@ describe('staffing (FR-11)', () => {
   it('refuses to reduce slots below the operators assigned', async () => {
     await assign(ridgeTop.id, parker.id);
     await assign(ridgeTop.id, quinn.id);
-    const res = await call(coordinator, 'PUT', `/races/${race.id}/stations/${ridgeTop.id}`, {
+    const res = await call(coordinator, 'PUT', `/events/${event.id}/stations/${ridgeTop.id}`, {
       number: 2,
       name: 'Ridge Top',
       location: null,
@@ -384,7 +384,7 @@ describe('staffing (FR-11)', () => {
     await assign(ridgeTop.id, parker.id);
     await request(asQuinn);
     t.emails.length = 0;
-    const res = await call(coordinator, 'POST', `/races/${race.id}/messages`, {
+    const res = await call(coordinator, 'POST', `/events/${event.id}/messages`, {
       audience: 'assigned',
       subject: 'Radio check',
       body: 'Net opens at 05:00.',
@@ -394,7 +394,7 @@ describe('staffing (FR-11)', () => {
       expect.objectContaining({ to: parker.email, subject: 'Ridgeline 100K: Radio check' }),
     ]);
     expect(t.emails[0]!.replyTo).toBeTruthy();
-    const requested = await call(coordinator, 'POST', `/races/${race.id}/messages`, {
+    const requested = await call(coordinator, 'POST', `/events/${event.id}/messages`, {
       audience: 'requested',
       subject: 'Thanks',
       body: 'Thanks for offering.',
@@ -409,12 +409,12 @@ describe('staffing (FR-11)', () => {
     const mine = (await call(parkerAgain, 'GET', '/assignments/mine')).json().assignments;
     expect(mine).toEqual([
       expect.objectContaining({
-        race: expect.objectContaining({ name: 'Ridgeline 100K' }),
+        event: expect.objectContaining({ name: 'Ridgeline 100K' }),
         station: expect.objectContaining({ name: 'Ridge Top' }),
         filled: 2,
       }),
     ]);
-    const team = (await call(parkerAgain, 'GET', `/races/${race.id}/team`)).json();
+    const team = (await call(parkerAgain, 'GET', `/events/${event.id}/team`)).json();
     const members = team.stations.find((s: { id: string }) => s.id === ridgeTop.id).members;
     // Quinn shares contact details; Parker sees their own.
     expect(members).toEqual([
@@ -427,27 +427,27 @@ describe('staffing (FR-11)', () => {
     await assign(ridgeTop.id, parker.id);
     await assign(lookout.id, quinn.id, true);
     const quinnAgain = await signIn(t.app, quinn.email);
-    const team = (await call(quinnAgain, 'GET', `/races/${race.id}/team`)).json();
+    const team = (await call(quinnAgain, 'GET', `/events/${event.id}/team`)).json();
     const p = team.stations.find((s: { id: string }) => s.id === ridgeTop.id).members[0];
     expect(p).toMatchObject({ fullName: 'Parker Operator', phone: null, email: null });
   });
 
-  it('only race managers staff; organizers see staffing read-only; unassigned operators see no team', async () => {
+  it('only event managers staff; organizers see staffing read-only; unassigned operators see no team', async () => {
     expect((await assign(ridgeTop.id, parker.id)).statusCode).toBe(201);
     const asOther = await signIn(t.app, (await createUser(t.db)).email);
     expect(
       (
-        await call(asOther, 'POST', `/races/${race.id}/assignments`, {
+        await call(asOther, 'POST', `/events/${event.id}/assignments`, {
           stationId: dawn.id,
           userId: quinn.id,
         })
       ).statusCode,
     ).toBe(403);
-    expect((await call(asOther, 'GET', `/races/${race.id}/staffing`)).statusCode).toBe(403);
-    expect((await call(asOther, 'GET', `/races/${race.id}/team`)).statusCode).toBe(403);
+    expect((await call(asOther, 'GET', `/events/${event.id}/staffing`)).statusCode).toBe(403);
+    expect((await call(asOther, 'GET', `/events/${event.id}/team`)).statusCode).toBe(403);
 
     const org = await createUser(t.db, { kind: 'organizer' });
-    await giveRaceRole(t.db, org.id, race.id, 'organizer');
+    await giveEventRole(t.db, org.id, event.id, 'organizer');
     const asOrg = await signIn(t.app, org.email);
     const seen = await staffing(asOrg);
     expect(seen.canManage).toBe(false);
@@ -460,10 +460,10 @@ describe('staffing (FR-11)', () => {
     });
   });
 
-  it('FR-4.11 assignments count as history when deleting a race', async () => {
+  it('FR-4.11 assignments count as history when deleting an event', async () => {
     await assign(ridgeTop.id, parker.id);
     const admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
-    const res = await call(admin, 'DELETE', `/races/${race.id}`);
+    const res = await call(admin, 'DELETE', `/events/${event.id}`);
     expect(res.statusCode).toBe(409);
   });
 
@@ -479,6 +479,6 @@ describe('staffing (FR-11)', () => {
       stations: [{ id: lookout.id, number: 4, name: 'Lookout' }],
       anyStation: true,
     });
-    expect(await t.db.select().from(raceRequests)).toHaveLength(1);
+    expect(await t.db.select().from(eventRequests)).toHaveLength(1);
   });
 });

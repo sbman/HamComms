@@ -12,11 +12,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { archivedAt, id, timestamps, timestamptz } from '../columns.ts';
-import { races } from './races.ts';
+import { events } from './events.ts';
 
 /**
  * Accounts. Operators (including Administrators, FR-1.2) have a callsign;
- * Race Organizers have no operator profile (FR-1.8). Phase 4 adds the rest
+ * Event Organizers have no operator profile (FR-1.8). Phase 4 adds the rest
  * of the operator profile.
  */
 export const users = pgTable(
@@ -31,7 +31,7 @@ export const users = pgTable(
     fullName: text().notNull(),
     callsign: text(),
     mobilePhone: text(),
-    /** Opt-in sharing of phone and email with the race team (FR-7.8). */
+    /** Opt-in sharing of phone and email with the event team (FR-7.8). */
     contactSharing: boolean().notNull().default(false),
     // Operator profile (FR-7.1, FR-7.3, FR-7.4). Free text, so it works in any country.
     secondaryPhone: text(),
@@ -92,8 +92,8 @@ export const sessions = pgTable(
     /** Role an Administrator is previewing in this session (FR-1.13), or null. */
     previewRole: text({ enum: ['operator', 'coordinator', 'organizer', 'admin'] }),
     previewData: text({ enum: ['live', 'sample'] }),
-    /** The race for a live Coordinator or Organizer preview. */
-    previewRaceId: uuid(),
+    /** The event for a live Coordinator or Organizer preview. */
+    previewEventId: uuid(),
     /** A security key being added (FR-2.9): the WebAuthn challenge and when it lapses. */
     webauthnChallenge: text(),
     webauthnChallengeExpiresAt: timestamptz(),
@@ -102,28 +102,28 @@ export const sessions = pgTable(
     index('sessions_user_id').on(t.userId),
     check(
       'sessions_preview',
-      sql`(${t.previewRole} IS NULL AND ${t.previewData} IS NULL AND ${t.previewRaceId} IS NULL) OR (${t.previewRole} IN ('operator', 'coordinator', 'organizer', 'admin') AND ${t.previewData} IN ('live', 'sample'))`,
+      sql`(${t.previewRole} IS NULL AND ${t.previewData} IS NULL AND ${t.previewEventId} IS NULL) OR (${t.previewRole} IN ('operator', 'coordinator', 'organizer', 'admin') AND ${t.previewData} IN ('live', 'sample'))`,
     ),
   ],
 );
 
-/** Per-race roles: Race Coordinator (FR-1.5) and Race Organizer (FR-1.8). */
-export const raceRoles = pgTable(
-  'race_roles',
+/** Per-event roles: Event Coordinator (FR-1.5) and Event Organizer (FR-1.8). */
+export const eventRoles = pgTable(
+  'event_roles',
   {
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    raceId: uuid()
+    eventId: uuid()
       .notNull()
-      .references(() => races.id, { onDelete: 'cascade' }),
+      .references(() => events.id, { onDelete: 'cascade' }),
     role: text({ enum: ['coordinator', 'organizer'] }).notNull(),
     createdAt: timestamptz().notNull().defaultNow(),
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.raceId, t.role] }),
-    index('race_roles_race_id').on(t.raceId),
-    check('race_roles_role', sql`${t.role} IN ('coordinator', 'organizer')`),
+    primaryKey({ columns: [t.userId, t.eventId, t.role] }),
+    index('event_roles_event_id').on(t.eventId),
+    check('event_roles_role', sql`${t.role} IN ('coordinator', 'organizer')`),
   ],
 );
 
@@ -152,18 +152,18 @@ export const invitations = pgTable(
   ],
 );
 
-/** Races a Race Organizer invitation links the new account to (FR-3.2). */
-export const invitationRaces = pgTable(
-  'invitation_races',
+/** Events an Event Organizer invitation links the new account to (FR-3.2). */
+export const invitationEvents = pgTable(
+  'invitation_events',
   {
     invitationId: uuid()
       .notNull()
       .references(() => invitations.id, { onDelete: 'cascade' }),
-    raceId: uuid()
+    eventId: uuid()
       .notNull()
-      .references(() => races.id, { onDelete: 'cascade' }),
+      .references(() => events.id, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.invitationId, t.raceId] })],
+  (t) => [primaryKey({ columns: [t.invitationId, t.eventId] })],
 );
 
 /** Single-use, time-limited password reset tokens, stored as hashes (FR-2.5, TR-5.6). */

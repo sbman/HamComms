@@ -1,4 +1,4 @@
-import { clientErrorSchema } from '@raceorg/shared';
+import { clientErrorSchema } from '@hamcomms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { ErrorReporter } from '../../lib/error-tracking.ts';
 

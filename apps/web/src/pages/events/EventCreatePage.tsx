@@ -1,0 +1,51 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router';
+import { LoadingState } from '../../components/ui/index.ts';
+import { api } from '../../lib/api.ts';
+import { useSettings } from '../../lib/profile.ts';
+import { EVENTS_KEY } from '../../lib/events.ts';
+import { PageHeader } from '../PageHeader.tsx';
+import { EventForm } from './event-parts.tsx';
+
+/** FR-4.1: an Administrator creates an event. */
+export function EventCreatePage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const settings = useSettings();
+  if (settings.isPending) return <LoadingState />;
+  const today = new Date().toISOString().slice(0, 10);
+
+  return (
+    <>
+      <p className="mb-2">
+        <Link to="/events" className="focus-ring text-sm text-accent-text underline">
+          ← All events
+        </Link>
+      </p>
+      <PageHeader title="New event">
+        Start with the details; add stations and documentation next.
+      </PageHeader>
+      <EventForm
+        initial={{
+          name: '',
+          startDate: today,
+          endDate: today,
+          timeZone: settings.data?.defaultTimeZone ?? 'UTC',
+          venue: '',
+          trackingMethod: '',
+          status: 'planned',
+        }}
+        canCancel={false}
+        submitLabel="Create event"
+        onSave={async (event) => {
+          const { id } = await api<{ id: string }>('/api/v1/events', {
+            method: 'POST',
+            body: event,
+          });
+          await queryClient.invalidateQueries({ queryKey: EVENTS_KEY });
+          await navigate(`/events/${id}`);
+        }}
+      />
+    </>
+  );
+}

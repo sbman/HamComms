@@ -2,16 +2,16 @@ import {
   ARCHIVE_PAGE_SIZE,
   archiveChangeSchema,
   archiveQuerySchema,
-  RACE_STATUSES,
-  RACE_STATUS_LABELS,
+  EVENT_STATUSES,
+  EVENT_STATUS_LABELS,
   type ArchivedRecord,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { deleteUserSessions } from '../../auth/sessions.ts';
-import { races, reports, users } from '../../db/schema/index.ts';
+import { events, reports, users } from '../../db/schema/index.ts';
 import { recordAudit, type AuditEntry } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { conflict, errorResponseSchema } from '../../lib/errors.ts';
@@ -21,7 +21,7 @@ const errors = { 400: errorResponseSchema, 403: errorResponseSchema, 409: errorR
 
 const recordSchema = z.object({
   id: z.string(),
-  type: z.enum(['races', 'users', 'reports']),
+  type: z.enum(['events', 'users', 'reports']),
   title: z.string(),
   detail: z.string(),
   date: z.string().nullable(),
@@ -38,7 +38,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       config: { access: 'admin' },
       schema: {
         tags: ['archive'],
-        summary: 'Archived races, accounts or reports, with search and filters (FR-15.4, TR-4.8)',
+        summary: 'Archived events, accounts or reports, with search and filters (FR-15.4, TR-4.8)',
         querystring: archiveQuerySchema,
         response: {
           200: z.object({
@@ -58,28 +58,28 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       let records: ArchivedRecord[];
       let total: number;
 
-      if (type === 'races') {
-        const conditions: (SQL | undefined)[] = [isNotNull(races.archivedAt)];
+      if (type === 'events') {
+        const conditions: (SQL | undefined)[] = [isNotNull(events.archivedAt)];
         if (words)
           conditions.push(
-            sql`to_tsvector('simple', ${races.name} || ' ' || coalesce(${races.venue}, '')) @@ ${words}`,
+            sql`to_tsvector('simple', ${events.name} || ' ' || coalesce(${events.venue}, '')) @@ ${words}`,
           );
-        if (from) conditions.push(sql`${races.startDate} >= ${from}`);
-        if (until) conditions.push(sql`${races.startDate} <= ${until}`);
+        if (from) conditions.push(sql`${events.startDate} >= ${from}`);
+        if (until) conditions.push(sql`${events.startDate} <= ${until}`);
         const where = and(...conditions);
-        total = (await db.select({ total: count() }).from(races).where(where))[0]?.total ?? 0;
+        total = (await db.select({ total: count() }).from(events).where(where))[0]?.total ?? 0;
         const rows = await db
           .select()
-          .from(races)
+          .from(events)
           .where(where)
-          .orderBy(desc(races.startDate))
+          .orderBy(desc(events.startDate))
           .limit(ARCHIVE_PAGE_SIZE)
           .offset(offset);
         records = rows.map((r) => ({
           id: r.id,
           type,
           title: r.name,
-          detail: [RACE_STATUS_LABELS[r.status], r.venue].filter(Boolean).join(' · '),
+          detail: [EVENT_STATUS_LABELS[r.status], r.venue].filter(Boolean).join(' · '),
           date: r.startDate,
           archivedAt: r.archivedAt!.toISOString(),
         }));
@@ -104,42 +104,42 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
           id: u.id,
           type,
           title: u.callsign ? `${u.fullName} (${u.callsign})` : u.fullName,
-          detail: `${u.email} · ${u.kind === 'organizer' ? 'Race Organizer' : 'Operator'}`,
+          detail: `${u.email} · ${u.kind === 'organizer' ? 'Event Organizer' : 'Operator'}`,
           date: day(u.lastLoginAt),
           archivedAt: u.archivedAt!.toISOString(),
         }));
       } else {
         const conditions: (SQL | undefined)[] = [isNotNull(reports.archivedAt)];
         if (q) conditions.push(sql`${reports.search} @@ websearch_to_tsquery('english', ${q})`);
-        if (from) conditions.push(sql`${races.startDate} >= ${from}`);
-        if (until) conditions.push(sql`${races.startDate} <= ${until}`);
+        if (from) conditions.push(sql`${events.startDate} >= ${from}`);
+        if (until) conditions.push(sql`${events.startDate} <= ${until}`);
         const where = and(...conditions);
         total =
           (
             await db
               .select({ total: count() })
               .from(reports)
-              .innerJoin(races, eq(races.id, reports.raceId))
+              .innerJoin(events, eq(events.id, reports.eventId))
               .where(where)
           )[0]?.total ?? 0;
         const rows = await db
           .select({
             report: reports,
-            raceName: races.name,
-            startDate: races.startDate,
+            eventName: events.name,
+            startDate: events.startDate,
             author: users.fullName,
           })
           .from(reports)
-          .innerJoin(races, eq(races.id, reports.raceId))
+          .innerJoin(events, eq(events.id, reports.eventId))
           .leftJoin(users, eq(users.id, reports.authorId))
           .where(where)
-          .orderBy(desc(races.startDate))
+          .orderBy(desc(events.startDate))
           .limit(ARCHIVE_PAGE_SIZE)
           .offset(offset);
         records = rows.map((r) => ({
           id: r.report.id,
           type,
-          title: `${r.raceName}: ${r.report.stationLabel ?? 'Race report'}`,
+          title: `${r.eventName}: ${r.report.stationLabel ?? 'Event report'}`,
           detail: `By ${r.author ?? 'a former member'}`,
           date: r.startDate,
           archivedAt: r.report.archivedAt!.toISOString(),
@@ -150,23 +150,23 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
   );
 
   app.get(
-    '/admin/archive/races-to-archive',
+    '/admin/archive/events-to-archive',
     {
       config: { access: 'admin' },
       schema: {
         tags: ['archive'],
         summary:
-          'Races not yet archived, optionally only completed ones that ended before a date (FR-15.7)',
+          'Events not yet archived, optionally only completed ones that ended before a date (FR-15.7)',
         querystring: z.object({ completedBefore: z.iso.date().optional() }),
         response: {
           200: z.object({
-            races: z.array(
+            events: z.array(
               z.object({
                 id: z.string(),
                 name: z.string(),
                 startDate: z.string(),
                 endDate: z.string(),
-                status: z.enum(RACE_STATUSES),
+                status: z.enum(EVENT_STATUSES),
               }),
             ),
           }),
@@ -177,23 +177,23 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       const { completedBefore } = request.query;
       const rows = await db
         .select({
-          id: races.id,
-          name: races.name,
-          startDate: races.startDate,
-          endDate: races.endDate,
-          status: races.status,
+          id: events.id,
+          name: events.name,
+          startDate: events.startDate,
+          endDate: events.endDate,
+          status: events.status,
         })
-        .from(races)
+        .from(events)
         .where(
           and(
-            isNull(races.archivedAt),
+            isNull(events.archivedAt),
             completedBefore
-              ? and(eq(races.status, 'completed'), sql`${races.endDate} < ${completedBefore}`)
+              ? and(eq(events.status, 'completed'), sql`${events.endDate} < ${completedBefore}`)
               : undefined,
           ),
         )
-        .orderBy(asc(races.startDate));
-      return { races: rows };
+        .orderBy(asc(events.startDate));
+      return { events: rows };
     },
   );
 
@@ -204,7 +204,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       schema: {
         tags: ['archive'],
         summary:
-          'Archive or unarchive races, accounts or reports (FR-15.1, FR-15.3, FR-15.5, FR-15.7, FR-15.8)',
+          'Archive or unarchive events, accounts or reports (FR-15.1, FR-15.3, FR-15.5, FR-15.7, FR-15.8)',
         body: archiveChangeSchema,
         response: { 200: z.object({ changed: z.number() }), ...errors },
       },
@@ -217,22 +217,22 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       // Only records whose state actually changes are touched and logged.
       const changed = await db.transaction(async (tx) => {
         let entries: AuditEntry[];
-        if (type === 'races') {
-          // Stations, requests, assignments and reports go with the race (FR-15.3):
+        if (type === 'events') {
+          // Stations, requests, assignments and reports go with the event (FR-15.3):
           // they are hidden and read-only through it, so unarchiving restores them as they were.
           const rows = await tx
-            .update(races)
+            .update(events)
             .set({ archivedAt: stamp })
             .where(
               and(
-                inArray(races.id, ids),
-                archived ? isNull(races.archivedAt) : isNotNull(races.archivedAt),
+                inArray(events.id, ids),
+                archived ? isNull(events.archivedAt) : isNotNull(events.archivedAt),
               ),
             )
-            .returning({ id: races.id, name: races.name });
+            .returning({ id: events.id, name: events.name });
           entries = rows.map((r) => ({
             action,
-            entityType: 'race',
+            entityType: 'event',
             entityId: r.id,
             label: r.name,
           }));
@@ -285,16 +285,16 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
                 archived ? isNull(reports.archivedAt) : isNotNull(reports.archivedAt),
               ),
             )
-            .returning({ id: reports.id, label: reports.stationLabel, raceId: reports.raceId });
+            .returning({ id: reports.id, label: reports.stationLabel, eventId: reports.eventId });
           const names = new Map(
             (rows.length
               ? await tx
-                  .select({ id: races.id, name: races.name })
-                  .from(races)
+                  .select({ id: events.id, name: events.name })
+                  .from(events)
                   .where(
                     inArray(
-                      races.id,
-                      rows.map((r) => r.raceId),
+                      events.id,
+                      rows.map((r) => r.eventId),
                     ),
                   )
               : []
@@ -304,7 +304,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
             action,
             entityType: 'report',
             entityId: r.id,
-            label: `${names.get(r.raceId) ?? 'Race'}: ${r.label ?? 'Race report'}`,
+            label: `${names.get(r.eventId) ?? 'Event'}: ${r.label ?? 'Event report'}`,
           }));
         }
         await recordAudit(tx, actor, entries);

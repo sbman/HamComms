@@ -11,8 +11,8 @@ export async function registerOpenApi(app: FastifyInstance, showDocs: boolean): 
   await app.register(swagger, {
     openapi: {
       info: {
-        title: 'RaceOrg API',
-        description: 'API for the RaceOrg volunteer radio operator coordination platform.',
+        title: 'HamComms API',
+        description: 'API for the HamComms volunteer radio operator coordination platform.',
         version: '1',
       },
     },

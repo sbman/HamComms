@@ -103,7 +103,7 @@ describe('profiles (FR-7)', () => {
     expect((await get(me)).json().profile.email).toBe(user.email);
   });
 
-  it('FR-1.8 ignores operator-only fields for Race Organizers', async () => {
+  it('FR-1.8 ignores operator-only fields for Event Organizers', async () => {
     const me = await signIn(t.app, (await createUser(t.db, { kind: 'organizer' })).email);
 
     const res = await patch(me, {

@@ -1,4 +1,4 @@
-import { fitsCapacity } from '@raceorg/shared';
+import { fitsCapacity } from '@hamcomms/shared';
 import type {
   AssignmentCandidate,
   AssignmentWarning,
@@ -6,7 +6,7 @@ import type {
   RequestReview,
   StaffMember,
   Staffing,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { can, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
@@ -14,14 +14,14 @@ import {
   assignments,
   gearCategories,
   gearItems,
-  raceRequests,
-  raceRoles,
+  eventRequests,
+  eventRoles,
   requestGear,
   requestStations,
   stationGear,
   stations,
   users,
-  type Race,
+  type Event,
   type StationRow,
 } from '../../db/schema/index.ts';
 import { stationHours } from '../../email/templates/staffing-emails.ts';
@@ -49,22 +49,22 @@ const personColumns = {
   contactSharing: users.contactSharing,
 };
 
-/** The race's Coordinators, whose details Race Organizers always see (FR-1.11). */
-async function coordinatorIds(db: Db, raceId: string) {
+/** The event's Coordinators, whose details Event Organizers always see (FR-1.11). */
+async function coordinatorIds(db: Db, eventId: string) {
   const rows = await db
-    .select({ userId: raceRoles.userId })
-    .from(raceRoles)
-    .where(and(eq(raceRoles.raceId, raceId), eq(raceRoles.role, 'coordinator')));
+    .select({ userId: eventRoles.userId })
+    .from(eventRoles)
+    .where(and(eq(eventRoles.eventId, eventId), eq(eventRoles.role, 'coordinator')));
   return new Set(rows.map((r) => r.userId));
 }
 
 /**
- * Someone working this race, with only the contact details the viewer may see
- * (TR-5.11). Everyone shown here requested or is assigned to the race.
+ * Someone working this event, with only the contact details the viewer may see
+ * (TR-5.11). Everyone shown here requested or is assigned to the event.
  */
 function member(
   viewer: Actor,
-  raceId: string,
+  eventId: string,
   person: Person,
   coordinators: Set<string>,
   assigned: boolean,
@@ -72,9 +72,9 @@ function member(
   const access = can.seeContact(viewer, {
     id: person.id,
     contactSharing: person.contactSharing,
-    workingRaceIds: [raceId],
-    assignedRaceIds: assigned ? [raceId] : [],
-    coordinatorRaceIds: coordinators.has(person.id) ? [raceId] : [],
+    workingEventIds: [eventId],
+    assignedEventIds: assigned ? [eventId] : [],
+    coordinatorEventIds: coordinators.has(person.id) ? [eventId] : [],
   });
   const show = access !== 'none';
   return {
@@ -87,23 +87,23 @@ function member(
 }
 
 /** Request status follows assignments: Assigned while they have one, else back to Pending. */
-export async function syncRequestStatus(tx: Db, raceId: string, userId: string) {
+export async function syncRequestStatus(tx: Db, eventId: string, userId: string) {
   const [request] = await tx
-    .select({ id: raceRequests.id, status: raceRequests.status })
-    .from(raceRequests)
-    .where(and(eq(raceRequests.raceId, raceId), eq(raceRequests.userId, userId)));
+    .select({ id: eventRequests.id, status: eventRequests.status })
+    .from(eventRequests)
+    .where(and(eq(eventRequests.eventId, eventId), eq(eventRequests.userId, userId)));
   if (!request || request.status === 'withdrawn') return;
   const [{ count } = { count: 0 }] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(assignments)
-    .where(and(eq(assignments.raceId, raceId), eq(assignments.userId, userId)));
+    .where(and(eq(assignments.eventId, eventId), eq(assignments.userId, userId)));
   const next = count > 0 ? 'assigned' : request.status === 'assigned' ? 'pending' : request.status;
   if (next !== request.status)
-    await tx.update(raceRequests).set({ status: next }).where(eq(raceRequests.id, request.id));
+    await tx.update(eventRequests).set({ status: next }).where(eq(eventRequests.id, request.id));
 }
 
 /** Each station's required gear against the gear its assigned operators offered (FR-6.4). */
-async function gearCoverage(db: Db, raceId: string): Promise<Map<string, GearCoverage[]>> {
+async function gearCoverage(db: Db, eventId: string): Promise<Map<string, GearCoverage[]>> {
   const required = await db
     .select({
       stationId: stationGear.stationId,
@@ -115,7 +115,7 @@ async function gearCoverage(db: Db, raceId: string): Promise<Map<string, GearCov
     .from(stationGear)
     .innerJoin(stations, eq(stations.id, stationGear.stationId))
     .innerJoin(gearCategories, eq(gearCategories.id, stationGear.categoryId))
-    .where(eq(stations.raceId, raceId))
+    .where(eq(stations.eventId, eventId))
     .orderBy(asc(stationGear.sortOrder));
   const offered = await db
     .select({
@@ -125,12 +125,15 @@ async function gearCoverage(db: Db, raceId: string): Promise<Map<string, GearCov
     })
     .from(assignments)
     .innerJoin(
-      raceRequests,
-      and(eq(raceRequests.raceId, assignments.raceId), eq(raceRequests.userId, assignments.userId)),
+      eventRequests,
+      and(
+        eq(eventRequests.eventId, assignments.eventId),
+        eq(eventRequests.userId, assignments.userId),
+      ),
     )
-    .innerJoin(requestGear, eq(requestGear.requestId, raceRequests.id))
+    .innerJoin(requestGear, eq(requestGear.requestId, eventRequests.id))
     .innerJoin(gearItems, eq(gearItems.id, requestGear.gearItemId))
-    .where(eq(assignments.raceId, raceId))
+    .where(eq(assignments.eventId, eventId))
     .groupBy(assignments.stationId, gearItems.categoryId);
   const result = new Map<string, GearCoverage[]>();
   for (const r of required) {
@@ -149,19 +152,19 @@ async function gearCoverage(db: Db, raceId: string): Promise<Map<string, GearCov
   return result;
 }
 
-/** All requests for the race, for review (FR-11.1). */
+/** All requests for the event, for review (FR-11.1). */
 async function requestReviews(
   db: Db,
   viewer: Actor,
-  raceId: string,
+  eventId: string,
   coordinators: Set<string>,
   assignedStations: Map<string, string[]>,
 ): Promise<RequestReview[]> {
   const rows = await db
-    .select({ request: raceRequests, person: personColumns })
-    .from(raceRequests)
-    .innerJoin(users, eq(users.id, raceRequests.userId))
-    .where(eq(raceRequests.raceId, raceId))
+    .select({ request: eventRequests, person: personColumns })
+    .from(eventRequests)
+    .innerJoin(users, eq(users.id, eventRequests.userId))
+    .where(eq(eventRequests.eventId, eventId))
     .orderBy(asc(users.fullName));
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.request.id);
@@ -194,7 +197,7 @@ async function requestReviews(
   return rows.map(({ request, person }) => {
     const assignedStationIds = assignedStations.get(person.id) ?? [];
     return {
-      ...member(viewer, raceId, person, coordinators, assignedStationIds.length > 0),
+      ...member(viewer, eventId, person, coordinators, assignedStationIds.length > 0),
       id: request.id,
       availability: request.availability,
       status: request.status,
@@ -219,10 +222,10 @@ async function requestReviews(
 }
 
 /** Stations with their assignments and gear coverage, and (for managers) the requests. */
-export async function loadStaffing(db: Database, viewer: Actor, race: Race): Promise<Staffing> {
-  const canManage = can.manageRace(viewer, race.id);
-  const coordinators = await coordinatorIds(db, race.id);
-  const stationList = await listStations(db, race.id);
+export async function loadStaffing(db: Database, viewer: Actor, event: Event): Promise<Staffing> {
+  const canManage = can.manageEvent(viewer, event.id);
+  const coordinators = await coordinatorIds(db, event.id);
+  const stationList = await listStations(db, event.id);
   const rows = await db
     .select({
       id: assignments.id,
@@ -234,9 +237,9 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
     })
     .from(assignments)
     .innerJoin(users, eq(users.id, assignments.userId))
-    .where(eq(assignments.raceId, race.id))
+    .where(eq(assignments.eventId, event.id))
     .orderBy(asc(assignments.startsAt), asc(users.fullName));
-  const coverage = await gearCoverage(db, race.id);
+  const coverage = await gearCoverage(db, event.id);
   const assignedStations = new Map<string, string[]>();
   for (const r of rows)
     assignedStations.set(r.person.id, [...(assignedStations.get(r.person.id) ?? []), r.stationId]);
@@ -248,7 +251,7 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
         .filter((r) => r.stationId === s.id)
         .map((r) => ({
           id: r.id,
-          ...member(viewer, race.id, r.person, coordinators, true),
+          ...member(viewer, event.id, r.person, coordinators, true),
           startsAt: r.startsAt.toISOString(),
           endsAt: r.endsAt.toISOString(),
           attendance: r.attendance,
@@ -256,7 +259,7 @@ export async function loadStaffing(db: Database, viewer: Actor, race: Race): Pro
       gearCoverage: coverage.get(s.id) ?? [],
     })),
     requests: canManage
-      ? await requestReviews(db, viewer, race.id, coordinators, assignedStations)
+      ? await requestReviews(db, viewer, event.id, coordinators, assignedStations)
       : null,
   };
 }
@@ -278,7 +281,7 @@ export function intersect(a: Interval, b: Interval): Interval | null {
   return start < end ? { start, end } : null;
 }
 
-type RequestRow = typeof raceRequests.$inferSelect;
+type RequestRow = typeof eventRequests.$inferSelect;
 
 /** The hours asked about, cut down to the operator's stated availability (null if none overlap). */
 export function suggestedShift(wanted: Interval, request: RequestRow | undefined): Interval | null {
@@ -288,11 +291,11 @@ export function suggestedShift(wanted: Interval, request: RequestRow | undefined
 
 /**
  * FR-11.4: what's wrong with giving these people these hours at this station,
- * keyed by user. Overlaps use PostgreSQL ranges (TR-4.9) and cover every race.
+ * keyed by user. Overlaps use PostgreSQL ranges (TR-4.9) and cover every event.
  */
 export async function assignmentWarnings(
   db: Db,
-  race: Race,
+  event: Event,
   stationId: string,
   shifts: Map<string, Interval>,
   exceptAssignmentId?: string,
@@ -313,13 +316,13 @@ export async function assignmentWarnings(
     name: string;
     starts_at: Date;
     ends_at: Date;
-    race_name: string;
+    event_name: string;
     time_zone: string;
   }>(sql`
-    SELECT a.user_id, s.number, s.name, a.starts_at, a.ends_at, r.name AS race_name, r.time_zone
+    SELECT a.user_id, s.number, s.name, a.starts_at, a.ends_at, r.name AS event_name, r.time_zone
     FROM assignments a
     JOIN stations s ON s.id = a.station_id
-    JOIN races r ON r.id = a.race_id
+    JOIN events r ON r.id = a.event_id
     WHERE a.user_id IN (${sql.join(
       userIds.map((id) => sql`${id}`),
       sql`, `,
@@ -331,7 +334,7 @@ export async function assignmentWarnings(
   for (const o of overlapping.rows) {
     const theirs = { start: new Date(o.starts_at), end: new Date(o.ends_at) };
     if (!overlaps(theirs, shifts.get(o.user_id)!)) continue;
-    const where = o.race_name === race.name ? '' : ` (${o.race_name})`;
+    const where = o.event_name === event.name ? '' : ` (${o.event_name})`;
     add(o.user_id, {
       kind: 'overlap',
       message: `Already at ${twoDigits(o.number)} ${o.name}${where}, ${stationHours(theirs.start, theirs.end, o.time_zone)}.`,
@@ -340,12 +343,12 @@ export async function assignmentWarnings(
 
   const requests = await db
     .select()
-    .from(raceRequests)
-    .where(and(eq(raceRequests.raceId, race.id), inArray(raceRequests.userId, userIds)));
+    .from(eventRequests)
+    .where(and(eq(eventRequests.eventId, event.id), inArray(eventRequests.userId, userIds)));
   for (const r of requests) {
     const shift = shifts.get(r.userId)!;
     if (r.status === 'withdrawn')
-      add(r.userId, { kind: 'withdrawn', message: 'Withdrew their request for this race.' });
+      add(r.userId, { kind: 'withdrawn', message: 'Withdrew their request for this event.' });
     else if (r.availability === 'not_available')
       add(r.userId, { kind: 'not_available', message: 'Said they are not available.' });
     else if (
@@ -355,7 +358,7 @@ export async function assignmentWarnings(
     )
       add(r.userId, {
         kind: 'outside_availability',
-        message: `Available only ${stationHours(r.availableFrom, r.availableUntil, race.timeZone)}.`,
+        message: `Available only ${stationHours(r.availableFrom, r.availableUntil, event.timeZone)}.`,
       });
   }
   return result;
@@ -369,7 +372,7 @@ export async function assignmentWarnings(
 export async function assignmentCandidates(
   db: Database,
   viewer: Actor,
-  race: Race,
+  event: Event,
   station: StationRow,
   wanted: Interval,
 ): Promise<AssignmentCandidate[]> {
@@ -378,7 +381,7 @@ export async function assignmentCandidates(
     .from(users)
     .where(and(eq(users.kind, 'operator'), isNull(users.deactivatedAt), isNull(users.archivedAt)))
     .orderBy(asc(users.fullName));
-  const requests = await db.select().from(raceRequests).where(eq(raceRequests.raceId, race.id));
+  const requests = await db.select().from(eventRequests).where(eq(eventRequests.eventId, event.id));
   const ranks = await db
     .select({ requestId: requestStations.requestId, rank: requestStations.rank })
     .from(requestStations)
@@ -390,17 +393,17 @@ export async function assignmentCandidates(
     .where(eq(stationGear.stationId, station.id));
   const offered = required.length
     ? await db
-        .select({ userId: raceRequests.userId, categoryId: gearItems.categoryId })
+        .select({ userId: eventRequests.userId, categoryId: gearItems.categoryId })
         .from(requestGear)
-        .innerJoin(raceRequests, eq(raceRequests.id, requestGear.requestId))
+        .innerJoin(eventRequests, eq(eventRequests.id, requestGear.requestId))
         .innerJoin(gearItems, eq(gearItems.id, requestGear.gearItemId))
-        .where(eq(raceRequests.raceId, race.id))
+        .where(eq(eventRequests.eventId, event.id))
     : [];
   const here = await db
     .select({ userId: assignments.userId })
     .from(assignments)
     .where(eq(assignments.stationId, station.id));
-  const coordinators = await coordinatorIds(db, race.id);
+  const coordinators = await coordinatorIds(db, event.id);
   const suggestions = new Map(
     people.map((p) => [
       p.id,
@@ -412,7 +415,7 @@ export async function assignmentCandidates(
   );
   const warnings = await assignmentWarnings(
     db,
-    race,
+    event,
     station.id,
     new Map(people.map((p) => [p.id, suggestions.get(p.id) ?? wanted])),
   );
@@ -422,7 +425,7 @@ export async function assignmentCandidates(
     const rank = request ? ranks.find((r) => r.requestId === request.id)?.rank : undefined;
     const suggested = suggestions.get(person.id) ?? null;
     return {
-      ...member(viewer, race.id, person, coordinators, false),
+      ...member(viewer, event.id, person, coordinators, false),
       request: request
         ? {
             id: request.id,
@@ -454,11 +457,11 @@ export async function assignmentCandidates(
 }
 
 /** Locks a station row for the rest of the transaction (TR-4.6). */
-export async function lockStation(tx: Transaction, raceId: string, stationId: string) {
+export async function lockStation(tx: Transaction, eventId: string, stationId: string) {
   const [station] = await tx
     .select()
     .from(stations)
-    .where(and(eq(stations.id, stationId), eq(stations.raceId, raceId)))
+    .where(and(eq(stations.id, stationId), eq(stations.eventId, eventId)))
     .for('update');
   return station ?? null;
 }
@@ -494,31 +497,31 @@ export function shiftFits(existing: Interval[], added: Interval, slots: number) 
   );
 }
 
-/** Emails of people assigned to a race, or to one station of it. */
-export async function assignedPeople(db: Db, raceId: string, stationId?: string) {
+/** Emails of people assigned to an event, or to one station of it. */
+export async function assignedPeople(db: Db, eventId: string, stationId?: string) {
   return db
     .selectDistinct({ id: users.id, email: users.email })
     .from(assignments)
     .innerJoin(users, eq(users.id, assignments.userId))
     .where(
       and(
-        eq(assignments.raceId, raceId),
+        eq(assignments.eventId, eventId),
         stationId ? eq(assignments.stationId, stationId) : undefined,
         isNull(users.deactivatedAt),
       ),
     );
 }
 
-/** The race's Coordinators' email addresses. */
-export async function coordinatorEmails(db: Db, raceId: string) {
+/** The event's Coordinators' email addresses. */
+export async function coordinatorEmails(db: Db, eventId: string) {
   const rows = await db
     .select({ email: users.email })
-    .from(raceRoles)
-    .innerJoin(users, eq(users.id, raceRoles.userId))
+    .from(eventRoles)
+    .innerJoin(users, eq(users.id, eventRoles.userId))
     .where(
       and(
-        eq(raceRoles.raceId, raceId),
-        eq(raceRoles.role, 'coordinator'),
+        eq(eventRoles.eventId, eventId),
+        eq(eventRoles.role, 'coordinator'),
         isNull(users.deactivatedAt),
       ),
     );

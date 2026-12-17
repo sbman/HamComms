@@ -1,21 +1,21 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createStation,
   createTestApp,
   createUser,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { assignments, races, type Race, type User } from '../../db/schema/index.ts';
+import { assignments, events, type Event, type User } from '../../db/schema/index.ts';
 
 describe('participation history (FR-14)', () => {
   let t: TestContext;
-  let race: Race;
+  let event: Event;
   let parker: User;
   let asParker: SignedIn;
   let asCoordinator: SignedIn;
@@ -27,12 +27,12 @@ describe('participation history (FR-14)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    race = await createRace(t.db, 'Desert Sky 50K');
+    event = await createEvent(t.db, 'Desert Sky 50K');
     await t.db
-      .update(races)
+      .update(events)
       .set({ startDate: '2026-10-17', endDate: '2026-10-17' })
-      .where(eq(races.id, race.id));
-    const station = await createStation(t.db, race.id, {
+      .where(eq(events.id, event.id));
+    const station = await createStation(t.db, event.id, {
       number: 2,
       name: 'Ridge Top',
       opensAt: new Date('2026-10-17T12:00:00Z'),
@@ -42,7 +42,7 @@ describe('participation history (FR-14)', () => {
     const [a] = await t.db
       .insert(assignments)
       .values({
-        raceId: race.id,
+        eventId: event.id,
         stationId: station.id,
         userId: parker.id,
         startsAt: station.opensAt,
@@ -52,7 +52,7 @@ describe('participation history (FR-14)', () => {
     assignmentId = a!.id;
     asParker = await signIn(t.app, parker.email);
     const c = await createUser(t.db);
-    await giveRaceRole(t.db, c.id, race.id, 'coordinator');
+    await giveEventRole(t.db, c.id, event.id, 'coordinator');
     asCoordinator = await signIn(t.app, c.email);
   });
 
@@ -64,27 +64,27 @@ describe('participation history (FR-14)', () => {
   ) => t.app.inject({ method, url: `/api/v1${url}`, headers: as.headers, payload });
   const mine = async () => (await call(asParker, 'GET', '/history/mine')).json().entries;
 
-  it('FR-14.1 FR-14.2 history comes from assignments once the race is completed', async () => {
+  it('FR-14.1 FR-14.2 history comes from assignments once the event is completed', async () => {
     expect(await mine()).toEqual([]);
-    await t.db.update(races).set({ status: 'completed' }).where(eq(races.id, race.id));
+    await t.db.update(events).set({ status: 'completed' }).where(eq(events.id, event.id));
     expect(await mine()).toEqual([
       expect.objectContaining({
         source: 'assignment',
-        raceName: 'Desert Sky 50K',
-        raceDate: '2026-10-17',
+        eventName: 'Desert Sky 50K',
+        eventDate: '2026-10-17',
         stationName: '02 Ridge Top',
         attendance: null,
       }),
     ]);
-    // Archived races stay in history.
-    await t.db.update(races).set({ archivedAt: new Date() }).where(eq(races.id, race.id));
+    // Archived events stay in history.
+    await t.db.update(events).set({ archivedAt: new Date() }).where(eq(events.id, event.id));
     expect(await mine()).toHaveLength(1);
   });
 
-  it('FR-14.4 race managers mark worked or no-show; no-shows leave history', async () => {
-    await t.db.update(races).set({ status: 'completed' }).where(eq(races.id, race.id));
+  it('FR-14.4 event managers mark worked or no-show; no-shows leave history', async () => {
+    await t.db.update(events).set({ status: 'completed' }).where(eq(events.id, event.id));
     const mark = (attendance: string | null, as = asCoordinator) =>
-      call(as, 'PUT', `/races/${race.id}/assignments/${assignmentId}/attendance`, { attendance });
+      call(as, 'PUT', `/events/${event.id}/assignments/${assignmentId}/attendance`, { attendance });
     expect((await mark('worked', asParker)).statusCode).toBe(403);
     expect((await mark('worked')).statusCode).toBe(200);
     expect((await mine())[0].attendance).toBe('worked');
@@ -93,7 +93,7 @@ describe('participation history (FR-14)', () => {
   });
 
   it('FR-14.4 marks everyone who has started as worked in one go', async () => {
-    const res = await call(asCoordinator, 'POST', `/races/${race.id}/attendance/all-worked`);
+    const res = await call(asCoordinator, 'POST', `/events/${event.id}/attendance/all-worked`);
     expect(res.json()).toEqual({ marked: 1 });
   });
 
@@ -105,7 +105,7 @@ describe('participation history (FR-14)', () => {
     const res = await call(
       asCoordinator,
       'PUT',
-      `/races/${race.id}/assignments/${assignmentId}/attendance`,
+      `/events/${event.id}/assignments/${assignmentId}/attendance`,
       {
         attendance: 'worked',
       },
@@ -113,11 +113,11 @@ describe('participation history (FR-14)', () => {
     expect(res.json().error.code).toBe('NOT_STARTED');
   });
 
-  it('FR-14.3 FR-14.4 Administrators see anyone’s history and add past races', async () => {
+  it('FR-14.3 FR-14.4 Administrators see anyone’s history and add past events', async () => {
     const admin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
     const added = await call(admin, 'POST', `/operators/${parker.id}/history`, {
-      raceName: 'Old Mill Marathon',
-      raceDate: '2019-05-04',
+      eventName: 'Old Mill Marathon',
+      eventDate: '2019-05-04',
       stationName: 'Aid 3',
       notes: 'From the 2019 paper roster.',
     });
@@ -125,7 +125,7 @@ describe('participation history (FR-14)', () => {
     expect((await call(admin, 'GET', `/operators/${parker.id}/history`)).json().entries).toEqual([
       expect.objectContaining({
         source: 'manual',
-        raceName: 'Old Mill Marathon',
+        eventName: 'Old Mill Marathon',
         stationName: 'Aid 3',
       }),
     ]);
@@ -138,11 +138,11 @@ describe('participation history (FR-14)', () => {
     expect(await mine()).toEqual([]);
   });
 
-  it('the team shows attendance to race managers', async () => {
-    await call(asCoordinator, 'PUT', `/races/${race.id}/assignments/${assignmentId}/attendance`, {
+  it('the team shows attendance to event managers', async () => {
+    await call(asCoordinator, 'PUT', `/events/${event.id}/assignments/${assignmentId}/attendance`, {
       attendance: 'worked',
     });
-    const team = (await call(asCoordinator, 'GET', `/races/${race.id}/team`)).json();
+    const team = (await call(asCoordinator, 'GET', `/events/${event.id}/team`)).json();
     expect(team.stations[0].members[0]).toMatchObject({ assignmentId, attendance: 'worked' });
   });
 });

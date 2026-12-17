@@ -16,7 +16,7 @@ describe('serving the web app (TR-11.1)', () => {
   let app: App;
 
   beforeAll(async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'raceorg-web-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'hamcomms-web-'));
     mkdirSync(path.join(root, 'assets'));
     writeFileSync(path.join(root, 'index.html'), INDEX);
     writeFileSync(path.join(root, 'assets', 'index-abc123.js'), 'console.log("hi")');
@@ -32,7 +32,7 @@ describe('serving the web app (TR-11.1)', () => {
   });
 
   it('TR-5.14 serves the page for any app path, with a strict page CSP allowing only its own inline script', async () => {
-    for (const url of ['/', '/races/123/stations', '/login?next=%2Fmine']) {
+    for (const url of ['/', '/events/123/stations', '/login?next=%2Fmine']) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode).toBe(200);
       expect(res.headers['content-type']).toContain('text/html');

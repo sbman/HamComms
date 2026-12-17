@@ -9,7 +9,7 @@ import { hashPassword, noBreachCheck, type BreachCheck } from '../src/auth/passw
 import { CSRF_COOKIE, SESSION_COOKIE } from '../src/auth/sessions.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { closeDb, createDb, type Database } from '../src/db/client.ts';
-import { raceRoles, races, stations, users, type User } from '../src/db/schema/index.ts';
+import { eventRoles, events, stations, users, type User } from '../src/db/schema/index.ts';
 import { SAMPLE_SCHEMA } from '../src/db/sample-data.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
 import type { ErrorReporter } from '../src/lib/error-tracking.ts';
@@ -30,7 +30,7 @@ export async function dbErrorMessage(query: PromiseLike<unknown>): Promise<strin
 
 let storageDir: string | undefined;
 /** One temporary upload folder per test file. */
-const testStorageDir = () => (storageDir ??= mkdtempSync(path.join(tmpdir(), 'raceorg-test-')));
+const testStorageDir = () => (storageDir ??= mkdtempSync(path.join(tmpdir(), 'hamcomms-test-')));
 
 /** A valid configuration for tests, pointing at the test database. */
 export function testConfig(overrides: Record<string, string> = {}): Config {
@@ -40,7 +40,7 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     DATABASE_URL: inject('databaseUrl'),
     SMTP_HOST: '127.0.0.1',
     SMTP_PORT: '1025',
-    SMTP_FROM: 'RaceOrg <no-reply@raceorg.test>',
+    SMTP_FROM: 'HamComms <no-reply@hamcomms.test>',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000',
     PASSWORD_BREACH_CHECK: 'false',
     STORAGE_LOCAL_PATH: testStorageDir(),
@@ -96,7 +96,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, race_roles, race_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_races, password_reset_tokens, races, race_contacts, race_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories CASCADE`,
   );
   // Restore the default gear categories the migrations install.
   for (const file of GEAR_CATEGORY_SEEDS) {
@@ -107,8 +107,8 @@ export async function resetDatabase(): Promise<void> {
   await closeDb(owner);
 }
 
-const GEAR_CATEGORY_SEEDS = ['0003_seed_gear_categories.sql', '0005_gmrs_and_first_aid.sql'].map(
-  (name) => path.resolve(import.meta.dirname, '../drizzle', name),
+const GEAR_CATEGORY_SEEDS = ['0001_seed_gear_categories.sql'].map((name) =>
+  path.resolve(import.meta.dirname, '../drizzle', name),
 );
 
 export const TEST_PASSWORD = 'correct-horse-battery';
@@ -138,25 +138,25 @@ export async function createUser(
   return user;
 }
 
-export async function createRace(db: Database, name = 'Test Race') {
-  const [race] = await db
-    .insert(races)
+export async function createEvent(db: Database, name = 'Test Event') {
+  const [event] = await db
+    .insert(events)
     .values({ name, startDate: '2027-06-14', endDate: '2027-06-14', timeZone: 'America/Denver' })
     .returning();
-  if (!race) throw new Error('Race was not created.');
-  return race;
+  if (!event) throw new Error('Event was not created.');
+  return event;
 }
 
-/** A station on a race, open 06:00–14:00 race time on the race's first day. */
+/** A station on an event, open 06:00–14:00 event time on the event's first day. */
 export async function createStation(
   db: Database,
-  raceId: string,
+  eventId: string,
   overrides: Partial<typeof stations.$inferInsert> = {},
 ) {
   const [station] = await db
     .insert(stations)
     .values({
-      raceId,
+      eventId,
       number: 1,
       name: 'Ridge Top',
       opensAt: new Date('2027-06-14T12:00:00Z'),
@@ -169,13 +169,13 @@ export async function createStation(
   return station;
 }
 
-export async function giveRaceRole(
+export async function giveEventRole(
   db: Database,
   userId: string,
-  raceId: string,
+  eventId: string,
   role: 'coordinator' | 'organizer',
 ) {
-  await db.insert(raceRoles).values({ userId, raceId, role });
+  await db.insert(eventRoles).values({ userId, eventId, role });
 }
 
 /** Cookies set by a response, as name → value. */

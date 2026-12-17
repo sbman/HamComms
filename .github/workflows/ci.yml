@@ -33,7 +33,7 @@ jobs:
       - run: cp .env.example .env
       - run: pnpm services:up
       - run: pnpm db:migrate
-      - run: pnpm --filter @raceorg/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @hamcomms/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
 
       - uses: actions/upload-artifact@v7
@@ -48,5 +48,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t raceorg:ci .
-      - run: docker run --rm --entrypoint pg_dump raceorg:ci --version
+      - run: docker build -t hamcomms:ci .
+      - run: docker run --rm --entrypoint pg_dump hamcomms:ci --version

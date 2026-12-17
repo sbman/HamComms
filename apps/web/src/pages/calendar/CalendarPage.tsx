@@ -1,4 +1,4 @@
-import type { RaceSummary } from '@raceorg/shared';
+import type { EventSummary } from '@hamcomms/shared';
 import { Link, useSearchParams } from 'react-router';
 import {
   Button,
@@ -19,10 +19,10 @@ import {
   todayIso,
   weekdayNames,
 } from '../../lib/calendar.ts';
-import { formatRaceDates } from '../../lib/format.ts';
-import { useRaces } from '../../lib/races.ts';
+import { formatEventDates } from '../../lib/format.ts';
+import { useEvents } from '../../lib/events.ts';
 import { PageHeader } from '../PageHeader.tsx';
-import { RaceStatusTag } from '../races/race-parts.tsx';
+import { EventStatusTag } from '../events/event-parts.tsx';
 import { RequestStatusTag } from '../requests/request-parts.tsx';
 
 type View = 'month' | 'list' | 'mine';
@@ -40,13 +40,13 @@ function defaultView(): View {
 }
 
 /** A request that still counts: not withdrawn. */
-const activeRequest = (race: RaceSummary) =>
-  race.myRequest && race.myRequest.status !== 'withdrawn' ? race.myRequest : null;
+const activeRequest = (event: EventSummary) =>
+  event.myRequest && event.myRequest.status !== 'withdrawn' ? event.myRequest : null;
 
-/** The race calendar (FR-9.1–9.3): month grid, list, or just your races. */
+/** The event calendar (FR-9.1–9.3): month grid, list, or just your events. */
 export function CalendarPage() {
   const { data: user } = useSession();
-  const races = useRaces();
+  const events = useEvents();
   const [params, setParams] = useSearchParams();
   const today = todayIso();
   const view = (
@@ -69,8 +69,8 @@ export function CalendarPage() {
     <>
       <PageHeader title="Calendar">
         {user?.kind === 'organizer'
-          ? 'The races you are linked to.'
-          : 'Find a race, see its details and request to work it.'}
+          ? 'The events you are linked to.'
+          : 'Find an event, see its details and request to work it.'}
       </PageHeader>
       <div className="flex flex-col gap-6">
         <SoftkeyBar label="Calendar view">
@@ -84,28 +84,28 @@ export function CalendarPage() {
             />
           ))}
         </SoftkeyBar>
-        {races.isPending ? (
+        {events.isPending ? (
           <LoadingState />
-        ) : races.isError ? (
-          <ErrorState message="Couldn't load the races." onRetry={() => void races.refetch()} />
+        ) : events.isError ? (
+          <ErrorState message="Couldn't load the events." onRetry={() => void events.refetch()} />
         ) : view === 'month' ? (
           <MonthView
-            races={races.data}
+            events={events.data}
             month={month}
             today={today}
             onMonth={(m) => show({ month: m })}
           />
         ) : view === 'list' ? (
-          <ListView races={races.data} today={today} canRequest={user?.kind === 'operator'} />
+          <ListView events={events.data} today={today} canRequest={user?.kind === 'operator'} />
         ) : (
           <ListView
-            races={races.data.filter((r) => activeRequest(r) || r.myRoles.length > 0)}
+            events={events.data.filter((r) => activeRequest(r) || r.myRoles.length > 0)}
             today={today}
             canRequest={false}
             emptyText={
               user?.kind === 'organizer'
-                ? 'You aren’t linked to any races yet.'
-                : 'Races you request to work, or coordinate, appear here.'
+                ? 'You aren’t linked to any events yet.'
+                : 'Events you request to work, or coordinate, appear here.'
             }
           />
         )}
@@ -115,12 +115,12 @@ export function CalendarPage() {
 }
 
 function MonthView({
-  races,
+  events,
   month,
   today,
   onMonth,
 }: {
-  races: RaceSummary[];
+  events: EventSummary[];
   month: string;
   today: string;
   onMonth: (month: string) => void;
@@ -129,7 +129,7 @@ function MonthView({
   const weeks = monthWeeks(month, firstDay);
   const names = weekdayNames(firstDay);
   const title = monthTitle(month);
-  const inMonth = races.filter(
+  const inMonth = events.filter(
     (r) => r.startDate.slice(0, 7) <= month && month <= r.endDate.slice(0, 7),
   );
 
@@ -156,7 +156,7 @@ function MonthView({
         </div>
       </div>
       <table className="w-full table-fixed border-collapse">
-        <caption className="sr-only">Races in {title}</caption>
+        <caption className="sr-only">Events in {title}</caption>
         <thead>
           <tr>
             {names.map((n) => (
@@ -193,19 +193,19 @@ function MonthView({
                       )}
                     </div>
                     <ul className="flex flex-col gap-1">
-                      {onDay.map((race) => {
-                        const mine = activeRequest(race);
+                      {onDay.map((event) => {
+                        const mine = activeRequest(event);
                         return (
-                          <li key={race.id}>
+                          <li key={event.id}>
                             <Link
-                              to={`/races/${race.id}`}
+                              to={`/events/${event.id}`}
                               className={`focus-ring block rounded-[2px] px-1 text-xs leading-tight break-words hyphens-auto underline-offset-2 hover:underline ${
                                 mine
                                   ? 'bg-accent text-on-accent'
                                   : 'border border-accent-text text-accent-text'
                               }`}
                             >
-                              {race.name}
+                              {event.name}
                               {mine && (
                                 <>
                                   {' '}
@@ -232,73 +232,73 @@ function MonthView({
         </tbody>
       </table>
       <p className="text-sm text-text-soft">
-        Filled entries are races you have requested to work.
-        {inMonth.length === 0 && ' No races this month.'}
+        Filled entries are events you have requested to work.
+        {inMonth.length === 0 && ' No events this month.'}
       </p>
     </section>
   );
 }
 
 function ListView({
-  races,
+  events,
   today,
   canRequest,
-  emptyText = 'Races will appear here.',
+  emptyText = 'Events will appear here.',
 }: {
-  races: RaceSummary[];
+  events: EventSummary[];
   today: string;
   canRequest: boolean;
   emptyText?: string;
 }) {
-  const upcoming = races
+  const upcoming = events
     .filter((r) => r.endDate >= today)
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const past = races
+  const past = events
     .filter((r) => r.endDate < today)
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 
-  if (races.length === 0) return <EmptyState title="No races">{emptyText}</EmptyState>;
+  if (events.length === 0) return <EmptyState title="No events">{emptyText}</EmptyState>;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <RaceGroup title="Upcoming" races={upcoming} canRequest={canRequest} />
-      {past.length > 0 && <RaceGroup title="Past" races={past} canRequest={false} />}
+      <EventGroup title="Upcoming" events={upcoming} canRequest={canRequest} />
+      {past.length > 0 && <EventGroup title="Past" events={past} canRequest={false} />}
     </div>
   );
 }
 
-function RaceGroup({
+function EventGroup({
   title,
-  races,
+  events,
   canRequest,
 }: {
   title: string;
-  races: RaceSummary[];
+  events: EventSummary[];
   canRequest: boolean;
 }) {
   return (
-    <section aria-label={`${title} races`} className="flex flex-col gap-3">
+    <section aria-label={`${title} events`} className="flex flex-col gap-3">
       <h2 className="label-caps">{title}</h2>
-      {races.length === 0 ? (
+      {events.length === 0 ? (
         <p className="text-text-soft">None.</p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
-          {races.map((race) => {
-            const mine = activeRequest(race);
+          {events.map((event) => {
+            const mine = activeRequest(event);
             return (
-              <li key={race.id} className="lcd flex flex-col gap-2 p-4">
+              <li key={event.id} className="lcd flex flex-col gap-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <Link
-                    to={`/races/${race.id}`}
+                    to={`/events/${event.id}`}
                     className="focus-ring font-display text-xl font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
                   >
-                    {race.name}
+                    {event.name}
                   </Link>
-                  <RaceStatusTag status={race.status} />
+                  <EventStatusTag status={event.status} />
                 </div>
                 <p className="font-readout text-text">
-                  {formatRaceDates(race.startDate, race.endDate)}
+                  {formatEventDates(event.startDate, event.endDate)}
                 </p>
-                {race.venue && <p className="text-text-soft">{race.venue}</p>}
+                {event.venue && <p className="text-text-soft">{event.venue}</p>}
                 <div className="flex flex-wrap items-center gap-3">
                   {mine ? (
                     <>
@@ -307,16 +307,16 @@ function RaceGroup({
                     </>
                   ) : (
                     canRequest &&
-                    race.status === 'open' && (
+                    event.status === 'open' && (
                       <Link
-                        to={`/races/${race.id}/request`}
+                        to={`/events/${event.id}/request`}
                         className="focus-ring inline-flex h-11 items-center rounded bg-accent px-4 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
                       >
-                        Request to work <span className="sr-only">{race.name}</span>
+                        Request to work <span className="sr-only">{event.name}</span>
                       </Link>
                     )
                   )}
-                  {race.myRoles.includes('coordinator') && (
+                  {event.myRoles.includes('coordinator') && (
                     <span className="label-caps">You coordinate</span>
                   )}
                 </div>

@@ -98,7 +98,7 @@ export const optionalPhone = z
 /**
  * Profile fields a user can change for themselves (FR-7.5). The sign-in
  * email is changed by an Administrator. Operator-only fields are ignored for
- * Race Organizers.
+ * Event Organizers.
  */
 export const profileUpdateSchema = z.object({
   fullName: fullNameSchema.optional(),

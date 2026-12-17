@@ -1,4 +1,4 @@
-import { mapLink, utcToZoned, type MyAssignment } from '@raceorg/shared';
+import { mapLink, utcToZoned, type MyAssignment } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { GearIcon, SlotMeter } from '../../components/ui/index.ts';
@@ -71,7 +71,7 @@ function FunctionKey({
 
 /** Ticks are a personal packing aid, kept in this browser only (Style Guide §8). */
 function useBringList(assignmentId: string) {
-  const key = `raceorg.bring.${assignmentId}`;
+  const key = `hamcomms.bring.${assignmentId}`;
   const [ticked, setTicked] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(key) ?? '[]') as string[];
@@ -89,21 +89,21 @@ function useBringList(assignmentId: string) {
 
 /** My Assignment (FR-11.5, Style Guide §8): station, times, team, keys and bring list. */
 export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment }) {
-  const { station: s, race } = a;
-  const tz = race.timeZone;
+  const { station: s, event } = a;
+  const tz = event.timeZone;
   const map = mapLink(s);
   const bring = useBringList(a.id);
   // Your hours, which may be part of the station's window.
   const sameDay = formatDay(a.startsAt, tz) === formatDay(a.endsAt, tz);
   const partial = a.startsAt !== s.opensAt || a.endsAt !== s.closesAt;
-  // FR-13.3: reports open on race day, in the race's time zone.
+  // FR-13.3: reports open on event day, in the event's time zone.
   const [today] = useState(() => utcToZoned(new Date().toISOString(), tz).slice(0, 10));
-  const reportable = race.status !== 'cancelled' && today >= race.startDate;
+  const reportable = event.status !== 'cancelled' && today >= event.startDate;
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label={`Assignment: ${race.name}`} className="lcd flex flex-col gap-3 p-4">
-        <p className="font-readout text-sm text-label uppercase">My assignment · {race.name}</p>
+      <section aria-label={`Assignment: ${event.name}`} className="lcd flex flex-col gap-3 p-4">
+        <p className="font-readout text-sm text-label uppercase">My assignment · {event.name}</p>
         <h2 className="font-display text-[26px] leading-tight font-bold tracking-[0.04em] uppercase">
           {String(s.number).padStart(2, '0')} · {s.name}
         </h2>
@@ -143,12 +143,12 @@ export function AssignmentDisplay({ assignment: a }: { assignment: MyAssignment 
             disabledReason="No map location for this station."
           />
         )}
-        <FunctionKey fkey="F2" label="Station docs" to={`/races/${race.id}/documentation`} />
-        <FunctionKey fkey="F3" label="My team" to={`/races/${race.id}/team`} />
+        <FunctionKey fkey="F2" label="Station docs" to={`/events/${event.id}/documentation`} />
+        <FunctionKey fkey="F3" label="My team" to={`/events/${event.id}/team`} />
         {reportable ? (
-          <FunctionKey fkey="F4" label="Submit AAR" to={`/races/${race.id}/reports`} />
+          <FunctionKey fkey="F4" label="Submit AAR" to={`/events/${event.id}/reports`} />
         ) : (
-          <FunctionKey fkey="F4" label="Submit AAR" disabledReason="Available on race day." />
+          <FunctionKey fkey="F4" label="Submit AAR" disabledReason="Available on event day." />
         )}
       </nav>
 

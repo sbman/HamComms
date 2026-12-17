@@ -1,4 +1,4 @@
-import type { adminProfileUpdateSchema, Profile } from '@raceorg/shared';
+import type { adminProfileUpdateSchema, Profile } from '@hamcomms/shared';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../db/client.ts';
@@ -42,7 +42,7 @@ export function toProfile(user: User): Profile {
   };
 }
 
-/** Fields only operators have; Race Organizers have no operator profile (FR-1.8). */
+/** Fields only operators have; Event Organizers have no operator profile (FR-1.8). */
 const OPERATOR_ONLY = [
   'callsign',
   'secondaryPhone',

@@ -3,21 +3,21 @@ import {
   FREQUENCY_KINDS,
   FREQUENCY_MODES,
   FREQUENCY_PRIORITIES,
-  raceFrequencySchema,
+  eventFrequencySchema,
   sortFrequencies,
   TONE_MODES,
-  type RaceFrequency,
-  type RaceFrequencyInput,
-} from '@raceorg/shared';
+  type EventFrequency,
+  type EventFrequencyInput,
+} from '@hamcomms/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import type { Database } from '../../db/client.ts';
-import { raceFrequencies, type RaceFrequencyRow } from '../../db/schema/index.ts';
+import { eventFrequencies, type EventFrequencyRow } from '../../db/schema/index.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, notFound } from '../../lib/errors.ts';
-import { loadManagedRace, loadRace } from '../races/races.service.ts';
+import { loadManagedEvent, loadEvent } from '../events/events.service.ts';
 
 export const frequencyResponseSchema = z.object({
   id: z.string(),
@@ -38,23 +38,26 @@ const errors = {
   403: errorResponseSchema,
   404: errorResponseSchema,
 };
-const raceParams = z.object({ id: z.uuid() });
+const eventParams = z.object({ id: z.uuid() });
 const frequencyParams = z.object({ id: z.uuid(), frequencyId: z.uuid() });
 const ok = z.object({ ok: z.literal(true) });
 
-function toResponse(row: RaceFrequencyRow): RaceFrequency {
-  const { raceId: _r, createdAt: _c, updatedAt: _u, ...rest } = row;
+function toResponse(row: EventFrequencyRow): EventFrequency {
+  const { eventId: _r, createdAt: _c, updatedAt: _u, ...rest } = row;
   return rest;
 }
 
-/** A race's frequencies: primary first (FR-4.12). */
-export async function listFrequencies(db: Database, raceId: string): Promise<RaceFrequency[]> {
-  const rows = await db.select().from(raceFrequencies).where(eq(raceFrequencies.raceId, raceId));
+/** An event's frequencies: primary first (FR-4.12). */
+export async function listFrequencies(db: Database, eventId: string): Promise<EventFrequency[]> {
+  const rows = await db
+    .select()
+    .from(eventFrequencies)
+    .where(eq(eventFrequencies.eventId, eventId));
   return sortFrequencies(rows.map(toResponse));
 }
 
 /** Columns from the form; settings that don't apply to the choices made are cleared. */
-function columns(input: RaceFrequencyInput) {
+function columns(input: EventFrequencyInput) {
   const tone = input.toneMode === 'tone' || input.toneMode === 'tsql';
   return {
     name: input.name,
@@ -71,22 +74,22 @@ function columns(input: RaceFrequencyInput) {
   };
 }
 
-/** A race's radio frequencies (FR-4.12): everyone who can see the race reads them; race managers edit. */
+/** An event's radio frequencies (FR-4.12): everyone who can see the event reads them; event managers edit. */
 export const frequencyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
   app.get(
     '/:id/frequencies',
     {
       config: { access: 'authenticated' },
       schema: {
-        tags: ['races'],
-        summary: 'The race’s radio frequencies, primary first (FR-4.12)',
-        params: raceParams,
+        tags: ['events'],
+        summary: 'The event’s radio frequencies, primary first (FR-4.12)',
+        params: eventParams,
         response: { 200: z.object({ frequencies: z.array(frequencyResponseSchema) }), ...errors },
       },
     },
     async (request) => {
-      const race = await loadRace(db, requireActor(request), request.params.id);
-      return { frequencies: await listFrequencies(db, race.id) };
+      const event = await loadEvent(db, requireActor(request), request.params.id);
+      return { frequencies: await listFrequencies(db, event.id) };
     },
   );
 
@@ -95,19 +98,19 @@ export const frequencyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
     {
       config: { access: 'authenticated' },
       schema: {
-        tags: ['races'],
+        tags: ['events'],
         summary: 'Add a frequency (FR-4.12)',
-        params: raceParams,
-        body: raceFrequencySchema,
+        params: eventParams,
+        body: eventFrequencySchema,
         response: { 201: z.object({ id: z.string() }), ...errors },
       },
     },
     async (request, reply) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const event = await loadManagedEvent(db, requireActor(request), request.params.id);
       const [row] = await db
-        .insert(raceFrequencies)
-        .values({ ...columns(request.body), raceId: race.id })
-        .returning({ id: raceFrequencies.id });
+        .insert(eventFrequencies)
+        .values({ ...columns(request.body), eventId: event.id })
+        .returning({ id: eventFrequencies.id });
       return reply.status(201).send({ id: row!.id });
     },
   );
@@ -117,25 +120,25 @@ export const frequencyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
     {
       config: { access: 'authenticated' },
       schema: {
-        tags: ['races'],
+        tags: ['events'],
         summary: 'Change a frequency (FR-4.12)',
         params: frequencyParams,
-        body: raceFrequencySchema,
+        body: eventFrequencySchema,
         response: { 200: ok, ...errors },
       },
     },
     async (request) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const event = await loadManagedEvent(db, requireActor(request), request.params.id);
       const updated = await db
-        .update(raceFrequencies)
+        .update(eventFrequencies)
         .set(columns(request.body))
         .where(
           and(
-            eq(raceFrequencies.id, request.params.frequencyId),
-            eq(raceFrequencies.raceId, race.id),
+            eq(eventFrequencies.id, request.params.frequencyId),
+            eq(eventFrequencies.eventId, event.id),
           ),
         )
-        .returning({ id: raceFrequencies.id });
+        .returning({ id: eventFrequencies.id });
       if (updated.length === 0) throw notFound('Frequency not found.');
       return { ok: true as const };
     },
@@ -146,23 +149,23 @@ export const frequencyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
     {
       config: { access: 'authenticated' },
       schema: {
-        tags: ['races'],
+        tags: ['events'],
         summary: 'Remove a frequency (FR-4.12)',
         params: frequencyParams,
         response: { 200: ok, ...errors },
       },
     },
     async (request) => {
-      const race = await loadManagedRace(db, requireActor(request), request.params.id);
+      const event = await loadManagedEvent(db, requireActor(request), request.params.id);
       const removed = await db
-        .delete(raceFrequencies)
+        .delete(eventFrequencies)
         .where(
           and(
-            eq(raceFrequencies.id, request.params.frequencyId),
-            eq(raceFrequencies.raceId, race.id),
+            eq(eventFrequencies.id, request.params.frequencyId),
+            eq(eventFrequencies.eventId, event.id),
           ),
         )
-        .returning({ id: raceFrequencies.id });
+        .returning({ id: eventFrequencies.id });
       if (removed.length === 0) throw notFound('Frequency not found.');
       return { ok: true as const };
     },

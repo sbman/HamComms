@@ -1,15 +1,15 @@
-import { RACE_STATUS_LABELS, utcToZoned } from '@raceorg/shared';
+import { EVENT_STATUS_LABELS, utcToZoned } from '@hamcomms/shared';
 import { asc, count, eq, sum } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { assignments, races, stations, users } from '../../db/schema/index.ts';
+import { assignments, events, stations, users } from '../../db/schema/index.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { toCsv } from '../schedule/csv.ts';
 
 const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
 const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
 
-/** CSV exports of operators, races and assignments, archived ones included (FR-16.1). */
+/** CSV exports of operators, events and assignments, archived ones included (FR-16.1). */
 export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
   app.get(
     '/admin/export/:kind',
@@ -18,8 +18,8 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
       schema: {
         tags: ['exports'],
         summary:
-          'Download operators, races or assignments as CSV, archived records included (FR-16.1, TR-8.3)',
-        params: z.object({ kind: z.enum(['operators.csv', 'races.csv', 'assignments.csv']) }),
+          'Download operators, events or assignments as CSV, archived records included (FR-16.1, TR-8.3)',
+        params: z.object({ kind: z.enum(['operators.csv', 'events.csv', 'assignments.csv']) }),
       },
     },
     async (request, reply) => {
@@ -61,20 +61,20 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
             date(u.createdAt),
           ]),
         ];
-      } else if (kind === 'races.csv') {
+      } else if (kind === 'events.csv') {
         const list = await db
           .select({
-            race: races,
+            event: events,
             stationCount: count(stations.id),
             slots: sum(stations.slots),
           })
-          .from(races)
-          .leftJoin(stations, eq(stations.raceId, races.id))
-          .groupBy(races.id)
-          .orderBy(asc(races.startDate));
+          .from(events)
+          .leftJoin(stations, eq(stations.eventId, events.id))
+          .groupBy(events.id)
+          .orderBy(asc(events.startDate));
         rows = [
           [
-            'Race',
+            'Event',
             'Start date',
             'End date',
             'Time zone',
@@ -84,13 +84,13 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
             'Slots',
             'Archived',
           ],
-          ...list.map(({ race: r, stationCount, slots }) => [
+          ...list.map(({ event: r, stationCount, slots }) => [
             r.name,
             r.startDate,
             r.endDate,
             r.timeZone,
             r.venue,
-            RACE_STATUS_LABELS[r.status],
+            EVENT_STATUS_LABELS[r.status],
             stationCount,
             Number(slots ?? 0),
             yesNo(r.archivedAt !== null),
@@ -99,10 +99,10 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
       } else {
         const list = await db
           .select({
-            race: races.name,
-            raceDate: races.startDate,
-            timeZone: races.timeZone,
-            raceArchived: races.archivedAt,
+            event: events.name,
+            eventDate: events.startDate,
+            timeZone: events.timeZone,
+            eventArchived: events.archivedAt,
             number: stations.number,
             station: stations.name,
             operator: users.fullName,
@@ -112,15 +112,15 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
             attendance: assignments.attendance,
           })
           .from(assignments)
-          .innerJoin(races, eq(races.id, assignments.raceId))
+          .innerJoin(events, eq(events.id, assignments.eventId))
           .innerJoin(stations, eq(stations.id, assignments.stationId))
           .innerJoin(users, eq(users.id, assignments.userId))
-          .orderBy(asc(races.startDate), asc(stations.number), asc(assignments.startsAt));
+          .orderBy(asc(events.startDate), asc(stations.number), asc(assignments.startsAt));
         const local = (d: Date, tz: string) => utcToZoned(d.toISOString(), tz).replace('T', ' ');
         rows = [
           [
-            'Race',
-            'Race date',
+            'Event',
+            'Event date',
             'Station',
             'Operator',
             'Callsign',
@@ -128,11 +128,11 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
             'Shift end',
             'Time zone',
             'Attendance',
-            'Race archived',
+            'Event archived',
           ],
           ...list.map((a) => [
-            a.race,
-            a.raceDate,
+            a.event,
+            a.eventDate,
             `${String(a.number).padStart(2, '0')} ${a.station}`,
             a.operator,
             a.callsign,
@@ -140,13 +140,13 @@ export const exportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
             local(a.endsAt, a.timeZone),
             a.timeZone,
             a.attendance === 'worked' ? 'Worked' : a.attendance === 'no_show' ? 'No-show' : '',
-            yesNo(a.raceArchived !== null),
+            yesNo(a.eventArchived !== null),
           ]),
         ];
       }
       return reply
         .header('content-type', 'text/csv; charset=utf-8')
-        .header('content-disposition', `attachment; filename="raceorg-${kind}"`)
+        .header('content-disposition', `attachment; filename="hamcomms-${kind}"`)
         .header('cache-control', 'no-store')
         .send(toCsv(rows));
     },

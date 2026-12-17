@@ -2,7 +2,7 @@ import {
   emailChangeConfirmSchema,
   emailChangeSchema,
   type EmailChangeStatus,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

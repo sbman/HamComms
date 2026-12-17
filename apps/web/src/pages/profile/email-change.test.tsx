@@ -1,4 +1,4 @@
-import type { EmailChangeStatus } from '@raceorg/shared';
+import type { EmailChangeStatus } from '@hamcomms/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';

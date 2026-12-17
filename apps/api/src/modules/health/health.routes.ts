@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { APP_NAME } from '@raceorg/shared';
+import { APP_NAME } from '@hamcomms/shared';
 import type { Database } from '../../db/client.ts';
 
 const healthSchema = z.object({

@@ -1,4 +1,4 @@
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 import { vi } from 'vitest';
 
 type Handler = (body: unknown, init: RequestInit) => Response | Promise<Response>;
@@ -39,8 +39,8 @@ export function testUser(overrides: Partial<SessionUser> = {}): SessionUser {
     callsign: 'N2OPA',
     kind: 'operator',
     isAdmin: false,
-    coordinatorRaceIds: [],
-    organizerRaceIds: [],
+    coordinatorEventIds: [],
+    organizerEventIds: [],
     contactSharing: true,
     themePreference: 'system',
     ...overrides,
@@ -51,6 +51,6 @@ export function testUser(overrides: Partial<SessionUser> = {}): SessionUser {
 export function signedInAs(user: SessionUser | null): Record<string, Handler> {
   return {
     'GET /api/v1/auth/session': json({ user }),
-    'GET /api/health': json({ status: 'ok', app: 'RaceOrg', database: 'ok' }),
+    'GET /api/health': json({ status: 'ok', app: 'HamComms', database: 'ok' }),
   };
 }

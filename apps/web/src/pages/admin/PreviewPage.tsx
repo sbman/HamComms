@@ -1,10 +1,10 @@
 import {
   PREVIEW_DATA_LABELS,
   PREVIEW_ROLE_LABELS,
-  previewNeedsRace,
+  previewNeedsEvent,
   type PreviewData,
   type PreviewRole,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -16,19 +16,20 @@ import {
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
-import { formatRaceDates } from '../../lib/format.ts';
+import { formatEventDates } from '../../lib/format.ts';
 import { useEndPreview, usePreviewOptions, useStartPreview } from '../../lib/preview.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const ROLE_HELP: Record<PreviewRole, string> = {
-  operator: 'Races, requests to work, assignments, reports and their own profile.',
-  coordinator: 'Everything an Operator sees, plus managing one race: stations, requests, staffing.',
-  organizer: 'One race, read-only: details, stations, staffing and the schedule.',
+  operator: 'Events, requests to work, assignments, reports and their own profile.',
+  coordinator:
+    'Everything an Operator sees, plus managing one event: stations, requests, staffing.',
+  organizer: 'One event, read-only: details, stations, staffing and the schedule.',
   admin: 'Every screen, including administration.',
 };
 
 /**
- * Administrator role preview (FR-1.13): see RaceOrg as each role sees it,
+ * Administrator role preview (FR-1.13): see HamComms as each role sees it,
  * with live or sample data. Read-only while it lasts.
  */
 export function PreviewPage() {
@@ -40,7 +41,7 @@ export function PreviewPage() {
   const current = user?.preview;
   const [role, setRole] = useState<PreviewRole>(current?.role ?? 'operator');
   const [data, setData] = useState<PreviewData>(current?.data ?? 'live');
-  const [raceId, setRaceId] = useState(current?.data === 'live' ? (current.raceId ?? '') : '');
+  const [eventId, setEventId] = useState(current?.data === 'live' ? (current.eventId ?? '') : '');
   const [error, setError] = useState<string | null>(null);
 
   if (options.isPending) return <LoadingState />;
@@ -52,9 +53,9 @@ export function PreviewPage() {
       />
     );
 
-  const { races, sampleAvailable } = options.data;
+  const { events, sampleAvailable } = options.data;
   const dataChoice: PreviewData = role === 'admin' ? 'sample' : data;
-  const needsRace = previewNeedsRace(role, dataChoice);
+  const needsEvent = previewNeedsEvent(role, dataChoice);
   const dataOptions = (role === 'admin' ? (['sample'] as const) : (['live', 'sample'] as const))
     .filter((d) => d === 'live' || sampleAvailable)
     .map((d) => ({ value: d, label: PREVIEW_DATA_LABELS[d] }));
@@ -62,14 +63,14 @@ export function PreviewPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (needsRace && !raceId) {
-      setError('Choose a race.');
+    if (needsEvent && !eventId) {
+      setError('Choose an event.');
       return;
     }
     start.mutate(
-      { role, data: dataChoice, raceId: needsRace ? raceId : null },
+      { role, data: dataChoice, eventId: needsEvent ? eventId : null },
       {
-        onSuccess: () => void navigate(role === 'organizer' ? '/races' : '/mine'),
+        onSuccess: () => void navigate(role === 'organizer' ? '/events' : '/mine'),
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : 'The preview could not start.'),
       },
@@ -79,16 +80,16 @@ export function PreviewPage() {
   return (
     <>
       <PageHeader title="Role preview">
-        See RaceOrg as another role sees it. A preview is read-only: nothing can be changed until
-        you end it. Live data shows the real races and people, as that role would see them, through
-        your own account. Sample data shows made-up people and races.
+        See HamComms as another role sees it. A preview is read-only: nothing can be changed until
+        you end it. Live data shows the real events and people, as that role would see them, through
+        your own account. Sample data shows made-up people and events.
       </PageHeader>
 
       {current && (
         <div className="mb-6 flex max-w-xl flex-wrap items-center gap-3">
           <p className="text-text">
             You are previewing {PREVIEW_ROLE_LABELS[current.role]}
-            {current.raceName ? ` (${current.raceName})` : ''} with{' '}
+            {current.eventName ? ` (${current.eventName})` : ''} with{' '}
             {PREVIEW_DATA_LABELS[current.data].toLowerCase()}.
           </p>
           <Button
@@ -119,22 +120,22 @@ export function PreviewPage() {
           onChange={(e) => setData(e.target.value as PreviewData)}
           options={dataOptions}
         />
-        {needsRace && (
+        {needsEvent && (
           <Select
-            label="Race"
-            value={raceId}
-            onChange={(e) => setRaceId(e.target.value)}
-            {...(error === 'Choose a race.' ? { error } : {})}
+            label="Event"
+            value={eventId}
+            onChange={(e) => setEventId(e.target.value)}
+            {...(error === 'Choose an event.' ? { error } : {})}
             options={[
-              { value: '', label: 'Choose a race' },
-              ...races.map((r) => ({
+              { value: '', label: 'Choose an event' },
+              ...events.map((r) => ({
                 value: r.id,
-                label: `${r.name} (${formatRaceDates(r.startDate, r.startDate)})`,
+                label: `${r.name} (${formatEventDates(r.startDate, r.startDate)})`,
               })),
             ]}
           />
         )}
-        {error && error !== 'Choose a race.' && <FormMessage tone="error">{error}</FormMessage>}
+        {error && error !== 'Choose an event.' && <FormMessage tone="error">{error}</FormMessage>}
         <div>
           <Button type="submit" disabled={start.isPending}>
             {current ? 'Switch preview' : 'Start preview'}

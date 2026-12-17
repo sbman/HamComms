@@ -11,7 +11,7 @@ declare module 'vitest' {
   }
 }
 
-const APP_ROLE = 'raceorg_app';
+const APP_ROLE = 'hamcomms_app';
 const APP_PASSWORD = 'test';
 
 let container: StartedPostgreSqlContainer | undefined;
@@ -23,8 +23,8 @@ let container: StartedPostgreSqlContainer | undefined;
  */
 export async function setup(project: TestProject): Promise<void> {
   container = await new PostgreSqlContainer('postgres:18.7-alpine')
-    .withDatabase('raceorg_test')
-    .withUsername('raceorg')
+    .withDatabase('hamcomms_test')
+    .withUsername('hamcomms')
     .withPassword('test')
     .start();
 

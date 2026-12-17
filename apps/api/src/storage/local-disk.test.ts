@@ -11,7 +11,7 @@ describe('LocalDiskStorage', () => {
   let storage: LocalDiskStorage;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'raceorg-storage-'));
+    root = await mkdtemp(path.join(tmpdir(), 'hamcomms-storage-'));
     storage = new LocalDiskStorage(root);
   });
 

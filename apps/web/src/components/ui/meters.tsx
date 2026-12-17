@@ -9,7 +9,7 @@ interface SMeterProps {
   label: string;
 }
 
-/** Race-wide staffing meter styled like a signal-strength meter (Style Guide §6.8). */
+/** Event-wide staffing meter styled like a signal-strength meter (Style Guide §6.8). */
 export function SMeter({ filled, total, label }: SMeterProps) {
   const segments = Array.from({ length: total }, (_, i) => i);
   return (

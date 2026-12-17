@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { optionalText } from './profile.ts';
 
-/** How a frequency is used in the race's plan (FR-4.12). */
+/** How a frequency is used in the event's plan (FR-4.12). */
 export const FREQUENCY_PRIORITIES = ['primary', 'secondary', 'backup', 'other'] as const;
 export type FrequencyPriority = (typeof FREQUENCY_PRIORITIES)[number];
 export const FREQUENCY_PRIORITY_LABELS: Record<FrequencyPriority, string> = {
@@ -162,11 +162,11 @@ const mhz = (signed: boolean) =>
     });
 
 /**
- * A radio frequency in a race's communications plan (FR-4.12). Frequencies are
+ * A radio frequency in an event's communications plan (FR-4.12). Frequencies are
  * entered in MHz and stored in Hz. A repeater's frequency is its output (what
  * operators listen on); the offset gives the input.
  */
-export const raceFrequencyFieldsSchema = z.object({
+export const eventFrequencyFieldsSchema = z.object({
   name: optionalText(80),
   priority: z.enum(FREQUENCY_PRIORITIES, { error: 'Choose primary, secondary, backup or other.' }),
   kind: z.enum(FREQUENCY_KINDS, { error: 'Choose simplex or repeater.' }),
@@ -191,9 +191,9 @@ export const raceFrequencyFieldsSchema = z.object({
   notes: optionalText(1000),
 });
 
-type FrequencyFields = z.output<typeof raceFrequencyFieldsSchema>;
+type FrequencyFields = z.output<typeof eventFrequencyFieldsSchema>;
 
-export const raceFrequencyRules = (f: FrequencyFields, ctx: z.RefinementCtx) => {
+export const eventFrequencyRules = (f: FrequencyFields, ctx: z.RefinementCtx) => {
   const issue = (path: keyof FrequencyFields, message: string) =>
     ctx.addIssue({ code: 'custom', path: [path], message });
   if (f.frequency < 100_000 || f.frequency > MAX_HZ)
@@ -210,13 +210,13 @@ export const raceFrequencyRules = (f: FrequencyFields, ctx: z.RefinementCtx) => 
     issue('dcsCode', 'Enter a three-digit DCS code, like 023 or 023N.');
 };
 
-export const raceFrequencySchema = raceFrequencyFieldsSchema.superRefine(raceFrequencyRules);
-export type RaceFrequencyInput = z.output<typeof raceFrequencySchema>;
+export const eventFrequencySchema = eventFrequencyFieldsSchema.superRefine(eventFrequencyRules);
+export type EventFrequencyInput = z.output<typeof eventFrequencySchema>;
 /** What the form sends: frequencies as MHz text, converted and checked by the API. */
-export type RaceFrequencyBody = z.input<typeof raceFrequencySchema>;
+export type EventFrequencyBody = z.input<typeof eventFrequencySchema>;
 
 /** A frequency as the API returns it. Simplex frequencies have no offset. */
-export interface RaceFrequency {
+export interface EventFrequency {
   id: string;
   name: string | null;
   priority: FrequencyPriority;
@@ -232,7 +232,7 @@ export interface RaceFrequency {
 }
 
 /** Primary first, then secondary, backup and other; lowest frequency first within each. */
-export function sortFrequencies<T extends Pick<RaceFrequency, 'priority' | 'frequencyHz'>>(
+export function sortFrequencies<T extends Pick<EventFrequency, 'priority' | 'frequencyHz'>>(
   list: T[],
 ): T[] {
   return [...list].sort(
@@ -243,7 +243,7 @@ export function sortFrequencies<T extends Pick<RaceFrequency, 'priority' | 'freq
 }
 
 /** The tone setting in words: "PL 100.0", "TSQL 100.0", "DCS 023N", or null. */
-export function describeTone(f: Pick<RaceFrequency, 'toneMode' | 'ctcss' | 'dcsCode'>) {
+export function describeTone(f: Pick<EventFrequency, 'toneMode' | 'ctcss' | 'dcsCode'>) {
   if (f.toneMode === 'tone' && f.ctcss) return `PL ${f.ctcss}`;
   if (f.toneMode === 'tsql' && f.ctcss) return `TSQL ${f.ctcss}`;
   if (f.toneMode === 'dcs' && f.dcsCode) return `DCS ${f.dcsCode}`;

@@ -16,7 +16,7 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** Wraps already-escaped body HTML in the shared RaceOrg email layout. */
+/** Wraps already-escaped body HTML in the shared HamComms email layout. */
 export function layout({ title, bodyHtml }: { title: string; bodyHtml: string }): string {
   return `<!doctype html>
 <html lang="en">
@@ -25,7 +25,7 @@ export function layout({ title, bodyHtml }: { title: string; bodyHtml: string })
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3EFE6;padding:24px 12px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #D6C8A8;border-radius:6px">
-        <tr><td style="padding:16px 24px;border-bottom:3px solid #FFB000;font-family:'Chakra Petch',Arial,sans-serif;font-weight:700;font-size:18px;letter-spacing:2px;color:#8A5200">RACEORG</td></tr>
+        <tr><td style="padding:16px 24px;border-bottom:3px solid #FFB000;font-family:'Chakra Petch',Arial,sans-serif;font-weight:700;font-size:18px;letter-spacing:2px;color:#8A5200">HAMCOMMS</td></tr>
         <tr><td style="padding:24px;font-size:16px;line-height:1.5">${bodyHtml}</td></tr>
       </table>
     </td></tr>

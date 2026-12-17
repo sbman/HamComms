@@ -1,7 +1,7 @@
 import sanitizeHtml from 'sanitize-html';
 
 /**
- * The HTML allowed in race documentation and guidelines (TR-2.9, TR-5.15):
+ * The HTML allowed in event documentation and guidelines (TR-2.9, TR-5.15):
  * what the rich-text editor produces, and nothing that can run script, load
  * remote content or change the page's styling.
  */

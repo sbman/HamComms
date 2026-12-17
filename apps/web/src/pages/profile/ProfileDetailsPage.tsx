@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { passwordChangeSchema, primaryRoleLabel, type SessionUser } from '@raceorg/shared';
+import { passwordChangeSchema, primaryRoleLabel, type SessionUser } from '@hamcomms/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';

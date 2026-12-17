@@ -1,4 +1,4 @@
-import { GEAR_ICON_NAMES, stationSchema, zonedToUtc, type Station } from '@raceorg/shared';
+import { GEAR_ICON_NAMES, stationSchema, zonedToUtc, type Station } from '@hamcomms/shared';
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -9,12 +9,12 @@ import {
   gearCategories,
   stationGear,
   stations,
-  type Race,
+  type Event,
   type StationRow,
   users,
 } from '../../db/schema/index.ts';
 import {
-  raceUpdateEmail,
+  eventUpdateEmail,
   stationHours,
   unassignedEmail,
 } from '../../email/templates/staffing-emails.ts';
@@ -22,7 +22,7 @@ import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { knownIcon } from '../gear/gear.service.ts';
-import { loadManagedRace, loadRace } from '../races/races.service.ts';
+import { loadManagedEvent, loadEvent } from '../events/events.service.ts';
 import {
   assignedPeople,
   intersect,
@@ -62,16 +62,16 @@ const errors = {
   404: errorResponseSchema,
   409: errorResponseSchema,
 };
-const raceParams = z.object({ id: z.uuid() });
+const eventParams = z.object({ id: z.uuid() });
 const stationParams = z.object({ id: z.uuid(), stationId: z.uuid() });
 type StationInput = z.output<typeof stationSchema>;
 
-/** A race's stations with their required gear, in station-number order (FR-5, FR-6.3). */
-export async function listStations(db: Database, raceId: string): Promise<Station[]> {
+/** An event's stations with their required gear, in station-number order (FR-5, FR-6.3). */
+export async function listStations(db: Database, eventId: string): Promise<Station[]> {
   const rows = await db
     .select()
     .from(stations)
-    .where(eq(stations.raceId, raceId))
+    .where(eq(stations.eventId, eventId))
     .orderBy(asc(stations.number));
   const gear = rows.length
     ? await db
@@ -115,13 +115,18 @@ const fieldError = (status: number, code: string, field: string, message: string
   new AppError(status, code, message, { [field]: message });
 
 /** Checks the rules the schema can't: unique number (FR-5.7) and known gear categories. */
-async function checkStation(db: Database, raceId: string, input: StationInput, stationId?: string) {
+async function checkStation(
+  db: Database,
+  eventId: string,
+  input: StationInput,
+  stationId?: string,
+) {
   const [taken] = await db
     .select({ id: stations.id })
     .from(stations)
     .where(
       and(
-        eq(stations.raceId, raceId),
+        eq(stations.eventId, eventId),
         eq(stations.number, input.number),
         stationId ? ne(stations.id, stationId) : undefined,
       ),
@@ -131,7 +136,7 @@ async function checkStation(db: Database, raceId: string, input: StationInput, s
       409,
       'NUMBER_TAKEN',
       'number',
-      'Another station in this race has that number.',
+      'Another station in this event has that number.',
     );
 
   const categoryIds = [...new Set(input.requiredGear.map((g) => g.categoryId))];
@@ -150,24 +155,24 @@ async function checkStation(db: Database, raceId: string, input: StationInput, s
   }
 }
 
-/** Station columns, with the race-local times converted to UTC (TR-4.3). */
-function columns(race: Race, input: StationInput) {
+/** Station columns, with the event-local times converted to UTC (TR-4.3). */
+function columns(event: Event, input: StationInput) {
   const { requiredGear: _, opensAt, closesAt, ...rest } = input;
   return {
     ...rest,
-    opensAt: zonedToUtc(opensAt, race.timeZone),
-    closesAt: zonedToUtc(closesAt, race.timeZone),
+    opensAt: zonedToUtc(opensAt, event.timeZone),
+    closesAt: zonedToUtc(closesAt, event.timeZone),
   };
 }
 
-/** Net Control moves to the station being saved: only one per race. */
-async function clearNetControl(tx: Transaction, raceId: string, exceptId?: string) {
+/** Net Control moves to the station being saved: only one per event. */
+async function clearNetControl(tx: Transaction, eventId: string, exceptId?: string) {
   await tx
     .update(stations)
     .set({ isNetControl: false })
     .where(
       and(
-        eq(stations.raceId, raceId),
+        eq(stations.eventId, eventId),
         eq(stations.isNetControl, true),
         exceptId ? ne(stations.id, exceptId) : undefined,
       ),
@@ -207,7 +212,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app,
   { db, config, sendEmail },
 ) => {
-  const raceUrl = (race: Race) => new URL(`/races/${race.id}`, config.APP_URL).toString();
+  const eventUrl = (event: Event) => new URL(`/events/${event.id}`, config.APP_URL).toString();
 
   app.get(
     '/:id/stations',
@@ -215,14 +220,14 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['stations'],
-        summary: 'A race’s stations and their required gear (FR-5, FR-6.3)',
-        params: raceParams,
+        summary: 'An event’s stations and their required gear (FR-5, FR-6.3)',
+        params: eventParams,
         response: { 200: z.object({ stations: z.array(stationResponseSchema) }), ...errors },
       },
     },
     async (request) => {
-      const race = await loadRace(db, requireActor(request), request.params.id);
-      return { stations: await listStations(db, race.id) };
+      const event = await loadEvent(db, requireActor(request), request.params.id);
+      return { stations: await listStations(db, event.id) };
     },
   );
 
@@ -233,20 +238,20 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       schema: {
         tags: ['stations'],
         summary: 'Add a station (FR-5.1)',
-        params: raceParams,
+        params: eventParams,
         body: stationSchema,
         response: { 201: z.object({ id: z.string() }), ...errors },
       },
     },
     async (request, reply) => {
       const actor = requireActor(request);
-      const race = await loadManagedRace(db, actor, request.params.id);
-      await checkStation(db, race.id, request.body);
+      const event = await loadManagedEvent(db, actor, request.params.id);
+      await checkStation(db, event.id, request.body);
       const id = await db.transaction(async (tx) => {
-        if (request.body.isNetControl) await clearNetControl(tx, race.id);
+        if (request.body.isNetControl) await clearNetControl(tx, event.id);
         const [station] = await tx
           .insert(stations)
-          .values({ ...columns(race, request.body), raceId: race.id })
+          .values({ ...columns(event, request.body), eventId: event.id })
           .returning({ id: stations.id });
         const gear = gearRows(station!.id, request.body);
         if (gear.length > 0) await tx.insert(stationGear).values(gear);
@@ -254,7 +259,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           action: 'create',
           entityType: 'station',
           entityId: station!.id,
-          label: `${race.name}: ${String(request.body.number).padStart(2, '0')} ${request.body.name}`,
+          label: `${event.name}: ${String(request.body.number).padStart(2, '0')} ${request.body.name}`,
         });
         return station!.id;
       });
@@ -276,13 +281,13 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const actor = requireActor(request);
-      const race = await loadManagedRace(db, actor, request.params.id);
+      const event = await loadManagedEvent(db, actor, request.params.id);
       const { stationId } = request.params;
-      await checkStation(db, race.id, request.body, stationId);
+      await checkStation(db, event.id, request.body, stationId);
       const { before, after, dropped } = await db.transaction(async (tx) => {
-        const before = await lockStation(tx, race.id, stationId);
+        const before = await lockStation(tx, event.id, stationId);
         if (!before) throw notFound('Station not found.');
-        const values = columns(race, request.body);
+        const values = columns(event, request.body);
         const window = { start: values.opensAt, end: values.closesAt };
         // Shifts follow the new hours: whole-window shifts stay whole, others are cut to fit.
         const shifts = await tx
@@ -311,7 +316,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             'slots',
             `${most} operators are on duty here at once. Remove some or change their hours before reducing the slots.`,
           );
-        if (request.body.isNetControl) await clearNetControl(tx, race.id, stationId);
+        if (request.body.isNetControl) await clearNetControl(tx, event.id, stationId);
         const [after] = await tx
           .update(stations)
           .set(values)
@@ -329,7 +334,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         const dropped = adjusted.filter((a) => a.next === null);
         for (const a of dropped) {
           await tx.delete(assignments).where(eq(assignments.id, a.id));
-          await syncRequestStatus(tx, race.id, a.userId);
+          await syncRequestStatus(tx, event.id, a.userId);
         }
         await tx.delete(stationGear).where(eq(stationGear.stationId, stationId));
         const gear = gearRows(stationId, request.body);
@@ -338,7 +343,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           action: 'update',
           entityType: 'station',
           entityId: stationId,
-          label: `${race.name}: ${String(after!.number).padStart(2, '0')} ${after!.name}`,
+          label: `${event.name}: ${String(after!.number).padStart(2, '0')} ${after!.name}`,
           changes: {
             ...diff(before, after!, [
               'number',
@@ -358,20 +363,20 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         return { before, after: after!, dropped };
       });
       // FR-11.6: tell the operators assigned here what changed.
-      const changes = stationChanges(before, after, race.timeZone);
+      const changes = stationChanges(before, after, event.timeZone);
       if (changes.length > 0)
-        for (const person of await assignedPeople(db, race.id, stationId))
+        for (const person of await assignedPeople(db, event.id, stationId))
           await sendEmail({
             to: person.email,
-            ...raceUpdateEmail({ raceName: race.name, url: raceUrl(race), changes }),
+            ...eventUpdateEmail({ eventName: event.name, url: eventUrl(event), changes }),
           });
       for (const a of dropped)
         await sendEmail({
           to: a.email,
           ...unassignedEmail({
-            raceName: race.name,
-            timeZone: race.timeZone,
-            url: raceUrl(race),
+            eventName: event.name,
+            timeZone: event.timeZone,
+            url: eventUrl(event),
             station: { ...after, opensAt: a.start, closesAt: a.end },
             reason: 'The station’s new hours no longer include your shift.',
           }),
@@ -393,19 +398,19 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const actor = requireActor(request);
-      const race = await loadManagedRace(db, actor, request.params.id);
+      const event = await loadManagedEvent(db, actor, request.params.id);
       const { station, people } = await db.transaction(async (tx) => {
-        const station = await lockStation(tx, race.id, request.params.stationId);
+        const station = await lockStation(tx, event.id, request.params.stationId);
         if (!station) throw notFound('Station not found.');
-        const people = await assignedPeople(tx, race.id, station.id);
+        const people = await assignedPeople(tx, event.id, station.id);
         // Assignments go with the station (cascade); their requests return to Pending.
         await tx.delete(stations).where(eq(stations.id, station.id));
-        for (const person of people) await syncRequestStatus(tx, race.id, person.id);
+        for (const person of people) await syncRequestStatus(tx, event.id, person.id);
         await recordAudit(tx, actor, {
           action: 'delete',
           entityType: 'station',
           entityId: station.id,
-          label: `${race.name}: ${String(station.number).padStart(2, '0')} ${station.name}`,
+          label: `${event.name}: ${String(station.number).padStart(2, '0')} ${station.name}`,
         });
         return { station, people };
       });
@@ -413,11 +418,11 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await sendEmail({
           to: person.email,
           ...unassignedEmail({
-            raceName: race.name,
-            timeZone: race.timeZone,
-            url: raceUrl(race),
+            eventName: event.name,
+            timeZone: event.timeZone,
+            url: eventUrl(event),
             station: station,
-            reason: 'The station was removed from the race.',
+            reason: 'The station was removed from the event.',
           }),
         });
       return { ok: true as const };

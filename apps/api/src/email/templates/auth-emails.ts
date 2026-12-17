@@ -1,4 +1,4 @@
-import { withArticle } from '@raceorg/shared';
+import { withArticle } from '@hamcomms/shared';
 import { escapeHtml, layout, type RenderedEmail } from './layout.ts';
 
 const button = (href: string, label: string) =>
@@ -24,8 +24,8 @@ interface InvitationEmailData {
 /** FR-3.3: the invitation, with a single-use link. */
 export function invitationEmail(data: InvitationEmailData): RenderedEmail {
   const who = data.inviterName ? `${data.inviterName} has invited you` : 'You have been invited';
-  const subject = `You're invited to ${data.organizationName} on RaceOrg`;
-  const intro = `${who} to join ${data.organizationName} on RaceOrg as ${withArticle(data.roleLabel)}.`;
+  const subject = `You're invited to ${data.organizationName} on HamComms`;
+  const intro = `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}.`;
   const expiry = `This link works once and expires on ${formatDate(data.expiresAt)}.`;
   return {
     subject,
@@ -48,17 +48,17 @@ export function passwordResetEmail({
   resetUrl: string;
   expiresInMinutes: number;
 }): RenderedEmail {
-  const subject = 'Reset your RaceOrg password';
+  const subject = 'Reset your HamComms password';
   const expiry = `The link works once and expires in ${expiresInMinutes} minutes.`;
   return {
     subject,
     html: layout({
       title: subject,
-      bodyHtml: `<p style="margin:0">Someone asked to reset the password for your RaceOrg account. If it was you, choose a new password:</p>
+      bodyHtml: `<p style="margin:0">Someone asked to reset the password for your HamComms account. If it was you, choose a new password:</p>
 ${button(resetUrl, 'Reset password')}
 <p style="margin:0;font-size:14px;color:#4A3A1C">${escapeHtml(expiry)} If you didn't ask for this, ignore this email; your password won't change.</p>`,
     }),
-    text: `Someone asked to reset the password for your RaceOrg account. If it was you, choose a new password:\n${resetUrl}\n\n${expiry} If you didn't ask for this, ignore this email; your password won't change.\n`,
+    text: `Someone asked to reset the password for your HamComms account. If it was you, choose a new password:\n${resetUrl}\n\n${expiry} If you didn't ask for this, ignore this email; your password won't change.\n`,
   };
 }
 
@@ -72,8 +72,8 @@ export function emailChangeConfirmEmail({
   newEmail: string;
   expiresInHours: number;
 }): RenderedEmail {
-  const subject = 'Confirm your new RaceOrg sign-in email';
-  const intro = `Someone asked to use ${newEmail} to sign in to their RaceOrg account.`;
+  const subject = 'Confirm your new HamComms sign-in email';
+  const intro = `Someone asked to use ${newEmail} to sign in to their HamComms account.`;
   const expiry = `The link works once and expires in ${expiresInHours} hours.`;
   return {
     subject,
@@ -90,8 +90,8 @@ ${button(confirmUrl, 'Confirm email address')}
 
 /** FR-7.5: tells the current address about a requested change. No link, so it can't be misused. */
 export function emailChangeNoticeEmail({ newEmail }: { newEmail: string }): RenderedEmail {
-  const subject = 'Your RaceOrg sign-in email is being changed';
-  const intro = `Someone signed in to your RaceOrg account and asked to change its sign-in email to ${newEmail}. The change happens only when the link sent to that address is used.`;
+  const subject = 'Your HamComms sign-in email is being changed';
+  const intro = `Someone signed in to your HamComms account and asked to change its sign-in email to ${newEmail}. The change happens only when the link sent to that address is used.`;
   const advice =
     "If this was you, there's nothing to do here. If it wasn't, change your password now and tell one of your organization's Administrators.";
   return {

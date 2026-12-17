@@ -1,4 +1,4 @@
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { Button, FormMessage } from '../../components/ui/index.ts';
@@ -56,7 +56,7 @@ export function ConfirmEmailPage() {
                 : 'Something went wrong. Check your connection and try again.'}
             </FormMessage>
           )}
-          <p>Use this address to sign in to RaceOrg from now on?</p>
+          <p>Use this address to sign in to HamComms from now on?</p>
           <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
             Confirm new email
           </Button>

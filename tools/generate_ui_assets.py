@@ -1,4 +1,4 @@
-"""Generate RaceOrg UI style guide reference images (SVG) and icon files."""
+"""Generate HamComms UI style guide reference images (SVG) and icon files."""
 import math
 import os
 from xml.sax.saxutils import escape
@@ -165,7 +165,7 @@ def palette(t):
         body.append(text(x, y + 92, name, 'b', 15, t['txt'], extra=' font-weight="600"'))
         body.append(text(x, y + 112, f'--ro-{tok}', 'm', 13, t['lab']))
         body.append(text(x, y + 130, hexv, 'm', 13, t['lab']))
-    save(f'palette-{t["mode"]}.svg', svg(904, 360, ''.join(body), t['panel'], f'RaceOrg palette, {t["mode"]} mode'))
+    save(f'palette-{t["mode"]}.svg', svg(904, 360, ''.join(body), t['panel'], f'HamComms palette, {t["mode"]} mode'))
 
 
 # ---------- controls ----------
@@ -214,7 +214,7 @@ def controls(t):
     b.append(rect(380, 278, 64, 32, t['lcd'], t['line'], rx=4) + rect(384, 282, 26, 24, t['off'], rx=2))
     b.append(text(456, 300, 'OFF', 'm', 12, t['lab']))
     b.append(text(500, 258, 'Share my contact info', 'b', 14, t['txt']))
-    b.append(text(500, 276, 'with my race team', 'b', 14, t['txt']))
+    b.append(text(500, 276, 'with my event team', 'b', 14, t['txt']))
 
     # rotary band switch
     b.append(label(24, 334, 'Rotary band switch', t))
@@ -252,7 +252,7 @@ def controls(t):
         b.append(rect(round(x, 1), 378, round(seg_w, 1), 18, col))
     b.append(text(574, 424, 'SLOTS FILLED', 'm', 14, t['txt']) + text(906, 424, '8 / 13', 'm', 14, t['accT'], 'end'))
 
-    save(f'controls-{t["mode"]}.svg', svg(944, 512, ''.join(b), t['panel'], f'RaceOrg controls, {t["mode"]} mode'))
+    save(f'controls-{t["mode"]}.svg', svg(944, 512, ''.join(b), t['panel'], f'HamComms controls, {t["mode"]} mode'))
 
 
 # ---------- VFO knob anatomy ----------
@@ -287,7 +287,7 @@ def icon_sheet(t):
         for k, ln in enumerate(lines):
             b.append(text(x + 53, y + 82 + k * 14 - (len(lines) - 1) * 7, ln, 's', 10, t['txt'], 'middle', ' letter-spacing=".04em"'))
     rows = math.ceil(len(ICONS) / 8)
-    save(f'icons-{t["mode"]}.svg', svg(976, 64 + rows * 122, ''.join(b), t['panel'], f'RaceOrg gear icons, {t["mode"]} mode'))
+    save(f'icons-{t["mode"]}.svg', svg(976, 64 + rows * 122, ''.join(b), t['panel'], f'HamComms gear icons, {t["mode"]} mode'))
 
 
 # ---------- coverage screen ----------
@@ -375,7 +375,7 @@ def coverage(t):
 # ---------- phone ----------
 def phone(t):
     b = [rect(0, 0, 414, 860, t['phone'], rx=46), rect(12, 12, 390, 836, t['bg'], rx=36)]
-    b.append(text(32, 58, 'RACEORG', 'd', 18, t['accT'], extra=' letter-spacing=".12em"'))
+    b.append(text(32, 58, 'HAMCOMMS', 'd', 18, t['accT'], extra=' letter-spacing=".12em"'))
     b.append(rect(290, 38, 92, 30, 'none', t['accT'], rx=3) + text(336, 59, 'N0CALL', 'm', 15, t['accT'], 'middle'))
     b.append(rect(28, 84, 358, 210, t['lcd'], t['line'], rx=6))
     b.append(text(42, 108, 'MY ASSIGNMENT · RIDGELINE 100K', 'm', 12, t['lab']))
@@ -401,7 +401,7 @@ def phone(t):
         b.append(text(112, y + 30, name, 'b', 16, t['txt']))
     b.append(rect(12, 760, 390, 88, t['panel'], extra=' clip-path="inset(0 round 0 0 36px 36px)"'))
     b.append(f'<line x1="12" y1="760" x2="402" y2="760" stroke="{t["line"]}"/>')
-    for i, name in enumerate(['RACES', 'CALENDAR', 'MINE', 'PROFILE']):
+    for i, name in enumerate(['EVENTS', 'CALENDAR', 'MINE', 'PROFILE']):
         x = 12 + i * 97.5 + 48.75
         on = name == 'MINE'
         if on:

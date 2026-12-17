@@ -9,7 +9,7 @@ import {
   type InvitationRole,
   withArticle,
   type SessionUser,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -34,7 +34,7 @@ interface InvitationDetails {
   role: InvitationRole;
   roleLabel: string;
   organizationName: string;
-  races: { id: string; name: string }[];
+  events: { id: string; name: string }[];
   expiresAt: string;
   tshirtSizes: string[];
 }
@@ -183,7 +183,7 @@ function PasswordStep({
 
 /**
  * Operators and Administrators also give their callsign, phone and T-shirt
- * size (FR-3.7, FR-7.3); Race Organizers don't have those fields.
+ * size (FR-3.7, FR-7.3); Event Organizers don't have those fields.
  */
 const profileStepSchema = (isOperator: boolean) =>
   z
@@ -305,15 +305,15 @@ function ProfileStep({
               name="contactSharing"
               render={({ field }) => (
                 <LedSwitch
-                  label="Share my phone and email with my race team"
+                  label="Share my phone and email with my event team"
                   checked={field.value}
                   onChange={field.onChange}
                 />
               )}
             />
             <p className="text-sm text-text-soft">
-              If on, operators assigned to the same race as you, and that race's Race Organizers,
-              can see your phone number and email address. Administrators and your race's
+              If on, operators assigned to the same event as you, and that event's Event Organizers,
+              can see your phone number and email address. Administrators and your event's
               Coordinators can always see them. You can change this later in your profile.
             </p>
           </div>
@@ -379,7 +379,7 @@ export function AcceptInvitationPage() {
       <PageHeader title="Welcome aboard">
         You've been invited to {details.organizationName} as{' '}
         {withArticle(details.roleLabel).split(' ')[0]} <strong>{details.roleLabel}</strong>
-        {details.races.length > 0 && <> for {details.races.map((r) => r.name).join(', ')}</>}. Set
+        {details.events.length > 0 && <> for {details.events.map((r) => r.name).join(', ')}</>}. Set
         up your account to continue.
       </PageHeader>
       <AcceptForm token={token} invitation={details} />

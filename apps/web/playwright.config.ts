@@ -23,7 +23,7 @@ const devServers: WebServer[] = [
   },
   {
     // The API, reading the repository's .env; these variables take precedence.
-    command: 'pnpm --filter @raceorg/api exec tsx src/server.ts',
+    command: 'pnpm --filter @hamcomms/api exec tsx src/server.ts',
     url: `http://127.0.0.1:${API_PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     cwd: '../..',

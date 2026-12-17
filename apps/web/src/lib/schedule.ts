@@ -1,12 +1,12 @@
-import type { RaceSchedule } from '@raceorg/shared';
+import type { EventSchedule } from '@hamcomms/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.ts';
-import { raceKey } from './races.ts';
+import { eventKey } from './events.ts';
 
-/** The race schedule, with contacts as the viewer may see them (FR-12). */
-export function useSchedule(raceId: string) {
+/** The event schedule, with contacts as the viewer may see them (FR-12). */
+export function useSchedule(eventId: string) {
   return useQuery({
-    queryKey: [...raceKey(raceId), 'schedule'],
-    queryFn: ({ signal }) => api<RaceSchedule>(`/api/v1/races/${raceId}/schedule`, { signal }),
+    queryKey: [...eventKey(eventId), 'schedule'],
+    queryFn: ({ signal }) => api<EventSchedule>(`/api/v1/events/${eventId}/schedule`, { signal }),
   });
 }

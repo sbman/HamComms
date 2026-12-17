@@ -4,13 +4,13 @@ import type {
   AuditEntryView,
   Branding,
   OrganizationSettingsView,
-  RaceStatus,
+  EventStatus,
   settingsSchema,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api } from './api.ts';
-import { RACES_KEY } from './races.ts';
+import { EVENTS_KEY } from './events.ts';
 
 const qs = (values: Record<string, string | number | undefined>) => {
   const params = new URLSearchParams();
@@ -28,7 +28,7 @@ export interface ArchiveFilters {
   page?: number;
 }
 
-/** Archived races, accounts or reports (FR-15.4). */
+/** Archived events, accounts or reports (FR-15.4). */
 export function useArchive(filters: ArchiveFilters) {
   return useQuery({
     queryKey: ['archive', filters],
@@ -38,27 +38,27 @@ export function useArchive(filters: ArchiveFilters) {
   });
 }
 
-/** Races not archived yet, optionally only completed ones that ended before a date (FR-15.7). */
-export function useRacesToArchive(completedBefore?: string) {
+/** Events not archived yet, optionally only completed ones that ended before a date (FR-15.7). */
+export function useEventsToArchive(completedBefore?: string) {
   return useQuery({
     queryKey: ['archive', 'candidates', completedBefore ?? null],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) =>
       (
         await api<{
-          races: {
+          events: {
             id: string;
             name: string;
             startDate: string;
             endDate: string;
-            status: RaceStatus;
+            status: EventStatus;
           }[];
-        }>(`/api/v1/admin/archive/races-to-archive${qs({ completedBefore })}`, { signal })
-      ).races,
+        }>(`/api/v1/admin/archive/events-to-archive${qs({ completedBefore })}`, { signal })
+      ).events,
   });
 }
 
-/** Archive or unarchive; everything that lists races, people or reports is refreshed. */
+/** Archive or unarchive; everything that lists events, people or reports is refreshed. */
 export function useArchiveChange() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -67,7 +67,7 @@ export function useArchiveChange() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['archive'] }),
-        queryClient.invalidateQueries({ queryKey: RACES_KEY }),
+        queryClient.invalidateQueries({ queryKey: EVENTS_KEY }),
         queryClient.invalidateQueries({ queryKey: ['users'] }),
         queryClient.invalidateQueries({ queryKey: ['operators'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),

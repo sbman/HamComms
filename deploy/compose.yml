@@ -1,4 +1,4 @@
-# Self-hosting RaceOrg on one server (TR-11.2): the app, PostgreSQL and,
+# Self-hosting HamComms on one server (TR-11.2): the app, PostgreSQL and,
 # optionally, Caddy (HTTPS with automatic certificates, TR-11.4).
 # See Docs/Deployment.md §4.
 #
@@ -8,17 +8,17 @@
 # Caddy starts only with the `caddy` profile, which env.example turns on
 # (COMPOSE_PROFILES=caddy). Behind a proxy you already run (e.g. nginx, §4.2),
 # leave the profile off and point the proxy at 127.0.0.1:${APP_PORT:-3000}.
-#   docker compose exec app raceorg invite-admin you@example.org
-name: raceorg
+#   docker compose exec app hamcomms invite-admin you@example.org
+name: hamcomms
 
 services:
   app:
     build: ..
-    image: raceorg:latest
+    image: hamcomms:latest
     env_file: .env
     environment:
-      MIGRATION_DATABASE_URL: postgres://raceorg:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD in .env}@postgres:5432/raceorg
-      DATABASE_APP_ROLE: raceorg_app
+      MIGRATION_DATABASE_URL: postgres://hamcomms:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD in .env}@postgres:5432/hamcomms
+      DATABASE_APP_ROLE: hamcomms_app
       DATABASE_APP_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
       # One proxy (Caddy or your own) in front of the app.
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
@@ -36,13 +36,13 @@ services:
   postgres:
     image: postgres:18.7-alpine
     environment:
-      POSTGRES_USER: raceorg
+      POSTGRES_USER: hamcomms
       POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD}
-      POSTGRES_DB: raceorg
+      POSTGRES_DB: hamcomms
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U raceorg -d raceorg']
+      test: ['CMD-SHELL', 'pg_isready -U hamcomms -d hamcomms']
       interval: 5s
       timeout: 3s
       retries: 20

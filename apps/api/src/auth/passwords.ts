@@ -47,7 +47,7 @@ export function createHibpBreachCheck(log: Pick<FastifyBaseLogger, 'warn'>): Bre
     const suffix = digest.slice(5);
     try {
       const res = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
-        headers: { 'add-padding': 'true', 'user-agent': 'RaceOrg' },
+        headers: { 'add-padding': 'true', 'user-agent': 'HamComms' },
         signal: AbortSignal.timeout(3000),
       });
       if (!res.ok) {
@@ -95,7 +95,7 @@ export async function passwordProblem(
     return "Don't include your name, email address or callsign in your password.";
   }
   if (/^(.)\1+$/.test(password)) return "Don't repeat a single character.";
-  if (lower.includes('raceorg')) return "Don't include the app's name in your password.";
+  if (lower.includes('hamcomms')) return "Don't include the app's name in your password.";
   if (await breachCheck(password)) {
     return 'This password has appeared in a known data breach. Choose a different one.';
   }

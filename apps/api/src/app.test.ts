@@ -38,7 +38,7 @@ describe('API app', () => {
     const res = await app.inject({ method: 'GET', url: '/api/health' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: 'ok', app: 'RaceOrg', database: 'ok' });
+    expect(res.json()).toEqual({ status: 'ok', app: 'HamComms', database: 'ok' });
   });
 
   it('TR-3.9 reports degraded with 503 when the database is unreachable', async () => {

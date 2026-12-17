@@ -1,4 +1,4 @@
-import { ARCHIVE_TYPES, RACE_STATUS_LABELS, type ArchiveType } from '@raceorg/shared';
+import { ARCHIVE_TYPES, EVENT_STATUS_LABELS, type ArchiveType } from '@hamcomms/shared';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -11,36 +11,36 @@ import {
   Softkey,
   SoftkeyBar,
 } from '../../components/ui/index.ts';
-import { useArchive, useArchiveChange, useRacesToArchive } from '../../lib/admin.ts';
+import { useArchive, useArchiveChange, useEventsToArchive } from '../../lib/admin.ts';
 import { ApiError } from '../../lib/api.ts';
-import { formatRaceDates } from '../../lib/format.ts';
+import { formatEventDates } from '../../lib/format.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const TYPE_LABELS: Record<ArchiveType, string> = {
-  races: 'Races',
+  events: 'Events',
   users: 'People',
   reports: 'Reports',
 };
 const TYPE_NOUNS: Record<ArchiveType, [string, string]> = {
-  races: ['race', 'races'],
+  events: ['event', 'events'],
   users: ['account', 'accounts'],
   reports: ['report', 'reports'],
 };
 const th = 'label-caps border-b border-line p-3 text-left font-normal';
 const td = 'border-b border-line-subtle p-3 align-top';
 
-/** Archiving (FR-15): archive races in bulk, and find and unarchive archived records. */
+/** Archiving (FR-15): archive events in bulk, and find and unarchive archived records. */
 export function ArchivePage() {
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   return (
     <>
       <PageHeader title="Archive">
-        Archived races, accounts and reports are hidden from everyday lists but kept, and can be
+        Archived events, accounts and reports are hidden from everyday lists but kept, and can be
         unarchived at any time. Nothing is archived automatically.
       </PageHeader>
       <div className="flex max-w-5xl flex-col gap-10">
         {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-        <ArchiveRaces onMessage={setMessage} />
+        <ArchiveEvents onMessage={setMessage} />
         <Archived onMessage={setMessage} />
       </div>
     </>
@@ -51,10 +51,10 @@ type Notify = (m: { tone: 'error' | 'success'; text: string } | null) => void;
 const failed = (e: unknown) =>
   e instanceof ApiError ? e.message : 'That change could not be saved.';
 
-/** FR-15.7: choose several races, e.g. all completed before a date, and archive them. */
-function ArchiveRaces({ onMessage }: { onMessage: Notify }) {
+/** FR-15.7: choose several events, e.g. all completed before a date, and archive them. */
+function ArchiveEvents({ onMessage }: { onMessage: Notify }) {
   const [before, setBefore] = useState('');
-  const candidates = useRacesToArchive(before || undefined);
+  const candidates = useEventsToArchive(before || undefined);
   const change = useArchiveChange();
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const list = candidates.data ?? [];
@@ -68,24 +68,24 @@ function ArchiveRaces({ onMessage }: { onMessage: Notify }) {
     });
 
   return (
-    <section aria-labelledby="archive-races" className="flex flex-col gap-3">
+    <section aria-labelledby="archive-events" className="flex flex-col gap-3">
       <h2
-        id="archive-races"
+        id="archive-events"
         className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
       >
-        Archive races
+        Archive events
       </h2>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-60">
           <DisplayField
-            label="Completed races that ended before"
+            label="Completed events that ended before"
             type="date"
             value={before}
             onChange={(e) => {
               setBefore(e.target.value);
               setChosen(new Set());
             }}
-            hint={before ? undefined : 'Leave empty to list every race not yet archived.'}
+            hint={before ? undefined : 'Leave empty to list every event not yet archived.'}
           />
         </div>
         <Button
@@ -101,19 +101,19 @@ function ArchiveRaces({ onMessage }: { onMessage: Notify }) {
             const names = selected.map((r) => r.name).join(', ');
             if (
               !window.confirm(
-                `Archive ${selected.length} ${selected.length === 1 ? 'race' : 'races'}: ${names}? Their stations, requests, assignments and reports go with them, and they become read-only. History is kept.`,
+                `Archive ${selected.length} ${selected.length === 1 ? 'event' : 'events'}: ${names}? Their stations, requests, assignments and reports go with them, and they become read-only. History is kept.`,
               )
             )
               return;
             onMessage(null);
             change.mutate(
-              { type: 'races', ids: selected.map((r) => r.id), archived: true },
+              { type: 'events', ids: selected.map((r) => r.id), archived: true },
               {
                 onSuccess: ({ changed }) => {
                   setChosen(new Set());
                   onMessage({
                     tone: 'success',
-                    text: `${changed} ${changed === 1 ? 'race' : 'races'} archived.`,
+                    text: `${changed} ${changed === 1 ? 'event' : 'events'} archived.`,
                   });
                 },
                 onError: (e) => onMessage({ tone: 'error', text: failed(e) }),
@@ -127,20 +127,20 @@ function ArchiveRaces({ onMessage }: { onMessage: Notify }) {
       {candidates.isPending ? (
         <LoadingState />
       ) : candidates.isError ? (
-        <ErrorState message="Couldn't load the races." onRetry={() => void candidates.refetch()} />
+        <ErrorState message="Couldn't load the events." onRetry={() => void candidates.refetch()} />
       ) : list.length === 0 ? (
-        <p className="text-text-soft">No races match.</p>
+        <p className="text-text-soft">No events match.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
-            <caption className="sr-only">Races that can be archived</caption>
+            <caption className="sr-only">Events that can be archived</caption>
             <thead>
               <tr>
                 <th scope="col" className={th}>
                   <span className="sr-only">Select</span>
                 </th>
                 <th scope="col" className={th}>
-                  Race
+                  Event
                 </th>
                 <th scope="col" className={th}>
                   Dates
@@ -166,9 +166,9 @@ function ArchiveRaces({ onMessage }: { onMessage: Notify }) {
                     <label htmlFor={`pick-${r.id}`}>{r.name}</label>
                   </td>
                   <td className={`${td} font-readout text-sm`}>
-                    {formatRaceDates(r.startDate, r.endDate)}
+                    {formatEventDates(r.startDate, r.endDate)}
                   </td>
-                  <td className={td}>{RACE_STATUS_LABELS[r.status]}</td>
+                  <td className={td}>{EVENT_STATUS_LABELS[r.status]}</td>
                 </tr>
               ))}
             </tbody>
@@ -184,7 +184,7 @@ function Archived({ onMessage }: { onMessage: Notify }) {
   const [params, setParams] = useSearchParams();
   const type = (ARCHIVE_TYPES as readonly string[]).includes(params.get('type') ?? '')
     ? (params.get('type') as ArchiveType)
-    : 'races';
+    : 'events';
   const q = params.get('q') ?? '';
   const from = params.get('from') ?? '';
   const until = params.get('until') ?? '';
@@ -250,13 +250,13 @@ function Archived({ onMessage }: { onMessage: Notify }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         <DisplayField
-          label={type === 'users' ? 'Archived from' : 'Race date from'}
+          label={type === 'users' ? 'Archived from' : 'Event date from'}
           type="date"
           value={from}
           onChange={(e) => set({ from: e.target.value || undefined })}
         />
         <DisplayField
-          label={type === 'users' ? 'Archived until' : 'Race date until'}
+          label={type === 'users' ? 'Archived until' : 'Event date until'}
           type="date"
           value={until}
           onChange={(e) => set({ until: e.target.value || undefined })}
@@ -280,9 +280,9 @@ function Archived({ onMessage }: { onMessage: Notify }) {
             {archive.data.records.map((r) => (
               <li key={r.id} className="lcd flex flex-wrap items-center justify-between gap-3 p-3">
                 <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-                  {r.type === 'races' ? (
+                  {r.type === 'events' ? (
                     <Link
-                      to={`/races/${r.id}`}
+                      to={`/events/${r.id}`}
                       className="focus-ring font-bold text-accent-text underline-offset-4 hover:underline"
                     >
                       {r.title}
@@ -299,7 +299,7 @@ function Archived({ onMessage }: { onMessage: Notify }) {
                   )}
                   <span className="text-sm text-text-soft">{r.detail}</span>
                   <span className="font-readout text-xs text-label">
-                    {r.date && `${r.type === 'users' ? 'Last sign-in' : 'Race'} ${r.date} · `}
+                    {r.date && `${r.type === 'users' ? 'Last sign-in' : 'Event'} ${r.date} · `}
                     Archived {new Date(r.archivedAt).toLocaleDateString()}
                   </span>
                 </div>

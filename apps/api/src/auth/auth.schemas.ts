@@ -1,7 +1,7 @@
-import { PREVIEW_DATA, PREVIEW_ROLES } from '@raceorg/shared';
+import { PREVIEW_DATA, PREVIEW_ROLES } from '@hamcomms/shared';
 import { z } from 'zod';
 
-/** Response shape for the signed-in user (matches SessionUser in @raceorg/shared). */
+/** Response shape for the signed-in user (matches SessionUser in @hamcomms/shared). */
 export const sessionUserSchema = z.object({
   id: z.string(),
   email: z.string(),
@@ -9,16 +9,16 @@ export const sessionUserSchema = z.object({
   callsign: z.string().nullable(),
   kind: z.enum(['operator', 'organizer']),
   isAdmin: z.boolean(),
-  coordinatorRaceIds: z.array(z.string()),
-  organizerRaceIds: z.array(z.string()),
+  coordinatorEventIds: z.array(z.string()),
+  organizerEventIds: z.array(z.string()),
   contactSharing: z.boolean(),
   themePreference: z.enum(['system', 'dark', 'light']),
   preview: z
     .object({
       role: z.enum(PREVIEW_ROLES),
       data: z.enum(PREVIEW_DATA),
-      raceId: z.string().nullable(),
-      raceName: z.string().nullable(),
+      eventId: z.string().nullable(),
+      eventName: z.string().nullable(),
       administrator: z.object({ fullName: z.string(), callsign: z.string().nullable() }),
     })
     .optional(),

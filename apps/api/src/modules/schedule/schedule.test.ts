@@ -1,22 +1,28 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createStation,
   createTestApp,
   createUser,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { assignments, raceContacts, races, type Race, type User } from '../../db/schema/index.ts';
+import {
+  assignments,
+  eventContacts,
+  events,
+  type Event,
+  type User,
+} from '../../db/schema/index.ts';
 import { toCsv } from './csv.ts';
 
-describe('race schedule (FR-12)', () => {
+describe('event schedule (FR-12)', () => {
   let t: TestContext;
-  let race: Race;
+  let event: Event;
   let coordinator: User;
   let sharer: User; // shares contact details
   let private_: User; // doesn't
@@ -28,12 +34,12 @@ describe('race schedule (FR-12)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    race = await createRace(t.db, 'Ridgeline 100K');
+    event = await createEvent(t.db, 'Ridgeline 100K');
     await t.db
-      .update(races)
-      .set({ trackingSystem: 'Paper logs', venue: 'Ridgeline Trailhead' })
-      .where(eq(races.id, race.id));
-    const station = await createStation(t.db, race.id, {
+      .update(events)
+      .set({ trackingMethod: 'Paper logs', venue: 'Ridgeline Trailhead' })
+      .where(eq(events.id, event.id));
+    const station = await createStation(t.db, event.id, {
       number: 2,
       name: 'Ridge Top',
       location: 'Mile 18',
@@ -42,7 +48,7 @@ describe('race schedule (FR-12)', () => {
       fullName: 'Casey Coordinator',
       mobilePhone: '555-0100',
     });
-    await giveRaceRole(t.db, coordinator.id, race.id, 'coordinator');
+    await giveEventRole(t.db, coordinator.id, event.id, 'coordinator');
     sharer = await createUser(t.db, {
       fullName: 'Quinn Operator',
       mobilePhone: '555-0102',
@@ -58,15 +64,15 @@ describe('race schedule (FR-12)', () => {
       [private_, '16:00', '20:00'],
     ] as const)
       await t.db.insert(assignments).values({
-        raceId: race.id,
+        eventId: event.id,
         stationId: station.id,
         userId: user.id,
         startsAt: new Date(`2027-06-14T${from}:00Z`),
         endsAt: new Date(`2027-06-14T${until}:00Z`),
       });
-    await t.db.insert(raceContacts).values({
-      raceId: race.id,
-      name: 'Riley Race-Director',
+    await t.db.insert(eventContacts).values({
+      eventId: event.id,
+      name: 'Riley Event-Director',
       phone: '555-0150',
       email: null,
       notes: null,
@@ -75,15 +81,19 @@ describe('race schedule (FR-12)', () => {
   });
 
   const schedule = (as: SignedIn) =>
-    t.app.inject({ method: 'GET', url: `/api/v1/races/${race.id}/schedule`, headers: as.headers });
+    t.app.inject({
+      method: 'GET',
+      url: `/api/v1/events/${event.id}/schedule`,
+      headers: as.headers,
+    });
   const operatorsOf = (body: { stations: { operators: unknown[] }[] }) =>
     body.stations[0]!.operators;
 
-  it('FR-12.1 FR-12.3 lists stations, operators with their hours, contacts and tracking system', async () => {
+  it('FR-12.1 FR-12.3 lists stations, operators with their hours, contacts and tracking method', async () => {
     const body = (await schedule(asCoordinator)).json();
-    expect(body.race).toMatchObject({ name: 'Ridgeline 100K', trackingSystem: 'Paper logs' });
+    expect(body.event).toMatchObject({ name: 'Ridgeline 100K', trackingMethod: 'Paper logs' });
     expect(body.contacts).toEqual([
-      expect.objectContaining({ name: 'Riley Race-Director', phone: '555-0150' }),
+      expect.objectContaining({ name: 'Riley Event-Director', phone: '555-0150' }),
     ]);
     expect(body.coordinators).toEqual([expect.objectContaining({ fullName: 'Casey Coordinator' })]);
     expect(body.stations[0]).toMatchObject({ number: 2, name: 'Ridge Top', location: 'Mile 18' });
@@ -96,7 +106,7 @@ describe('race schedule (FR-12)', () => {
     ]);
   });
 
-  it('FR-12.2 race managers see every assigned operator’s phone and email', async () => {
+  it('FR-12.2 event managers see every assigned operator’s phone and email', async () => {
     const ops = operatorsOf((await schedule(asCoordinator)).json());
     expect(ops).toEqual([
       expect.objectContaining({ phone: '555-0102', email: sharer.email }),
@@ -111,13 +121,13 @@ describe('race schedule (FR-12)', () => {
       expect.objectContaining({ fullName: 'Quinn Operator', phone: '555-0102' }),
       expect.objectContaining({ fullName: 'Parker Operator', phone: null, email: null }),
     ]);
-    // Gear coverage is a race manager's view.
+    // Gear coverage is an event manager's view.
     expect(body.stations[0].gear).toBeNull();
   });
 
-  it('FR-12.2 FR-1.11 Race Organizers see shared contacts, and always the Coordinators’', async () => {
+  it('FR-12.2 FR-1.11 Event Organizers see shared contacts, and always the Coordinators’', async () => {
     const org = await createUser(t.db, { kind: 'organizer' });
-    await giveRaceRole(t.db, org.id, race.id, 'organizer');
+    await giveEventRole(t.db, org.id, event.id, 'organizer');
     const body = (await schedule(await signIn(t.app, org.email))).json();
     expect(operatorsOf(body)).toEqual([
       expect.objectContaining({ phone: '555-0102' }),
@@ -131,17 +141,17 @@ describe('race schedule (FR-12)', () => {
     expect((await schedule(outsider)).statusCode).toBe(403);
     const csv = await t.app.inject({
       method: 'GET',
-      url: `/api/v1/races/${race.id}/schedule.csv`,
+      url: `/api/v1/events/${event.id}/schedule.csv`,
       headers: outsider.headers,
     });
     expect(csv.statusCode).toBe(403);
   });
 
-  it('FR-12.6 TR-8.3 exports CSV with a BOM, one row per shift, in race time, respecting visibility', async () => {
+  it('FR-12.6 TR-8.3 exports CSV with a BOM, one row per shift, in event time, respecting visibility', async () => {
     const asSharer = await signIn(t.app, sharer.email);
     const res = await t.app.inject({
       method: 'GET',
-      url: `/api/v1/races/${race.id}/schedule.csv`,
+      url: `/api/v1/events/${event.id}/schedule.csv`,
       headers: asSharer.headers,
     });
     expect(res.headers['content-type']).toContain('text/csv');
@@ -149,7 +159,7 @@ describe('race schedule (FR-12)', () => {
     expect(res.body.startsWith('\uFEFF')).toBe(true);
     const lines = res.body.slice(1).trim().split('\r\n');
     expect(lines).toHaveLength(3);
-    // Denver is UTC−6: 12:00 UTC is 06:00 race time.
+    // Denver is UTC−6: 12:00 UTC is 06:00 event time.
     expect(lines[1]).toContain('"Quinn Operator"');
     expect(lines[1]).toContain('"2027-06-14 06:00"');
     expect(lines[1]).toContain('"555-0102"');

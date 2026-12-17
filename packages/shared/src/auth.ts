@@ -1,15 +1,15 @@
 import type { PreviewInfo } from './preview.ts';
 import { z } from 'zod';
 
-/** Roles an invitation can grant (FR-3.1). Race Coordinator is assigned per race, not invited. */
+/** Roles an invitation can grant (FR-3.1). Event Coordinator is assigned per event, not invited. */
 export const INVITATION_ROLES = ['operator', 'organizer', 'administrator'] as const;
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
 
 export const ROLE_LABELS: Record<InvitationRole | 'coordinator', string> = {
   operator: 'Operator',
-  organizer: 'Race Organizer',
+  organizer: 'Event Organizer',
   administrator: 'Administrator',
-  coordinator: 'Race Coordinator',
+  coordinator: 'Event Coordinator',
 };
 
 export const PASSWORD_MIN_LENGTH = 12;
@@ -183,8 +183,8 @@ export const createInvitationsSchema = z.object({
     .min(1, { error: 'Enter at least one email address.' })
     .max(50, { error: 'Invite at most 50 people at once.' }),
   role: z.enum(INVITATION_ROLES),
-  /** Required for Race Organizers: the races they can see (FR-3.2). */
-  raceIds: z.array(z.uuid()).default([]),
+  /** Required for Event Organizers: the events they can see (FR-3.2). */
+  eventIds: z.array(z.uuid()).default([]),
 });
 
 /** The signed-in user, as returned by GET /api/v1/auth/session. */
@@ -195,10 +195,10 @@ export interface SessionUser {
   callsign: string | null;
   kind: 'operator' | 'organizer';
   isAdmin: boolean;
-  /** Races this user coordinates (FR-1.5). */
-  coordinatorRaceIds: string[];
-  /** Races this Race Organizer is linked to (FR-1.8). */
-  organizerRaceIds: string[];
+  /** Events this user coordinates (FR-1.5). */
+  coordinatorEventIds: string[];
+  /** Events this Event Organizer is linked to (FR-1.8). */
+  organizerEventIds: string[];
   contactSharing: boolean;
   /** Saved theme choice (Style Guide §2.5). */
   themePreference: 'system' | 'dark' | 'light';
@@ -211,18 +211,18 @@ export interface SessionUser {
   mfaSetupNeeded?: boolean;
 }
 
-/** "an Operator", "a Race Organizer": the role label with the right article. */
+/** "an Operator", "an Event Organizer": the role label with the right article. */
 export function withArticle(label: string): string {
   return `${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label}`;
 }
 
 /** Human-readable role for display, most senior first. */
 export function primaryRoleLabel(
-  user: Pick<SessionUser, 'kind' | 'isAdmin' | 'coordinatorRaceIds'>,
+  user: Pick<SessionUser, 'kind' | 'isAdmin' | 'coordinatorEventIds'>,
 ) {
   if (user.isAdmin) return ROLE_LABELS.administrator;
   if (user.kind === 'organizer') return ROLE_LABELS.organizer;
-  if (user.coordinatorRaceIds.length > 0) return ROLE_LABELS.coordinator;
+  if (user.coordinatorEventIds.length > 0) return ROLE_LABELS.coordinator;
   return ROLE_LABELS.operator;
 }
 
@@ -233,7 +233,7 @@ export interface InvitationSummary {
   email: string;
   role: InvitationRole;
   status: InvitationStatus;
-  races: { id: string; name: string }[];
+  events: { id: string; name: string }[];
   invitedBy: string | null;
   createdAt: string;
   expiresAt: string;

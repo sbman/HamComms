@@ -2,12 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AVAILABILITIES,
   AVAILABILITY_LABELS,
-  raceRequestSchema,
+  eventRequestSchema,
   utcToZoned,
   type GearItem,
-  type MyRaceRequest,
+  type MyEventRequest,
   type Station,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -26,7 +26,7 @@ import { applyServerErrors } from '../../lib/auth.ts';
 import { formatOpenHours, timeZoneAbbreviation } from '../../lib/format.ts';
 import type { RequestInput } from '../../lib/requests.ts';
 
-type FormInput = z.input<typeof raceRequestSchema>;
+type FormInput = z.input<typeof eventRequestSchema>;
 
 const smallKey =
   'focus-ring key-face h-11 min-w-11 px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase disabled:cursor-not-allowed disabled:opacity-40';
@@ -35,24 +35,24 @@ const stationLabel = (s: { number: number; name: string }) =>
   `${String(s.number).padStart(2, '0')} ${s.name}`;
 
 interface RequestFormProps {
-  request: MyRaceRequest | null;
+  request: MyEventRequest | null;
   stations: Station[];
   gear: GearItem[];
   timeZone: string;
   /** First and last station times, as defaults for a partial time window. */
-  raceDay: { from: string; until: string };
+  eventDay: { from: string; until: string };
   submitLabel: string;
   onSave: (input: RequestInput) => Promise<unknown>;
   onCancel?: () => void;
 }
 
-/** A request to work a race (FR-10.1–10.5). */
+/** A request to work an event (FR-10.1–10.5). */
 export function RequestForm({
   request,
   stations,
   gear,
   timeZone,
-  raceDay,
+  eventDay,
   submitLabel,
   onSave,
   onCancel,
@@ -60,7 +60,7 @@ export function RequestForm({
   const [message, setMessage] = useState<string | null>(null);
   const live = request?.status === 'withdrawn' ? null : request;
   const form = useForm<FormInput, unknown, RequestInput>({
-    resolver: zodResolver(raceRequestSchema),
+    resolver: zodResolver(eventRequestSchema),
     defaultValues: {
       availability: live?.availability ?? 'available',
       stationIds: request?.stations.map((s) => s.id) ?? [],
@@ -140,7 +140,7 @@ export function RequestForm({
                 <fieldset className="flex flex-col gap-3" aria-describedby="station-times">
                   <legend className="label-caps mb-1">Stations, in order of preference</legend>
                   <p id="station-times" className="text-sm text-text-soft">
-                    Each station’s open hours are shown in race time{zone && ` (${zone})`}.
+                    Each station’s open hours are shown in event time{zone && ` (${zone})`}.
                   </p>
                   {chosen.length === 0 ? (
                     <p className="text-text-soft">
@@ -272,11 +272,11 @@ export function RequestForm({
 
           <div className="flex flex-col gap-4">
             <LedSwitch
-              label="I’m available for only part of the race"
+              label="I’m available for only part of the event"
               checked={partial}
               onChange={(on) => {
-                form.setValue('availableFrom', on ? raceDay.from : null);
-                form.setValue('availableUntil', on ? raceDay.until : null);
+                form.setValue('availableFrom', on ? eventDay.from : null);
+                form.setValue('availableUntil', on ? eventDay.until : null);
               }}
             />
             {partial && (
@@ -284,14 +284,14 @@ export function RequestForm({
                 <DisplayField
                   label="Available from"
                   type="datetime-local"
-                  hint="Race time."
+                  hint="Event time."
                   error={errors.availableFrom?.message}
                   {...form.register('availableFrom')}
                 />
                 <DisplayField
                   label="Available until"
                   type="datetime-local"
-                  hint="Race time."
+                  hint="Event time."
                   error={errors.availableUntil?.message}
                   {...form.register('availableUntil')}
                 />

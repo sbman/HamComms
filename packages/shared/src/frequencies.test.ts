@@ -3,7 +3,7 @@ import {
   formatMhz,
   formatOffset,
   mhzToHz,
-  raceFrequencySchema,
+  eventFrequencySchema,
   sortFrequencies,
 } from './frequencies.ts';
 
@@ -36,13 +36,13 @@ describe('frequencies (FR-4.12)', () => {
   });
 
   it('accepts a simplex frequency', () => {
-    const r = raceFrequencySchema.safeParse(base);
+    const r = eventFrequencySchema.safeParse(base);
     expect(r.success && r.data.frequency).toBe(146_520_000);
   });
 
   it('needs an offset for a repeater, and a tone or code for the chosen tone mode', () => {
     const issues = (input: object) =>
-      raceFrequencySchema.safeParse({ ...base, ...input }).error?.issues.map((i) => i.path[0]);
+      eventFrequencySchema.safeParse({ ...base, ...input }).error?.issues.map((i) => i.path[0]);
     expect(issues({ kind: 'repeater' })).toEqual(['offset']);
     expect(issues({ kind: 'repeater', offset: '+0.600', toneMode: 'tone' })).toEqual(['ctcss']);
     expect(

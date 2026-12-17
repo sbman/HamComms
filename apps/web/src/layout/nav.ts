@@ -1,20 +1,20 @@
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 
 // Main sections (Style Guide §8), shown to everyone signed in.
 export const MAIN_NAV = [
-  { to: '/races', label: 'Races' },
+  { to: '/events', label: 'Events' },
   { to: '/calendar', label: 'Calendar' },
   { to: '/mine', label: 'Mine' },
   { to: '/profile', label: 'Profile' },
 ];
 
-/** Extra main sections in the side navigation; Race Organizers don't see reports (FR-13.9). */
+/** Extra main sections in the side navigation; Event Organizers don't see reports (FR-13.9). */
 export function extraNav(user: SessionUser | null | undefined) {
   return user?.kind === 'operator' ? [{ to: '/reports', label: 'Reports' }] : [];
 }
 
 export const canSeeInvitations = (user: SessionUser) =>
-  user.isAdmin || user.coordinatorRaceIds.length > 0;
+  user.isAdmin || user.coordinatorEventIds.length > 0;
 
 /** Administration pages this user may open. The API enforces the same rules. */
 export function adminNav(user: SessionUser | null | undefined) {

@@ -1,24 +1,24 @@
 import type {
   AssignmentCandidate,
   MyAssignment,
-  RaceTeam,
-  raceMessageSchema,
+  EventTeam,
+  eventMessageSchema,
   Staffing,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api, ApiError } from './api.ts';
-import { RACES_KEY, raceKey } from './races.ts';
+import { EVENTS_KEY, eventKey } from './events.ts';
 import { MY_REQUESTS_KEY } from './requests.ts';
 
 export const MY_ASSIGNMENTS_KEY = ['assignments', 'mine'] as const;
-const staffingKey = (raceId: string) => [...raceKey(raceId), 'staffing'] as const;
+const staffingKey = (eventId: string) => [...eventKey(eventId), 'staffing'] as const;
 
 /** Stations with assignments and gear coverage, and requests for managers (FR-11.1–11.3). */
-export function useStaffing(raceId: string) {
+export function useStaffing(eventId: string) {
   return useQuery({
-    queryKey: staffingKey(raceId),
-    queryFn: ({ signal }) => api<Staffing>(`/api/v1/races/${raceId}/staffing`, { signal }),
+    queryKey: staffingKey(eventId),
+    queryFn: ({ signal }) => api<Staffing>(`/api/v1/events/${eventId}/staffing`, { signal }),
   });
 }
 
@@ -27,19 +27,19 @@ export function useStaffing(raceId: string) {
  * window), best matches first, each with the hours they'd get (FR-11.4, FR-6.5).
  */
 export function useCandidates(
-  raceId: string,
+  eventId: string,
   stationId: string | null,
   hours: { from: string; until: string } | null = null,
 ) {
   return useQuery({
-    queryKey: [...staffingKey(raceId), 'candidates', stationId, hours?.from, hours?.until],
+    queryKey: [...staffingKey(eventId), 'candidates', stationId, hours?.from, hours?.until],
     enabled: stationId !== null,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const query = hours ? `?${new URLSearchParams(hours).toString()}` : '';
       return (
         await api<{ candidates: AssignmentCandidate[] }>(
-          `/api/v1/races/${raceId}/stations/${stationId}/candidates${query}`,
+          `/api/v1/events/${eventId}/stations/${stationId}/candidates${query}`,
           { signal },
         )
       ).candidates;
@@ -47,17 +47,17 @@ export function useCandidates(
   });
 }
 
-/** Hours for an assignment in race time; both null lets the server work them out. */
+/** Hours for an assignment in event time; both null lets the server work them out. */
 export interface ShiftInput {
   startsAt?: string | null;
   endsAt?: string | null;
 }
 
-export function useTeam(raceId: string, enabled = true) {
+export function useTeam(eventId: string, enabled = true) {
   return useQuery({
-    queryKey: [...raceKey(raceId), 'team'],
+    queryKey: [...eventKey(eventId), 'team'],
     enabled,
-    queryFn: ({ signal }) => api<RaceTeam>(`/api/v1/races/${raceId}/team`, { signal }),
+    queryFn: ({ signal }) => api<EventTeam>(`/api/v1/events/${eventId}/team`, { signal }),
   });
 }
 
@@ -71,19 +71,19 @@ export function useMyAssignments() {
   });
 }
 
-export type RaceMessage = z.input<typeof raceMessageSchema>;
+export type EventMessage = z.input<typeof eventMessageSchema>;
 
-/** Assign, move, remove, decide and message; every change refreshes the race's staffing. */
-export function useStaffingActions(raceId: string) {
+/** Assign, move, remove, decide and message; every change refreshes the event's staffing. */
+export function useStaffingActions(eventId: string) {
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: raceKey(raceId) }),
-      queryClient.invalidateQueries({ queryKey: RACES_KEY }),
+      queryClient.invalidateQueries({ queryKey: eventKey(eventId) }),
+      queryClient.invalidateQueries({ queryKey: EVENTS_KEY }),
       queryClient.invalidateQueries({ queryKey: MY_REQUESTS_KEY }),
       queryClient.invalidateQueries({ queryKey: MY_ASSIGNMENTS_KEY }),
     ]);
-  const base = `/api/v1/races/${raceId}`;
+  const base = `/api/v1/events/${eventId}`;
   return {
     assign: useMutation({
       mutationFn: (
@@ -112,7 +112,7 @@ export function useStaffingActions(raceId: string) {
       onSuccess: refresh,
     }),
     message: useMutation({
-      mutationFn: (input: RaceMessage) =>
+      mutationFn: (input: EventMessage) =>
         api<{ sent: number }>(`${base}/messages`, { method: 'POST', body: input }),
     }),
   };
@@ -120,7 +120,7 @@ export function useStaffingActions(raceId: string) {
 
 /**
  * Runs a staffing change; if the server lists warnings (FR-11.4), asks the
- * race manager to confirm and tries again with confirmWarnings.
+ * event manager to confirm and tries again with confirmWarnings.
  */
 export async function withWarnings(run: (confirmWarnings: boolean) => Promise<unknown>) {
   try {

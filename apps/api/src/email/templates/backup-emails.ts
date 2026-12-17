@@ -8,9 +8,9 @@ export function backupFailedEmail({
   appUrl: string;
   error: string;
 }): RenderedEmail {
-  const subject = 'RaceOrg backup failed';
+  const subject = 'HamComms backup failed';
   const intro =
-    'Today’s RaceOrg backup failed, and so did the retries. Until it works again, recent changes are not backed up.';
+    'Today’s HamComms backup failed, and so did the retries. Until it works again, recent changes are not backed up.';
   const next =
     'Check the backup storage settings and the server logs, or ask whoever looks after the server. The details are below.';
   return {

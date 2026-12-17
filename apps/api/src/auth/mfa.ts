@@ -12,7 +12,7 @@ import { hashToken } from './tokens.ts';
 const PERIOD = 30;
 export const RECOVERY_CODE_COUNT = 10;
 
-const totp = (secret: string, label = 'RaceOrg', issuer = 'RaceOrg') =>
+const totp = (secret: string, label = 'HamComms', issuer = 'HamComms') =>
   new TOTP({
     issuer,
     label,

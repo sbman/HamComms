@@ -1,4 +1,4 @@
-import type { GearItem, Profile } from '@raceorg/shared';
+import type { GearItem, Profile } from '@hamcomms/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -63,7 +63,7 @@ describe('profile details (FR-7)', () => {
     await userEvent.type(name, 'Parker Q. Operator');
     await userEvent.selectOptions(screen.getByLabelText('T-shirt size'), 'XL');
     await userEvent.click(
-      screen.getByRole('switch', { name: 'Share my phone and email with my race team' }),
+      screen.getByRole('switch', { name: 'Share my phone and email with my event team' }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
@@ -125,7 +125,7 @@ describe('profile details (FR-7)', () => {
     expect(screen.getByLabelText('Callsign')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('FR-1.8 Race Organizers see only name and phone, and no gear section', async () => {
+  it('FR-1.8 Event Organizers see only name and phone, and no gear section', async () => {
     fakeApi({
       ...signedInAs(testUser({ kind: 'organizer', callsign: null })),
       'GET /api/v1/profile': json({ profile: profile({ kind: 'organizer', callsign: null }) }),

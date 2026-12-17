@@ -1,4 +1,4 @@
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { ErrorState, LoadingState } from '../components/ui/index.ts';
@@ -20,7 +20,7 @@ export function RequireAuth() {
     return (
       <div className="p-6">
         <ErrorState
-          title="Can't reach RaceOrg"
+          title="Can't reach HamComms"
           message="The server didn't respond. Check your connection and try again."
           onRetry={() => void session.refetch()}
         />

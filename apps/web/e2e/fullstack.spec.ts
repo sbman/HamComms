@@ -25,7 +25,7 @@ test('FR-2.2 FR-2.8 an operator signs in and out', async ({ page }) => {
   // The profile menu shows who is signed in, and leads to Profile and Sign out.
   await account.click();
   await expect(account).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByText('operator1@raceorg.test')).toBeVisible();
+  await expect(page.getByText('operator1@hamcomms.test')).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expect(account).toHaveAttribute('aria-expanded', 'false');
@@ -52,7 +52,7 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   request,
 }) => {
   // This domain is cleaned up by `pnpm db:seed`, which runs before every test run.
-  const email = `new.operator.${Date.now()}@e2e.raceorg.test`;
+  const email = `new.operator.${Date.now()}@e2e.hamcomms.test`;
   const callsign = `N${Date.now().toString(36).slice(-4).toUpperCase()}`;
 
   await signInWithForm(page, SEEDED.admin);
@@ -164,21 +164,21 @@ test('FR-8.5 an Administrator finds operators by gear', async ({ page }) => {
   await table.getByRole('link', { name: 'N3OPB' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'N3OPB' })).toBeVisible();
   await expect(page.getByRole('list', { name: /Gear of/ })).toContainText('HF transceiver, 100 W');
-  await expect(page.getByLabel('Email (sign-in)')).toHaveValue('operator2@raceorg.test');
+  await expect(page.getByLabel('Email (sign-in)')).toHaveValue('operator2@hamcomms.test');
 });
 
-test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up a race with stations, documentation and a file', async ({
+test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up an event with stations, documentation and a file', async ({
   page,
 }, testInfo) => {
-  const name = `E2E Race ${testInfo.project.name} ${Date.now()}`;
+  const name = `E2E Event ${testInfo.project.name} ${Date.now()}`;
   await signInWithForm(page, SEEDED.admin);
-  await page.goto('/races');
-  await page.getByRole('link', { name: 'New race' }).click();
-  await page.getByLabel('Race name').fill(name);
+  await page.goto('/events');
+  await page.getByRole('link', { name: 'New event' }).click();
+  await page.getByLabel('Event name').fill(name);
   await page.getByLabel('First day').fill('2027-08-21');
   await page.getByLabel('Last day').fill('2027-08-22');
   await page.getByLabel('Time zone').selectOption('America/Denver');
-  await page.getByRole('button', { name: 'Create race' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
   // A station open overnight, with required gear (FR-4.4, FR-6.1).
@@ -226,16 +226,16 @@ test('FR-4.1 FR-5.1 FR-4.7 an Administrator sets up a race with stations, docume
   await expectAccessible(page);
 });
 
-test('FR-1.9 FR-4.9 a Race Organizer sees only their race, read-only', async ({ page }) => {
+test('FR-1.9 FR-4.9 an Event Organizer sees only their event, read-only', async ({ page }) => {
   await signInWithForm(page, SEEDED.organizer);
-  await page.getByRole('link', { name: 'Races' }).first().click();
-  const races = page.getByRole('list', { name: 'Races' });
-  await expect(races.getByRole('listitem')).toHaveCount(1);
-  await races.getByRole('link', { name: 'Ridgeline 100K' }).click();
+  await page.getByRole('link', { name: 'Events' }).first().click();
+  const events = page.getByRole('list', { name: 'Events' });
+  await expect(events.getByRole('listitem')).toHaveCount(1);
+  await events.getByRole('link', { name: 'Ridgeline 100K' }).click();
 
   // FR-1.11: the Coordinator's contact details are shown.
-  await expect(page.getByRole('region', { name: 'Race Coordinators' })).toContainText(
-    'coordinator@raceorg.test',
+  await expect(page.getByRole('region', { name: 'Event Coordinators' })).toContainText(
+    'coordinator@hamcomms.test',
   );
   await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
   await expectAccessible(page);
@@ -249,28 +249,28 @@ test('FR-1.9 FR-4.9 a Race Organizer sees only their race, read-only', async ({ 
   await expectAccessible(page);
 });
 
-test('FR-1.6 a Coordinator manages only the race they coordinate', async ({ page }) => {
+test('FR-1.6 a Coordinator manages only the event they coordinate', async ({ page }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/races');
-  const races = page.getByRole('list', { name: 'Races' });
-  await expect(races).toContainText('You coordinate');
-  await races.getByRole('link', { name: 'Canyon Rim 50' }).click();
+  await page.goto('/events');
+  const events = page.getByRole('list', { name: 'Events' });
+  await expect(events).toContainText('You coordinate');
+  await events.getByRole('link', { name: 'Canyon Rim 50' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Canyon Rim 50' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
 
-  await page.goto('/races');
-  await races.getByRole('link', { name: 'Ridgeline 100K' }).click();
+  await page.goto('/events');
+  await events.getByRole('link', { name: 'Ridgeline 100K' }).click();
   await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Race Organizer logins' })).toContainText(
+  await expect(page.getByRole('region', { name: 'Event Organizer logins' })).toContainText(
     'Oakley Organizer',
   );
 });
 
 test('FR-4.12 a Coordinator adds a repeater frequency', async ({ page }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/races');
+  await page.goto('/events');
   await page
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
     .click();
   await page.getByRole('link', { name: /Frequencies/ }).click();
@@ -296,13 +296,13 @@ test('FR-4.12 a Coordinator adds a repeater frequency', async ({ page }) => {
   await expectAccessible(page);
 });
 
-test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample race from the coverage screen', async ({
+test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample event from the coverage screen', async ({
   page,
 }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/races');
+  await page.goto('/events');
   await page
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
     .click();
   await page.getByRole('link', { name: /Coverage/ }).click();
@@ -380,9 +380,9 @@ test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as
   page,
 }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/races');
+  await page.goto('/events');
   await page
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
     .click();
   await page.getByRole('link', { name: /Schedule/ }).click();
@@ -406,7 +406,7 @@ test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as
     ['A4', (210 * 96) / 25.4],
   ] as const) {
     await page.setViewportSize({ width: Math.floor(paperWidth - margins), height: 1000 });
-    await expect(page.getByRole('navigation', { name: 'Race sections' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Event sections' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -430,15 +430,15 @@ test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as
   expect(csv.suggestedFilename()).toBe('ridgeline-100k-schedule.csv');
 });
 
-test('FR-13 FR-14 after a race is marked complete, an operator files a report and sees it in their history', async ({
+test('FR-13 FR-14 after an event is marked complete, an operator files a report and sees it in their history', async ({
   page,
   browser,
 }) => {
-  // The Coordinator marks the past sample race complete and records who worked.
+  // The Coordinator marks the past sample event complete and records who worked.
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/races');
+  await page.goto('/events');
   await page
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Desert Sky 50K' })
     .click();
   await page.getByRole('button', { name: 'Edit details' }).click();
@@ -453,16 +453,16 @@ test('FR-13 FR-14 after a race is marked complete, an operator files a report an
   // The operator who worked Dry Wash files a report with an attachment.
   const operator = await (await browser.newContext()).newPage();
   await signInWithForm(operator, SEEDED.operator);
-  await operator.goto('/races');
+  await operator.goto('/events');
   await operator
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Desert Sky 50K' })
     .click();
   await operator
-    .getByRole('navigation', { name: 'Race sections' })
+    .getByRole('navigation', { name: 'Event sections' })
     .getByRole('link', { name: /Reports/ })
     .click();
-  await expect(operator.getByRole('list', { name: 'Reports for this race' })).toContainText(
+  await expect(operator.getByRole('list', { name: 'Reports for this event' })).toContainText(
     '02 Mesa Top',
   );
   await operator.getByRole('link', { name: 'Write a report: 01 Dry Wash' }).click();
@@ -480,7 +480,7 @@ test('FR-13 FR-14 after a race is marked complete, an operator files a report an
   });
   await expect(operator.getByRole('link', { name: 'dry-wash-log.txt' })).toBeVisible();
 
-  // Search finds it; history shows the race.
+  // Search finds it; history shows the event.
   await operator.goto('/reports');
   await operator.getByLabel('Search the text').fill('logging');
   await operator.getByRole('button', { name: 'Search' }).click();
@@ -488,27 +488,27 @@ test('FR-13 FR-14 after a race is marked complete, an operator files a report an
     'Desert Sky 50K: 01 Dry Wash',
   );
   await operator.goto('/mine/history');
-  const history = operator.getByRole('list', { name: 'Races worked' });
+  const history = operator.getByRole('list', { name: 'Events worked' });
   await expect(history).toContainText('Desert Sky 50K');
   await expect(history).toContainText('01 Dry Wash');
   await expect(history).toContainText('Worked');
   await expectAccessible(operator);
 });
 
-test('FR-15 FR-16.3 an Administrator archives and unarchives a race, restoring everything, and both appear in the audit log', async ({
+test('FR-15 FR-16.3 an Administrator archives and unarchives an event, restoring everything, and both appear in the audit log', async ({
   page,
 }) => {
   page.on('dialog', (dialog) => void dialog.accept());
   await signInWithForm(page, SEEDED.admin);
-  // A copy of the sample race, so other tests' races are left alone.
-  await page.goto('/races');
+  // A copy of the sample event, so other tests' events are left alone.
+  await page.goto('/events');
   await page
-    .getByRole('list', { name: 'Races' })
+    .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
     .click();
   const name = `E2E Archive ${Date.now()}`;
-  await page.getByLabel('New race name').fill(name);
-  await page.getByRole('button', { name: 'Copy race' }).click();
+  await page.getByLabel('New event name').fill(name);
+  await page.getByRole('button', { name: 'Copy event' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await page.getByRole('link', { name: /Stations/ }).click();
   const stations = page.getByRole('list', { name: 'Stations' });
@@ -518,38 +518,38 @@ test('FR-15 FR-16.3 an Administrator archives and unarchives a race, restoring e
   await expect(frequencies.first()).toBeVisible();
   const frequencyCount = await frequencies.count();
 
-  // Archive: it leaves the race list and becomes read-only.
+  // Archive: it leaves the event list and becomes read-only.
   await page.getByRole('link', { name: /Overview/ }).click();
-  await page.getByRole('button', { name: 'Archive race' }).click();
+  await page.getByRole('button', { name: 'Archive event' }).click();
   await expect(page).toHaveURL(/\/admin\/archive/);
-  await page.goto('/races');
-  await expect(page.getByRole('list', { name: 'Races' })).not.toContainText(name);
+  await page.goto('/events');
+  await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(name);
 
   // Find it in the archive and unarchive it.
   await page.goto('/admin/archive');
   await page.getByLabel('Search').fill('archive');
   await page.getByRole('button', { name: 'Search' }).click();
-  const archived = page.getByRole('list', { name: 'Archived races' });
+  const archived = page.getByRole('list', { name: 'Archived events' });
   await expect(archived).toContainText(name);
   await expectAccessible(page);
   await archived.getByRole('button', { name: `Unarchive ${name}` }).click();
   await expect(page.getByText(`${name} unarchived.`)).toBeVisible();
 
   // Everything is back.
-  await page.goto('/races');
-  await page.getByRole('list', { name: 'Races' }).getByRole('link', { name }).click();
-  await expect(page.getByText('This race is read-only.')).toHaveCount(0);
+  await page.goto('/events');
+  await page.getByRole('list', { name: 'Events' }).getByRole('link', { name }).click();
+  await expect(page.getByText('This event is read-only.')).toHaveCount(0);
   await page.getByRole('link', { name: /Stations/ }).click();
   await expect(stations.locator(':scope > li')).toHaveCount(6);
   await page.getByRole('link', { name: /Frequencies/ }).click();
   await expect(frequencies).toHaveCount(frequencyCount);
 
   // The audit log has the copy, the archive and the unarchive.
-  await page.goto('/admin/audit?entityType=race');
+  await page.goto('/admin/audit?entityType=event');
   const log = page.getByRole('table', { name: 'Audit log entries' });
   await expect(log.getByRole('row').filter({ hasText: name })).toHaveCount(3);
   await expect(log.getByRole('row').filter({ hasText: name }).first()).toContainText(
-    'Unarchived race',
+    'Unarchived event',
   );
   await expectAccessible(page);
 });
@@ -560,17 +560,17 @@ test('FR-1.13 an Administrator previews roles with live and sample data, in both
   await signInWithForm(page, SEEDED.admin);
   await page.getByRole('link', { name: 'Role preview' }).click();
   await page.getByLabel('Role', { exact: true }).selectOption('organizer');
-  const race = page.getByLabel('Race');
-  const ridgeline = await race
+  const event = page.getByLabel('Event');
+  const ridgeline = await event
     .locator('option', { hasText: 'Ridgeline 100K' })
     .first()
     .getAttribute('value');
-  await race.selectOption(ridgeline!);
+  await event.selectOption(ridgeline!);
   await page.getByRole('button', { name: 'Start preview' }).click();
 
   const banner = page.getByRole('region', { name: 'Role preview' });
-  await expect(banner).toContainText('Race Organizer of Ridgeline 100K · Live data · read-only');
-  await expect(page).toHaveURL(/\/races$/);
+  await expect(banner).toContainText('Event Organizer of Ridgeline 100K · Live data · read-only');
+  await expect(page).toHaveURL(/\/events$/);
   await expect(page.getByRole('link', { name: 'Ridgeline 100K' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Canyon Rim 50' })).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -703,7 +703,7 @@ test('FR-7.5 an operator changes their sign-in email with a link sent to the new
   page,
   request,
 }) => {
-  const newEmail = `morgan-${Date.now()}@e2e.raceorg.test`;
+  const newEmail = `morgan-${Date.now()}@e2e.hamcomms.test`;
   const sentAt = Date.now() - 1000;
   await signInWithForm(page, SEEDED.emailChanger);
   await page.goto('/profile');
@@ -717,11 +717,11 @@ test('FR-7.5 an operator changes their sign-in email with a link sent to the new
   const notice = await waitForEmail(
     request,
     SEEDED.emailChanger,
-    'Your RaceOrg sign-in email is being changed',
+    'Your HamComms sign-in email is being changed',
     sentAt,
   );
   expect(notice).toContain(newEmail);
-  const body = await waitForEmail(request, newEmail, 'Confirm your new RaceOrg sign-in email');
+  const body = await waitForEmail(request, newEmail, 'Confirm your new HamComms sign-in email');
   const link = body.match(/https?:\/\/\S*confirm-email\?token=[\w-]+/)?.[0];
   expect(link).toBeTruthy();
   const { pathname, search } = new URL(link!);
@@ -748,7 +748,7 @@ test('FR-2.5 an operator who forgot their password resets it by email and signs 
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText('a reset link is on its way')).toBeVisible();
 
-  const body = await waitForEmail(request, SEEDED.resetter, 'Reset your RaceOrg password', sentAt);
+  const body = await waitForEmail(request, SEEDED.resetter, 'Reset your HamComms password', sentAt);
   const link = body.match(/https?:\/\/\S*reset-password\?token=[\w-]+/)?.[0];
   expect(link).toBeTruthy();
   const { pathname, search } = new URL(link!);
@@ -773,7 +773,7 @@ test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
   test.use(pixel);
 
-  test('FR-9.1 FR-10.1 FR-10.6 an operator finds a race, then requests, changes and withdraws', async ({
+  test('FR-9.1 FR-10.1 FR-10.6 an operator finds an event, then requests, changes and withdraws', async ({
     page,
   }) => {
     await signInWithForm(page, SEEDED.requester);
@@ -805,7 +805,7 @@ test.describe('on a phone', () => {
     const mine = page.getByRole('region', { name: 'Your request' });
     await expect(page.getByText('Request sent.')).toBeVisible();
     await expect(mine).toContainText('Then any other station');
-    // Station choices in order, with their open hours in race time.
+    // Station choices in order, with their open hours in event time.
     await expect(mine.getByRole('listitem')).toHaveText([
       /^02 Ridge Top.*07:00 – 14:00$/,
       /^04 Lookout.*11:00 – 22:00$/,

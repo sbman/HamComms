@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { RaceFrequency } from './frequencies.ts';
+import type { EventFrequency } from './frequencies.ts';
 import type { Attendance } from './reports.ts';
 import type { GearIconName } from './profile.ts';
 import type { Availability, RequestStatus } from './requests.ts';
-import type { RaceStatus, Station } from './races.ts';
+import type { EventStatus, Station } from './events.ts';
 import { isLocalDateTime } from './time.ts';
 
 const shiftTime = z
@@ -13,13 +13,13 @@ const shiftTime = z
   .default(null);
 
 /**
- * The hours of an assignment, in race time. Both null means "work out the
+ * The hours of an assignment, in event time. Both null means "work out the
  * hours": the station's window, cut down to the operator's stated availability.
  */
 const shiftFields = {
   startsAt: shiftTime,
   endsAt: shiftTime,
-  /** Set after the race manager has seen the warnings (FR-11.4). */
+  /** Set after the event manager has seen the warnings (FR-11.4). */
   confirmWarnings: z.boolean().default(false),
 };
 const shiftRule = (v: { startsAt: string | null; endsAt: string | null }, ctx: z.RefinementCtx) => {
@@ -39,13 +39,13 @@ export const updateAssignmentSchema = z
   .object({ stationId: z.uuid(), ...shiftFields })
   .superRefine(shiftRule);
 
-/** A race manager's decision on a request: not needed, or back to pending (FR-10.8). */
+/** An event manager's decision on a request: not needed, or back to pending (FR-10.8). */
 export const requestDecisionSchema = z.object({
   status: z.enum(['not_assigned', 'pending']),
 });
 
-/** An email to a race's operators (FR-11.7). */
-export const raceMessageSchema = z.object({
+/** An email to an event's operators (FR-11.7). */
+export const eventMessageSchema = z.object({
   audience: z.enum(['assigned', 'requested'], { error: 'Choose who gets the message.' }),
   subject: z
     .string()
@@ -59,8 +59,8 @@ export const raceMessageSchema = z.object({
     .max(5000, { error: 'Use at most 5,000 characters.' }),
 });
 export const MESSAGE_AUDIENCE_LABELS = {
-  assigned: 'Everyone assigned to this race',
-  requested: 'Everyone who requested this race',
+  assigned: 'Everyone assigned to this event',
+  requested: 'Everyone who requested this event',
 } as const;
 
 /** Why assigning someone to a station may be a mistake (FR-11.4). */
@@ -71,7 +71,7 @@ export interface AssignmentWarning {
   message: string;
 }
 
-/** A person as race managers see them, with full contact details (FR-7.7). */
+/** A person as event managers see them, with full contact details (FR-7.7). */
 export interface StaffMember {
   userId: string;
   fullName: string;
@@ -83,7 +83,7 @@ export interface StaffMember {
 
 export interface StaffAssignment extends StaffMember {
   id: string;
-  /** Marked after the race (FR-14.4); null until then. */
+  /** Marked after the event (FR-14.4); null until then. */
   attendance: Attendance | null;
   /** The hours they work (UTC ISO), within the station's window. */
   startsAt: string;
@@ -104,7 +104,7 @@ export interface StaffedStation extends Station {
   gearCoverage: GearCoverage[];
 }
 
-/** A request as race managers review it (FR-11.1). */
+/** A request as event managers review it (FR-11.1). */
 export interface RequestReview extends StaffMember {
   id: string;
   availability: Availability;
@@ -122,21 +122,21 @@ export interface RequestReview extends StaffMember {
   }[];
   notes: string | null;
   updatedAt: string;
-  /** Stations they're assigned to in this race. */
+  /** Stations they're assigned to in this event. */
   assignedStationIds: string[];
 }
 
 /** Everything the coverage screen needs (FR-11.1–11.3, FR-6.4). */
 export interface Staffing {
   stations: StaffedStation[];
-  /** Only for race managers; Race Organizers see staffing, not requests. */
+  /** Only for event managers; Event Organizers see staffing, not requests. */
   requests: RequestReview[] | null;
   canManage: boolean;
 }
 
 /** Someone who could be assigned to a station, with what the manager should know (FR-11.2, FR-11.4, FR-6.5). */
 export interface AssignmentCandidate extends StaffMember {
-  /** Their request for this race, if any. */
+  /** Their request for this event, if any. */
   request: {
     id: string;
     status: RequestStatus;
@@ -161,13 +161,13 @@ export interface AssignmentCandidate extends StaffMember {
 /** One of the signed-in operator's assignments (FR-11.5). */
 export interface MyAssignment {
   id: string;
-  race: {
+  event: {
     id: string;
     name: string;
     startDate: string;
     endDate: string;
     timeZone: string;
-    status: RaceStatus;
+    status: EventStatus;
   };
   station: Station;
   /** Your hours (UTC ISO), within the station's window. */
@@ -177,8 +177,8 @@ export interface MyAssignment {
   filled: number;
 }
 
-/** The race team: who is at which station (FR-10.3). */
-export interface RaceTeam {
+/** The event team: who is at which station (FR-10.3). */
+export interface EventTeam {
   stations: {
     id: string;
     number: number;
@@ -296,7 +296,7 @@ export function fitsCapacity(
  * The scope's time axis: from an hour before the first opening to an hour after
  * the last closing (Style Guide §7.1). `alignedStart` is the first opening
  * rounded down to the hour, in milliseconds; callers pass it already aligned
- * to the race's local hour.
+ * to the event's local hour.
  */
 export function coverageAxis(
   stations: Pick<StationCover, 'opensAt' | 'closesAt'>[],
@@ -331,20 +331,20 @@ export function hourlyCoverage(stations: StationCover[], axisStart: number, hour
 }
 
 /**
- * A race's schedule (FR-12.1–12.3): every station with who works it and when,
- * plus the race's contacts, Coordinators, tracking system and frequencies.
+ * An event's schedule (FR-12.1–12.3): every station with who works it and when,
+ * plus the event's contacts, Coordinators, tracking method and frequencies.
  * Contact details follow the viewer's rights (FR-12.2).
  */
-export interface RaceSchedule {
-  race: {
+export interface EventSchedule {
+  event: {
     id: string;
     name: string;
     startDate: string;
     endDate: string;
     timeZone: string;
     venue: string | null;
-    trackingSystem: string | null;
-    status: RaceStatus;
+    trackingMethod: string | null;
+    status: EventStatus;
   };
   contacts: {
     id: string;
@@ -360,7 +360,7 @@ export interface RaceSchedule {
     email?: string;
     mobilePhone?: string | null;
   }[];
-  frequencies: RaceFrequency[];
+  frequencies: EventFrequency[];
   stations: {
     id: string;
     number: number;
@@ -374,7 +374,7 @@ export interface RaceSchedule {
     notes: string | null;
     isNetControl: boolean;
     operators: (StaffMember & Shift)[];
-    /** Required gear against what was offered; race managers only (FR-12.7). */
+    /** Required gear against what was offered; event managers only (FR-12.7). */
     gear: GearCoverage[] | null;
   }[];
   /** When the schedule was produced (UTC ISO). */

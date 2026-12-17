@@ -19,7 +19,7 @@
       "label": "Web: Vite dev server",
       "detail": "Run the web app dev server without the debugger",
       "type": "shell",
-      "command": "pnpm --filter @raceorg/web dev",
+      "command": "pnpm --filter @hamcomms/web dev",
       "isBackground": true,
       "problemMatcher": []
     },
@@ -54,7 +54,7 @@
     },
     {
       "label": "DB: seed test users",
-      "detail": "Create the development test users and sample race (password: radio-check-one-two)",
+      "detail": "Create the development test users and sample event (password: radio-check-one-two)",
       "type": "shell",
       "command": "pnpm db:seed",
       "problemMatcher": []

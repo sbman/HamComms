@@ -1,5 +1,5 @@
-// Date-time helpers for race-local times (TR-2.11, TR-4.3). Times are stored in
-// UTC; people enter and read them in the race's IANA time zone. Built on the
+// Date-time helpers for event-local times (TR-2.11, TR-4.3). Times are stored in
+// UTC; people enter and read them in the event's IANA time zone. Built on the
 // Intl API, so no time-zone database needs bundling.
 
 /** True when the runtime knows this IANA time zone name, e.g. "America/Denver". */

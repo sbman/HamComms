@@ -31,7 +31,7 @@ async function watch(page: Page) {
 
 const PAGES = [
   '/mine',
-  '/races',
+  '/events',
   '/calendar',
   '/reports',
   '/profile',
@@ -41,7 +41,7 @@ const PAGES = [
   '/admin/audit',
   '/admin/preview',
 ];
-const RACE_PAGES = ['', '/stations', '/documentation', '/coverage', '/team', '/schedule'];
+const EVENT_PAGES = ['', '/stations', '/documentation', '/coverage', '/team', '/schedule'];
 
 test('TR-5.14 TR-11.1 the production build works under its strict Content-Security-Policy', async ({
   page,
@@ -52,12 +52,12 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
   expect(response?.headers()['content-security-policy']).toMatch(/script-src 'self' [^;]*'sha256-/);
   await signInWithForm(page, SEEDED.admin);
 
-  await page.goto('/races');
+  await page.goto('/events');
   await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
-  await expect(page).toHaveURL(/\/races\/[0-9a-f-]{36}$/);
-  const race = new URL(page.url()).pathname;
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const event = new URL(page.url()).pathname;
 
-  for (const path of [...PAGES, ...RACE_PAGES.map((p) => race + p)]) {
+  for (const path of [...PAGES, ...EVENT_PAGES.map((p) => event + p)]) {
     await test.step(path, async () => {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
@@ -66,10 +66,10 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
   }
 
   // The rich-text editor and the PDF are loaded on demand (TR-2.9, FR-12.6).
-  await page.goto(`${race}/documentation`);
+  await page.goto(`${event}/documentation`);
   await page.getByRole('button', { name: 'Edit documentation' }).click();
   await expect(page.locator('.ProseMirror').first()).toBeVisible();
-  await page.goto(`${race}/schedule`);
+  await page.goto(`${event}/schedule`);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download PDF' }).click(),

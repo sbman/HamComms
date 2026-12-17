@@ -30,7 +30,7 @@ describe('error tracking (TR-11.13)', () => {
     const reporter = createErrorReporter('https://abc123@errors.example.org/sub/42', {
       environment: 'production',
     });
-    reporter.capture(new TypeError('boom'), { method: 'GET', url: '/api/v1/races?token=secret' });
+    reporter.capture(new TypeError('boom'), { method: 'GET', url: '/api/v1/events?token=secret' });
     await reporter.flush();
 
     expect(calls).toHaveLength(1);
@@ -67,14 +67,14 @@ describe('error tracking (TR-11.13)', () => {
   it('reads Chrome and Firefox stacks, oldest frame first', () => {
     expect(
       parseStack(
-        'Error: x\n    at inner (https://raceorg.example/assets/a.js:1:10)\n    at https://raceorg.example/assets/b.js:2:20',
+        'Error: x\n    at inner (https://hamcomms.example/assets/a.js:1:10)\n    at https://hamcomms.example/assets/b.js:2:20',
       ),
     ).toEqual([
-      { filename: 'https://raceorg.example/assets/b.js', lineno: 2, colno: 20 },
-      { function: 'inner', filename: 'https://raceorg.example/assets/a.js', lineno: 1, colno: 10 },
+      { filename: 'https://hamcomms.example/assets/b.js', lineno: 2, colno: 20 },
+      { function: 'inner', filename: 'https://hamcomms.example/assets/a.js', lineno: 1, colno: 10 },
     ]);
-    expect(parseStack('inner@https://raceorg.example/assets/a.js:1:10')).toEqual([
-      { function: 'inner', filename: 'https://raceorg.example/assets/a.js', lineno: 1, colno: 10 },
+    expect(parseStack('inner@https://hamcomms.example/assets/a.js:1:10')).toEqual([
+      { function: 'inner', filename: 'https://hamcomms.example/assets/a.js', lineno: 1, colno: 10 },
     ]);
   });
 
@@ -98,14 +98,14 @@ describe('error tracking (TR-11.13)', () => {
         payload: {
           name: 'TypeError',
           message: "Cannot read properties of undefined (reading 'name')",
-          stack: 'TypeError: x\n    at Page (https://raceorg.example/assets/p.js:1:2)',
-          path: '/races/123/staffing',
+          stack: 'TypeError: x\n    at Page (https://hamcomms.example/assets/p.js:1:2)',
+          path: '/events/123/staffing',
         },
       });
       expect(res.statusCode).toBe(204);
       expect(captured.at(-1)?.context).toMatchObject({
         platform: 'javascript',
-        url: '/races/123/staffing',
+        url: '/events/123/staffing',
       });
       expect((captured.at(-1)?.err as Error).name).toBe('TypeError');
 

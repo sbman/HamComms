@@ -2,7 +2,7 @@
 // link (NFR-3.6). This is how the first Administrator is created on a new
 // installation, since there is no open registration.
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { emailSchema } from '@raceorg/shared';
+import { emailSchema } from '@hamcomms/shared';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import { invitations, users } from '../db/schema/index.ts';
@@ -45,7 +45,7 @@ try {
 
   const { invitation, token } = open
     ? await refreshInvitationToken(db, open.id)
-    : await createInvitation(db, { email, role: 'administrator', raceIds: [], invitedBy: null });
+    : await createInvitation(db, { email, role: 'administrator', eventIds: [], invitedBy: null });
 
   if (invitation.role !== 'administrator') {
     console.error(`${email} already has an open ${invitation.role} invitation; revoke it first.`);

@@ -1,12 +1,12 @@
-import type { Attendance, HistoryEntry, historyEntrySchema } from '@raceorg/shared';
+import type { Attendance, HistoryEntry, historyEntrySchema } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api } from './api.ts';
-import { raceKey } from './races.ts';
+import { eventKey } from './events.ts';
 
 export type HistoryEntryInput = z.input<typeof historyEntrySchema>;
 
-/** Your races and stations worked (FR-14.2). */
+/** Your events and stations worked (FR-14.2). */
 export function useMyHistory() {
   return useQuery({
     queryKey: ['history', 'mine'],
@@ -15,7 +15,7 @@ export function useMyHistory() {
   });
 }
 
-/** Any operator's history, for Administrators (FR-14.3), and adding past races (FR-14.4). */
+/** Any operator's history, for Administrators (FR-14.3), and adding past events (FR-14.4). */
 export function useOperatorHistory(userId: string) {
   const queryClient = useQueryClient();
   const key = ['history', userId];
@@ -40,10 +40,10 @@ export function useOperatorHistory(userId: string) {
   };
 }
 
-/** Mark who worked a race (FR-14.4). */
-export function useAttendance(raceId: string) {
+/** Mark who worked an event (FR-14.4). */
+export function useAttendance(eventId: string) {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: raceKey(raceId) });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: eventKey(eventId) });
   return {
     mark: useMutation({
       mutationFn: ({
@@ -53,7 +53,7 @@ export function useAttendance(raceId: string) {
         assignmentId: string;
         attendance: Attendance | null;
       }) =>
-        api(`/api/v1/races/${raceId}/assignments/${assignmentId}/attendance`, {
+        api(`/api/v1/events/${eventId}/assignments/${assignmentId}/attendance`, {
           method: 'PUT',
           body: { attendance },
         }),
@@ -61,7 +61,7 @@ export function useAttendance(raceId: string) {
     }),
     allWorked: useMutation({
       mutationFn: () =>
-        api<{ marked: number }>(`/api/v1/races/${raceId}/attendance/all-worked`, {
+        api<{ marked: number }>(`/api/v1/events/${eventId}/attendance/all-worked`, {
           method: 'POST',
         }),
       onSuccess: refresh,

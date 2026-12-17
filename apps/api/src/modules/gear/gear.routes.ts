@@ -1,4 +1,4 @@
-import { gearCategorySchema, gearItemSchema } from '@raceorg/shared';
+import { gearCategorySchema, gearItemSchema } from '@hamcomms/shared';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

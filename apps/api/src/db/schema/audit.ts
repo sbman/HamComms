@@ -19,7 +19,7 @@ export const auditLog = pgTable(
     action: text({ enum: AUDIT_ACTIONS }).notNull(),
     entityType: text().notNull(),
     entityId: uuid(),
-    /** A short description of what happened, e.g. the race name. */
+    /** A short description of what happened, e.g. the event name. */
     label: text().notNull(),
     /** What changed: { field: [before, after] } for updates, or other details. */
     changes: jsonb().$type<Record<string, unknown>>().notNull().default({}),

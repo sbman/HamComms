@@ -5,7 +5,7 @@ import type {
   ReportOptions,
   reportSchema,
   reportUpdateSchema,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api } from './api.ts';
@@ -13,7 +13,7 @@ import { api } from './api.ts';
 export type ReportInput = z.input<typeof reportSchema>;
 export type ReportUpdate = z.input<typeof reportUpdateSchema>;
 export interface ReportFilterValues {
-  raceId?: string;
+  eventId?: string;
   stationId?: string;
   authorId?: string;
   from?: string;
@@ -42,17 +42,17 @@ export function useReports(filters: ReportFilterValues, enabled = true) {
   });
 }
 
-/** Races, stations and authors with reports, for the filter lists. */
-export function useReportFilters(raceId?: string) {
+/** Events, stations and authors with reports, for the filter lists. */
+export function useReportFilters(eventId?: string) {
   return useQuery({
-    queryKey: [...REPORTS_KEY, 'filters', raceId ?? null],
+    queryKey: [...REPORTS_KEY, 'filters', eventId ?? null],
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       api<{
-        races: { id: string; name: string; startDate: string }[];
+        events: { id: string; name: string; startDate: string }[];
         stations: { id: string; label: string }[];
         authors: { id: string; fullName: string; callsign: string | null }[];
-      }>(`/api/v1/reports/filters${queryString({ raceId })}`, { signal }),
+      }>(`/api/v1/reports/filters${queryString({ eventId })}`, { signal }),
   });
 }
 
@@ -63,13 +63,13 @@ export function useReport(id: string) {
   });
 }
 
-/** What you can report on for a race (FR-13.1, FR-13.3, FR-13.7). */
-export function useReportOptions(raceId: string, enabled = true) {
+/** What you can report on for an event (FR-13.1, FR-13.3, FR-13.7). */
+export function useReportOptions(eventId: string, enabled = true) {
   return useQuery({
-    queryKey: [...REPORTS_KEY, 'options', raceId],
+    queryKey: [...REPORTS_KEY, 'options', eventId],
     enabled,
     queryFn: ({ signal }) =>
-      api<ReportOptions>(`/api/v1/races/${raceId}/report-options`, { signal }),
+      api<ReportOptions>(`/api/v1/events/${eventId}/report-options`, { signal }),
   });
 }
 
@@ -79,8 +79,8 @@ export function useReportActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: REPORTS_KEY });
   return {
     create: useMutation({
-      mutationFn: ({ raceId, ...input }: ReportInput & { raceId: string }) =>
-        api<{ id: string }>(`/api/v1/races/${raceId}/reports`, { method: 'POST', body: input }),
+      mutationFn: ({ eventId, ...input }: ReportInput & { eventId: string }) =>
+        api<{ id: string }>(`/api/v1/events/${eventId}/reports`, { method: 'POST', body: input }),
       onSuccess: refresh,
     }),
     update: useMutation({

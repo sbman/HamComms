@@ -13,7 +13,7 @@ describe('email templates', () => {
       sentAt: new Date('2027-06-14T07:30:00Z'),
     });
 
-    expect(email.subject).toBe('RaceOrg test email');
+    expect(email.subject).toBe('HamComms test email');
     expect(email.html).toContain('<!doctype html>');
     expect(email.html).toContain('2027-06-14T07:30:00.000Z');
     expect(email.text).toContain('email delivery is working');

@@ -1,4 +1,4 @@
-# HTTPS for RaceOrg (TR-11.4, NFR-2.1). Caddy gets and renews the certificate
+# HTTPS for HamComms (TR-11.4, NFR-2.1). Caddy gets and renews the certificate
 # from Let's Encrypt and redirects HTTP to HTTPS by itself.
 {$DOMAIN} {
 	encode zstd gzip

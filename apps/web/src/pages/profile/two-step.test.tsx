@@ -1,4 +1,4 @@
-import type { MfaStatus } from '@raceorg/shared';
+import type { MfaStatus } from '@hamcomms/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -110,7 +110,7 @@ describe('two-step sign-in (FR-2.9)', () => {
       'GET /api/v1/auth/mfa': () => Response.json(status),
       'POST /api/v1/auth/mfa/setup': json({
         secret: 'JBSWY3DPEHPK3PXP',
-        otpauthUrl: 'otpauth://totp/RaceOrg:parker?secret=JBSWY3DPEHPK3PXP',
+        otpauthUrl: 'otpauth://totp/HamComms:parker?secret=JBSWY3DPEHPK3PXP',
         qr: { size: 29, path: 'M4 4h1v1h-1z' },
       }),
       'POST /api/v1/auth/mfa/enable': () => {

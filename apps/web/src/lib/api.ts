@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 // Phase 3 sets this cookie; state-changing requests echo it in a header (TR-5.13).
-const CSRF_COOKIE = 'raceorg_csrf';
+const CSRF_COOKIE = 'hamcomms_csrf';
 const CSRF_HEADER = 'x-csrf-token';
 
 function readCookie(name: string): string | undefined {
@@ -30,7 +30,7 @@ interface RequestOptions {
 }
 
 /**
- * Calls the RaceOrg API on the same origin with the session cookie, and turns
+ * Calls the HamComms API on the same origin with the session cookie, and turns
  * error responses into ApiError.
  */
 export async function api<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}) {

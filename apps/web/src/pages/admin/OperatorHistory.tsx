@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { historyEntrySchema } from '@raceorg/shared';
+import { historyEntrySchema } from '@hamcomms/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -16,7 +16,7 @@ import { applyServerErrors } from '../../lib/auth.ts';
 import { useOperatorHistory, type HistoryEntryInput } from '../../lib/history.ts';
 import { HistoryList } from '../history/history-parts.tsx';
 
-/** FR-14.3, FR-14.4: an operator's history, and adding races worked before RaceOrg. */
+/** FR-14.3, FR-14.4: an operator's history, and adding events worked before HamComms. */
 export function OperatorHistory({ userId, name }: { userId: string; name: string }) {
   const { history, add, remove } = useOperatorHistory(userId);
   const [adding, setAdding] = useState(false);
@@ -30,7 +30,7 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
         </h2>
         {!adding && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
-            Add a past race
+            Add a past event
           </Button>
         )}
       </div>
@@ -41,7 +41,7 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
           onSave={async (input) => {
             await add.mutateAsync(input);
             setAdding(false);
-            setMessage(`${input.raceName} added.`);
+            setMessage(`${input.eventName} added.`);
           }}
         />
       )}
@@ -50,7 +50,7 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
       ) : history.isError ? (
         <ErrorState message="Couldn't load the history." onRetry={() => void history.refetch()} />
       ) : history.data.length === 0 ? (
-        <EmptyState title="No races yet">{name} hasn’t worked a completed race.</EmptyState>
+        <EmptyState title="No events yet">{name} hasn’t worked a completed event.</EmptyState>
       ) : (
         <HistoryList
           entries={history.data}
@@ -60,11 +60,11 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
                 type="button"
                 className="focus-ring key-face h-11 px-3 font-display text-xs font-semibold tracking-[0.08em] text-alert uppercase"
                 onClick={() => {
-                  if (window.confirm(`Remove ${e.raceName} from ${name}’s history?`))
+                  if (window.confirm(`Remove ${e.eventName} from ${name}’s history?`))
                     remove.mutate(e.id);
                 }}
               >
-                Remove <span className="sr-only">{e.raceName}</span>
+                Remove <span className="sr-only">{e.eventName}</span>
               </button>
             )
           }
@@ -84,13 +84,13 @@ function EntryForm({
   const [error, setError] = useState<string | null>(null);
   const form = useForm<HistoryEntryInput, unknown, z.output<typeof historyEntrySchema>>({
     resolver: zodResolver(historyEntrySchema),
-    defaultValues: { raceName: '', raceDate: '', stationName: '', notes: '' },
+    defaultValues: { eventName: '', eventDate: '', stationName: '', notes: '' },
   });
   const { errors, isSubmitting } = form.formState;
   return (
     <form
       noValidate
-      aria-label="Add a past race"
+      aria-label="Add a past event"
       className="lcd flex flex-col gap-4 p-4"
       onSubmit={form.handleSubmit(async (values) => {
         setError(null);
@@ -103,15 +103,15 @@ function EntryForm({
     >
       {error && <FormMessage tone="error">{error}</FormMessage>}
       <DisplayField
-        label="Race name"
-        error={errors.raceName?.message}
-        {...form.register('raceName')}
+        label="Event name"
+        error={errors.eventName?.message}
+        {...form.register('eventName')}
       />
       <DisplayField
-        label="Race date"
+        label="Event date"
         type="date"
-        error={errors.raceDate?.message}
-        {...form.register('raceDate')}
+        error={errors.eventDate?.message}
+        {...form.register('eventDate')}
       />
       <DisplayField
         label="Station (optional)"

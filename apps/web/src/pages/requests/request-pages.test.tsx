@@ -1,12 +1,12 @@
 import type {
   GearItem,
-  MyRaceRequest,
+  MyEventRequest,
   MyRequestSummary,
-  RaceDetail,
-  RaceSummary,
+  EventDetail,
+  EventSummary,
   RequestWindow,
   Station,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,14 +19,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const RACE_ID = '0198a000-0000-7000-8000-0000000000a1';
+const EVENT_ID = '0198a000-0000-7000-8000-0000000000a1';
 const OTHER_ID = '0198a000-0000-7000-8000-0000000000a2';
 const NET = '0198a000-0000-7000-8000-0000000000b0';
 const RIDGE = '0198a000-0000-7000-8000-0000000000b2';
 const RADIO = '0198a000-0000-7000-8000-0000000000e1';
 
-const summary: RaceSummary = {
-  id: RACE_ID,
+const summary: EventSummary = {
+  id: EVENT_ID,
   name: 'Ridgeline 100K',
   startDate: '2099-06-14',
   endDate: '2099-06-15',
@@ -38,7 +38,7 @@ const summary: RaceSummary = {
   myRoles: [],
   myRequest: null,
 };
-const past: RaceSummary = {
+const past: EventSummary = {
   ...summary,
   id: OTHER_ID,
   name: 'Canyon Rim 50',
@@ -47,9 +47,9 @@ const past: RaceSummary = {
   status: 'completed',
   myRequest: { status: 'assigned', availability: 'available' },
 };
-const detail: RaceDetail = {
+const detail: EventDetail = {
   ...summary,
-  trackingSystem: null,
+  trackingMethod: null,
   archived: false,
   contacts: [],
   coordinators: [],
@@ -94,55 +94,55 @@ const radio: GearItem = {
 };
 const OPEN: RequestWindow = { canCreate: true, canChange: true, reason: null };
 
-function raceHandlers(overrides: Record<string, unknown> = {}) {
+function eventHandlers(overrides: Record<string, unknown> = {}) {
   return {
     ...signedInAs(testUser()),
-    'GET /api/v1/races': json({ races: [summary, past] }),
-    [`GET /api/v1/races/${RACE_ID}`]: json({ race: detail }),
-    [`GET /api/v1/races/${RACE_ID}/stations`]: json({ stations }),
+    'GET /api/v1/events': json({ events: [summary, past] }),
+    [`GET /api/v1/events/${EVENT_ID}`]: json({ event: detail }),
+    [`GET /api/v1/events/${EVENT_ID}/stations`]: json({ stations }),
     'GET /api/v1/gear': json({ items: [radio] }),
     ...overrides,
   } as Parameters<typeof fakeApi>[0];
 }
 
 describe('calendar (FR-9)', () => {
-  it('FR-9.1 FR-9.3 lists upcoming and past races with your request status', async () => {
-    fakeApi(raceHandlers());
+  it('FR-9.1 FR-9.3 lists upcoming and past events with your request status', async () => {
+    fakeApi(eventHandlers());
     const { container } = renderApp('/calendar?view=list');
 
-    const upcoming = await screen.findByRole('region', { name: 'Upcoming races' });
+    const upcoming = await screen.findByRole('region', { name: 'Upcoming events' });
     expect(within(upcoming).getByRole('link', { name: 'Ridgeline 100K' })).toBeInTheDocument();
     expect(
       within(upcoming).getByRole('link', { name: 'Request to work Ridgeline 100K' }),
-    ).toHaveAttribute('href', `/races/${RACE_ID}/request`);
-    const pastRaces = screen.getByRole('region', { name: 'Past races' });
-    expect(within(pastRaces).getByText('Assigned')).toBeInTheDocument();
+    ).toHaveAttribute('href', `/events/${EVENT_ID}/request`);
+    const pastEvents = screen.getByRole('region', { name: 'Past events' });
+    expect(within(pastEvents).getByText('Assigned')).toBeInTheDocument();
     await expectNoAxeViolations(container);
   });
 
-  it('FR-9.1 the month grid shows a multi-day race on each of its days', async () => {
-    fakeApi(raceHandlers());
+  it('FR-9.1 the month grid shows a multi-day event on each of its days', async () => {
+    fakeApi(eventHandlers());
     const user = userEvent.setup();
     const { container } = renderApp('/calendar?view=month&month=2099-06');
 
-    const grid = await screen.findByRole('table', { name: 'Races in June 2099' });
+    const grid = await screen.findByRole('table', { name: 'Events in June 2099' });
     expect(within(grid).getAllByRole('link', { name: 'Ridgeline 100K' })).toHaveLength(2);
     await expectNoAxeViolations(container);
 
     await user.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(await screen.findByRole('table', { name: 'Races in July 2099' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Events in July 2099' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ridgeline 100K' })).not.toBeInTheDocument();
   });
 
   it('marks today in the month grid', async () => {
-    fakeApi(raceHandlers());
+    fakeApi(eventHandlers());
     renderApp('/calendar?view=month');
     const grid = await screen.findByRole('table');
     expect(grid.querySelector('[aria-current="date"]')).toHaveTextContent('(today)');
   });
 
-  it('the rotary switch changes the view; Mine shows only your races', async () => {
-    fakeApi(raceHandlers());
+  it('the rotary switch changes the view; Mine shows only your events', async () => {
+    fakeApi(eventHandlers());
     const user = userEvent.setup();
     renderApp('/calendar?view=list');
     await screen.findByRole('link', { name: 'Ridgeline 100K' });
@@ -153,10 +153,10 @@ describe('calendar (FR-9)', () => {
     expect(screen.getByRole('link', { name: 'Canyon Rim 50' })).toBeInTheDocument();
   });
 
-  it('FR-1.8 Race Organizers aren’t offered requests', async () => {
+  it('FR-1.8 Event Organizers aren’t offered requests', async () => {
     fakeApi(
-      raceHandlers({
-        ...signedInAs(testUser({ kind: 'organizer', organizerRaceIds: [RACE_ID] })),
+      eventHandlers({
+        ...signedInAs(testUser({ kind: 'organizer', organizerEventIds: [EVENT_ID] })),
       }),
     );
     renderApp('/calendar?view=list');
@@ -168,7 +168,7 @@ describe('calendar (FR-9)', () => {
 describe('request to work (FR-10)', () => {
   it('FR-10.1 FR-10.2 FR-10.4 sends stations in order of preference, with gear', async () => {
     let sent: unknown;
-    const saved: MyRaceRequest = {
+    const saved: MyEventRequest = {
       id: 'r1',
       availability: 'available',
       status: 'pending',
@@ -184,16 +184,16 @@ describe('request to work (FR-10)', () => {
       updatedAt: '2099-01-01T00:00:00.000Z',
     };
     fakeApi(
-      raceHandlers({
-        [`GET /api/v1/races/${RACE_ID}/my-request`]: json({ request: null, window: OPEN }),
-        [`PUT /api/v1/races/${RACE_ID}/my-request`]: (body: unknown) => {
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({ request: null, window: OPEN }),
+        [`PUT /api/v1/events/${EVENT_ID}/my-request`]: (body: unknown) => {
           sent = body;
           return Response.json({ request: saved, window: OPEN });
         },
       }),
     );
     const user = userEvent.setup();
-    const { container } = renderApp(`/races/${RACE_ID}/request`);
+    const { container } = renderApp(`/events/${EVENT_ID}/request`);
 
     const form = await screen.findByRole('form', { name: 'Request to work' });
     await expectNoAxeViolations(container);
@@ -219,22 +219,22 @@ describe('request to work (FR-10)', () => {
   it('FR-10.2 shows station hours, and needs a station or Any station', async () => {
     let sent: unknown;
     fakeApi(
-      raceHandlers({
-        [`GET /api/v1/races/${RACE_ID}/my-request`]: json({ request: null, window: OPEN }),
-        [`PUT /api/v1/races/${RACE_ID}/my-request`]: (body: unknown) => {
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({ request: null, window: OPEN }),
+        [`PUT /api/v1/events/${EVENT_ID}/my-request`]: (body: unknown) => {
           sent = body;
           return Response.json({ error: { code: 'X', message: 'Stop here.' } }, { status: 409 });
         },
       }),
     );
     const user = userEvent.setup();
-    renderApp(`/races/${RACE_ID}/request`);
+    renderApp(`/events/${EVENT_ID}/request`);
     const form = await screen.findByRole('form', { name: 'Request to work' });
-    // Open hours in race time (Denver, UTC−6), so operators can check they're free.
+    // Open hours in event time (Denver, UTC−6), so operators can check they're free.
     expect(
       within(form).getByRole('option', { name: /02 Ridge Top · .*06:00 – 20:00/ }),
     ).toBeInTheDocument();
-    expect(within(form).getByText(/race time \(MDT\)/)).toBeInTheDocument();
+    expect(within(form).getByText(/event time \(MDT\)/)).toBeInTheDocument();
 
     await user.click(within(form).getByRole('button', { name: 'Send request' }));
     expect(await within(form).findByRole('alert')).toHaveTextContent(
@@ -256,24 +256,24 @@ describe('request to work (FR-10)', () => {
     expect(sent).toMatchObject({ stationIds: [RIDGE], anyStation: true });
   });
 
-  it('FR-10.5 sends a partial time window in race time', async () => {
+  it('FR-10.5 sends a partial time window in event time', async () => {
     let sent: { availableFrom?: string; availableUntil?: string } = {};
     fakeApi(
-      raceHandlers({
-        [`GET /api/v1/races/${RACE_ID}/my-request`]: json({ request: null, window: OPEN }),
-        [`PUT /api/v1/races/${RACE_ID}/my-request`]: (body: unknown) => {
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({ request: null, window: OPEN }),
+        [`PUT /api/v1/events/${EVENT_ID}/my-request`]: (body: unknown) => {
           sent = body as typeof sent;
           return Response.json({ error: { code: 'X', message: 'Stop here.' } }, { status: 409 });
         },
       }),
     );
     const user = userEvent.setup();
-    renderApp(`/races/${RACE_ID}/request`);
+    renderApp(`/events/${EVENT_ID}/request`);
     await user.click(await screen.findByRole('switch', { name: 'Any station where I’m needed' }));
     await user.click(
-      screen.getByRole('switch', { name: 'I’m available for only part of the race' }),
+      screen.getByRole('switch', { name: 'I’m available for only part of the event' }),
     );
-    // Defaults to the first and last station times, in race time (Denver, UTC−6).
+    // Defaults to the first and last station times, in event time (Denver, UTC−6).
     expect(screen.getByLabelText('Available from')).toHaveValue('2099-06-14T06:00');
     expect(screen.getByLabelText('Available until')).toHaveValue('2099-06-14T20:00');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -285,7 +285,7 @@ describe('request to work (FR-10)', () => {
   });
 
   it('FR-10.6 changes and withdraws a request', async () => {
-    const existing: MyRaceRequest = {
+    const existing: MyEventRequest = {
       id: 'r1',
       availability: 'maybe',
       status: 'pending',
@@ -299,21 +299,21 @@ describe('request to work (FR-10)', () => {
     };
     let withdrawn = false;
     fakeApi(
-      raceHandlers({
-        [`GET /api/v1/races/${RACE_ID}/my-request`]: json({ request: existing, window: OPEN }),
-        [`PUT /api/v1/races/${RACE_ID}/my-request`]: (body: unknown) =>
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({ request: existing, window: OPEN }),
+        [`PUT /api/v1/events/${EVENT_ID}/my-request`]: (body: unknown) =>
           Response.json({
             request: { ...existing, ...(body as object), stations: [], gear: [] },
             window: OPEN,
           }),
-        [`DELETE /api/v1/races/${RACE_ID}/my-request`]: () => {
+        [`DELETE /api/v1/events/${EVENT_ID}/my-request`]: () => {
           withdrawn = true;
           return Response.json({ request: { ...existing, status: 'withdrawn' }, window: OPEN });
         },
       }),
     );
     const user = userEvent.setup();
-    renderApp(`/races/${RACE_ID}/request`);
+    renderApp(`/events/${EVENT_ID}/request`);
 
     const shown = await screen.findByRole('region', { name: 'Your request' });
     expect(within(shown).getByText('Maybe')).toBeInTheDocument();
@@ -325,36 +325,38 @@ describe('request to work (FR-10)', () => {
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(await screen.findByText('Request withdrawn.')).toBeInTheDocument();
     expect(withdrawn).toBe(true);
-    // A withdrawn request can be sent again while the race is open.
+    // A withdrawn request can be sent again while the event is open.
     expect(screen.getByText(/You withdrew your earlier request/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send request' })).toBeInTheDocument();
   });
 
   it('FR-10.7 explains why a request can’t be made', async () => {
     fakeApi(
-      raceHandlers({
-        [`GET /api/v1/races/${RACE_ID}/my-request`]: json({
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({
           request: null,
           window: {
             canCreate: false,
             canChange: true,
-            reason: 'New requests can be made only while the race is Open for Requests.',
+            reason: 'New requests can be made only while the event is Open for Requests.',
           },
         }),
       }),
     );
-    renderApp(`/races/${RACE_ID}/request`);
-    expect(await screen.findByText(/only while the race is Open for Requests/)).toBeInTheDocument();
+    renderApp(`/events/${EVENT_ID}/request`);
+    expect(
+      await screen.findByText(/only while the event is Open for Requests/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Request to work' })).not.toBeInTheDocument();
   });
 
   it('only operators get the Request softkey', async () => {
     fakeApi(
-      raceHandlers({
-        ...signedInAs(testUser({ kind: 'organizer', organizerRaceIds: [RACE_ID] })),
+      eventHandlers({
+        ...signedInAs(testUser({ kind: 'organizer', organizerEventIds: [EVENT_ID] })),
       }),
     );
-    renderApp(`/races/${RACE_ID}`);
+    renderApp(`/events/${EVENT_ID}`);
     await screen.findByRole('link', { name: /Overview/ });
     expect(screen.queryByRole('link', { name: /Request/ })).not.toBeInTheDocument();
   });
@@ -365,12 +367,12 @@ describe('Mine page (FR-10.8)', () => {
     const mine: MyRequestSummary[] = [
       {
         id: 'r1',
-        raceId: RACE_ID,
-        raceName: 'Ridgeline 100K',
+        eventId: EVENT_ID,
+        eventName: 'Ridgeline 100K',
         startDate: '2099-06-14',
         endDate: '2099-06-15',
         timeZone: 'America/Denver',
-        raceStatus: 'open',
+        eventStatus: 'open',
         availability: 'available',
         status: 'pending',
         stations: [{ number: 2, name: 'Ridge Top' }],
@@ -378,13 +380,13 @@ describe('Mine page (FR-10.8)', () => {
         updatedAt: '2099-01-01T00:00:00.000Z',
       },
     ];
-    fakeApi(raceHandlers({ 'GET /api/v1/requests/mine': json({ requests: mine }) }));
+    fakeApi(eventHandlers({ 'GET /api/v1/requests/mine': json({ requests: mine }) }));
     const { container } = renderApp('/mine');
 
     const list = await screen.findByRole('list', { name: 'My requests' });
     expect(within(list).getByRole('link', { name: 'Ridgeline 100K' })).toHaveAttribute(
       'href',
-      `/races/${RACE_ID}/request`,
+      `/events/${EVENT_ID}/request`,
     );
     expect(within(list).getByText('Pending')).toBeInTheDocument();
     expect(within(list).getByText('Stations: 02 Ridge Top, then any station')).toBeInTheDocument();

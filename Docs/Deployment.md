@@ -1,12 +1,12 @@
-# RaceOrg — Deployment, Backups and Monitoring
+# HamComms — Deployment, Backups and Monitoring
 
 **Version:** 0.1
 **Date:** 2026-12-14
 **Related:** [Hosting.md](Hosting.md), [TechnicalRequirements.md](TechnicalRequirements.md) §11, [AdministratorGuide.md](AdministratorGuide.md)
 
-This guide is for whoever sets up and looks after the RaceOrg server. It covers:
+This guide is for whoever sets up and looks after the HamComms server. It covers:
 
-- the two supported ways to run RaceOrg;
+- the two supported ways to run HamComms;
 - every setting;
 - email, backups, restoring and monitoring;
 - the go-live checklist.
@@ -15,11 +15,11 @@ This guide is for whoever sets up and looks after the RaceOrg server. It covers:
 
 ## 1. What Runs in Production
 
-RaceOrg is one Docker image (`Dockerfile` at the repository root). The image contains:
+HamComms is one Docker image (`Dockerfile` at the repository root). The image contains:
 
 - **the API**, which also serves the web app, so the site is one address;
 - **the database tools** `pg_dump` and `pg_restore`, used for backups;
-- **the `raceorg` command**, the image's entry point. `raceorg server` (the default) applies database migrations, then starts the app. Its other commands run the maintenance scripts (§7).
+- **the `hamcomms` command**, the image's entry point. `hamcomms server` (the default) applies database migrations, then starts the app. Its other commands run the maintenance scripts (§7).
 
 Around the image you need:
 
@@ -45,9 +45,9 @@ All settings are environment variables, checked when the app starts (TR-11.6). I
 
 | Setting | Example | Notes |
 |---|---|---|
-| `APP_URL` | `https://raceorg.example.org` | The public address, used in email links. Security keys are tied to its host name: if it changes, everyone's keys stop working and must be added again (recovery codes and authenticator apps keep working) |
-| `MIGRATION_DATABASE_URL` | `postgres://raceorg:…@host:5432/raceorg` | The database owner. Runs migrations and backups |
-| `DATABASE_APP_ROLE` | `raceorg_app` | The restricted role the app signs in as (TR-4.11) |
+| `APP_URL` | `https://hamcomms.example.org` | The public address, used in email links. Security keys are tied to its host name: if it changes, everyone's keys stop working and must be added again (recovery codes and authenticator apps keep working) |
+| `MIGRATION_DATABASE_URL` | `postgres://hamcomms:…@host:5432/hamcomms` | The database owner. Runs migrations and backups |
+| `DATABASE_APP_ROLE` | `hamcomms_app` | The restricted role the app signs in as (TR-4.11) |
 | `DATABASE_APP_PASSWORD` | (generated) | The app role's password. Migrations create the role with it |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | `smtp-relay.example.net`, `587`, … | From the email provider (§5). Set `SMTP_SECURE=true` for port 465 |
 | `MFA_SECRET_KEY` | `openssl rand -base64 32` | Encrypts two-step sign-in secrets (TR-5.8). Set it before anyone turns two-step sign-in on, and never change it afterwards: existing set-ups would stop working |
@@ -94,18 +94,18 @@ This is the "least maintenance" option in [Hosting.md](Hosting.md): about $13–
 ### 3.2 Cloudflare R2 buckets
 
 1. In Cloudflare, open **R2** and create two buckets:
-   - `raceorg-uploads`, for uploaded files;
-   - `raceorg-backups`, for backups.
+   - `hamcomms-uploads`, for uploaded files;
+   - `hamcomms-backups`, for backups.
 
    Leave both private: no public access and no custom domain. Files are served only through the app, which checks permissions (TR-7.4).
 2. Under **R2 › Manage API tokens**, create two tokens with **Object Read & Write**:
-   - one limited to `raceorg-uploads`;
-   - one limited to `raceorg-backups`.
+   - one limited to `hamcomms-uploads`;
+   - one limited to `hamcomms-backups`.
 
    Each gives an Access Key ID and a Secret Access Key.
 3. Note the S3 endpoint, `https://<account-id>.r2.cloudflarestorage.com`. It is shown on the bucket's settings page.
 
-R2 includes 10 GB free, which covers RaceOrg for years.
+R2 includes 10 GB free, which covers HamComms for years.
 
 ### 3.3 Email provider
 
@@ -116,11 +116,11 @@ See §5. You need the provider's SMTP host, port, user and password, and the sen
 1. Create a Render account. The free Hobby workspace is enough; the services themselves are paid.
 2. Connect Render to the GitHub repository. It can stay private.
 3. Choose **New › Blueprint** and pick the repository. Render reads `render.yaml` and proposes two things:
-   - a web service, `raceorg` (Docker, Starter plan);
-   - a database, `raceorg-db` (PostgreSQL 18, Basic-256mb).
+   - a web service, `hamcomms` (Docker, Starter plan);
+   - a database, `hamcomms-db` (PostgreSQL 18, Basic-256mb).
 4. Before you create them, check two things:
    - **Region:** pick the one nearest your members. The app and the database must be in the same region.
-   - **PostgreSQL version:** if Render doesn't offer 18 yet, choose 17. RaceOrg supports 17 and later.
+   - **PostgreSQL version:** if Render doesn't offer 18 yet, choose 17. HamComms supports 17 and later.
 5. Fill in every value Render asks for:
 
    | Setting | Value |
@@ -133,14 +133,14 @@ See §5. You need the provider's SMTP host, port, user and password, and the sen
 
    Render generates `DATABASE_APP_PASSWORD` and `MFA_SECRET_KEY` itself.
 6. Create the Blueprint. Render then builds the image, creates the database and starts the app.
-   - On its first start, the app creates the `raceorg_app` database role and applies every migration.
+   - On its first start, the app creates the `hamcomms_app` database role and applies every migration.
    - If the log says it **could not create the database role**, create it by hand (§3.6).
-7. Check the address Render gives the service, e.g. `https://raceorg-xxxx.onrender.com/api/health`. It should answer `{"status":"ok",…}`.
+7. Check the address Render gives the service, e.g. `https://hamcomms-xxxx.onrender.com/api/health`. It should answer `{"status":"ok",…}`.
 
 ### 3.5 Custom domain and HTTPS
 
-1. In Render, open the web service: **Settings › Custom Domains › Add**, and enter your domain, e.g. `raceorg.example.org`.
-2. In Cloudflare DNS, add the record Render shows: a `CNAME` to `raceorg-xxxx.onrender.com`.
+1. In Render, open the web service: **Settings › Custom Domains › Add**, and enter your domain, e.g. `hamcomms.example.org`.
+2. In Cloudflare DNS, add the record Render shows: a `CNAME` to `hamcomms-xxxx.onrender.com`.
    - Set it to **DNS only** (grey cloud). Render provides the certificate and CDN itself, and a second proxy would change `TRUST_PROXY_HOPS`.
 3. Wait for Render to show the domain as verified, with a certificate.
    - Render renews the certificate automatically and redirects HTTP to HTTPS (TR-11.4).
@@ -155,7 +155,7 @@ Some hosts don't let the database owner create roles. In that case:
 2. Run the following, with the same password as the service's `DATABASE_APP_PASSWORD` (Render shows it under **Environment**):
 
    ```sql
-   CREATE ROLE raceorg_app LOGIN PASSWORD 'the-generated-password';
+   CREATE ROLE hamcomms_app LOGIN PASSWORD 'the-generated-password';
    ```
 
 3. Redeploy. Migrations then grant the role exactly the privileges it needs.
@@ -179,8 +179,8 @@ This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner o
 1. On the server, clone the repository:
 
    ```sh
-   git clone https://github.com/sbman/RaceOrg.git
-   cd RaceOrg/deploy
+   git clone https://github.com/sbman/HamComms.git
+   cd HamComms/deploy
    cp env.example .env
    ```
 
@@ -200,7 +200,7 @@ This is the "lowest cost" option: one Linux server with Docker, e.g. a Hetzner o
    ```
 
    The app creates its database role and applies the migrations.
-4. Create the first Administrator: `docker compose exec app raceorg invite-admin you@example.org`.
+4. Create the first Administrator: `docker compose exec app hamcomms invite-admin you@example.org`.
 5. **Updates:** `git pull && docker compose up -d --build`.
 6. **The server itself:**
    - Keep the operating system updated, for example with unattended security upgrades.
@@ -226,9 +226,9 @@ If the server already has nginx (or another proxy) handling HTTPS for other site
    server {
        listen 443 ssl;
        http2 on;
-       server_name raceorg.example.org;
-       ssl_certificate     /etc/letsencrypt/live/raceorg.example.org/fullchain.pem;
-       ssl_certificate_key /etc/letsencrypt/live/raceorg.example.org/privkey.pem;
+       server_name hamcomms.example.org;
+       ssl_certificate     /etc/letsencrypt/live/hamcomms.example.org/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/hamcomms.example.org/privkey.pem;
 
        # nginx's default of 1 MB would refuse uploads; the app allows UPLOAD_MAX_MB (20).
        client_max_body_size 25m;
@@ -243,7 +243,7 @@ If the server already has nginx (or another proxy) handling HTTPS for other site
 
    server {
        listen 80;
-       server_name raceorg.example.org;
+       server_name hamcomms.example.org;
        return 301 https://$host$request_uri;
    }
    ```
@@ -254,26 +254,26 @@ Things to know:
 - **Don't add security or caching headers in nginx.** The app sends its own Content-Security-Policy, HSTS and other security headers, and the right caching for each file. A second CSP added by nginx is enforced as well and can break the page.
 - **Use HTTPS, even for a test.** In production, sign-in cookies are marked Secure, so over plain HTTP sign-in appears to do nothing.
 - **Outbound access** (for a server in a DMZ): the app needs your SMTP server (port 587 or 465); HTTPS to `api.pwnedpasswords.com` for the breached-password check (skipped if blocked); and HTTPS to R2 or S3 and to error tracking, if you use them. Nothing outside the server needs to reach the app except through nginx.
-- **Check it:** `curl -sI https://raceorg.example.org/ | grep -i content-security` shows one policy, and `curl -s https://raceorg.example.org/api/health` answers `ok`.
+- **Check it:** `curl -sI https://hamcomms.example.org/ | grep -i content-security` shows one policy, and `curl -s https://hamcomms.example.org/api/health` answers `ok`.
 
 ### 4.3 Resetting a test server
 
 To try an update on a clean slate, `deploy/reset-test-server.sh` rebuilds the image from the current files, deletes the database and uploads volumes, waits for the app to start, and prints a first-Administrator invitation:
 
 ```sh
-cd ~/RaceOrg/deploy
+cd ~/HamComms/deploy
 ./reset-test-server.sh you@example.org     # asks you to type "reset" first; --yes skips that
 ```
 
 - Put `TEST_ADMIN_EMAIL=you@example.org` in `deploy/.env` to leave out the address.
-- **Everything is deleted**: accounts, races, uploaded files and local backups. Never run it on a server with real data.
+- **Everything is deleted**: accounts, events, uploaded files and local backups. Never run it on a server with real data.
 - A Mailpit container started for testing keeps running.
 
 ---
 
 ## 5. Email (TR-6.5)
 
-RaceOrg sends email over SMTP (invitations, password resets, assignment changes, backup failures). Use a transactional email provider; [Hosting.md](Hosting.md) §5 compares them, and the free tier of any of them is enough.
+HamComms sends email over SMTP (invitations, password resets, assignment changes, backup failures). Use a transactional email provider; [Hosting.md](Hosting.md) §5 compares them, and the free tier of any of them is enough.
 
 1. Sign up, and add the domain you'll send from, e.g. `example.org`.
 2. Add the provider's DNS records in Cloudflare:
@@ -281,8 +281,8 @@ RaceOrg sends email over SMTP (invitations, password resets, assignment changes,
    - **DKIM:** the `CNAME` or `TXT` records the provider gives.
    - **DMARC:** a `TXT` record on `_dmarc`, e.g. `v=DMARC1; p=none; rua=mailto:dmarc@example.org`. After a few weeks of clean reports, tighten it to `p=quarantine`.
 3. Wait until the provider shows the domain as verified, then create SMTP credentials.
-4. Set the `SMTP_*` settings. `SMTP_FROM` must use the verified domain, e.g. `RaceOrg <raceorg@example.org>`.
-5. Send a test message: `raceorg send-test-email you@example.org` (§7). Check that it arrives, isn't marked as spam, and that the message headers show `spf=pass`, `dkim=pass` and `dmarc=pass`.
+4. Set the `SMTP_*` settings. `SMTP_FROM` must use the verified domain, e.g. `HamComms <hamcomms@example.org>`.
+5. Send a test message: `hamcomms send-test-email you@example.org` (§7). Check that it arrives, isn't marked as spam, and that the message headers show `spf=pass`, `dkim=pass` and `dmarc=pass`.
 
 ---
 
@@ -301,7 +301,7 @@ Once a day, at `BACKUP_SCHEDULE`, the app's job queue backs up to the backup buc
 
 Some things are not backed up, because they are rebuilt automatically or are not needed:
 
-- **Role-preview sample data:** `raceorg migrate` rebuilds it.
+- **Role-preview sample data:** `hamcomms migrate` rebuilds it.
 - **The job queue** (pending emails and schedules): migrations reinstall it, the app recreates the schedule, and queued jobs can contain one-time links. Emails waiting to be sent when the backup was taken are not restored.
 
 A failed backup is tried twice more, 15 minutes apart. If the last try fails too:
@@ -309,24 +309,24 @@ A failed backup is tried twice more, 15 minutes apart. If the last try fails too
 - every active Administrator is emailed;
 - the error goes to error tracking, if it's set up.
 
-To run a backup now: `raceorg backup-now` (§7).
+To run a backup now: `hamcomms backup-now` (§7).
 
-Render's PostgreSQL also keeps its own backups for a few days. RaceOrg's backups are the ones to rely on: they are off Render and kept longer.
+Render's PostgreSQL also keeps its own backups for a few days. HamComms's backups are the ones to rely on: they are off Render and kept longer.
 
 ### 6.2 Restoring
 
 Use this after data loss, or to move to a new database.
 
 1. **Stop changes.** Tell members the site is down for maintenance; anything changed during the restore is lost.
-   - **Self-hosted:** `docker compose stop app`, then run the commands below as `docker compose run --rm app raceorg …`.
+   - **Self-hosted:** `docker compose stop app`, then run the commands below as `docker compose run --rm app hamcomms …`.
    - **Render:** run the commands below in the web service's **Shell** tab.
-2. **List the backups:** `raceorg backup-restore list`.
-3. **Check what will happen:** `raceorg backup-restore 2026-12-14`. Use a day (`YYYY-MM-DD`), a month (`YYYY-MM`) or `latest`. It prints the backup and the target database, and changes nothing.
+2. **List the backups:** `hamcomms backup-restore list`.
+3. **Check what will happen:** `hamcomms backup-restore 2026-12-14`. Use a day (`YYYY-MM-DD`), a month (`YYYY-MM`) or `latest`. It prints the backup and the target database, and changes nothing.
 4. **Restore:** run the same command with `--yes`. It:
    1. replaces the database at `MIGRATION_DATABASE_URL` with the backup (`pg_restore --clean`, in one transaction: on any error nothing changes);
    2. copies back any uploaded files the restored data refers to that are missing from storage;
    3. runs the migrations, which re-grant the app role and rebuild the sample data.
-5. **Start the app again** and sign in. Check the newest race, a recent change, and a file download.
+5. **Start the app again** and sign in. Check the newest event, a recent change, and a file download.
 
 Everyone stays signed in only if their session is in the backup; otherwise they sign in again. Anything changed after the backup was taken is lost.
 
@@ -336,15 +336,15 @@ A restore must be tested before go-live, and then at least once a year (TR-11.10
 
 1. Create an empty database:
    - **Render:** create a new PostgreSQL instance, and delete it afterwards.
-   - **Self-hosted:** `docker compose exec postgres createdb -U raceorg restore_test`.
+   - **Self-hosted:** `docker compose exec postgres createdb -U hamcomms restore_test`.
 2. Run the restore with `MIGRATION_DATABASE_URL` pointing at the spare database, `DATABASE_APP_ROLE` and `DATABASE_APP_PASSWORD` as in production, and storage pointed at a spare bucket or folder:
 
    ```sh
-   raceorg backup-restore latest --yes
+   hamcomms backup-restore latest --yes
    ```
 
 3. Check the result:
-   - the row counts of a few tables match production (`users`, `races`, `assignments`);
+   - the row counts of a few tables match production (`users`, `events`, `assignments`);
    - a restored file can be read.
 4. Delete the spare database.
 5. Record the date and the result in the table below.
@@ -357,20 +357,20 @@ A restore must be tested before go-live, and then at least once a year (TR-11.10
 
 ## 7. Maintenance Commands
 
-The image's `raceorg` command runs these:
+The image's `hamcomms` command runs these:
 
 | Command | What it does |
 |---|---|
-| `raceorg invite-admin <email>` | Creates an Administrator invitation and prints its link. Use it for the first Administrator |
-| `raceorg send-test-email <email>` | Sends a test email |
-| `raceorg backup-now` | Runs the daily backup now |
-| `raceorg backup-restore list \| latest \| <date> [--yes]` | Lists or restores backups (§6.2) |
-| `raceorg migrate` | Applies migrations (normally done on start) |
+| `hamcomms invite-admin <email>` | Creates an Administrator invitation and prints its link. Use it for the first Administrator |
+| `hamcomms send-test-email <email>` | Sends a test email |
+| `hamcomms backup-now` | Runs the daily backup now |
+| `hamcomms backup-restore list \| latest \| <date> [--yes]` | Lists or restores backups (§6.2) |
+| `hamcomms migrate` | Applies migrations (normally done on start) |
 
 Where to run them:
 
-- **Self-hosted:** `docker compose exec app raceorg <command>`.
-- **Render:** the web service's **Shell** tab, then `raceorg <command>`.
+- **Self-hosted:** `docker compose exec app hamcomms <command>`.
+- **Render:** the web service's **Shell** tab, then `hamcomms <command>`.
 
 In development the same scripts are `pnpm admin:invite`, `pnpm email:test`, `pnpm backup:now`, `pnpm backup:restore` and `pnpm db:migrate`.
 
@@ -425,9 +425,9 @@ Work through this list before telling members the site is open.
 - [ ] The test email arrives, not in spam; SPF, DKIM and DMARC all pass.
 
 **Storage and backups**
-- [ ] A file uploaded to a race's documentation downloads again.
+- [ ] A file uploaded to an event's documentation downloads again.
 - [ ] Uploads are in the R2 uploads bucket and not publicly readable.
-- [ ] `raceorg backup-now` succeeds, and `db/daily/…` appears in the backup bucket.
+- [ ] `hamcomms backup-now` succeeds, and `db/daily/…` appears in the backup bucket.
 - [ ] A restore has been tested (§6.3) and recorded.
 
 **Monitoring**
@@ -435,7 +435,7 @@ Work through this list before telling members the site is open.
 - [ ] Error tracking receives a test error (optional).
 
 **Organization**
-- [ ] The first Administrator has been invited (`raceorg invite-admin`), has signed in and has set up two-step sign-in.
+- [ ] The first Administrator has been invited (`hamcomms invite-admin`), has signed in and has set up two-step sign-in.
 - [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes. Turn on "Administrators must use two-step sign-in" if wanted.
 - [ ] A second Administrator is invited, so the organization never depends on one person.
 - [ ] The Cloudflare, Render, email-provider and GitHub logins are shared with a second trusted person.

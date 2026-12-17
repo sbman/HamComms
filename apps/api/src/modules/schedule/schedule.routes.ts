@@ -1,30 +1,30 @@
-import type { RaceSchedule } from '@raceorg/shared';
-import { GEAR_ICON_NAMES, RACE_STATUSES, utcToZoned } from '@raceorg/shared';
+import type { EventSchedule } from '@hamcomms/shared';
+import { GEAR_ICON_NAMES, EVENT_STATUSES, utcToZoned } from '@hamcomms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
-import type { Race } from '../../db/schema/index.ts';
+import type { Event } from '../../db/schema/index.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, forbidden } from '../../lib/errors.ts';
 import { frequencyResponseSchema, listFrequencies } from '../frequencies/frequencies.routes.ts';
-import { loadRace, raceDetail } from '../races/races.service.ts';
+import { loadEvent, eventDetail } from '../events/events.service.ts';
 import { loadStaffing } from '../staffing/staffing.service.ts';
 import { toCsv } from './csv.ts';
 
 const errors = { 403: errorResponseSchema, 404: errorResponseSchema };
 
 const scheduleSchema = z.object({
-  race: z.object({
+  event: z.object({
     id: z.string(),
     name: z.string(),
     startDate: z.string(),
     endDate: z.string(),
     timeZone: z.string(),
     venue: z.string().nullable(),
-    trackingSystem: z.string().nullable(),
-    status: z.enum(RACE_STATUSES),
+    trackingMethod: z.string().nullable(),
+    status: z.enum(EVENT_STATUSES),
   }),
   contacts: z.array(
     z.object({
@@ -84,33 +84,37 @@ const scheduleSchema = z.object({
   ),
   generatedAt: z.string(),
 });
-const raceParams = z.object({ id: z.uuid() });
+const eventParams = z.object({ id: z.uuid() });
 
-/** FR-12.5: race managers, the race's assigned operators and its Race Organizers. */
-async function loadScheduleRace(db: Database, actor: Actor, raceId: string) {
-  const race = await loadRace(db, actor, raceId);
-  if (!can.viewTeam(actor, race.id)) throw forbidden('Only the race team can see its schedule.');
-  return race;
+/** FR-12.5: event managers, the event's assigned operators and its Event Organizers. */
+async function loadScheduleEvent(db: Database, actor: Actor, eventId: string) {
+  const event = await loadEvent(db, actor, eventId);
+  if (!can.viewTeam(actor, event.id)) throw forbidden('Only the event team can see its schedule.');
+  return event;
 }
 
 /** The schedule, with contact details as the viewer may see them (FR-12.1–12.3, FR-12.7). */
-export async function buildSchedule(db: Database, actor: Actor, race: Race): Promise<RaceSchedule> {
-  const detail = await raceDetail(db, actor, race);
-  const staffing = await loadStaffing(db, actor, race);
+export async function buildSchedule(
+  db: Database,
+  actor: Actor,
+  event: Event,
+): Promise<EventSchedule> {
+  const detail = await eventDetail(db, actor, event);
+  const staffing = await loadStaffing(db, actor, event);
   return {
-    race: {
-      id: race.id,
-      name: race.name,
-      startDate: race.startDate,
-      endDate: race.endDate,
-      timeZone: race.timeZone,
-      venue: race.venue,
-      trackingSystem: race.trackingSystem,
-      status: race.status,
+    event: {
+      id: event.id,
+      name: event.name,
+      startDate: event.startDate,
+      endDate: event.endDate,
+      timeZone: event.timeZone,
+      venue: event.venue,
+      trackingMethod: event.trackingMethod,
+      status: event.status,
     },
     contacts: detail.contacts.map(({ userId: _, ...c }) => c),
     coordinators: detail.coordinators,
-    frequencies: await listFrequencies(db, race.id),
+    frequencies: await listFrequencies(db, event.id),
     stations: staffing.stations.map((s) => ({
       id: s.id,
       number: s.number,
@@ -137,43 +141,43 @@ const slug = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'race';
+    .replace(/^-|-$/g, '') || 'event';
 
-/** Race schedules: view, print and export (FR-12). */
+/** Event schedules: view, print and export (FR-12). */
 export const scheduleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
   app.get(
-    '/races/:id/schedule',
+    '/events/:id/schedule',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['schedule'],
-        summary: 'The race schedule, with contacts as the viewer may see them (FR-12.1–12.5)',
-        params: raceParams,
+        summary: 'The event schedule, with contacts as the viewer may see them (FR-12.1–12.5)',
+        params: eventParams,
         response: { 200: scheduleSchema, ...errors },
       },
     },
     async (request) => {
       const actor = requireActor(request);
-      const race = await loadScheduleRace(db, actor, request.params.id);
-      return buildSchedule(db, actor, race);
+      const event = await loadScheduleEvent(db, actor, request.params.id);
+      return buildSchedule(db, actor, event);
     },
   );
 
   app.get(
-    '/races/:id/schedule.csv',
+    '/events/:id/schedule.csv',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['schedule'],
-        summary: 'The race schedule as CSV, one row per operator shift (FR-12.6, TR-8.3)',
-        params: raceParams,
+        summary: 'The event schedule as CSV, one row per operator shift (FR-12.6, TR-8.3)',
+        params: eventParams,
       },
     },
     async (request, reply) => {
       const actor = requireActor(request);
-      const race = await loadScheduleRace(db, actor, request.params.id);
-      const schedule = await buildSchedule(db, actor, race);
-      const tz = race.timeZone;
+      const event = await loadScheduleEvent(db, actor, request.params.id);
+      const schedule = await buildSchedule(db, actor, event);
+      const tz = event.timeZone;
       const rows: (string | number | null)[][] = [
         [
           'Station',
@@ -211,7 +215,7 @@ export const scheduleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       }
       return reply
         .header('content-type', 'text/csv; charset=utf-8')
-        .header('content-disposition', `attachment; filename="${slug(race.name)}-schedule.csv"`)
+        .header('content-disposition', `attachment; filename="${slug(event.name)}-schedule.csv"`)
         .header('cache-control', 'no-store')
         .send(toCsv(rows));
     },

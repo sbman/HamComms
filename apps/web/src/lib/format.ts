@@ -1,9 +1,9 @@
-// Dates and times shown in the race's own time zone (TR-2.11, NFR-1.5).
+// Dates and times shown in the event's own time zone (TR-2.11, NFR-1.5).
 
 const dateOnly = (iso: string) => new Date(`${iso}T12:00:00Z`);
 
-/** "Mon 14 Jun 2027", or "Mon 14 – Tue 15 Jun 2027" for a multi-day race (FR-4.4). */
-export function formatRaceDates(startDate: string, endDate: string): string {
+/** "Mon 14 Jun 2027", or "Mon 14 – Tue 15 Jun 2027" for a multi-day event (FR-4.4). */
+export function formatEventDates(startDate: string, endDate: string): string {
   const day = (iso: string) => formatDay(`${iso}T12:00:00Z`, 'UTC');
   const [startYear, endYear] = [startDate.slice(0, 4), endDate.slice(0, 4)];
   if (startDate === endDate) return `${day(startDate)} ${startYear}`;
@@ -16,7 +16,7 @@ export function formatRaceDates(startDate: string, endDate: string): string {
   return `${day(startDate)} – ${day(endDate)} ${endYear}`;
 }
 
-/** "06:30" in the race's time zone. */
+/** "06:30" in the event's time zone. */
 export function formatTime(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -26,7 +26,7 @@ export function formatTime(instant: string, timeZone: string): string {
   }).format(new Date(instant));
 }
 
-/** "Sat 14 Jun" in the race's time zone. */
+/** "Sat 14 Jun" in the event's time zone. */
 export function formatDay(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
@@ -36,7 +36,7 @@ export function formatDay(instant: string, timeZone: string): string {
   }).format(new Date(instant));
 }
 
-/** The zone's short name on race day, e.g. "MDT". */
+/** The zone's short name on event day, e.g. "MDT". */
 export function timeZoneAbbreviation(timeZone: string, onDate: string): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(
     dateOnly(onDate),
@@ -58,6 +58,6 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Every IANA time zone the browser knows, for the race time-zone list. */
+/** Every IANA time zone the browser knows, for the event time-zone list. */
 export const TIME_ZONES: string[] =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC'];

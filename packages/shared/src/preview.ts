@@ -10,8 +10,8 @@ export type PreviewData = (typeof PREVIEW_DATA)[number];
 
 export const PREVIEW_ROLE_LABELS: Record<PreviewRole, string> = {
   operator: 'Operator',
-  coordinator: 'Race Coordinator',
-  organizer: 'Race Organizer',
+  coordinator: 'Event Coordinator',
+  organizer: 'Event Organizer',
   admin: 'Administrator',
 };
 
@@ -20,19 +20,19 @@ export const PREVIEW_DATA_LABELS: Record<PreviewData, string> = {
   sample: 'Sample data',
 };
 
-/** Roles scoped to one race need a race when previewing live data. */
-export const previewNeedsRace = (role: PreviewRole, data: PreviewData) =>
+/** Roles scoped to one event need an event when previewing live data. */
+export const previewNeedsEvent = (role: PreviewRole, data: PreviewData) =>
   data === 'live' && (role === 'coordinator' || role === 'organizer');
 
 export const previewStartSchema = z
   .object({
     role: z.enum(PREVIEW_ROLES),
     data: z.enum(PREVIEW_DATA),
-    raceId: z.uuid().nullish(),
+    eventId: z.uuid().nullish(),
   })
   .superRefine((value, ctx) => {
-    if (previewNeedsRace(value.role, value.data) && !value.raceId) {
-      ctx.addIssue({ code: 'custom', path: ['raceId'], message: 'Choose a race.' });
+    if (previewNeedsEvent(value.role, value.data) && !value.eventId) {
+      ctx.addIssue({ code: 'custom', path: ['eventId'], message: 'Choose an event.' });
     }
     if (value.role === 'admin' && value.data === 'live') {
       ctx.addIssue({
@@ -48,15 +48,15 @@ export type PreviewStart = z.infer<typeof previewStartSchema>;
 export interface PreviewInfo {
   role: PreviewRole;
   data: PreviewData;
-  /** The race a Coordinator or Organizer preview is for. */
-  raceId: string | null;
-  raceName: string | null;
+  /** The event a Coordinator or Organizer preview is for. */
+  eventId: string | null;
+  eventName: string | null;
   /** The Administrator who started the preview. */
   administrator: { fullName: string; callsign: string | null };
 }
 
 export interface PreviewOptions {
-  /** Races available for a live Coordinator or Organizer preview. */
-  races: { id: string; name: string; startDate: string }[];
+  /** Events available for a live Coordinator or Organizer preview. */
+  events: { id: string; name: string; startDate: string }[];
   sampleAvailable: boolean;
 }

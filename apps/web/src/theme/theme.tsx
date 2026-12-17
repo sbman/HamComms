@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeContext, type ThemePreference } from './theme-context.ts';
 
 // Keep in sync with the inline script in index.html.
-const STORAGE_KEY = 'raceorg-theme';
+const STORAGE_KEY = 'hamcomms-theme';
 
 function readStoredPreference(): ThemePreference {
   try {

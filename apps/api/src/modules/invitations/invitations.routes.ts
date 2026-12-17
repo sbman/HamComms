@@ -5,7 +5,7 @@ import {
   invitationPasswordSchema,
   INVITATION_ROLES,
   ROLE_LABELS,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import { okSchema, sessionResponseSchema } from '../../auth/auth.schemas.ts';
 import { signIn } from '../../auth/auth.service.ts';
 import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
-import { invitationRaces, invitations, raceRoles, races, users } from '../../db/schema/index.ts';
+import { invitationEvents, invitations, eventRoles, events, users } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
@@ -24,7 +24,7 @@ import {
   createInvitation,
   findOpenInvitation,
   invitationStatus,
-  racesForInvitations,
+  eventsForInvitations,
   refreshInvitationToken,
   sendInvitationEmail,
 } from './invitations.service.ts';
@@ -34,7 +34,7 @@ const invitationSummarySchema = z.object({
   email: z.string(),
   role: z.enum(INVITATION_ROLES),
   status: z.enum(['pending', 'accepted', 'expired', 'revoked']),
-  races: z.array(z.object({ id: z.string(), name: z.string() })),
+  events: z.array(z.object({ id: z.string(), name: z.string() })),
   invitedBy: z.string().nullable(),
   createdAt: z.string(),
   expiresAt: z.string(),
@@ -85,7 +85,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         .from(invitations)
         .where(actor.isAdmin ? undefined : eq(invitations.invitedBy, actor.userId))
         .orderBy(desc(invitations.createdAt));
-      const racesById = await racesForInvitations(
+      const eventsById = await eventsForInvitations(
         db,
         rows.map((r) => r.invitation.id),
       );
@@ -96,7 +96,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           email: invitation.email,
           role: invitation.role,
           status: invitationStatus(invitation),
-          races: racesById.get(invitation.id) ?? [],
+          events: eventsById.get(invitation.id) ?? [],
           invitedBy: inviterName,
           createdAt: invitation.createdAt.toISOString(),
           expiresAt: invitation.expiresAt.toISOString(),
@@ -125,26 +125,26 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       const actor = requireActor(request);
       const { role } = request.body;
       const emails = [...new Set(request.body.emails)];
-      const raceIds = role === 'organizer' ? [...new Set(request.body.raceIds)] : [];
+      const eventIds = role === 'organizer' ? [...new Set(request.body.eventIds)] : [];
 
-      if (!can.invite(actor, role, raceIds)) {
+      if (!can.invite(actor, role, eventIds)) {
         throw forbidden(
-          actor.isAdmin || actor.coordinatorRaceIds.size === 0
+          actor.isAdmin || actor.coordinatorEventIds.size === 0
             ? undefined
-            : 'Race Coordinators can invite only Race Organizers, for the races they coordinate.',
+            : 'Event Coordinators can invite only Event Organizers, for the events they coordinate.',
         );
       }
       if (role === 'organizer') {
-        if (raceIds.length === 0) {
-          throw new AppError(400, 'VALIDATION_ERROR', 'Choose at least one race.', {
-            raceIds: 'Choose at least one race for this Race Organizer.',
+        if (eventIds.length === 0) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Choose at least one event.', {
+            eventIds: 'Choose at least one event for this Event Organizer.',
           });
         }
         const found = await db
-          .select({ id: races.id })
-          .from(races)
-          .where(and(inArray(races.id, raceIds), isNull(races.archivedAt)));
-        if (found.length !== raceIds.length) throw notFound('One or more races were not found.');
+          .select({ id: events.id })
+          .from(events)
+          .where(and(inArray(events.id, eventIds), isNull(events.archivedAt)));
+        if (found.length !== eventIds.length) throw notFound('One or more events were not found.');
       }
 
       // FR-3.5: no invitations to existing accounts, and one open invitation per address.
@@ -164,7 +164,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         const { invitation, token } = await createInvitation(db, {
           email,
           role,
-          raceIds,
+          eventIds,
           invitedBy: actor.userId,
         });
         await sendInvitationEmail(deps, invitation, token);
@@ -173,7 +173,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           entityType: 'invitation',
           entityId: invitation.id,
           label: email,
-          changes: { role, ...(raceIds.length > 0 && { raceIds }) },
+          changes: { role, ...(eventIds.length > 0 && { eventIds }) },
         });
       }
       return reply.status(201).send({ created: emails.length });
@@ -258,7 +258,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             role: z.enum(INVITATION_ROLES),
             roleLabel: z.string(),
             organizationName: z.string(),
-            races: z.array(z.object({ id: z.string(), name: z.string() })),
+            events: z.array(z.object({ id: z.string(), name: z.string() })),
             expiresAt: z.string(),
             /** For the T-shirt size choice on the profile screen (FR-7.3). */
             tshirtSizes: z.array(z.string()),
@@ -271,14 +271,14 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       const invitation = await findOpenInvitation(db, request.query.token);
       if (!invitation) throw invalidLink();
       const { organizationName, tshirtSizes } = await getSettings(db);
-      const racesById = await racesForInvitations(db, [invitation.id]);
+      const eventsById = await eventsForInvitations(db, [invitation.id]);
       return {
         tshirtSizes,
         email: invitation.email,
         role: invitation.role,
         roleLabel: ROLE_LABELS[invitation.role],
         organizationName,
-        races: racesById.get(invitation.id) ?? [],
+        events: eventsById.get(invitation.id) ?? [],
         expiresAt: invitation.expiresAt.toISOString(),
       };
     },
@@ -399,14 +399,14 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
 
         if (invitation.role === 'organizer') {
           const linked = await tx
-            .select({ raceId: invitationRaces.raceId })
-            .from(invitationRaces)
-            .where(eq(invitationRaces.invitationId, invitation.id));
+            .select({ eventId: invitationEvents.eventId })
+            .from(invitationEvents)
+            .where(eq(invitationEvents.invitationId, invitation.id));
           if (linked.length > 0) {
-            await tx.insert(raceRoles).values(
-              linked.map(({ raceId }) => ({
+            await tx.insert(eventRoles).values(
+              linked.map(({ eventId }) => ({
                 userId: created.id,
-                raceId,
+                eventId,
                 role: 'organizer' as const,
               })),
             );

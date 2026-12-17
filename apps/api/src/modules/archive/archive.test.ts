@@ -1,12 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createStation,
   createTestApp,
   createUser,
   dbErrorMessage,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   type SignedIn,
@@ -15,17 +15,17 @@ import {
 import {
   assignments,
   auditLog,
-  raceRequests,
-  races,
+  eventRequests,
+  events,
   reports,
   stations,
-  type Race,
+  type Event,
   type User,
 } from '../../db/schema/index.ts';
 
 describe('archiving and the audit log (FR-15, FR-16)', () => {
   let t: TestContext;
-  let race: Race;
+  let event: Event;
   let admin: User;
   let asAdmin: SignedIn;
   let parker: User;
@@ -38,35 +38,35 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
   afterAll(async () => t.close());
   beforeEach(async () => {
     await resetDatabase();
-    race = await createRace(t.db, 'Desert Sky 50K');
+    event = await createEvent(t.db, 'Desert Sky 50K');
     await t.db
-      .update(races)
+      .update(events)
       .set({ status: 'completed', startDate: '2026-10-17', endDate: '2026-10-17' })
-      .where(eq(races.id, race.id));
-    const station = await createStation(t.db, race.id, { number: 2, name: 'Mesa Top' });
+      .where(eq(events.id, event.id));
+    const station = await createStation(t.db, event.id, { number: 2, name: 'Mesa Top' });
     admin = await createUser(t.db, { isAdmin: true, fullName: 'Avery Admin' });
     asAdmin = await signIn(t.app, admin.email);
     parker = await createUser(t.db, { fullName: 'Parker Operator' });
     asParker = await signIn(t.app, parker.email);
     const c = await createUser(t.db);
-    await giveRaceRole(t.db, c.id, race.id, 'coordinator');
+    await giveEventRole(t.db, c.id, event.id, 'coordinator');
     asCoordinator = await signIn(t.app, c.email);
     await t.db.insert(assignments).values({
-      raceId: race.id,
+      eventId: event.id,
       stationId: station.id,
       userId: parker.id,
       startsAt: station.opensAt,
       endsAt: station.closesAt,
       attendance: 'worked',
     });
-    await t.db.insert(raceRequests).values({
-      raceId: race.id,
+    await t.db.insert(eventRequests).values({
+      eventId: event.id,
       userId: parker.id,
       availability: 'available',
       status: 'assigned',
     });
     await t.db.insert(reports).values({
-      raceId: race.id,
+      eventId: event.id,
       stationId: station.id,
       stationLabel: '02 Mesa Top',
       authorId: parker.id,
@@ -83,56 +83,58 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
   const archive = (type: string, ids: string[], archived = true, as = asAdmin) =>
     call(as, 'POST', '/admin/archive', { type, ids, archived });
   const snapshot = async () => ({
-    race: (await t.db.select().from(races).where(eq(races.id, race.id)))[0]!,
-    stations: await t.db.select().from(stations).where(eq(stations.raceId, race.id)),
-    assignments: await t.db.select().from(assignments).where(eq(assignments.raceId, race.id)),
-    requests: await t.db.select().from(raceRequests).where(eq(raceRequests.raceId, race.id)),
-    reports: await t.db.select().from(reports).where(eq(reports.raceId, race.id)),
+    event: (await t.db.select().from(events).where(eq(events.id, event.id)))[0]!,
+    stations: await t.db.select().from(stations).where(eq(stations.eventId, event.id)),
+    assignments: await t.db.select().from(assignments).where(eq(assignments.eventId, event.id)),
+    requests: await t.db.select().from(eventRequests).where(eq(eventRequests.eventId, event.id)),
+    reports: await t.db.select().from(reports).where(eq(reports.eventId, event.id)),
   });
 
-  it('FR-15.3 archiving and unarchiving a race restores everything exactly', async () => {
+  it('FR-15.3 archiving and unarchiving an event restores everything exactly', async () => {
     const before = await snapshot();
-    expect((await archive('races', [race.id])).json()).toEqual({ changed: 1 });
-    expect((await archive('races', [race.id], false)).json()).toEqual({ changed: 1 });
+    expect((await archive('events', [event.id])).json()).toEqual({ changed: 1 });
+    expect((await archive('events', [event.id], false)).json()).toEqual({ changed: 1 });
     const after = await snapshot();
-    expect({ ...after, race: { ...after.race, updatedAt: null } }).toEqual({
+    expect({ ...after, event: { ...after.event, updatedAt: null } }).toEqual({
       ...before,
-      race: { ...before.race, updatedAt: null },
+      event: { ...before.event, updatedAt: null },
     });
   });
 
-  it('FR-15.4 archived races leave everyday views but stay in history; Administrators still see them', async () => {
-    await archive('races', [race.id]);
-    expect((await call(asParker, 'GET', '/races')).json().races).toEqual([]);
-    expect((await call(asParker, 'GET', `/races/${race.id}`)).statusCode).toBe(404);
+  it('FR-15.4 archived events leave everyday views but stay in history; Administrators still see them', async () => {
+    await archive('events', [event.id]);
+    expect((await call(asParker, 'GET', '/events')).json().events).toEqual([]);
+    expect((await call(asParker, 'GET', `/events/${event.id}`)).statusCode).toBe(404);
     expect((await call(asParker, 'GET', '/reports')).json().total).toBe(0);
     expect((await call(asParker, 'GET', '/assignments/mine')).json().assignments).toEqual([]);
     expect((await call(asParker, 'GET', '/requests/mine')).json().requests).toEqual([]);
     expect((await call(asParker, 'GET', '/history/mine')).json().entries).toHaveLength(1);
-    const detail = (await call(asAdmin, 'GET', `/races/${race.id}`)).json().race;
+    const detail = (await call(asAdmin, 'GET', `/events/${event.id}`)).json().event;
     expect(detail).toMatchObject({ archived: true, permissions: { manage: false } });
-    const list = (await call(asAdmin, 'GET', '/admin/archive?type=races&q=desert')).json();
+    const list = (await call(asAdmin, 'GET', '/admin/archive?type=events&q=desert')).json();
     expect(list.records).toEqual([
       expect.objectContaining({ title: 'Desert Sky 50K', date: '2026-10-17' }),
     ]);
-    expect((await call(asAdmin, 'GET', '/admin/archive?type=races&q=canyon')).json().total).toBe(0);
+    expect((await call(asAdmin, 'GET', '/admin/archive?type=events&q=canyon')).json().total).toBe(
+      0,
+    );
   });
 
-  it('FR-15.6 archived races are read-only', async () => {
-    await archive('races', [race.id]);
-    const res = await call(asAdmin, 'PUT', `/races/${race.id}`, {
+  it('FR-15.6 archived events are read-only', async () => {
+    await archive('events', [event.id]);
+    const res = await call(asAdmin, 'PUT', `/events/${event.id}`, {
       name: 'Renamed',
       startDate: '2026-10-17',
       endDate: '2026-10-17',
       timeZone: 'America/Denver',
       venue: null,
-      trackingSystem: null,
+      trackingMethod: null,
       status: 'completed',
     });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.code).toBe('RACE_ARCHIVED');
+    expect(res.json().error.code).toBe('EVENT_ARCHIVED');
     expect(
-      (await call(asAdmin, 'POST', `/races/${race.id}/attendance/all-worked`)).statusCode,
+      (await call(asAdmin, 'POST', `/events/${event.id}/attendance/all-worked`)).statusCode,
     ).toBe(409);
   });
 
@@ -169,28 +171,28 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
     );
   });
 
-  it('FR-15.7 lists completed races ended before a date for archiving several at once', async () => {
-    const other = await createRace(t.db, 'Canyon Rim 50');
+  it('FR-15.7 lists completed events ended before a date for archiving several at once', async () => {
+    const other = await createEvent(t.db, 'Canyon Rim 50');
     await t.db
-      .update(races)
+      .update(events)
       .set({ status: 'completed', startDate: '2025-09-01', endDate: '2025-09-01' })
-      .where(eq(races.id, other.id));
+      .where(eq(events.id, other.id));
     const list = (
-      await call(asAdmin, 'GET', '/admin/archive/races-to-archive?completedBefore=2026-01-01')
+      await call(asAdmin, 'GET', '/admin/archive/events-to-archive?completedBefore=2026-01-01')
     ).json();
-    expect(list.races.map((r: { name: string }) => r.name)).toEqual(['Canyon Rim 50']);
-    expect((await archive('races', [race.id, other.id])).json()).toEqual({ changed: 2 });
+    expect(list.events.map((r: { name: string }) => r.name)).toEqual(['Canyon Rim 50']);
+    expect((await archive('events', [event.id, other.id])).json()).toEqual({ changed: 2 });
   });
 
   it('only Administrators archive', async () => {
-    expect((await archive('races', [race.id], true, asCoordinator)).statusCode).toBe(403);
+    expect((await archive('events', [event.id], true, asCoordinator)).statusCode).toBe(403);
     expect((await call(asCoordinator, 'GET', '/admin/audit')).statusCode).toBe(403);
   });
 
   it('FR-15.8 FR-16.3 archive actions and other key actions appear in the audit log', async () => {
-    await archive('races', [race.id]);
-    await archive('races', [race.id], false);
-    await call(asAdmin, 'POST', `/races/${race.id}/stations`, {
+    await archive('events', [event.id]);
+    await archive('events', [event.id], false);
+    await call(asAdmin, 'POST', `/events/${event.id}/stations`, {
       number: 5,
       name: 'Last Chance',
       location: null,
@@ -206,40 +208,40 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
     const log = (await call(asAdmin, 'GET', '/admin/audit')).json();
     expect(
       log.entries.map((e: { action: string; entityType: string }) => `${e.action} ${e.entityType}`),
-    ).toEqual(['create station', 'unarchive race', 'archive race']);
+    ).toEqual(['create station', 'unarchive event', 'archive event']);
     expect(log.entries[2]).toMatchObject({
       actor: expect.stringContaining('Avery Admin'),
       label: 'Desert Sky 50K',
     });
-    const races_ = (
-      await call(asAdmin, 'GET', '/admin/audit?entityType=race&action=archive')
+    const events_ = (
+      await call(asAdmin, 'GET', '/admin/audit?entityType=event&action=archive')
     ).json();
-    expect(races_.total).toBe(1);
+    expect(events_.total).toBe(1);
   });
 
-  it('FR-16.3 records create, update and delete across races, stations, assignments, invitations and accounts', async () => {
+  it('FR-16.3 records create, update and delete across events, stations, assignments, invitations and accounts', async () => {
     const created = (
-      await call(asAdmin, 'POST', '/races', {
+      await call(asAdmin, 'POST', '/events', {
         name: 'Ridgeline 100K',
         startDate: '2027-06-14',
         endDate: '2027-06-14',
         timeZone: 'America/Denver',
         venue: null,
-        trackingSystem: null,
+        trackingMethod: null,
         status: 'planned',
       })
     ).json().id;
-    await call(asAdmin, 'PUT', `/races/${created}`, {
+    await call(asAdmin, 'PUT', `/events/${created}`, {
       name: 'Ridgeline 100K',
       startDate: '2027-06-14',
       endDate: '2027-06-14',
       timeZone: 'America/Denver',
       venue: 'Ridgeline Trailhead',
-      trackingSystem: null,
+      trackingMethod: null,
       status: 'open',
     });
     const station = (
-      await call(asAdmin, 'POST', `/races/${created}/stations`, {
+      await call(asAdmin, 'POST', `/events/${created}/stations`, {
         number: 1,
         name: 'Aspen Flats',
         location: null,
@@ -254,40 +256,40 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
       })
     ).json().id;
     const assignment = (
-      await call(asAdmin, 'POST', `/races/${created}/assignments`, {
+      await call(asAdmin, 'POST', `/events/${created}/assignments`, {
         stationId: station,
         userId: parker.id,
         confirmWarnings: true,
       })
     ).json().id;
-    await call(asAdmin, 'DELETE', `/races/${created}/assignments/${assignment}`);
-    await call(asAdmin, 'DELETE', `/races/${created}/stations/${station}`);
+    await call(asAdmin, 'DELETE', `/events/${created}/assignments/${assignment}`);
+    await call(asAdmin, 'DELETE', `/events/${created}/stations/${station}`);
     await call(asAdmin, 'POST', '/invitations', {
       emails: ['new@example.org'],
       role: 'operator',
-      raceIds: [],
+      eventIds: [],
     });
     await call(asAdmin, 'PATCH', `/users/${parker.id}`, { isAdmin: true });
-    await call(asAdmin, 'DELETE', `/races/${created}?confirm=true`);
+    await call(asAdmin, 'DELETE', `/events/${created}?confirm=true`);
 
     const log = (await call(asAdmin, 'GET', '/admin/audit')).json();
     const seen = log.entries
       .map((e: { action: string; entityType: string }) => `${e.action} ${e.entityType}`)
       .reverse();
     expect(seen).toEqual([
-      'create race',
-      'update race',
+      'create event',
+      'update event',
       'create station',
       'create assignment',
       'delete assignment',
       'delete station',
       'create invitation',
       'update user',
-      'delete race',
+      'delete event',
     ]);
     const update = log.entries.find(
       (e: { action: string; entityType: string }) =>
-        e.action === 'update' && e.entityType === 'race',
+        e.action === 'update' && e.entityType === 'event',
     );
     expect(update.changes).toEqual({
       venue: [null, 'Ridgeline Trailhead'],
@@ -296,7 +298,7 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
   });
 
   it('TR-4.10 the application can’t change or delete audit entries', async () => {
-    await archive('races', [race.id]);
+    await archive('events', [event.id]);
     expect(await dbErrorMessage(t.db.update(auditLog).set({ label: 'x' }))).toMatch(
       /permission denied/,
     );
@@ -306,16 +308,16 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
     );
   });
 
-  it('FR-16.1 exports operators, races and assignments as CSV, archived ones included', async () => {
-    await archive('races', [race.id]);
+  it('FR-16.1 exports operators, events and assignments as CSV, archived ones included', async () => {
+    await archive('events', [event.id]);
     const get = (kind: string) => call(asAdmin, 'GET', `/admin/export/${kind}`);
-    const races_ = await get('races.csv');
-    expect(races_.headers['content-type']).toContain('text/csv');
-    expect(races_.body).toContain('"Desert Sky 50K"');
-    expect(races_.body).toMatch(/"Desert Sky 50K".*"Yes"\r\n/);
+    const events_ = await get('events.csv');
+    expect(events_.headers['content-type']).toContain('text/csv');
+    expect(events_.body).toContain('"Desert Sky 50K"');
+    expect(events_.body).toMatch(/"Desert Sky 50K".*"Yes"\r\n/);
     expect((await get('operators.csv')).body).toContain('"Parker Operator"');
     expect((await get('assignments.csv')).body).toContain('"02 Mesa Top","Parker Operator"');
-    expect((await call(asParker, 'GET', '/admin/export/races.csv')).statusCode).toBe(403);
+    expect((await call(asParker, 'GET', '/admin/export/events.csv')).statusCode).toBe(403);
   });
 });
 

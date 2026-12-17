@@ -21,7 +21,7 @@ const codeFor = (secret: string, steps = 0) =>
   });
 
 const SETTINGS = {
-  organizationName: 'RaceOrg',
+  organizationName: 'HamComms',
   defaultTimeZone: 'UTC',
   tshirtSizes: ['M'],
   invitationExpiryDays: 7,
@@ -78,7 +78,7 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
   it('FR-2.9 adds a security key, which then completes signing in', async () => {
     const key = new SoftKey();
     const options = (await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys/options')).json();
-    expect(options.rp).toEqual({ id: 'localhost', name: 'RaceOrg' });
+    expect(options.rp).toEqual({ id: 'localhost', name: 'HamComms' });
     expect(options.authenticatorSelection).toMatchObject({ userVerification: 'discouraged' });
 
     const added = await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys', {

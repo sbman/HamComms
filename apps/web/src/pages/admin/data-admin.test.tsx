@@ -2,8 +2,8 @@ import type {
   ArchiveList,
   AuditEntryView,
   OrganizationSettingsView,
-  RaceDetail,
-} from '@raceorg/shared';
+  EventDetail,
+} from '@hamcomms/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const admin = testUser({ isAdmin: true });
-const RACE = '0198a000-0000-7000-8000-0000000000a1';
+const EVENT = '0198a000-0000-7000-8000-0000000000a1';
 const OLD = '0198a000-0000-7000-8000-0000000000a2';
 
 describe('archive (FR-15)', () => {
@@ -25,7 +25,7 @@ describe('archive (FR-15)', () => {
     records: [
       {
         id: OLD,
-        type: 'races',
+        type: 'events',
         title: 'Canyon Rim 50',
         detail: 'Completed · Canyon Rim State Park',
         date: '2025-09-01',
@@ -37,17 +37,17 @@ describe('archive (FR-15)', () => {
     pageSize: 25,
   };
 
-  it('FR-15.7 FR-15.8 archives several completed races at once, after confirming', async () => {
+  it('FR-15.7 FR-15.8 archives several completed events at once, after confirming', async () => {
     const sent: unknown[] = [];
     const urls: string[] = [];
     fakeApi({
       ...signedInAs(admin),
-      'GET /api/v1/admin/archive/races-to-archive': (_b, init) => {
+      'GET /api/v1/admin/archive/events-to-archive': (_b, init) => {
         urls.push(String((init as { url?: string }).url ?? ''));
         return Response.json({
-          races: [
+          events: [
             {
-              id: RACE,
+              id: EVENT,
               name: 'Desert Sky 50K',
               startDate: '2026-10-17',
               endDate: '2026-10-17',
@@ -72,13 +72,13 @@ describe('archive (FR-15)', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
     const { container } = renderApp('/admin/archive');
-    await screen.findByRole('table', { name: 'Races that can be archived' });
+    await screen.findByRole('table', { name: 'Events that can be archived' });
     await expectNoAxeViolations(container);
     await user.click(screen.getByRole('button', { name: 'Select all listed' }));
     await user.click(screen.getByRole('button', { name: 'Archive selected (2)' }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Desert Sky 50K, Canyon Rim 50'));
-    expect(await screen.findByText('2 races archived.')).toBeInTheDocument();
-    expect(sent).toEqual([{ type: 'races', ids: [RACE, OLD], archived: true }]);
+    expect(await screen.findByText('2 events archived.')).toBeInTheDocument();
+    expect(sent).toEqual([{ type: 'events', ids: [EVENT, OLD], archived: true }]);
     void urls;
   });
 
@@ -86,7 +86,7 @@ describe('archive (FR-15)', () => {
     const sent: unknown[] = [];
     const mock = fakeApi({
       ...signedInAs(admin),
-      'GET /api/v1/admin/archive/races-to-archive': json({ races: [] }),
+      'GET /api/v1/admin/archive/events-to-archive': json({ events: [] }),
       'GET /api/v1/admin/archive': json(archived),
       'POST /api/v1/admin/archive': (body) => {
         sent.push(body);
@@ -96,26 +96,26 @@ describe('archive (FR-15)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
     renderApp('/admin/archive');
-    const list = await screen.findByRole('list', { name: 'Archived races' });
+    const list = await screen.findByRole('list', { name: 'Archived events' });
     expect(within(list).getByRole('link', { name: 'Canyon Rim 50' })).toHaveAttribute(
       'href',
-      `/races/${OLD}`,
+      `/events/${OLD}`,
     );
     await user.type(screen.getByLabelText('Search'), 'canyon');
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(String(mock.mock.calls.at(-1)?.[0])).toContain(
-      '/api/v1/admin/archive?type=races&q=canyon',
+      '/api/v1/admin/archive?type=events&q=canyon',
     );
     await user.click(screen.getByRole('button', { name: 'People' }));
     expect(String(mock.mock.calls.at(-1)?.[0])).toContain('type=users');
-    await user.click(screen.getByRole('button', { name: 'Races' }));
+    await user.click(screen.getByRole('button', { name: 'Events' }));
     await user.click(await screen.findByRole('button', { name: 'Unarchive Canyon Rim 50' }));
     expect(await screen.findByText('Canyon Rim 50 unarchived.')).toBeInTheDocument();
-    expect(sent).toEqual([{ type: 'races', ids: [OLD], archived: false }]);
+    expect(sent).toEqual([{ type: 'events', ids: [OLD], archived: false }]);
   });
 
-  it('FR-15.6 an archived race says it is read-only and offers Unarchive to Administrators', async () => {
-    const race: RaceDetail = {
+  it('FR-15.6 an archived event says it is read-only and offers Unarchive to Administrators', async () => {
+    const event: EventDetail = {
       id: OLD,
       name: 'Canyon Rim 50',
       startDate: '2025-09-01',
@@ -127,7 +127,7 @@ describe('archive (FR-15)', () => {
       slotCount: 0,
       myRoles: [],
       myRequest: null,
-      trackingSystem: null,
+      trackingMethod: null,
       archived: true,
       contacts: [],
       coordinators: [],
@@ -142,13 +142,13 @@ describe('archive (FR-15)', () => {
     };
     fakeApi({
       ...signedInAs(admin),
-      [`GET /api/v1/races/${OLD}`]: json({ race }),
+      [`GET /api/v1/events/${OLD}`]: json({ event }),
       'GET /api/v1/users': json({ users: [] }),
     });
-    renderApp(`/races/${OLD}`);
-    expect(await screen.findByText(/This race is read-only\./)).toBeInTheDocument();
+    renderApp(`/events/${OLD}`);
+    expect(await screen.findByText(/This event is read-only\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Unarchive race' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unarchive event' })).toBeInTheDocument();
   });
 });
 
@@ -160,8 +160,8 @@ describe('audit log (FR-16.3)', () => {
         at: '2026-12-13T10:00:00.000Z',
         actor: 'Avery Admin (N0ADM)',
         action: 'update',
-        entityType: 'race',
-        entityId: RACE,
+        entityType: 'event',
+        entityId: EVENT,
         label: 'Ridgeline 100K',
         changes: { venue: [null, 'Ridgeline Trailhead'], status: ['planned', 'open'] },
       },
@@ -173,22 +173,22 @@ describe('audit log (FR-16.3)', () => {
     const user = userEvent.setup();
     const { container } = renderApp('/admin/audit');
     const table = await screen.findByRole('table', { name: 'Audit log entries' });
-    expect(within(table).getByRole('cell', { name: 'Changed race' })).toBeInTheDocument();
+    expect(within(table).getByRole('cell', { name: 'Changed event' })).toBeInTheDocument();
     expect(
       within(table).getByRole('cell', {
         name: 'venue: — → Ridgeline Trailhead; status: planned → open',
       }),
     ).toBeInTheDocument();
     await expectNoAxeViolations(container);
-    await user.selectOptions(screen.getByLabelText('What'), 'race');
+    await user.selectOptions(screen.getByLabelText('What'), 'event');
     await user.selectOptions(screen.getByLabelText('Action'), 'archive');
-    expect(String(mock.mock.calls.at(-1)?.[0])).toContain('entityType=race&action=archive');
+    expect(String(mock.mock.calls.at(-1)?.[0])).toContain('entityType=event&action=archive');
   });
 });
 
 describe('organization settings (NFR-3.5)', () => {
   const current: OrganizationSettingsView = {
-    organizationName: 'RaceOrg',
+    organizationName: 'HamComms',
     defaultTimeZone: 'UTC',
     tshirtSizes: ['S', 'M', 'L'],
     invitationExpiryDays: 7,

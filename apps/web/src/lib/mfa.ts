@@ -1,4 +1,4 @@
-import type { MfaSetup, MfaStatus, SecurityKeySummary } from '@raceorg/shared';
+import type { MfaSetup, MfaStatus, SecurityKeySummary } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 

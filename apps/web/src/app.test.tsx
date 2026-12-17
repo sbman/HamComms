@@ -56,8 +56,8 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
   });
 
-  it('Race Coordinators see Invitations but not Users; operators see neither', async () => {
-    fakeApi(signedInAs(testUser({ coordinatorRaceIds: ['race-1'] })));
+  it('Event Coordinators see Invitations but not Users; operators see neither', async () => {
+    fakeApi(signedInAs(testUser({ coordinatorEventIds: ['event-1'] })));
     const { unmount } = renderApp('/mine');
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
     expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('app shell', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Light' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
-    expect(localStorage.getItem('raceorg-theme')).toBe('light');
+    expect(localStorage.getItem('hamcomms-theme')).toBe('light');
 
     await userEvent.click(screen.getByRole('button', { name: 'Auto' }));
     expect(document.documentElement).not.toHaveAttribute('data-theme');
@@ -100,6 +100,6 @@ describe('app shell', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     renderApp('/mine');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach RaceOrg");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach HamComms");
   });
 });

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { REPORT_SECTIONS, reportUpdateSchema, type ReportDetail } from '@raceorg/shared';
+import { REPORT_SECTIONS, reportUpdateSchema, type ReportDetail } from '@hamcomms/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -14,7 +14,7 @@ import {
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useReport, useReportActions, useReportOptions } from '../../lib/reports.ts';
 import { PageHeader } from '../PageHeader.tsx';
-import { useCurrentRace } from '../races/race-context.ts';
+import { useCurrentEvent } from '../events/event-context.ts';
 
 type Sections = z.input<typeof reportUpdateSchema>;
 
@@ -88,12 +88,12 @@ function SectionsForm({
   );
 }
 
-/** Write a report for a station you worked, or a race-level report (FR-13.1–13.3, FR-13.7). */
+/** Write a report for a station you worked, or an event-level report (FR-13.1–13.3, FR-13.7). */
 export function NewReportPage() {
-  const race = useCurrentRace();
+  const event = useCurrentEvent();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const options = useReportOptions(race.id);
+  const options = useReportOptions(event.id);
   const { create } = useReportActions();
   const stationId = params.get('station');
 
@@ -103,16 +103,20 @@ export function NewReportPage() {
       <ErrorState message="Couldn't load the report." onRetry={() => void options.refetch()} />
     );
   const station = options.data.stations.find((s) => s.id === stationId);
-  const raceLevel = stationId === null && options.data.raceLevel.allowed;
-  const existing = station ? station.reportId : raceLevel ? options.data.raceLevel.reportId : null;
-  const back = `/races/${race.id}/reports`;
+  const eventLevel = stationId === null && options.data.eventLevel.allowed;
+  const existing = station
+    ? station.reportId
+    : eventLevel
+      ? options.data.eventLevel.reportId
+      : null;
+  const back = `/events/${event.id}/reports`;
 
   if (options.data.reason) return <FormMessage tone="error">{options.data.reason}</FormMessage>;
-  if (!station && !raceLevel)
+  if (!station && !eventLevel)
     return (
       <FormMessage tone="error">
         You can report only on a station you worked
-        {options.data.raceLevel.allowed ? ', or on the whole race' : ''}.
+        {options.data.eventLevel.allowed ? ', or on the whole event' : ''}.
       </FormMessage>
     );
   if (existing)
@@ -133,14 +137,14 @@ export function NewReportPage() {
       >
         {station
           ? `Report: ${String(station.number).padStart(2, '0')} ${station.name}`
-          : 'Race report'}
+          : 'Event report'}
       </h2>
       <SectionsForm
         submitLabel="Submit report"
         cancelTo={back}
         onSave={async (values) => {
           const { id } = await create.mutateAsync({
-            raceId: race.id,
+            eventId: event.id,
             stationId: station?.id ?? null,
             ...values,
           });
@@ -165,8 +169,8 @@ export function EditReportPage() {
   const r = report.data;
   return (
     <>
-      <PageHeader title={`Edit: ${r.station ? r.station.label : 'Race report'}`}>
-        {r.race.name}
+      <PageHeader title={`Edit: ${r.station ? r.station.label : 'Event report'}`}>
+        {r.event.name}
       </PageHeader>
       {r.canEdit ? (
         <SectionsForm

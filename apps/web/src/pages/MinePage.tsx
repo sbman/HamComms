@@ -11,7 +11,7 @@ import { Link } from 'react-router';
 import { fetchHealth } from '../lib/api.ts';
 import { useSession } from '../lib/auth.ts';
 import { todayIso } from '../lib/calendar.ts';
-import { formatOpenHours, formatRaceDates } from '../lib/format.ts';
+import { formatOpenHours, formatEventDates } from '../lib/format.ts';
 import { useMyRequests } from '../lib/requests.ts';
 import { useMyAssignments } from '../lib/staffing.ts';
 import { AssignmentDisplay } from './assignments/AssignmentDisplay.tsx';
@@ -30,7 +30,7 @@ function SystemStatus() {
     return (
       <ErrorState
         title="API unreachable"
-        message="The RaceOrg server didn't respond. Check that the API is running."
+        message="The HamComms server didn't respond. Check that the API is running."
         onRetry={() => void health.refetch()}
       />
     );
@@ -64,7 +64,7 @@ function MyAssignments() {
   if (assignments.data.length === 0)
     return (
       <EmptyState title="No assignments yet">
-        Your stations, times and team appear here once you're assigned to a race.
+        Your stations, times and team appear here once you're assigned to an event.
       </EmptyState>
     );
   const [next, ...later] = upcoming;
@@ -75,10 +75,10 @@ function MyAssignments() {
         className="focus-ring flex flex-col rounded border border-line-subtle bg-lcd p-3 underline-offset-4 hover:underline"
       >
         <span className="font-display font-bold tracking-[0.04em] text-accent-text uppercase">
-          {a.race.name}: {String(a.station.number).padStart(2, '0')} {a.station.name}
+          {a.event.name}: {String(a.station.number).padStart(2, '0')} {a.station.name}
         </span>
         <span className="font-readout text-sm">
-          {formatOpenHours(a.startsAt, a.endsAt, a.race.timeZone)}
+          {formatOpenHours(a.startsAt, a.endsAt, a.event.timeZone)}
         </span>
       </Link>
     </li>
@@ -109,7 +109,7 @@ function MyAssignments() {
   );
 }
 
-/** Your requests to work races, newest race first, with their status (FR-10.8). */
+/** Your requests to work events, newest event first, with their status (FR-10.8). */
 function MyRequests() {
   const requests = useMyRequests();
   const today = todayIso();
@@ -122,7 +122,7 @@ function MyRequests() {
   if (requests.data.length === 0)
     return (
       <EmptyState title="No requests yet">
-        Find a race on the{' '}
+        Find an event on the{' '}
         <Link to="/calendar" className="focus-ring text-accent-text underline underline-offset-4">
           calendar
         </Link>{' '}
@@ -137,15 +137,15 @@ function MyRequests() {
           <li key={r.id} className={`lcd flex flex-col gap-2 p-4 ${past ? 'opacity-80' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <Link
-                to={`/races/${r.raceId}/request`}
+                to={`/events/${r.eventId}/request`}
                 className="focus-ring font-display text-lg font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
               >
-                {r.raceName}
+                {r.eventName}
               </Link>
               <RequestStatusTag status={r.status} availability={r.availability} />
             </div>
             <p className="font-readout text-text">
-              {formatRaceDates(r.startDate, r.endDate)}
+              {formatEventDates(r.startDate, r.endDate)}
               {past && <span className="label-caps ml-2">Past</span>}
             </p>
             {r.status !== 'withdrawn' && r.availability !== 'not_available' && (

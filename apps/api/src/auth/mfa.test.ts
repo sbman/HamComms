@@ -178,7 +178,7 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     const admin = await createUser(t.db, { isAdmin: true });
     const asAdmin = await signIn(t.app, admin.email);
     const settings = {
-      organizationName: 'RaceOrg',
+      organizationName: 'HamComms',
       defaultTimeZone: 'UTC',
       tshirtSizes: ['M'],
       invitationExpiryDays: 7,

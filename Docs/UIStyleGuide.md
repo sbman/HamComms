@@ -1,4 +1,4 @@
-# RaceOrg — UI Style Guide
+# HamComms — UI Style Guide
 
 **Version:** 0.1 (Draft)
 **Date:** 2026-12-01
@@ -9,7 +9,7 @@
 
 ## 1. Design Concept
 
-RaceOrg's look is based on the front panel of a commercial amateur radio transceiver: a backlit amber display set into a dark chassis, labels printed in small capitals, physical-looking keys and knobs, and a spectrum scope with a waterfall underneath.
+HamComms's look is based on the front panel of a commercial amateur radio transceiver: a backlit amber display set into a dark chassis, labels printed in small capitals, physical-looking keys and knobs, and a spectrum scope with a waterfall underneath.
 
 The theme exists to make the app feel familiar and enjoyable to radio operators. It must never cost usability or accessibility.
 
@@ -197,7 +197,7 @@ Production files are in [ui-assets/icons/](ui-assets/icons/). Each icon is mappe
 | Primary | `--ro-accent` fill, `--ro-on-accent` text | The main action on a screen (Request, Assign, Save). One per view. |
 | Secondary | Transparent, 1 px `--ro-accent-text` border and text | Other actions (View docs, Print) |
 | Danger | Transparent, 1 px `--ro-alert` border and text | Destructive actions (Withdraw, Delete, Archive). Always confirm. |
-| Disabled | Muted fill, low-contrast text, `disabled` attribute | Unavailable actions. Show the reason nearby (e.g. "Available on race day"). |
+| Disabled | Muted fill, low-contrast text, `disabled` attribute | Unavailable actions. Show the reason nearby (e.g. "Available on event day"). |
 
 Text is Chakra Petch 600–700, 14 px, uppercase, +0.1em spacing. Height is 44 px with 18–20 px horizontal padding and 4 px radius.
 
@@ -224,7 +224,7 @@ An on/off toggle drawn as a sliding lit block inside a display field. Used for s
 
 - `<button role="switch" aria-checked>` with a visible `<label>`.
 - On: the block is on the right, lit `--ro-accent-fill`, with glow in dark mode. Off: the block is on the left, `--ro-off`.
-- The label text states what happens when the switch is on ("Share my contact info with my race team").
+- The label text states what happens when the switch is on ("Share my contact info with my event team").
 
 ### 6.5 Display Fields (Inputs)
 
@@ -250,7 +250,7 @@ Readout font, 13–14 px, uppercase, 2 px radius, 4 × 10 px padding. Outline st
 
 A row of segments, styled like a radio's signal-strength meter, showing slots filled against slots needed.
 
-- **S-meter (race-wide):** one segment per slot in the race, with a numbered scale above and a "SLOTS FILLED 8 / 13" readout below.
+- **S-meter (event-wide):** one segment per slot in the event, with a numbered scale above and a "SLOTS FILLED 8 / 13" readout below.
 - **Slot meter (one station):** one segment per slot at that station, followed by the count (`2/3`).
 - Filled segments use `--ro-accent-fill`; empty segments use `--ro-off`. In tables, a fully staffed station's segments may use `--ro-ok`.
 - Give the meter `role="img"` and an `aria-label` such as "8 of 13 slots filled". Always show the numeric count too.
@@ -259,7 +259,7 @@ A row of segments, styled like a radio's signal-strength meter, showing slots fi
 
 ![VFO knob anatomy](ui-assets/reference/vfo-knob.svg)
 
-The signature control: a large tuning dial like a transceiver's main frequency knob. In RaceOrg it **tunes a time cursor across race day** on the coordinator coverage screen (§7.1). It can be reused anywhere a value needs stepping through an ordered range, such as months on the calendar.
+The signature control: a large tuning dial like a transceiver's main frequency knob. In HamComms it **tunes a time cursor across event day** on the coordinator coverage screen (§7.1). It can be reused anywhere a value needs stepping through an ordered range, such as months on the calendar.
 
 **Anatomy:** a tick ring (one tick per step, the active tick lit `--ro-ok`, every fifth tick longer), a knurled ring, a cap with a finger dimple, and an amber pointer. The ring and cap rotate with the value: angle = value × 360° ÷ number of steps.
 
@@ -296,11 +296,11 @@ A display field showing a large readout value with supporting values (e.g. time 
 
 ![Coverage screen, light mode](ui-assets/reference/coverage-light.svg)
 
-The main staffing screen for Administrators and Race Coordinators. It is shown inside a device bezel (`--ro-bezel` frame, `--ro-screen` inner surface). From top to bottom:
+The main staffing screen for Administrators and Event Coordinators. It is shown inside a device bezel (`--ro-bezel` frame, `--ro-screen` inner surface). From top to bottom:
 
-1. **Header:** race name, date, tracking system, countdown and total slots filled.
+1. **Header:** event name, date, tracking method, countdown and total slots filled.
 2. **Tuner row:** the time cursor readout, chips for the stations open at that time (colored by status), and a VFO knob (132 px) that moves the cursor.
-3. **Scope:** one bar per hour of race day. The dashed outline is operators *needed*; the solid bar is operators *on duty*. A gap between bar and outline is a staffing shortfall. The bar under the cursor turns `--ro-ok`.
+3. **Scope:** one bar per hour of event day. The dashed outline is operators *needed*; the solid bar is operators *on duty*. A gap between bar and outline is a staffing shortfall. The bar under the cursor turns `--ro-ok`.
 4. **Waterfall:** one row per station. Each bar runs from the station's opening to its closing time and is filled stretch by stretch by how many are on duty then (operators can work shifts): fully staffed is brightest, short is mid amber, nobody is dim. The bar's outline shows the station overall (`--ro-ok` staffed, amber short, `--ro-alert` unstaffed). Every bar is labelled with its times, the number of operators and the times still needed; the label has its own fill so it stays readable over any stretch.
 5. **Softkey bar:** section navigation (§6.2).
 
@@ -335,11 +335,11 @@ Tables (station lists, rosters, requests) use label-style column headers on a 1 
 
 The operator's phone experience centers on **My Assignment**:
 
-1. **Top bar:** RACEORG wordmark and the operator's callsign chip.
-2. **Assignment display:** an LCD panel with the race, station number and name, open–close times (Readout XL), date, countdown, a team slot meter, and team status.
-3. **Function keys:** a 2 × 2 grid of softkeys (Directions, Station docs, My team, Submit AAR), each at least 58 px tall. Submit AAR stays disabled until race day (FR-13.3), with the reason shown.
+1. **Top bar:** HAMCOMMS wordmark and the operator's callsign chip.
+2. **Assignment display:** an LCD panel with the event, station number and name, open–close times (Readout XL), date, countdown, a team slot meter, and team status.
+3. **Function keys:** a 2 × 2 grid of softkeys (Directions, Station docs, My team, Submit AAR), each at least 58 px tall. Submit AAR stays disabled until event day (FR-13.3), with the reason shown.
 4. **Bring list:** the station's required gear (FR-6.3) as checklist rows (at least 48 px tall) with gear icons. Ticking items is a personal packing aid only.
-5. **Bottom navigation:** Races, Calendar, Mine, Profile. Each item is at least 62 px tall. The current item has amber text, a 3 px `--ro-accent-fill` top bar, and `aria-current="page"`.
+5. **Bottom navigation:** Events, Calendar, Mine, Profile. Each item is at least 62 px tall. The current item has amber text, a 3 px `--ro-accent-fill` top bar, and `aria-current="page"`.
 
 **Breakpoints** (Tailwind defaults): under 640 px is the phone layout above; 640–1023 px is a tablet layout with a two-column grid and bottom navigation; 1024 px and up is the desktop layout with a top bar and side navigation. Every layout must work at 360 px width (NFR-1.2).
 
@@ -499,5 +499,5 @@ Build these as shared React components in `apps/web/src/components/ui/`:
 
 ## 12. Reference
 
-- **Interactive design canvas:** [RaceOrg Radio UI Concepts](https://claude.ai/artifact/4fB7x1TiKuE9sR7H6QWFNC). Direction D (Amber Hybrid, dark and light) is the approved design, and the VFO knob is on its own artboard. Directions A–C are earlier explorations kept for reference. The canvas is private until shared from its Share menu.
+- **Interactive design canvas:** [HamComms Radio UI Concepts](https://claude.ai/artifact/4fB7x1TiKuE9sR7H6QWFNC). Direction D (Amber Hybrid, dark and light) is the approved design, and the VFO knob is on its own artboard. Directions A–C are earlier explorations kept for reference. The canvas is private until shared from its Share menu.
 - **Reference images:** generated from the same color tokens as this guide. The SVGs name the design fonts. If those fonts aren't installed where you view the images, they show in a similar fallback font, so judge the type from §3 rather than the images.

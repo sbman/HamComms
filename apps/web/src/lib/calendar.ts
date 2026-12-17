@@ -75,6 +75,6 @@ export function monthWeeks(month: string, firstDay: number): string[][] {
   return weeks;
 }
 
-/** Whether a race (startDate–endDate, inclusive) is on this date. */
-export const isOnDay = (race: { startDate: string; endDate: string }, day: string) =>
-  race.startDate <= day && day <= race.endDate;
+/** Whether an event (startDate–endDate, inclusive) is on this date. */
+export const isOnDay = (event: { startDate: string; endDate: string }, day: string) =>
+  event.startDate <= day && day <= event.endDate;

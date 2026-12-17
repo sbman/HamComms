@@ -6,7 +6,7 @@ import type {
   profileUpdateSchema,
   PublicSettings,
   SessionUser,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api } from './api.ts';

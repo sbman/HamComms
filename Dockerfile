@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
-# RaceOrg production image (TR-11.1): the API, which also serves the built web
+# HamComms production image (TR-11.1): the API, which also serves the built web
 # app, plus pg_dump/pg_restore for backups. Configured entirely through
 # environment variables (TR-11.3, TR-11.6); see Docs/Deployment.md.
 #
-#   docker build -t raceorg .
-#   docker run --env-file .env -p 3000:3000 raceorg
+#   docker build -t hamcomms .
+#   docker run --env-file .env -p 3000:3000 hamcomms
 
 FROM node:24-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -26,7 +26,7 @@ RUN pnpm build
 
 # The API's production dependencies only.
 FROM manifests AS deps
-RUN pnpm install --frozen-lockfile --prod --filter @raceorg/api
+RUN pnpm install --frozen-lockfile --prod --filter @hamcomms/api
 
 FROM node:24-alpine
 # pg_dump and pg_restore must be at least the server's version (PostgreSQL 18).
@@ -45,12 +45,12 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY LICENSE ./
-COPY docker/raceorg.sh /usr/local/bin/raceorg
+COPY docker/hamcomms.sh /usr/local/bin/hamcomms
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD wget -qO /dev/null "http://127.0.0.1:${API_PORT}/api/health" || exit 1
-ENTRYPOINT ["/sbin/tini", "--", "raceorg"]
+ENTRYPOINT ["/sbin/tini", "--", "hamcomms"]
 CMD ["server"]

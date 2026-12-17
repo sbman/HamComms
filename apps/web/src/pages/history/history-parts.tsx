@@ -1,7 +1,7 @@
-import { ATTENDANCE_LABELS, type HistoryEntry } from '@raceorg/shared';
+import { ATTENDANCE_LABELS, type HistoryEntry } from '@hamcomms/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { formatOpenHours, formatRaceDates } from '../../lib/format.ts';
+import { formatOpenHours, formatEventDates } from '../../lib/format.ts';
 
 /** A participation history, newest first (FR-14.2, FR-14.3). */
 export function HistoryList({
@@ -12,24 +12,24 @@ export function HistoryList({
   actions?: (entry: HistoryEntry) => ReactNode;
 }) {
   return (
-    <ul aria-label="Races worked" className="flex flex-col gap-2">
+    <ul aria-label="Events worked" className="flex flex-col gap-2">
       {entries.map((e) => (
         <li key={e.id} className="lcd flex flex-wrap items-start justify-between gap-3 p-3">
           <div className="flex min-w-48 flex-1 flex-col gap-1">
             <p className="font-display font-bold tracking-[0.04em] uppercase">
-              {e.raceId ? (
+              {e.eventId ? (
                 <Link
-                  to={`/races/${e.raceId}`}
+                  to={`/events/${e.eventId}`}
                   className="focus-ring text-accent-text underline-offset-4 hover:underline"
                 >
-                  {e.raceName}
+                  {e.eventName}
                 </Link>
               ) : (
-                e.raceName
+                e.eventName
               )}
             </p>
             <p className="font-readout text-sm">
-              {formatRaceDates(e.raceDate, e.raceDate)}
+              {formatEventDates(e.eventDate, e.eventDate)}
               {e.stationName && ` · ${e.stationName}`}
             </p>
             {e.startsAt && e.endsAt && e.timeZone && (

@@ -4,8 +4,8 @@ import {
   type InvitationRole,
   type InvitationStatus,
   type InvitationSummary,
-  type RaceSummary,
-} from '@raceorg/shared';
+  type EventSummary,
+} from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import {
@@ -41,26 +41,26 @@ function parseEmails(text: string) {
     .filter(Boolean);
 }
 
-function InviteForm({ isAdmin, races }: { isAdmin: boolean; races: RaceSummary[] }) {
+function InviteForm({ isAdmin, events }: { isAdmin: boolean; events: EventSummary[] }) {
   const queryClient = useQueryClient();
   const emailsId = useId();
-  // FR-3.10: Race Coordinators can invite only Race Organizers.
+  // FR-3.10: Event Coordinators can invite only Event Organizers.
   const roles: InvitationRole[] = isAdmin
     ? ['operator', 'organizer', 'administrator']
     : ['organizer'];
   const [role, setRole] = useState<InvitationRole>(roles[0]!);
   const [emailsText, setEmailsText] = useState('');
-  const [raceIds, setRaceIds] = useState<string[]>([]);
+  const [eventIds, setEventIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [sent, setSent] = useState<string | null>(null);
 
   const create = useMutation({
-    mutationFn: (body: { emails: string[]; role: InvitationRole; raceIds: string[] }) =>
+    mutationFn: (body: { emails: string[]; role: InvitationRole; eventIds: string[] }) =>
       api<{ created: number }>('/api/v1/invitations', { method: 'POST', body }),
     onSuccess: ({ created }) => {
       setSent(`${created} invitation${created === 1 ? '' : 's'} sent.`);
       setEmailsText('');
-      setRaceIds([]);
+      setEventIds([]);
       void queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
     },
     onError: (error) => {
@@ -80,11 +80,11 @@ function InviteForm({ isAdmin, races }: { isAdmin: boolean; races: RaceSummary[]
     if (emails.length === 0) problems.push('Enter at least one email address.');
     for (const e of emails)
       if (!emailSchema.safeParse(e).success) problems.push(`"${e}" isn't a valid email address.`);
-    if (role === 'organizer' && raceIds.length === 0)
-      problems.push('Choose at least one race for a Race Organizer.');
+    if (role === 'organizer' && eventIds.length === 0)
+      problems.push('Choose at least one event for an Event Organizer.');
     setErrors(problems);
     if (problems.length === 0)
-      create.mutate({ emails, role, raceIds: role === 'organizer' ? raceIds : [] });
+      create.mutate({ emails, role, eventIds: role === 'organizer' ? eventIds : [] });
   };
 
   return (
@@ -124,22 +124,22 @@ function InviteForm({ isAdmin, races }: { isAdmin: boolean; races: RaceSummary[]
       />
       {role === 'organizer' && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="label-caps mb-2">Races they can see</legend>
-          {races.length === 0 && <p className="text-sm text-text-soft">No races available.</p>}
-          {races.map((race) => (
-            <label key={race.id} className="flex min-h-11 items-center gap-3">
+          <legend className="label-caps mb-2">Events they can see</legend>
+          {events.length === 0 && <p className="text-sm text-text-soft">No events available.</p>}
+          {events.map((event) => (
+            <label key={event.id} className="flex min-h-11 items-center gap-3">
               <input
                 type="checkbox"
                 className="size-5 accent-[var(--ro-accent-fill)]"
-                checked={raceIds.includes(race.id)}
+                checked={eventIds.includes(event.id)}
                 onChange={(e) =>
-                  setRaceIds((ids) =>
-                    e.target.checked ? [...ids, race.id] : ids.filter((id) => id !== race.id),
+                  setEventIds((ids) =>
+                    e.target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id),
                   )
                 }
               />
-              {race.name}
-              <span className="font-readout text-sm text-label">{race.startDate}</span>
+              {event.name}
+              <span className="font-readout text-sm text-label">{event.startDate}</span>
             </label>
           ))}
         </fieldset>
@@ -163,9 +163,9 @@ export function InvitationsPage() {
     queryFn: ({ signal }) =>
       api<{ invitations: InvitationSummary[] }>('/api/v1/invitations', { signal }),
   });
-  const races = useQuery({
-    queryKey: ['races'],
-    queryFn: ({ signal }) => api<{ races: RaceSummary[] }>('/api/v1/races', { signal }),
+  const events = useQuery({
+    queryKey: ['events'],
+    queryFn: ({ signal }) => api<{ events: EventSummary[] }>('/api/v1/events', { signal }),
   });
   const manage = useMutation({
     mutationFn: ({ id, verb }: { id: string; verb: 'resend' | 'revoke' }) =>
@@ -182,9 +182,9 @@ export function InvitationsPage() {
 
   if (!me) return null;
   const isAdmin = me.isAdmin;
-  // Coordinators may invite Race Organizers only for their own races.
-  const invitableRaces = (races.data?.races ?? []).filter(
-    (r) => isAdmin || me.coordinatorRaceIds.includes(r.id),
+  // Coordinators may invite Event Organizers only for their own events.
+  const invitableEvents = (events.data?.events ?? []).filter(
+    (r) => isAdmin || me.coordinatorEventIds.includes(r.id),
   );
 
   return (
@@ -192,11 +192,11 @@ export function InvitationsPage() {
       <PageHeader title="Invitations">
         {isAdmin
           ? 'Invite people to join. Each person gets a link that works once.'
-          : 'Invite Race Organizers for the races you coordinate.'}
+          : 'Invite Event Organizers for the events you coordinate.'}
       </PageHeader>
       <div className="flex flex-col gap-8">
         <div className="max-w-2xl">
-          <InviteForm isAdmin={isAdmin} races={invitableRaces} />
+          <InviteForm isAdmin={isAdmin} events={invitableEvents} />
         </div>
 
         <section aria-labelledby="sent-heading" className="flex flex-col gap-3">
@@ -251,9 +251,9 @@ export function InvitationsPage() {
                         </td>
                         <td className={td}>
                           {ROLE_LABELS[inv.role]}
-                          {inv.races.length > 0 && (
+                          {inv.events.length > 0 && (
                             <span className="block text-sm text-text-soft">
-                              {inv.races.map((r) => r.name).join(', ')}
+                              {inv.events.map((r) => r.name).join(', ')}
                             </span>
                           )}
                         </td>

@@ -1,4 +1,4 @@
-import { previewStartSchema, type PreviewOptions } from '@raceorg/shared';
+import { previewStartSchema, type PreviewOptions } from '@hamcomms/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -8,7 +8,7 @@ import { can, toSessionUser, type Actor } from '../../auth/permissions.ts';
 import { actorFor, previewActor, setSessionPreview } from '../../auth/preview.ts';
 import type { Database } from '../../db/client.ts';
 import { refreshSampleData } from '../../db/sample-data.ts';
-import { races, sessions, users } from '../../db/schema/index.ts';
+import { events, sessions, users } from '../../db/schema/index.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 
 interface PreviewDeps {
@@ -19,13 +19,13 @@ interface PreviewDeps {
 }
 
 const optionsSchema = z.object({
-  races: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
+  events: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
   sampleAvailable: z.boolean(),
 });
 
 /**
- * Administrator role preview (FR-1.13): see the app as an Operator, Race
- * Coordinator, Race Organizer or (with sample data) Administrator. The
+ * Administrator role preview (FR-1.13): see the app as an Operator, Event
+ * Coordinator, Event Organizer or (with sample data) Administrator. The
  * preview lives in the session; the auth hooks build the previewed Actor on
  * every request and refuse changes while it lasts.
  */
@@ -54,18 +54,18 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['preview'],
-        summary: 'Races and data available for a role preview (FR-1.13)',
+        summary: 'Events and data available for a role preview (FR-1.13)',
         response: { 200: optionsSchema, 403: errorResponseSchema },
       },
     },
     async (request): Promise<PreviewOptions> => {
       checkAllowed(requireActor(request));
       const list = await db
-        .select({ id: races.id, name: races.name, startDate: races.startDate })
-        .from(races)
-        .where(isNull(races.archivedAt))
-        .orderBy(desc(races.startDate), races.name);
-      return { races: list, sampleAvailable: sampleDb !== undefined };
+        .select({ id: events.id, name: events.name, startDate: events.startDate })
+        .from(events)
+        .where(isNull(events.archivedAt))
+        .orderBy(desc(events.startDate), events.name);
+      return { events: list, sampleAvailable: sampleDb !== undefined };
     },
   );
 
@@ -90,14 +90,15 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
       checkAllowed(actor);
       const admin = await sessionUser(actor);
       const { role, data } = request.body;
-      const raceId = data === 'live' && role !== 'operator' ? (request.body.raceId ?? null) : null;
+      const eventId =
+        data === 'live' && role !== 'operator' ? (request.body.eventId ?? null) : null;
 
-      if (raceId) {
-        const [race] = await db
-          .select({ id: races.id })
-          .from(races)
-          .where(and(eq(races.id, raceId), isNull(races.archivedAt)));
-        if (!race) throw notFound('That race was not found.');
+      if (eventId) {
+        const [event] = await db
+          .select({ id: events.id })
+          .from(events)
+          .where(and(eq(events.id, eventId), isNull(events.archivedAt)));
+        if (!event) throw notFound('That event was not found.');
       }
       if (data === 'sample') {
         if (!sampleDb) {
@@ -106,12 +107,12 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
         await refreshSampleData(sampleDb);
       }
 
-      const session = { previewRole: role, previewData: data, previewRaceId: raceId };
+      const session = { previewRole: role, previewData: data, previewEventId: eventId };
       const previewed = await previewActor(db, sampleDb, admin, session);
       if (!previewed)
         throw new AppError(400, 'PREVIEW_UNAVAILABLE', 'That preview is not available.');
-      await setSessionPreview(db, actor.sessionId, { role, data, raceId });
-      request.log.info({ adminId: admin.id, role, data, raceId }, 'Role preview started');
+      await setSessionPreview(db, actor.sessionId, { role, data, eventId });
+      request.log.info({ adminId: admin.id, role, data, eventId }, 'Role preview started');
       return {
         user: toSessionUser({
           ...previewed,

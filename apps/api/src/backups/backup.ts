@@ -55,7 +55,7 @@ export function pgDump(databaseUrl: string): Dump {
       '--no-owner',
       '--no-privileges',
       '--exclude-schema=sample',
-      // The job queue: `raceorg migrate` installs it afresh, and queued jobs
+      // The job queue: `hamcomms migrate` installs it afresh, and queued jobs
       // can hold one-time links.
       '--exclude-schema=pgboss',
       `--dbname=${url.toString()}`,

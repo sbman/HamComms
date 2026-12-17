@@ -3,8 +3,8 @@
  * button. Ids match `GUIDE_SECTIONS` in guide-content.tsx; a test checks that
  * every id here exists there.
  */
-const RACE_PAGES: Record<string, string> = {
-  '': 'races',
+const EVENT_PAGES: Record<string, string> = {
+  '': 'events',
   stations: 'stations',
   frequencies: 'frequencies',
   documentation: 'documentation',
@@ -21,9 +21,9 @@ const PAGES: [RegExp, string][] = [
   [/^\/mine\/history/, 'history'],
   [/^\/mine/, 'mine'],
   [/^\/reports/, 'reports'],
-  [/^\/races\/new/, 'races'],
-  [/^\/calendar/, 'races'],
-  [/^\/races\/?$/, 'races'],
+  [/^\/events\/new/, 'events'],
+  [/^\/calendar/, 'events'],
+  [/^\/events\/?$/, 'events'],
   [/^\/profile/, 'profile'],
   [/^\/admin\/invitations/, 'invitations'],
   [/^\/admin\/users/, 'users'],
@@ -36,10 +36,10 @@ const PAGES: [RegExp, string][] = [
 ];
 
 export function helpSectionFor(pathname: string): string {
-  // A race's own pages: /races/<id>/<page>/...
-  const race = /^\/races\/[^/]+(?:\/([^/]+))?/.exec(pathname);
-  if (race && race[0] !== '/races/new') {
-    const section = RACE_PAGES[race[1] ?? ''];
+  // An event's own pages: /events/<id>/<page>/...
+  const event = /^\/events\/[^/]+(?:\/([^/]+))?/.exec(pathname);
+  if (event && event[0] !== '/events/new') {
+    const section = EVENT_PAGES[event[1] ?? ''];
     if (section) return section;
   }
   return PAGES.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'getting-started';
@@ -48,5 +48,5 @@ export function helpSectionFor(pathname: string): string {
 /** Every section a page can open, for the test that keeps this list and the guide in step. */
 export const HELP_TARGETS = [
   'getting-started',
-  ...new Set([...Object.values(RACE_PAGES), ...PAGES.map(([, id]) => id)]),
+  ...new Set([...Object.values(EVENT_PAGES), ...PAGES.map(([, id]) => id)]),
 ];

@@ -1,5 +1,5 @@
 // Fails if any dependency uses a license that isn't known to be compatible with
-// RaceOrg's AGPL-3.0-or-later license (TR-1.7). Run with `pnpm check:licenses`.
+// HamComms's AGPL-3.0-or-later license (TR-1.7). Run with `pnpm check:licenses`.
 //
 // To allow a new license, confirm it is AGPL-3.0 compatible, add it below, and
 // record the decision in CLAUDE.md.

@@ -1,4 +1,4 @@
-import type { ClientError } from '@raceorg/shared';
+import type { ClientError } from '@hamcomms/shared';
 import { api } from './api.ts';
 
 /** At most this many reports per page load, so a loop can't flood the server. */

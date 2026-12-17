@@ -1,6 +1,6 @@
 import { escapeHtml, layout, type RenderedEmail } from './layout.ts';
 
-/** A station's open hours in race time, e.g. "Mon 14 Jun 07:00 – 14:00 MDT". */
+/** A station's open hours in event time, e.g. "Mon 14 Jun 07:00 – 14:00 MDT". */
 export function stationHours(opensAt: Date, closesAt: Date, timeZone: string): string {
   const day = (d: Date) =>
     new Intl.DateTimeFormat('en-GB', {
@@ -49,7 +49,7 @@ function simpleEmail(subject: string, paragraphs: string[], link: { url: string;
 }
 
 interface AssignmentEmailData {
-  raceName: string;
+  eventName: string;
   timeZone: string;
   url: string;
 }
@@ -57,9 +57,9 @@ interface AssignmentEmailData {
 /** FR-11.6: you've been assigned to a station. */
 export function assignedEmail(data: AssignmentEmailData & { station: StationInfo }): RenderedEmail {
   return simpleEmail(
-    `You're assigned to ${data.raceName}`,
+    `You're assigned to ${data.eventName}`,
     [
-      `You're assigned to work ${data.raceName} (your hours):`,
+      `You're assigned to work ${data.eventName} (your hours):`,
       stationLine(data.station, data.timeZone),
       'Your assignment, team and the station’s required gear are on the Mine page.',
     ],
@@ -72,9 +72,9 @@ export function movedEmail(
   data: AssignmentEmailData & { from: StationInfo; to: StationInfo },
 ): RenderedEmail {
   return simpleEmail(
-    `Your assignment for ${data.raceName} has changed`,
+    `Your assignment for ${data.eventName} has changed`,
     [
-      `Your assignment for ${data.raceName} has changed.`,
+      `Your assignment for ${data.eventName} has changed.`,
       `Now: ${stationLine(data.to, data.timeZone)}`,
       `Before: ${stationLine(data.from, data.timeZone)}`,
     ],
@@ -87,67 +87,67 @@ export function unassignedEmail(
   data: AssignmentEmailData & { station: StationInfo; reason?: string },
 ): RenderedEmail {
   return simpleEmail(
-    `Your assignment for ${data.raceName} has been removed`,
+    `Your assignment for ${data.eventName} has been removed`,
     [
-      `You're no longer assigned to this station for ${data.raceName}:`,
+      `You're no longer assigned to this station for ${data.eventName}:`,
       stationLine(data.station, data.timeZone),
-      data.reason ?? 'If you think this is a mistake, contact the race’s Coordinator.',
+      data.reason ?? 'If you think this is a mistake, contact the event’s Coordinator.',
     ],
-    { url: data.url, text: 'Open the race' },
+    { url: data.url, text: 'Open the event' },
   );
 }
 
-/** FR-11.6: details changed for a race or station you're assigned to. */
-export function raceUpdateEmail(data: {
-  raceName: string;
+/** FR-11.6: details changed for an event or station you're assigned to. */
+export function eventUpdateEmail(data: {
+  eventName: string;
   url: string;
   changes: string[];
 }): RenderedEmail {
   return simpleEmail(
-    `${data.raceName} has changed`,
+    `${data.eventName} has changed`,
     [
-      `Details have changed for ${data.raceName}, which you're assigned to work:`,
+      `Details have changed for ${data.eventName}, which you're assigned to work:`,
       ...data.changes.map((c) => `• ${c}`),
     ],
-    { url: data.url, text: 'Open the race' },
+    { url: data.url, text: 'Open the event' },
   );
 }
 
-/** Tells a race's Coordinators that an assigned operator withdrew. */
+/** Tells an event's Coordinators that an assigned operator withdrew. */
 export function withdrawnEmail(data: {
-  raceName: string;
+  eventName: string;
   operator: string;
   stations: string[];
   url: string;
 }): RenderedEmail {
   return simpleEmail(
-    `${data.operator} withdrew from ${data.raceName}`,
+    `${data.operator} withdrew from ${data.eventName}`,
     [
-      `${data.operator} withdrew their request to work ${data.raceName}, so they've been removed from:`,
+      `${data.operator} withdrew their request to work ${data.eventName}, so they've been removed from:`,
       ...data.stations.map((s) => `• ${s}`),
     ],
     { url: data.url, text: 'Open the coverage screen' },
   );
 }
 
-/** FR-11.7: a race manager's message to the race's operators. */
-export function raceMessageEmail(data: {
-  raceName: string;
+/** FR-11.7: an event manager's message to the event's operators. */
+export function eventMessageEmail(data: {
+  eventName: string;
   from: string;
   subject: string;
   body: string;
   url: string;
 }): RenderedEmail {
-  const subject = `${data.raceName}: ${data.subject}`;
-  const footer = `Sent by ${data.from} through RaceOrg. Reply to this email to answer them.`;
+  const subject = `${data.eventName}: ${data.subject}`;
+  const footer = `Sent by ${data.from} through HamComms. Reply to this email to answer them.`;
   return {
     subject,
     html: layout({
       title: subject,
       bodyHtml: `<p style="margin:0 0 12px;white-space:pre-line">${escapeHtml(data.body)}</p>
 <p style="margin:0 0 12px;color:#4A3A1C;font-size:14px">${escapeHtml(footer)}</p>
-<p style="margin:0"><a href="${escapeHtml(data.url)}">Open ${escapeHtml(data.raceName)}</a></p>`,
+<p style="margin:0"><a href="${escapeHtml(data.url)}">Open ${escapeHtml(data.eventName)}</a></p>`,
     }),
-    text: `${data.body}\n\n${footer}\n\nOpen the race: ${data.url}\n`,
+    text: `${data.body}\n\n${footer}\n\nOpen the event: ${data.url}\n`,
   };
 }

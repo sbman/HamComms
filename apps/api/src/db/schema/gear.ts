@@ -32,7 +32,7 @@ export const gearCategories = pgTable(
   (t) => [uniqueIndex('gear_categories_name_unique').on(sql`lower(${t.name})`)],
 );
 
-/** Gear an operator owns and could bring to a race (FR-8.1–8.4). */
+/** Gear an operator owns and could bring to an event (FR-8.1–8.4). */
 export const gearItems = pgTable(
   'gear_items',
   {

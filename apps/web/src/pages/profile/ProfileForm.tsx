@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { adminProfileUpdateSchema, US_LICENSE_CLASSES, type Profile } from '@raceorg/shared';
+import { adminProfileUpdateSchema, US_LICENSE_CLASSES, type Profile } from '@hamcomms/shared';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -24,7 +24,7 @@ const isUsClass = (value: string | null | undefined) =>
 
 /** Explains who sees contact details when sharing is on (FR-7.8). */
 export const CONTACT_SHARING_HELP =
-  "If on, operators assigned to the same race as you, and that race's Race Organizers, can see your phone number and email address. Administrators and your race's Coordinators can always see them.";
+  "If on, operators assigned to the same event as you, and that event's Event Organizers, can see your phone number and email address. Administrators and your event's Coordinators can always see them.";
 
 interface ProfileFormProps {
   profile: Profile;
@@ -34,7 +34,7 @@ interface ProfileFormProps {
   allowEmail?: boolean;
 }
 
-/** Profile details (FR-7.1–7.4, FR-7.9). Race Organizers see only name and phone (FR-1.8). */
+/** Profile details (FR-7.1–7.4, FR-7.9). Event Organizers see only name and phone (FR-1.8). */
 export function ProfileForm({
   profile,
   tshirtSizes,
@@ -141,7 +141,7 @@ export function ProfileForm({
                 name="contactSharing"
                 render={({ field }) => (
                   <LedSwitch
-                    label="Share my phone and email with my race team"
+                    label="Share my phone and email with my event team"
                     checked={field.value ?? false}
                     onChange={field.onChange}
                   />

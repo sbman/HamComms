@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createRace, createUser, resetDatabase, testConfig } from '../../test/helpers.ts';
+import { createEvent, createUser, resetDatabase, testConfig } from '../../test/helpers.ts';
 import { closeDb, createDb, type Database } from '../db/client.ts';
 import { files } from '../db/schema/index.ts';
 import type { EmailMessage } from '../email/mailer.ts';
@@ -37,7 +37,7 @@ describe('backups (TR-11.7–11.9)', () => {
   beforeEach(async () => {
     await resetDatabase();
     if (work) await rm(work, { recursive: true, force: true });
-    work = await mkdtemp(path.join(tmpdir(), 'raceorg-backup-'));
+    work = await mkdtemp(path.join(tmpdir(), 'hamcomms-backup-'));
     storage = new LocalDiskStorage(path.join(work, 'uploads'));
     store = new LocalBackupStore(path.join(work, 'backups'));
   });
@@ -54,10 +54,10 @@ describe('backups (TR-11.7–11.9)', () => {
     });
 
   async function upload(content: string) {
-    const race = await createRace(db, `Race ${content}`);
+    const event = await createEvent(db, `Event ${content}`);
     const stored = await storage.put(Buffer.from(content), { extension: 'txt' });
     await db.insert(files).values({
-      raceId: race.id,
+      eventId: event.id,
       originalName: `${content}.txt`,
       contentType: 'text/plain',
       sizeBytes: stored.sizeBytes,
@@ -151,7 +151,7 @@ describe('backups (TR-11.7–11.9)', () => {
     expect(sent).toEqual([]);
     await expect(handler!([{ id: '1', retryCount: 2, retryLimit: 2 }])).rejects.toThrow();
     expect(sent.map((m) => m.to)).toEqual([admin.email]);
-    expect(sent[0]?.subject).toBe('RaceOrg backup failed');
+    expect(sent[0]?.subject).toBe('HamComms backup failed');
     expect(sent[0]?.text).toContain('connection refused');
   });
 });

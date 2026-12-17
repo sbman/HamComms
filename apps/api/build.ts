@@ -1,7 +1,7 @@
-// `pnpm --filter @raceorg/api build`: bundles the API and its command-line
+// `pnpm --filter @hamcomms/api build`: bundles the API and its command-line
 // scripts into dist/ for the production image (TR-11.1). npm packages stay
 // external (installed in the image); the workspace's own TypeScript, such as
-// @raceorg/shared, is bundled in.
+// @hamcomms/shared, is bundled in.
 import { rm } from 'node:fs/promises';
 import { build, type Plugin } from 'esbuild';
 
@@ -9,7 +9,7 @@ const externalPackages: Plugin = {
   name: 'external-packages',
   setup(b) {
     b.onResolve({ filter: /^[^./]/ }, (args) =>
-      args.path.startsWith('@raceorg/') ? undefined : { path: args.path, external: true },
+      args.path.startsWith('@hamcomms/') ? undefined : { path: args.path, external: true },
     );
   },
 };

@@ -1,0 +1,95 @@
+import { useState, type ReactNode } from 'react';
+import { Button } from '../../components/ui/index.ts';
+import { api } from '../../lib/api.ts';
+import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
+import { useEventChange } from '../../lib/events.ts';
+import { EventAdminActions } from './event-admin.tsx';
+import { ContactsSection, CoordinatorsSection, OrganizersSection } from './event-people.tsx';
+import { EventForm, Section, type EventInput } from './event-parts.tsx';
+import { useCurrentEvent } from './event-context.ts';
+
+function Detail({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
+      <dt className="label-caps sm:w-44 sm:shrink-0">{term}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Event details (FR-4.3–4.6), contacts (FR-4.5) and role holders (FR-1.5–1.11). */
+export function EventOverviewPage() {
+  const event = useCurrentEvent();
+  const [editing, setEditing] = useState(false);
+  const save = useEventChange(event.id, (details: EventInput) =>
+    api(`/api/v1/events/${event.id}`, { method: 'PUT', body: details }),
+  );
+  const zone = timeZoneAbbreviation(event.timeZone, event.startDate);
+
+  return (
+    <div className="grid max-w-5xl gap-10 xl:grid-cols-2">
+      <div className="flex flex-col gap-10">
+        <Section
+          title="Details"
+          action={
+            event.permissions.manage &&
+            !editing && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                Edit details
+              </Button>
+            )
+          }
+        >
+          {editing ? (
+            <EventForm
+              initial={{
+                name: event.name,
+                startDate: event.startDate,
+                endDate: event.endDate,
+                timeZone: event.timeZone,
+                venue: event.venue ?? '',
+                trackingMethod: event.trackingMethod ?? '',
+                status: event.status,
+              }}
+              canCancel={event.permissions.administer}
+              submitLabel="Save details"
+              onSave={async (details) => {
+                await save.mutateAsync(details);
+                setEditing(false);
+              }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <dl className="lcd flex flex-col gap-3 p-4">
+              <Detail term="Dates">{formatEventDates(event.startDate, event.endDate)}</Detail>
+              <Detail term="Time zone">
+                {event.timeZone.replaceAll('_', ' ')} ({zone})
+              </Detail>
+              <Detail term="Venue">{event.venue ?? 'Not set'}</Detail>
+              <Detail term="Tracking method">{event.trackingMethod ?? 'Not set'}</Detail>
+              <Detail term="Stations">
+                {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'},{' '}
+                {event.slotCount} operator {event.slotCount === 1 ? 'slot' : 'slots'}
+              </Detail>
+            </dl>
+          )}
+        </Section>
+        <ContactsSection event={event} />
+      </div>
+      <div className="flex flex-col gap-10">
+        <CoordinatorsSection event={event} />
+        {event.permissions.manage && <OrganizersSection event={event} />}
+        {event.permissions.administer && (
+          <EventAdminActions event={event} nextYear={nextYearDate(event.startDate)} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The same date a year later, as a starting point for copying an event. */
+function nextYearDate(startDate: string): string {
+  const date = new Date(`${startDate}T12:00:00Z`);
+  date.setUTCFullYear(date.getUTCFullYear() + 1);
+  return date.toISOString().slice(0, 10);
+}

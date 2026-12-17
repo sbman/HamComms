@@ -1,4 +1,4 @@
-import { primaryRoleLabel } from '@raceorg/shared';
+import { primaryRoleLabel } from '@hamcomms/shared';
 import { and, asc, eq, isNull, like } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -9,7 +9,7 @@ import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, notFound } from '../../lib/errors.ts';
 
 /** Seeded test users all use this email domain; the switcher only signs in as them. */
-export const SEED_EMAIL_DOMAIN = 'raceorg.test';
+export const SEED_EMAIL_DOMAIN = 'hamcomms.test';
 
 const seededUser = and(like(users.email, `%@${SEED_EMAIL_DOMAIN}`), isNull(users.deactivatedAt));
 

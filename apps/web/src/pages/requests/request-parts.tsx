@@ -1,4 +1,4 @@
-import { REQUEST_STATUS_LABELS, type Availability, type RequestStatus } from '@raceorg/shared';
+import { REQUEST_STATUS_LABELS, type Availability, type RequestStatus } from '@hamcomms/shared';
 
 const STATUS_STYLES: Record<RequestStatus, string> = {
   pending: 'border border-accent-text text-accent-text',

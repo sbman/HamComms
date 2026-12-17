@@ -19,22 +19,22 @@ export const PRODUCTION_BUILD = process.env.E2E_TARGET === 'production';
 // Matches the development seed (apps/api/src/scripts/seed.ts).
 export const SEED_PASSWORD = 'radio-check-one-two';
 export const SEEDED = {
-  admin: 'admin@raceorg.test',
-  coordinator: 'coordinator@raceorg.test',
-  organizer: 'organizer@raceorg.test',
-  operator: 'operator1@raceorg.test',
-  /** Has no request for the sample race; used by the request journey. */
-  requester: 'operator3@raceorg.test',
-  /** Assigned to Ridge Top in the sample race. */
-  assigned: 'operator2@raceorg.test',
+  admin: 'admin@hamcomms.test',
+  coordinator: 'coordinator@hamcomms.test',
+  organizer: 'organizer@hamcomms.test',
+  operator: 'operator1@hamcomms.test',
+  /** Has no request for the sample event; used by the request journey. */
+  requester: 'operator3@hamcomms.test',
+  /** Assigned to Ridge Top in the sample event. */
+  assigned: 'operator2@hamcomms.test',
   /** Used only by the two-step sign-in journey. */
-  twoStep: 'operator12@raceorg.test',
+  twoStep: 'operator12@hamcomms.test',
   /** Used only by the password reset journey. */
-  resetter: 'operator11@raceorg.test',
+  resetter: 'operator11@hamcomms.test',
   /** Used only by the security key journey. */
-  keyHolder: 'operator10@raceorg.test',
+  keyHolder: 'operator10@hamcomms.test',
   /** Used only by the email change journey; its new address is on the e2e domain the seed cleans. */
-  emailChanger: 'operator13@raceorg.test',
+  emailChanger: 'operator13@hamcomms.test',
 };
 
 /** The current 6-digit TOTP code for a base32 secret (RFC 6238), as an authenticator app shows. */

@@ -1,4 +1,4 @@
-import { gearItemName } from '@raceorg/shared';
+import { gearItemName } from '@hamcomms/shared';
 import { useState } from 'react';
 import { Button, EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
 import { useDeleteGear, useGear, useGearCategories, useSaveGear } from '../../lib/profile.ts';
@@ -7,7 +7,7 @@ import { GearCard, GearForm } from './gear-parts.tsx';
 const action =
   'focus-ring h-11 rounded border px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase';
 
-/** Your gear: what you own and could bring to a race (FR-8.1–8.4). */
+/** Your gear: what you own and could bring to an event (FR-8.1–8.4). */
 export function GearPage() {
   const gear = useGear();
   const categories = useGearCategories();
@@ -24,7 +24,7 @@ export function GearPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <p className="text-text-soft">
-        List the equipment you own and could bring. When you ask to work a race, you'll pick which
+        List the equipment you own and could bring. When you ask to work an event, you'll pick which
         of these you can bring.
       </p>
 

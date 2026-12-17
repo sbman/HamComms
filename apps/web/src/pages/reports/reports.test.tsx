@@ -1,11 +1,11 @@
 import type {
   HistoryEntry,
-  RaceDetail,
-  RaceTeam,
+  EventDetail,
+  EventTeam,
   ReportDetail,
   ReportList,
   ReportOptions,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,10 +18,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const RACE_ID = '0198a000-0000-7000-8000-0000000000a1';
+const EVENT_ID = '0198a000-0000-7000-8000-0000000000a1';
 const MESA = '0198a000-0000-7000-8000-0000000000b2';
-const race = (manage = false): RaceDetail => ({
-  id: RACE_ID,
+const event = (manage = false): EventDetail => ({
+  id: EVENT_ID,
   name: 'Desert Sky 50K',
   startDate: '2026-10-17',
   endDate: '2026-10-17',
@@ -32,7 +32,7 @@ const race = (manage = false): RaceDetail => ({
   slotCount: 2,
   myRoles: manage ? ['coordinator'] : [],
   myRequest: null,
-  trackingSystem: null,
+  trackingMethod: null,
   archived: false,
   contacts: [],
   coordinators: [],
@@ -47,8 +47,8 @@ const race = (manage = false): RaceDetail => ({
 });
 const summary = {
   id: 'r1',
-  race: {
-    id: RACE_ID,
+  event: {
+    id: EVENT_ID,
     name: 'Desert Sky 50K',
     startDate: '2026-10-17',
     timeZone: 'America/Denver',
@@ -62,7 +62,7 @@ const summary = {
 };
 const list: ReportList = { reports: [summary], total: 1, page: 1, pageSize: 20 };
 const filters = {
-  races: [{ id: RACE_ID, name: 'Desert Sky 50K', startDate: '2026-10-17' }],
+  events: [{ id: EVENT_ID, name: 'Desert Sky 50K', startDate: '2026-10-17' }],
   stations: [{ id: MESA, label: '02 Mesa Top' }],
   authors: [{ id: 'u2', fullName: 'Quinn Operator', callsign: 'N3OPB' }],
 };
@@ -93,14 +93,14 @@ describe('after-action reports (FR-13)', () => {
     expect(within(results).getByText(/Quinn Operator N3OPB · 1 attachment/)).toBeInTheDocument();
     await expectNoAxeViolations(container);
 
-    await user.selectOptions(screen.getByLabelText('Race'), RACE_ID);
+    await user.selectOptions(screen.getByLabelText('Event'), EVENT_ID);
     await user.selectOptions(screen.getByLabelText('Station'), MESA);
     await user.type(screen.getByLabelText('Search the text'), 'battery');
     await user.click(screen.getByRole('button', { name: 'Search' }));
-    expect(router.state.location.search).toBe(`?raceId=${RACE_ID}&stationId=${MESA}&q=battery`);
+    expect(router.state.location.search).toBe(`?eventId=${EVENT_ID}&stationId=${MESA}&q=battery`);
     for (const [input] of mock.mock.calls) urls.push(String(input));
     expect(urls.at(-1)).toContain(
-      `/api/v1/reports?raceId=${RACE_ID}&stationId=${MESA}&q=battery&page=1`,
+      `/api/v1/reports?eventId=${EVENT_ID}&stationId=${MESA}&q=battery&page=1`,
     );
   });
 
@@ -150,26 +150,26 @@ describe('after-action reports (FR-13)', () => {
     expect((uploads[0]!.get('file') as File).name).toBe('photo.png');
   });
 
-  it('FR-13.1 writes a report for a station worked, from the race’s Reports section', async () => {
+  it('FR-13.1 writes a report for a station worked, from the event’s Reports section', async () => {
     let sent: unknown;
     const options: ReportOptions = {
       reason: null,
       stations: [{ id: MESA, number: 2, name: 'Mesa Top', reportId: null }],
-      raceLevel: { allowed: false, reportId: null },
+      eventLevel: { allowed: false, reportId: null },
     };
     fakeApi({
       ...signedInAs(testUser()),
-      [`GET /api/v1/races/${RACE_ID}`]: json({ race: race() }),
-      [`GET /api/v1/races/${RACE_ID}/report-options`]: json(options),
+      [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event() }),
+      [`GET /api/v1/events/${EVENT_ID}/report-options`]: json(options),
       'GET /api/v1/reports': json({ reports: [], total: 0, page: 1, pageSize: 20 }),
-      [`POST /api/v1/races/${RACE_ID}/reports`]: (body) => {
+      [`POST /api/v1/events/${EVENT_ID}/reports`]: (body) => {
         sent = body;
         return Response.json({ id: 'r9' }, { status: 201 });
       },
       'GET /api/v1/reports/r9': json({ ...detail(true), id: 'r9' }),
     });
     const user = userEvent.setup();
-    const { container, router } = renderApp(`/races/${RACE_ID}/reports`);
+    const { container, router } = renderApp(`/events/${EVENT_ID}/reports`);
     await user.click(await screen.findByRole('link', { name: 'Write a report: 02 Mesa Top' }));
     const form = await screen.findByRole('form', { name: 'After-action report' });
     await expectNoAxeViolations(container);
@@ -192,27 +192,27 @@ describe('after-action reports (FR-13)', () => {
   it('FR-13.3 explains when reports can’t be written yet', async () => {
     fakeApi({
       ...signedInAs(testUser()),
-      [`GET /api/v1/races/${RACE_ID}`]: json({ race: race() }),
-      [`GET /api/v1/races/${RACE_ID}/report-options`]: json({
-        reason: 'Reports can be written from race day, 2027-06-14.',
+      [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event() }),
+      [`GET /api/v1/events/${EVENT_ID}/report-options`]: json({
+        reason: 'Reports can be written from event day, 2027-06-14.',
         stations: [{ id: MESA, number: 2, name: 'Mesa Top', reportId: null }],
-        raceLevel: { allowed: false, reportId: null },
+        eventLevel: { allowed: false, reportId: null },
       }),
       'GET /api/v1/reports': json({ reports: [], total: 0, page: 1, pageSize: 20 }),
     });
-    renderApp(`/races/${RACE_ID}/reports`);
+    renderApp(`/events/${EVENT_ID}/reports`);
     expect(
-      await screen.findByText('Reports can be written from race day, 2027-06-14.'),
+      await screen.findByText('Reports can be written from event day, 2027-06-14.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Write a report/ })).not.toBeInTheDocument();
   });
 
-  it('FR-13.9 Race Organizers aren’t offered reports', async () => {
+  it('FR-13.9 Event Organizers aren’t offered reports', async () => {
     fakeApi({
-      ...signedInAs(testUser({ kind: 'organizer', organizerRaceIds: [RACE_ID] })),
-      [`GET /api/v1/races/${RACE_ID}`]: json({ race: race() }),
+      ...signedInAs(testUser({ kind: 'organizer', organizerEventIds: [EVENT_ID] })),
+      [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event() }),
     });
-    renderApp(`/races/${RACE_ID}`);
+    renderApp(`/events/${EVENT_ID}`);
     await screen.findByRole('link', { name: /Overview/ });
     expect(screen.queryByRole('link', { name: /Reports/ })).not.toBeInTheDocument();
   });
@@ -223,9 +223,9 @@ describe('participation history (FR-14)', () => {
     {
       id: 'a1',
       source: 'assignment',
-      raceId: RACE_ID,
-      raceName: 'Desert Sky 50K',
-      raceDate: '2026-10-17',
+      eventId: EVENT_ID,
+      eventName: 'Desert Sky 50K',
+      eventDate: '2026-10-17',
       stationName: '02 Mesa Top',
       startsAt: '2026-10-17T14:00:00.000Z',
       endsAt: '2026-10-17T22:00:00.000Z',
@@ -236,9 +236,9 @@ describe('participation history (FR-14)', () => {
     {
       id: 'h1',
       source: 'manual',
-      raceId: null,
-      raceName: 'Old Mill Marathon',
-      raceDate: '2019-05-04',
+      eventId: null,
+      eventName: 'Old Mill Marathon',
+      eventDate: '2019-05-04',
       stationName: 'Aid 3',
       startsAt: null,
       endsAt: null,
@@ -248,13 +248,13 @@ describe('participation history (FR-14)', () => {
     },
   ];
 
-  it('FR-14.2 shows my races and stations worked', async () => {
+  it('FR-14.2 shows my events and stations worked', async () => {
     fakeApi({ ...signedInAs(testUser()), 'GET /api/v1/history/mine': json({ entries }) });
     const { container } = renderApp('/mine/history');
-    const list = within(await screen.findByRole('list', { name: 'Races worked' }));
+    const list = within(await screen.findByRole('list', { name: 'Events worked' }));
     expect(list.getByRole('link', { name: 'Desert Sky 50K' })).toHaveAttribute(
       'href',
-      `/races/${RACE_ID}`,
+      `/events/${EVENT_ID}`,
     );
     expect(list.getByText('Worked')).toBeInTheDocument();
     expect(list.getByText('Old Mill Marathon')).toBeInTheDocument();
@@ -262,9 +262,9 @@ describe('participation history (FR-14)', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('FR-14.4 race managers mark attendance on the team page', async () => {
+  it('FR-14.4 event managers mark attendance on the team page', async () => {
     const sent: unknown[] = [];
-    const team: RaceTeam = {
+    const team: EventTeam = {
       stations: [
         {
           id: MESA,
@@ -290,20 +290,20 @@ describe('participation history (FR-14)', () => {
       ],
     };
     fakeApi({
-      ...signedInAs(testUser({ coordinatorRaceIds: [RACE_ID] })),
-      [`GET /api/v1/races/${RACE_ID}`]: json({ race: race(true) }),
-      [`GET /api/v1/races/${RACE_ID}/team`]: json(team),
-      [`PUT /api/v1/races/${RACE_ID}/assignments/as1/attendance`]: (body) => {
+      ...signedInAs(testUser({ coordinatorEventIds: [EVENT_ID] })),
+      [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event(true) }),
+      [`GET /api/v1/events/${EVENT_ID}/team`]: json(team),
+      [`PUT /api/v1/events/${EVENT_ID}/assignments/as1/attendance`]: (body) => {
         sent.push(body);
         return Response.json({ ok: true });
       },
-      [`POST /api/v1/races/${RACE_ID}/attendance/all-worked`]: () => {
+      [`POST /api/v1/events/${EVENT_ID}/attendance/all-worked`]: () => {
         sent.push('all');
         return Response.json({ marked: 1 });
       },
     });
     const user = userEvent.setup();
-    const { container } = renderApp(`/races/${RACE_ID}/team`);
+    const { container } = renderApp(`/events/${EVENT_ID}/team`);
     const group = within(
       await screen.findByRole('group', { name: 'Attendance for Quinn Operator' }),
     );
@@ -314,7 +314,7 @@ describe('participation history (FR-14)', () => {
     expect(sent).toEqual([{ attendance: 'no_show' }, 'all']);
   });
 
-  it('FR-14.3 FR-14.4 Administrators see an operator’s history and add a past race', async () => {
+  it('FR-14.3 FR-14.4 Administrators see an operator’s history and add a past event', async () => {
     let sent: unknown;
     fakeApi({
       ...signedInAs(testUser({ isAdmin: true })),
@@ -353,15 +353,15 @@ describe('participation history (FR-14)', () => {
     renderApp('/admin/operators/u2');
     const section = within(await screen.findByRole('region', { name: 'History' }));
     expect(await section.findByRole('link', { name: 'Desert Sky 50K' })).toBeInTheDocument();
-    await user.click(section.getByRole('button', { name: 'Add a past race' }));
-    const form = within(screen.getByRole('form', { name: 'Add a past race' }));
-    await user.type(form.getByLabelText('Race name'), 'Old Mill Marathon');
-    await user.type(form.getByLabelText('Race date'), '2019-05-04');
+    await user.click(section.getByRole('button', { name: 'Add a past event' }));
+    const form = within(screen.getByRole('form', { name: 'Add a past event' }));
+    await user.type(form.getByLabelText('Event name'), 'Old Mill Marathon');
+    await user.type(form.getByLabelText('Event date'), '2019-05-04');
     await user.click(form.getByRole('button', { name: 'Add to history' }));
     expect(await screen.findByText('Old Mill Marathon added.')).toBeInTheDocument();
     expect(sent).toEqual({
-      raceName: 'Old Mill Marathon',
-      raceDate: '2019-05-04',
+      eventName: 'Old Mill Marathon',
+      eventDate: '2019-05-04',
       stationName: null,
       notes: null,
     });

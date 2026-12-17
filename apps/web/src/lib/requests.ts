@@ -1,30 +1,30 @@
 import type {
-  MyRaceRequest,
+  MyEventRequest,
   MyRequestSummary,
-  raceRequestSchema,
+  eventRequestSchema,
   RequestWindow,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { api } from './api.ts';
-import { RACES_KEY, raceKey } from './races.ts';
+import { EVENTS_KEY, eventKey } from './events.ts';
 
-export type RequestInput = z.output<typeof raceRequestSchema>;
+export type RequestInput = z.output<typeof eventRequestSchema>;
 export const MY_REQUESTS_KEY = ['requests', 'mine'] as const;
-const myRequestKey = (raceId: string) => [...raceKey(raceId), 'my-request'] as const;
+const myRequestKey = (eventId: string) => [...eventKey(eventId), 'my-request'] as const;
 
 interface MyRequestResponse {
-  request: MyRaceRequest | null;
+  request: MyEventRequest | null;
   window: RequestWindow;
 }
 
-/** Your request for one race, and whether you can make or change it (FR-10). */
-export function useMyRequest(raceId: string, enabled = true) {
+/** Your request for one event, and whether you can make or change it (FR-10). */
+export function useMyRequest(eventId: string, enabled = true) {
   return useQuery({
-    queryKey: myRequestKey(raceId),
+    queryKey: myRequestKey(eventId),
     enabled,
     queryFn: ({ signal }) =>
-      api<MyRequestResponse>(`/api/v1/races/${raceId}/my-request`, { signal }),
+      api<MyRequestResponse>(`/api/v1/events/${eventId}/my-request`, { signal }),
   });
 }
 
@@ -37,20 +37,20 @@ export function useMyRequests() {
   });
 }
 
-/** Save or withdraw your request; refreshes the race list and My Requests too. */
-export function useRequestChange(raceId: string) {
+/** Save or withdraw your request; refreshes the event list and My Requests too. */
+export function useRequestChange(eventId: string) {
   const queryClient = useQueryClient();
   const onSuccess = async (data: MyRequestResponse) => {
-    queryClient.setQueryData(myRequestKey(raceId), data);
+    queryClient.setQueryData(myRequestKey(eventId), data);
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: RACES_KEY }),
+      queryClient.invalidateQueries({ queryKey: EVENTS_KEY }),
       queryClient.invalidateQueries({ queryKey: MY_REQUESTS_KEY }),
     ]);
   };
   return {
     save: useMutation({
       mutationFn: (input: RequestInput) =>
-        api<MyRequestResponse>(`/api/v1/races/${raceId}/my-request`, {
+        api<MyRequestResponse>(`/api/v1/events/${eventId}/my-request`, {
           method: 'PUT',
           body: input,
         }),
@@ -58,7 +58,7 @@ export function useRequestChange(raceId: string) {
     }),
     withdraw: useMutation({
       mutationFn: () =>
-        api<MyRequestResponse>(`/api/v1/races/${raceId}/my-request`, { method: 'DELETE' }),
+        api<MyRequestResponse>(`/api/v1/events/${eventId}/my-request`, { method: 'DELETE' }),
       onSuccess,
     }),
   };

@@ -1,4 +1,4 @@
-import { primaryRoleLabel } from '@raceorg/shared';
+import { primaryRoleLabel } from '@hamcomms/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useSession, useSignOut } from '../lib/auth.ts';

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { settingsSchema, type OrganizationSettingsView } from '@raceorg/shared';
+import { settingsSchema, type OrganizationSettingsView } from '@hamcomms/shared';
 import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -54,8 +54,8 @@ export function SettingsPage() {
             <a className={exportLink} href="/api/v1/admin/export/operators.csv" download>
               Operators CSV
             </a>
-            <a className={exportLink} href="/api/v1/admin/export/races.csv" download>
-              Races CSV
+            <a className={exportLink} href="/api/v1/admin/export/events.csv" download>
+              Events CSV
             </a>
             <a className={exportLink} href="/api/v1/admin/export/assignments.csv" download>
               Assignments CSV
@@ -111,7 +111,7 @@ function SettingsForm({
         {...form.register('organizationName')}
       />
       <Select
-        label="Default time zone for new races"
+        label="Default time zone for new events"
         options={TIME_ZONES.map((tz) => ({ value: tz, label: tz.replaceAll('_', ' ') }))}
         error={errors.defaultTimeZone?.message}
         {...form.register('defaultTimeZone')}

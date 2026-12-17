@@ -3,7 +3,7 @@ import {
   AUDIT_ENTITY_LABELS,
   type AuditEntityType,
   type AuditEntryView,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { useSearchParams } from 'react-router';
 import {
   Button,
@@ -62,7 +62,7 @@ export function AuditPage() {
   return (
     <>
       <PageHeader title="Audit log">
-        Every change to races, stations, assignments, invitations, accounts, reports and settings,
+        Every change to events, stations, assignments, invitations, accounts, reports and settings,
         newest first. Entries can’t be changed or deleted.
       </PageHeader>
       <div className="flex max-w-6xl flex-col gap-4">

@@ -61,7 +61,7 @@ describe('sign-in page', () => {
   });
 
   it('only returns to pages on this site after sign-in', () => {
-    expect(safeNext('/races')).toBe('/races');
+    expect(safeNext('/events')).toBe('/events');
     expect(safeNext('//evil.example.org')).toBe('/mine');
     expect(safeNext('https://evil.example.org')).toBe('/mine');
     expect(safeNext(null)).toBe('/mine');
@@ -73,9 +73,9 @@ describe('accept invitation page (FR-3.7)', () => {
     json({
       email: 'new@example.org',
       role,
-      roleLabel: role === 'organizer' ? 'Race Organizer' : 'Operator',
+      roleLabel: role === 'organizer' ? 'Event Organizer' : 'Operator',
       organizationName: 'County ARES',
-      races: role === 'organizer' ? [{ id: 'r1', name: 'Ridgeline 100K' }] : [],
+      events: role === 'organizer' ? [{ id: 'r1', name: 'Ridgeline 100K' }] : [],
       expiresAt: '2027-01-01T00:00:00Z',
       tshirtSizes: ['S', 'M', 'L'],
     });
@@ -173,7 +173,7 @@ describe('accept invitation page (FR-3.7)', () => {
     expect(screen.getByLabelText('Callsign')).toBeInTheDocument();
     expect(screen.getByLabelText('Mobile phone')).toBeInTheDocument();
     expect(
-      screen.getByRole('switch', { name: 'Share my phone and email with my race team' }),
+      screen.getByRole('switch', { name: 'Share my phone and email with my event team' }),
     ).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     await expectNoAxeViolations(container);
@@ -185,7 +185,7 @@ describe('accept invitation page (FR-3.7)', () => {
     expect(await screen.findByText('Choose your T-shirt size.')).toBeInTheDocument();
   });
 
-  it('does not ask Race Organizers for operator details', async () => {
+  it('does not ask Event Organizers for operator details', async () => {
     fakeApi({
       ...signedInAs(null),
       'GET /api/v1/invitations/lookup': lookup('organizer'),
@@ -282,7 +282,7 @@ describe('development role switcher (TR-12.5)', () => {
             id: 'p1',
             fullName: 'Avery Admin',
             callsign: 'N0ADM',
-            email: 'admin@raceorg.test',
+            email: 'admin@hamcomms.test',
             roleLabel: 'Administrator',
           },
         ],

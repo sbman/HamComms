@@ -167,7 +167,7 @@ describe('authentication', () => {
     });
 
     it('requires sign-in for protected routes', async () => {
-      const res = await t.app.inject({ method: 'GET', url: '/api/v1/races' });
+      const res = await t.app.inject({ method: 'GET', url: '/api/v1/events' });
       expect(res.statusCode).toBe(401);
       expect(res.json().error.code).toBe('UNAUTHENTICATED');
     });

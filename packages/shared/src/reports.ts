@@ -5,7 +5,7 @@ const section = optionalText(10_000);
 
 /**
  * An after-action report (FR-13.2): for a station the author worked, or for
- * the whole race (stationId null; race managers only, FR-13.7). At least one
+ * the whole event (stationId null; event managers only, FR-13.7). At least one
  * section must be filled in.
  */
 export const reportSchema = z
@@ -42,9 +42,9 @@ export const REPORT_SECTIONS = [
   { key: 'recommendations', label: 'Recommendations' },
 ] as const;
 
-/** Browse and filter reports (FR-13.6, TR-3.6). Dates are race dates, YYYY-MM-DD. */
+/** Browse and filter reports (FR-13.6, TR-3.6). Dates are event dates, YYYY-MM-DD. */
 export const reportQuerySchema = z.object({
-  raceId: z.uuid().optional(),
+  eventId: z.uuid().optional(),
   stationId: z.uuid().optional(),
   authorId: z.uuid().optional(),
   from: z.iso.date().optional(),
@@ -56,8 +56,8 @@ export const REPORT_PAGE_SIZE = 20;
 
 export interface ReportSummary {
   id: string;
-  race: { id: string; name: string; startDate: string; timeZone: string };
-  /** Null for a race-level report. */
+  event: { id: string; name: string; startDate: string; timeZone: string };
+  /** Null for an event-level report. */
   station: { id: string | null; label: string } | null;
   author: { id: string; fullName: string; callsign: string | null } | null;
   submittedAt: string;
@@ -91,13 +91,13 @@ export interface ReportList {
   pageSize: number;
 }
 
-/** What the viewer can report on for one race (FR-13.1, FR-13.3, FR-13.7). */
+/** What the viewer can report on for one event (FR-13.1, FR-13.3, FR-13.7). */
 export interface ReportOptions {
   /** Why nothing can be reported yet, if so. */
   reason: string | null;
   stations: { id: string; number: number; name: string; reportId: string | null }[];
-  /** Race managers may write one race-level report. */
-  raceLevel: { allowed: boolean; reportId: string | null };
+  /** Event managers may write one event-level report. */
+  eventLevel: { allowed: boolean; reportId: string | null };
 }
 
 // ---- Participation history (FR-14) ----
@@ -109,24 +109,24 @@ export const ATTENDANCE_LABELS: Record<Attendance, string> = {
   no_show: 'No-show',
 };
 
-/** FR-14.4: mark an assignment after the race; null clears the mark. */
+/** FR-14.4: mark an assignment after the event; null clears the mark. */
 export const attendanceSchema = z.object({ attendance: z.enum(ATTENDANCE).nullable() });
 
-/** FR-14.4: an Administrator records a past race worked before RaceOrg. */
+/** FR-14.4: an Administrator records a past event worked before HamComms. */
 export const historyEntrySchema = z.object({
-  raceName: z.string().trim().min(1, { error: 'Enter the race name.' }).max(200),
-  raceDate: z.iso.date({ error: 'Enter the race date.' }),
+  eventName: z.string().trim().min(1, { error: 'Enter the event name.' }).max(200),
+  eventDate: z.iso.date({ error: 'Enter the event date.' }),
   stationName: optionalText(200),
   notes: optionalText(1000),
 });
 
 export interface HistoryEntry {
   id: string;
-  /** From an assignment in a completed race, or added by an Administrator. */
+  /** From an assignment in a completed event, or added by an Administrator. */
   source: 'assignment' | 'manual';
-  raceId: string | null;
-  raceName: string;
-  raceDate: string;
+  eventId: string | null;
+  eventName: string;
+  eventDate: string;
   stationName: string | null;
   /** For assignments: the shift, UTC ISO. */
   startsAt: string | null;

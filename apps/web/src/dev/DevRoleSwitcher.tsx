@@ -1,10 +1,10 @@
-import { primaryRoleLabel } from '@raceorg/shared';
+import { primaryRoleLabel } from '@hamcomms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
 import { useSession, useSetSignedInUser, useSignOut } from '../lib/auth.ts';
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 
 interface Persona {
   id: string;

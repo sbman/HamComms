@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { optionalText, type GearIconName } from './profile.ts';
-import type { RaceStatus } from './races.ts';
+import type { EventStatus } from './events.ts';
 import { isLocalDateTime } from './time.ts';
 
-/** An operator's availability for a race (FR-10.1). */
+/** An operator's availability for an event (FR-10.1). */
 export const AVAILABILITIES = ['available', 'maybe', 'not_available'] as const;
 export type Availability = (typeof AVAILABILITIES)[number];
 export const AVAILABILITY_LABELS: Record<Availability, string> = {
@@ -12,7 +12,7 @@ export const AVAILABILITY_LABELS: Record<Availability, string> = {
   not_available: 'Not available',
 };
 
-/** Request status (FR-10.8). Assigned and Not Assigned are set by race managers (Phase 7). */
+/** Request status (FR-10.8). Assigned and Not Assigned are set by event managers (Phase 7). */
 export const REQUEST_STATUSES = ['pending', 'assigned', 'not_assigned', 'withdrawn'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
@@ -28,12 +28,12 @@ const localTime = z
   .nullable();
 
 /**
- * A request to work a race (FR-10.1–10.5). Stations are in order of
+ * A request to work an event (FR-10.1–10.5). Stations are in order of
  * preference; `anyStation` means the operator will also work any other
- * station (or any station at all, when none is listed). Times are race-local
+ * station (or any station at all, when none is listed). Times are event-local
  * wall-clock times.
  */
-export const raceRequestFieldsSchema = z.object({
+export const eventRequestFieldsSchema = z.object({
   availability: z.enum(AVAILABILITIES, { error: 'Choose your availability.' }),
   stationIds: z.array(z.uuid()).max(20),
   anyStation: z.boolean(),
@@ -43,9 +43,9 @@ export const raceRequestFieldsSchema = z.object({
   notes: optionalText(1000),
 });
 
-export const raceRequestRules = (
+export const eventRequestRules = (
   request: Pick<
-    z.output<typeof raceRequestFieldsSchema>,
+    z.output<typeof eventRequestFieldsSchema>,
     'availability' | 'availableFrom' | 'availableUntil' | 'stationIds' | 'anyStation'
   >,
   ctx: z.RefinementCtx,
@@ -77,10 +77,10 @@ export const raceRequestRules = (
     });
 };
 
-export const raceRequestSchema = raceRequestFieldsSchema.superRefine(raceRequestRules);
+export const eventRequestSchema = eventRequestFieldsSchema.superRefine(eventRequestRules);
 
-/** The signed-in operator's own request for one race. */
-export interface MyRaceRequest {
+/** The signed-in operator's own request for one event. */
+export interface MyEventRequest {
   id: string;
   availability: Availability;
   status: RequestStatus;
@@ -89,18 +89,18 @@ export interface MyRaceRequest {
   /** Will work any station: after the listed ones, or anywhere when none are listed. */
   anyStation: boolean;
   gear: { id: string; description: string; icon: GearIconName | null }[];
-  /** UTC instants, or null for the whole race. */
+  /** UTC instants, or null for the whole event. */
   availableFrom: string | null;
   availableUntil: string | null;
   notes: string | null;
   updatedAt: string;
 }
 
-/** What an operator may do with their request for a race right now (FR-10.6, FR-10.7). */
+/** What an operator may do with their request for an event right now (FR-10.6, FR-10.7). */
 export interface RequestWindow {
-  /** A new request can be made: the race is Open for Requests and hasn't started. */
+  /** A new request can be made: the event is Open for Requests and hasn't started. */
   canCreate: boolean;
-  /** An existing request can be changed or withdrawn: the race hasn't started. */
+  /** An existing request can be changed or withdrawn: the event hasn't started. */
   canChange: boolean;
   /** Why not, in words, when either is false. */
   reason: string | null;
@@ -109,12 +109,12 @@ export interface RequestWindow {
 /** One row of My Requests (FR-10.8). */
 export interface MyRequestSummary {
   id: string;
-  raceId: string;
-  raceName: string;
+  eventId: string;
+  eventName: string;
   startDate: string;
   endDate: string;
   timeZone: string;
-  raceStatus: RaceStatus;
+  eventStatus: EventStatus;
   availability: Availability;
   status: RequestStatus;
   stations: { number: number; name: string }[];

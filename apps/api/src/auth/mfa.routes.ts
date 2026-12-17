@@ -4,7 +4,7 @@ import {
   securityKeyNameSchema,
   type MfaSetup,
   type MfaStatus,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

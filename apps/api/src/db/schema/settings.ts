@@ -11,7 +11,7 @@ export const organizationSettings = pgTable(
   {
     id: id(),
     singleton: boolean().notNull().default(true).unique(),
-    organizationName: text().notNull().default('RaceOrg'),
+    organizationName: text().notNull().default('HamComms'),
     defaultTimeZone: text().notNull().default('UTC'),
     tshirtSizes: text()
       .array()

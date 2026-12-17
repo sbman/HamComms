@@ -1,9 +1,9 @@
-import type { PreviewOptions, PreviewStart, SessionUser } from '@raceorg/shared';
+import type { PreviewOptions, PreviewStart, SessionUser } from '@hamcomms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from './api.ts';
 import { useSetSignedInUser } from './auth.ts';
 
-/** Races and data available for a role preview (FR-1.13). Administrators only. */
+/** Events and data available for a role preview (FR-1.13). Administrators only. */
 export function usePreviewOptions() {
   return useQuery({
     queryKey: ['preview-options'],

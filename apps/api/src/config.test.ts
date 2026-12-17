@@ -3,10 +3,10 @@ import { ConfigError, loadConfig } from './config.ts';
 
 const validEnv = {
   APP_URL: 'http://localhost:5173',
-  DATABASE_URL: 'postgres://app:pw@localhost:5432/raceorg',
+  DATABASE_URL: 'postgres://app:pw@localhost:5432/hamcomms',
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
-  SMTP_FROM: 'RaceOrg <no-reply@example.org>',
+  SMTP_FROM: 'HamComms <no-reply@example.org>',
 };
 
 describe('loadConfig', () => {
@@ -45,12 +45,12 @@ describe('loadConfig', () => {
     const { DATABASE_URL: _omit, ...rest } = validEnv;
     const config = loadConfig({
       ...rest,
-      MIGRATION_DATABASE_URL: 'postgres://owner:secret@db.internal:5432/raceorg?sslmode=require',
-      DATABASE_APP_ROLE: 'raceorg_app',
+      MIGRATION_DATABASE_URL: 'postgres://owner:secret@db.internal:5432/hamcomms?sslmode=require',
+      DATABASE_APP_ROLE: 'hamcomms_app',
       DATABASE_APP_PASSWORD: 'a/b+c=',
     });
     const url = new URL(config.DATABASE_URL);
-    expect(url.username).toBe('raceorg_app');
+    expect(url.username).toBe('hamcomms_app');
     expect(decodeURIComponent(url.password)).toBe('a/b+c=');
     expect(url.host).toBe('db.internal:5432');
     expect(url.search).toBe('?sslmode=require');

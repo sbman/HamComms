@@ -1,4 +1,4 @@
-import { zonedToUtc } from '@raceorg/shared';
+import { zonedToUtc } from '@hamcomms/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from './client.ts';
 import {
@@ -6,33 +6,33 @@ import {
   gearCategories,
   gearItems,
   organizationSettings,
-  raceContacts,
-  raceFrequencies,
-  raceRequests,
+  eventContacts,
+  eventFrequencies,
+  eventRequests,
   reports,
-  raceRoles,
-  races,
+  eventRoles,
+  events,
   requestStations,
   stationGear,
   stations,
   users,
 } from './schema/index.ts';
 
-/** Names of the sample races. */
-export const SAMPLE_RACE = 'Ridgeline 100K';
-/** A second race with no Coordinator or Organizer, to show how race roles limit access. */
-export const SECOND_RACE = 'Canyon Rim 50';
-/** A race that has already happened, for reports and history (Phase 9). */
-export const PAST_RACE = 'Desert Sky 50K';
+/** Names of the sample events. */
+export const SAMPLE_EVENT = 'Ridgeline 100K';
+/** A second event with no Coordinator or Organizer, to show how event roles limit access. */
+export const SECOND_EVENT = 'Canyon Rim 50';
+/** An event that has already happened, for reports and history (Phase 9). */
+export const PAST_EVENT = 'Desert Sky 50K';
 
 export interface SampleDataOptions {
   /** Domain of the sample people's email addresses. */
   emailDomain: string;
   /** Stored as every sample user's password hash. */
   passwordHash: string;
-  /** First day of the main sample race (YYYY-MM-DD). */
-  raceDate: string;
-  secondRaceDate: string;
+  /** First day of the main sample event (YYYY-MM-DD). */
+  eventDate: string;
+  secondEventDate: string;
   timeZone?: string;
 }
 
@@ -40,7 +40,7 @@ const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Made-up people and races (placeholder callsigns and 555 numbers): the
+ * Made-up people and events (placeholder callsigns and 555 numbers): the
  * development seed (TR-12.4) and the role preview's sample data (FR-1.13).
  * Expects empty tables apart from gear categories.
  */
@@ -49,34 +49,34 @@ export async function insertSampleData(
   {
     emailDomain,
     passwordHash,
-    raceDate,
-    secondRaceDate,
+    eventDate,
+    secondEventDate,
     timeZone = 'America/Denver',
   }: SampleDataOptions,
 ) {
   const email = (name: string) => `${name}@${emailDomain}`;
-  const nextDay = addDays(raceDate, 1);
-  const [race] = await db
-    .insert(races)
+  const nextDay = addDays(eventDate, 1);
+  const [event] = await db
+    .insert(events)
     .values({
-      name: SAMPLE_RACE,
-      startDate: raceDate,
-      endDate: raceDate,
+      name: SAMPLE_EVENT,
+      startDate: eventDate,
+      endDate: eventDate,
       timeZone,
       status: 'open',
       venue: 'Ridgeline Trailhead and county forest roads',
-      trackingSystem: 'Paper bib logs, relayed to net control by voice',
+      trackingMethod: 'Paper bib logs, relayed to net control by voice',
       documentation:
         '<h2>Course</h2><p>A 100 km loop on forest roads and single-track, with seven aid stations. Net control is at the start/finish.</p><p>Frequencies are listed under Frequencies.</p>',
       guidelines:
         '<h2>Check-in</h2><p>Check in with net control by voice when you arrive and when you leave your station.</p><h3>What to wear</h3><p>Bright clothing and the safety vest from your kit.</p><ul><li>Log every runner’s bib number and time.</li><li>Report drops and medical issues to net control at once.</li></ul>',
     })
     .returning();
-  if (!race) throw new Error('Sample race was not created.');
-  await db.insert(races).values({
-    name: SECOND_RACE,
-    startDate: secondRaceDate,
-    endDate: secondRaceDate,
+  if (!event) throw new Error('Sample event was not created.');
+  await db.insert(events).values({
+    name: SECOND_EVENT,
+    startDate: secondEventDate,
+    endDate: secondEventDate,
     timeZone,
     status: 'planned',
     venue: 'Canyon Rim State Park',
@@ -122,7 +122,7 @@ export async function insertSampleData(
       callsign: 'N4OPC',
       contactSharing: true,
     },
-    // More volunteers, so the sample race can be fully staffed (Phase 7).
+    // More volunteers, so the sample event can be fully staffed (Phase 7).
     ...[
       ['Avery', 'N5OPD'],
       ['Blake', 'N6OPE'],
@@ -159,9 +159,9 @@ export async function insertSampleData(
     .returning();
 
   const byEmail = new Map(created.map((u) => [u.email, u.id]));
-  await db.insert(raceRoles).values([
-    { userId: byEmail.get(email('coordinator'))!, raceId: race.id, role: 'coordinator' },
-    { userId: byEmail.get(email('organizer'))!, raceId: race.id, role: 'organizer' },
+  await db.insert(eventRoles).values([
+    { userId: byEmail.get(email('coordinator'))!, eventId: event.id, role: 'coordinator' },
+    { userId: byEmail.get(email('organizer'))!, eventId: event.id, role: 'organizer' },
   ]);
 
   // Some gear and sizes, so the operator directory and its filters have data (FR-8.5).
@@ -212,14 +212,14 @@ export async function insertSampleData(
       powerWatts: g.powerWatts ?? null,
     })),
   );
-  // Stations and their required gear (FR-5, FR-6) for the sample race, in race-local time.
-  const at = (time: string) => zonedToUtc(time, race.timeZone);
+  // Stations and their required gear (FR-5, FR-6) for the sample event, in event-local time.
+  const at = (time: string) => zonedToUtc(time, event.timeZone);
   const sampleStations = [
     {
       number: 0,
       name: 'Net Control',
       location: 'Start/finish, trailhead pavilion',
-      open: `${raceDate}T04:30`,
+      open: `${eventDate}T04:30`,
       close: `${nextDay}T02:00`,
       slots: 2,
       gear: [
@@ -231,8 +231,8 @@ export async function insertSampleData(
       number: 1,
       name: 'Aspen Flats',
       location: 'Mile 6, forest road 120',
-      open: `${raceDate}T05:30`,
-      close: `${raceDate}T09:00`,
+      open: `${eventDate}T05:30`,
+      close: `${eventDate}T09:00`,
       slots: 1,
       gear: [],
     },
@@ -242,8 +242,8 @@ export async function insertSampleData(
       location: 'Mile 18, end of forest road 42',
       lat: 39.5501,
       lon: -105.7821,
-      open: `${raceDate}T07:00`,
-      close: `${raceDate}T14:00`,
+      open: `${eventDate}T07:00`,
+      close: `${eventDate}T14:00`,
       slots: 2,
       gear: [
         ['VHF/UHF mobile radio', 1],
@@ -254,8 +254,8 @@ export async function insertSampleData(
       number: 3,
       name: 'Beaver Pond',
       location: 'Mile 31',
-      open: `${raceDate}T09:00`,
-      close: `${raceDate}T18:00`,
+      open: `${eventDate}T09:00`,
+      close: `${eventDate}T18:00`,
       slots: 2,
       gear: [['Tent / shelter', 1]],
     },
@@ -263,8 +263,8 @@ export async function insertSampleData(
       number: 4,
       name: 'Lookout',
       location: 'Mile 45, fire lookout tower',
-      open: `${raceDate}T11:00`,
-      close: `${raceDate}T22:00`,
+      open: `${eventDate}T11:00`,
+      close: `${eventDate}T22:00`,
       slots: 3,
       gear: [],
     },
@@ -272,7 +272,7 @@ export async function insertSampleData(
       number: 5,
       name: 'Last Chance',
       location: 'Mile 56',
-      open: `${raceDate}T13:00`,
+      open: `${eventDate}T13:00`,
       close: `${nextDay}T01:00`,
       slots: 2,
       gear: [['First aid kit', 1]],
@@ -283,7 +283,7 @@ export async function insertSampleData(
     const [row] = await db
       .insert(stations)
       .values({
-        raceId: race.id,
+        eventId: event.id,
         number: st.number,
         name: st.name,
         location: st.location,
@@ -306,19 +306,19 @@ export async function insertSampleData(
         })),
       );
   }
-  await db.insert(raceContacts).values({
-    raceId: race.id,
+  await db.insert(eventContacts).values({
+    eventId: event.id,
     name: 'Oakley Organizer',
     phone: '(555) 010-0190',
     email: email('organizer'),
-    notes: 'Race director',
+    notes: 'Event director',
     userId: byEmail.get(email('organizer'))!,
   });
 
   // The communications plan (FR-4.12).
-  await db.insert(raceFrequencies).values([
+  await db.insert(eventFrequencies).values([
     {
-      raceId: race.id,
+      eventId: event.id,
       name: 'Course net',
       priority: 'primary',
       kind: 'simplex',
@@ -327,7 +327,7 @@ export async function insertSampleData(
       notes: 'All stations. Check in with net control on arrival and departure.',
     },
     {
-      raceId: race.id,
+      eventId: event.id,
       name: 'County repeater',
       priority: 'secondary',
       kind: 'repeater',
@@ -340,7 +340,7 @@ export async function insertSampleData(
       notes: 'For stations that can’t reach net control on simplex (Ridge Top, Lookout).',
     },
     {
-      raceId: race.id,
+      eventId: event.id,
       name: 'Backup simplex',
       priority: 'backup',
       kind: 'simplex',
@@ -351,9 +351,9 @@ export async function insertSampleData(
   ]);
 
   // Requests to work (FR-10) and a few assignments (FR-11), so the coverage screen has
-  // something to show and the race can be fully staffed. operator1 and operator3 are
+  // something to show and the event can be fully staffed. operator1 and operator3 are
   // left without a request for the browser tests.
-  const at24 = (time: string) => zonedToUtc(`${raceDate}T${time}`, race.timeZone);
+  const at24 = (time: string) => zonedToUtc(`${eventDate}T${time}`, event.timeZone);
   const sampleRequests: {
     who: string;
     stations: string[];
@@ -382,9 +382,9 @@ export async function insertSampleData(
   for (const r of sampleRequests) {
     const declined = r.availability === 'not_available';
     const [row] = await db
-      .insert(raceRequests)
+      .insert(eventRequests)
       .values({
-        raceId: race.id,
+        eventId: event.id,
         userId: byEmail.get(email(r.who))!,
         availability: r.availability ?? 'available',
         anyStation: !declined && (r.anyStation ?? false),
@@ -411,7 +411,7 @@ export async function insertSampleData(
     const userId = byEmail.get(email(who))!;
     const st = sampleStations.find((x) => x.name === station)!;
     await db.insert(assignments).values({
-      raceId: race.id,
+      eventId: event.id,
       stationId: stationIds.get(station)!,
       userId,
       startsAt: at(st.open),
@@ -419,34 +419,34 @@ export async function insertSampleData(
       assignedBy: coordinatorId,
     });
     await db
-      .update(raceRequests)
+      .update(eventRequests)
       .set({ status: 'assigned' })
-      .where(and(eq(raceRequests.raceId, race.id), eq(raceRequests.userId, userId)));
+      .where(and(eq(eventRequests.eventId, event.id), eq(eventRequests.userId, userId)));
   }
 
-  // A race eight weeks ago: staffed, not yet marked complete, with one report filed.
+  // An event eight weeks ago: staffed, not yet marked complete, with one report filed.
   const pastDate = new Date(Date.now() - 56 * 86_400_000).toISOString().slice(0, 10);
   const [past] = await db
-    .insert(races)
+    .insert(events)
     .values({
-      name: PAST_RACE,
+      name: PAST_EVENT,
       startDate: pastDate,
       endDate: pastDate,
       timeZone,
       status: 'staffed',
       venue: 'Desert Sky Trailhead',
-      trackingSystem: 'Paper bib logs',
+      trackingMethod: 'Paper bib logs',
     })
     .returning();
   await db
-    .insert(raceRoles)
-    .values({ userId: coordinatorId, raceId: past!.id, role: 'coordinator' });
+    .insert(eventRoles)
+    .values({ userId: coordinatorId, eventId: past!.id, role: 'coordinator' });
   const pastAt = (time: string) => zonedToUtc(`${pastDate}T${time}`, past!.timeZone);
   const pastStations = await db
     .insert(stations)
     .values([
       {
-        raceId: past!.id,
+        eventId: past!.id,
         number: 0,
         name: 'Net Control',
         opensAt: pastAt('05:00'),
@@ -455,7 +455,7 @@ export async function insertSampleData(
         isNetControl: true,
       },
       {
-        raceId: past!.id,
+        eventId: past!.id,
         number: 1,
         name: 'Dry Wash',
         location: 'Mile 9',
@@ -464,7 +464,7 @@ export async function insertSampleData(
         slots: 1,
       },
       {
-        raceId: past!.id,
+        eventId: past!.id,
         number: 2,
         name: 'Mesa Top',
         location: 'Mile 21',
@@ -481,7 +481,7 @@ export async function insertSampleData(
   ] as const) {
     const st = pastStations.find((x) => x.number === number)!;
     await db.insert(assignments).values({
-      raceId: past!.id,
+      eventId: past!.id,
       stationId: st.id,
       userId: byEmail.get(email(who))!,
       startsAt: st.opensAt,
@@ -491,7 +491,7 @@ export async function insertSampleData(
   }
   const mesa = pastStations.find((x) => x.number === 2)!;
   await db.insert(reports).values({
-    raceId: past!.id,
+    eventId: past!.id,
     stationId: mesa.id,
     stationLabel: '02 Mesa Top',
     authorId: byEmail.get(email('operator2'))!,
@@ -520,7 +520,7 @@ export async function insertSampleData(
 export const SAMPLE_SCHEMA = 'sample';
 /** Sample people's email domain (reserved for examples, so nothing is ever delivered). */
 export const SAMPLE_EMAIL_DOMAIN = 'example.com';
-/** Refresh the sample data when it is older than this, so its races stay in the future. */
+/** Refresh the sample data when it is older than this, so its events stay in the future. */
 const SAMPLE_MAX_AGE_DAYS = 7;
 
 /** Who a sample-data preview signs in as, by role. */
@@ -565,7 +565,7 @@ export async function buildSampleSchema(owner: Database, appRole?: string): Prom
  */
 export async function refreshSampleData(sampleDb: Database, { force = false } = {}) {
   await sampleDb.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('raceorg-sample-data'))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('hamcomms-sample-data'))`);
     const s = sql.identifier(SAMPLE_SCHEMA);
     const { rows: meta } = await tx.execute<{ fresh: boolean }>(
       sql`SELECT seeded_at > now() - make_interval(days => ${SAMPLE_MAX_AGE_DAYS}) AS fresh FROM ${s}.sample_meta`,
@@ -593,8 +593,8 @@ export async function refreshSampleData(sampleDb: Database, { force = false } = 
       emailDomain: SAMPLE_EMAIL_DOMAIN,
       // Not a valid hash: sample people can never sign in.
       passwordHash: '!sample',
-      raceDate: addDays(today, 30),
-      secondRaceDate: addDays(today, 100),
+      eventDate: addDays(today, 30),
+      secondEventDate: addDays(today, 100),
       ...(settings ? { timeZone: settings.timeZone } : {}),
     });
     await tx.execute(sql`INSERT INTO ${s}.sample_meta VALUES (now())`);

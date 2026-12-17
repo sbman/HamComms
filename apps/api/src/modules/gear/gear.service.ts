@@ -6,7 +6,7 @@ import {
   type GearIconName,
   type GearItem,
   type GearMode,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../db/client.ts';

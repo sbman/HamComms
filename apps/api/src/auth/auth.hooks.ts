@@ -69,12 +69,12 @@ async function loadActor(
   const fromSession = { sessionId, csrfToken: session.csrfToken };
   const setupNeeded = await mfaSetupNeeded(db, user);
   const effective = setupNeeded ? { ...user, isAdmin: false } : user;
-  const { previewRole, previewData, previewRaceId } = session;
+  const { previewRole, previewData, previewEventId } = session;
   if (previewRole && previewData) {
     // FR-1.13: checked on every request, so a preview ends the moment its
     // Administrator loses the role.
     const preview = effective.isAdmin
-      ? await previewActor(db, sampleDb, effective, { previewRole, previewData, previewRaceId })
+      ? await previewActor(db, sampleDb, effective, { previewRole, previewData, previewEventId })
       : null;
     if (preview) return { ...preview, ...fromSession };
     await setSessionPreview(db, sessionId, null);

@@ -4,11 +4,11 @@ import { api, ApiError, fetchHealth } from './api.ts';
 describe('api', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    document.cookie = 'raceorg_csrf=; max-age=0';
+    document.cookie = 'hamcomms_csrf=; max-age=0';
   });
 
   it('returns the JSON body of a successful response', async () => {
-    const health = { status: 'ok', app: 'RaceOrg', database: 'ok' };
+    const health = { status: 'ok', app: 'HamComms', database: 'ok' };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(health)));
 
     await expect(fetchHealth()).resolves.toEqual(health);
@@ -38,7 +38,7 @@ describe('api', () => {
   });
 
   it('TR-5.13 sends the CSRF token on state-changing requests only', async () => {
-    document.cookie = 'raceorg_csrf=abc123';
+    document.cookie = 'hamcomms_csrf=abc123';
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({})));
     vi.stubGlobal('fetch', fetchMock);
 

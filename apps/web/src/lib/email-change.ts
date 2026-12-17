@@ -1,4 +1,4 @@
-import type { EmailChangeStatus } from '@raceorg/shared';
+import type { EmailChangeStatus } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 

@@ -1,9 +1,9 @@
-import type { SessionUser } from '@raceorg/shared';
+import type { SessionUser } from '@hamcomms/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.ts';
 import type { Database } from '../db/client.ts';
-import { raceRoles, users, type User } from '../db/schema/index.ts';
+import { eventRoles, users, type User } from '../db/schema/index.ts';
 import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import { hasSecondFactor } from './mfa.service.ts';
 import { createSession, setSessionCookies } from './sessions.ts';
@@ -25,9 +25,9 @@ export async function mfaSetupNeeded(
 export async function sessionUserFor(db: Database, user: User): Promise<SessionUser> {
   const setupNeeded = await mfaSetupNeeded(db, user);
   const roles = await db
-    .select({ raceId: raceRoles.raceId, role: raceRoles.role })
-    .from(raceRoles)
-    .where(eq(raceRoles.userId, user.id));
+    .select({ eventId: eventRoles.eventId, role: eventRoles.role })
+    .from(eventRoles)
+    .where(eq(eventRoles.userId, user.id));
   return {
     id: user.id,
     email: user.email,
@@ -35,8 +35,8 @@ export async function sessionUserFor(db: Database, user: User): Promise<SessionU
     callsign: user.callsign,
     kind: user.kind,
     isAdmin: user.isAdmin && !setupNeeded,
-    coordinatorRaceIds: roles.filter((r) => r.role === 'coordinator').map((r) => r.raceId),
-    organizerRaceIds: roles.filter((r) => r.role === 'organizer').map((r) => r.raceId),
+    coordinatorEventIds: roles.filter((r) => r.role === 'coordinator').map((r) => r.eventId),
+    organizerEventIds: roles.filter((r) => r.role === 'organizer').map((r) => r.eventId),
     contactSharing: user.contactSharing,
     themePreference: user.themePreference,
     ...(setupNeeded ? { mfaSetupNeeded: true } : {}),

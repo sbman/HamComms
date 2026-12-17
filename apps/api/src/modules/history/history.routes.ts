@@ -3,18 +3,18 @@ import {
   attendanceSchema,
   historyEntrySchema,
   type HistoryEntry,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, desc, eq, isNull, lte } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { can } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
-import { assignments, historyEntries, races, stations, users } from '../../db/schema/index.ts';
+import { assignments, historyEntries, events, stations, users } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
-import { loadRace } from '../races/races.service.ts';
+import { loadEvent } from '../events/events.service.ts';
 
 const errors = {
   400: errorResponseSchema,
@@ -25,9 +25,9 @@ const errors = {
 const entrySchema = z.object({
   id: z.string(),
   source: z.enum(['assignment', 'manual']),
-  raceId: z.string().nullable(),
-  raceName: z.string(),
-  raceDate: z.string(),
+  eventId: z.string().nullable(),
+  eventName: z.string(),
+  eventDate: z.string(),
   stationName: z.string().nullable(),
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
@@ -40,17 +40,17 @@ const ok = z.object({ ok: z.literal(true) });
 
 /**
  * Someone's participation history (FR-14.1, FR-14.2): stations from completed
- * races (archived ones included), except no-shows, plus past races added by
+ * events (archived ones included), except no-shows, plus past events added by
  * Administrators. Newest first.
  */
 export async function historyOf(db: Database, userId: string): Promise<HistoryEntry[]> {
   const worked = await db
     .select({
       id: assignments.id,
-      raceId: races.id,
-      raceName: races.name,
-      raceDate: races.startDate,
-      timeZone: races.timeZone,
+      eventId: events.id,
+      eventName: events.name,
+      eventDate: events.startDate,
+      timeZone: events.timeZone,
       number: stations.number,
       stationName: stations.name,
       startsAt: assignments.startsAt,
@@ -58,23 +58,23 @@ export async function historyOf(db: Database, userId: string): Promise<HistoryEn
       attendance: assignments.attendance,
     })
     .from(assignments)
-    .innerJoin(races, eq(races.id, assignments.raceId))
+    .innerJoin(events, eq(events.id, assignments.eventId))
     .innerJoin(stations, eq(stations.id, assignments.stationId))
-    .where(and(eq(assignments.userId, userId), eq(races.status, 'completed')));
+    .where(and(eq(assignments.userId, userId), eq(events.status, 'completed')));
   const manual = await db
     .select()
     .from(historyEntries)
     .where(eq(historyEntries.userId, userId))
-    .orderBy(desc(historyEntries.raceDate));
+    .orderBy(desc(historyEntries.eventDate));
   const entries: HistoryEntry[] = [
     ...worked
       .filter((w) => w.attendance !== 'no_show')
       .map((w) => ({
         id: w.id,
         source: 'assignment' as const,
-        raceId: w.raceId,
-        raceName: w.raceName,
-        raceDate: w.raceDate,
+        eventId: w.eventId,
+        eventName: w.eventName,
+        eventDate: w.eventDate,
         stationName: `${String(w.number).padStart(2, '0')} ${w.stationName}`,
         startsAt: w.startsAt.toISOString(),
         endsAt: w.endsAt.toISOString(),
@@ -85,9 +85,9 @@ export async function historyOf(db: Database, userId: string): Promise<HistoryEn
     ...manual.map((m) => ({
       id: m.id,
       source: 'manual' as const,
-      raceId: null,
-      raceName: m.raceName,
-      raceDate: m.raceDate,
+      eventId: null,
+      eventName: m.eventName,
+      eventDate: m.eventDate,
       stationName: m.stationName,
       startsAt: null,
       endsAt: null,
@@ -97,7 +97,7 @@ export async function historyOf(db: Database, userId: string): Promise<HistoryEn
     })),
   ];
   return entries.sort(
-    (a, b) => b.raceDate.localeCompare(a.raceDate) || a.raceName.localeCompare(b.raceName),
+    (a, b) => b.eventDate.localeCompare(a.eventDate) || a.eventName.localeCompare(b.eventName),
   );
 }
 
@@ -109,7 +109,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       config: { access: 'authenticated' },
       schema: {
         tags: ['history'],
-        summary: 'Your races and stations worked (FR-14.2)',
+        summary: 'Your events and stations worked (FR-14.2)',
         response: { 200: historyResponse },
       },
     },
@@ -141,7 +141,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       config: { access: 'admin' },
       schema: {
         tags: ['history'],
-        summary: 'Add a past race worked before RaceOrg (FR-14.4)',
+        summary: 'Add a past event worked before HamComms (FR-14.4)',
         params: userParams,
         body: historyEntrySchema,
         response: { 201: z.object({ id: z.string() }), ...errors },
@@ -163,8 +163,8 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         action: 'create',
         entityType: 'history',
         entityId: row!.id,
-        label: `${user.fullName}: ${request.body.raceName}`,
-        changes: { raceDate: request.body.raceDate },
+        label: `${user.fullName}: ${request.body.eventName}`,
+        changes: { eventDate: request.body.eventDate },
       });
       return reply.status(201).send({ id: row!.id });
     },
@@ -192,27 +192,27 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
             eq(historyEntries.userId, request.params.id),
           ),
         )
-        .returning({ id: historyEntries.id, raceName: historyEntries.raceName });
+        .returning({ id: historyEntries.id, eventName: historyEntries.eventName });
       if (removed.length === 0) throw notFound('History entry not found.');
       await recordAudit(db, actor, {
         action: 'delete',
         entityType: 'history',
         entityId: removed[0]!.id,
-        label: removed[0]!.raceName,
+        label: removed[0]!.eventName,
       });
       return { ok: true as const };
     },
   );
 
-  async function loadMarkableRace(request: Parameters<typeof requireActor>[0], raceId: string) {
+  async function loadMarkableEvent(request: Parameters<typeof requireActor>[0], eventId: string) {
     const actor = requireActor(request);
-    const race = await loadRace(db, actor, raceId, { write: true });
-    if (!can.markAttendance(actor, race.id)) throw forbidden();
-    return race;
+    const event = await loadEvent(db, actor, eventId, { write: true });
+    if (!can.markAttendance(actor, event.id)) throw forbidden();
+    return event;
   }
 
   app.put(
-    '/races/:id/assignments/:assignmentId/attendance',
+    '/events/:id/assignments/:assignmentId/attendance',
     {
       config: { access: 'authenticated' },
       schema: {
@@ -224,12 +224,12 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       },
     },
     async (request) => {
-      const race = await loadMarkableRace(request, request.params.id);
+      const event = await loadMarkableEvent(request, request.params.id);
       const [assignment] = await db
         .select()
         .from(assignments)
         .where(
-          and(eq(assignments.id, request.params.assignmentId), eq(assignments.raceId, race.id)),
+          and(eq(assignments.id, request.params.assignmentId), eq(assignments.eventId, event.id)),
         );
       if (!assignment) throw notFound('Assignment not found.');
       if (assignment.startsAt > new Date())
@@ -246,7 +246,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         action: 'update',
         entityType: 'assignment',
         entityId: assignment.id,
-        label: `${race.name}: ${who?.fullName ?? 'operator'}`,
+        label: `${event.name}: ${who?.fullName ?? 'operator'}`,
         changes: { attendance: [assignment.attendance, request.body.attendance] },
       });
       return { ok: true as const };
@@ -254,7 +254,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
   );
 
   app.post(
-    '/races/:id/attendance/all-worked',
+    '/events/:id/attendance/all-worked',
     {
       config: { access: 'authenticated' },
       schema: {
@@ -265,13 +265,13 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       },
     },
     async (request) => {
-      const race = await loadMarkableRace(request, request.params.id);
+      const event = await loadMarkableEvent(request, request.params.id);
       const marked = await db
         .update(assignments)
         .set({ attendance: 'worked' })
         .where(
           and(
-            eq(assignments.raceId, race.id),
+            eq(assignments.eventId, event.id),
             isNull(assignments.attendance),
             lte(assignments.startsAt, new Date()),
           ),
@@ -284,7 +284,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
           action: 'update' as const,
           entityType: 'assignment' as const,
           entityId: m.id,
-          label: race.name,
+          label: event.name,
           changes: { attendance: [null, 'worked'] },
         })),
       );

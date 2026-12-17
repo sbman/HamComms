@@ -1,4 +1,4 @@
-import { GEAR_ICONS, type GearCategory, type GearIconName } from '@raceorg/shared';
+import { GEAR_ICONS, type GearCategory, type GearIconName } from '@hamcomms/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {

@@ -1,12 +1,12 @@
-import { ROLE_LABELS, type InvitationRole, type InvitationStatus } from '@raceorg/shared';
+import { ROLE_LABELS, type InvitationRole, type InvitationStatus } from '@hamcomms/shared';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { hashToken, randomToken } from '../../auth/tokens.ts';
 import type { Config } from '../../config.ts';
 import type { Database } from '../../db/client.ts';
 import {
-  invitationRaces,
+  invitationEvents,
   invitations,
-  races,
+  events,
   users,
   type Invitation,
 } from '../../db/schema/index.ts';
@@ -65,7 +65,7 @@ export async function createInvitation(
   input: {
     email: string;
     role: InvitationRole;
-    raceIds: readonly string[];
+    eventIds: readonly string[];
     invitedBy: string | null;
   },
 ): Promise<{ invitation: Invitation; token: string }> {
@@ -83,10 +83,10 @@ export async function createInvitation(
       })
       .returning();
     if (!created) throw new Error('Invitation was not created.');
-    if (input.role === 'organizer' && input.raceIds.length > 0) {
+    if (input.role === 'organizer' && input.eventIds.length > 0) {
       await tx
-        .insert(invitationRaces)
-        .values(input.raceIds.map((raceId) => ({ invitationId: created.id, raceId })));
+        .insert(invitationEvents)
+        .values(input.eventIds.map((eventId) => ({ invitationId: created.id, eventId })));
     }
     return created;
   });
@@ -121,13 +121,13 @@ export async function findOpenInvitation(db: Database, token: string) {
   return invitation;
 }
 
-export async function racesForInvitations(db: Database, ids: string[]) {
+export async function eventsForInvitations(db: Database, ids: string[]) {
   if (ids.length === 0) return new Map<string, { id: string; name: string }[]>();
   const rows = await db
-    .select({ invitationId: invitationRaces.invitationId, id: races.id, name: races.name })
-    .from(invitationRaces)
-    .innerJoin(races, eq(races.id, invitationRaces.raceId))
-    .where(inArray(invitationRaces.invitationId, ids));
+    .select({ invitationId: invitationEvents.invitationId, id: events.id, name: events.name })
+    .from(invitationEvents)
+    .innerJoin(events, eq(events.id, invitationEvents.eventId))
+    .where(inArray(invitationEvents.invitationId, ids));
   const byInvitation = new Map<string, { id: string; name: string }[]>();
   for (const row of rows) {
     const list = byInvitation.get(row.invitationId) ?? [];

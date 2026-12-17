@@ -16,14 +16,14 @@ describe('reportError (TR-11.13)', () => {
         return new Response(null, { status: 204 });
       }),
     );
-    window.history.pushState({}, '', '/races/r1/staffing?tab=2');
+    window.history.pushState({}, '', '/events/r1/staffing?tab=2');
     const err = new TypeError('broken');
     for (let i = 0; i < 7; i++) reportError(err, true);
     await vi.waitFor(() => expect(bodies).toHaveLength(5));
     expect(bodies[0]).toMatchObject({
       name: 'TypeError',
       message: 'broken',
-      path: '/races/r1/staffing',
+      path: '/events/r1/staffing',
     });
     expect((bodies[0] as { stack: string }).stack).toContain('broken');
   });

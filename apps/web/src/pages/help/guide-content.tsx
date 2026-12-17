@@ -18,15 +18,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          RaceOrg helps a group of amateur radio operators provide communications at ultra-marathons
-          and similar races. It keeps track of races and their stations, operators and their gear,
-          requests to work, who is assigned where and when, printable schedules, after-action
-          reports and everyone’s participation history.
+          HamComms helps a group of amateur radio operators provide communications at
+          ultra-marathons and similar events. It keeps track of events and their stations, operators
+          and their gear, requests to work, who is assigned where and when, printable schedules,
+          after-action reports and everyone’s participation history.
         </p>
         <p>
-          This guide is for Administrators, the people who run RaceOrg for the organization. Most of
-          the administration pages are under <strong>Administration</strong> in the side menu. On a
-          phone, the Administration links are on the <strong>Profile</strong> page.
+          This guide is for Administrators, the people who run HamComms for the organization. Most
+          of the administration pages are under <strong>Administration</strong> in the side menu. On
+          a phone, the Administration links are on the <strong>Profile</strong> page.
         </p>
         <h3>First steps for a new Administrator</h3>
         <ol>
@@ -41,7 +41,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             On <strong>Settings</strong>, enter the organization’s name, upload a logo, and check
-            the default time zone for new races, the T-shirt sizes, how long invitations last, the
+            the default time zone for new events, the T-shirt sizes, how long invitations last, the
             inactivity sign-out time and how long reports stay editable. See{' '}
             <a href="#settings">Settings</a>.
           </li>
@@ -54,8 +54,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             Settings. You can only do this once you have set up two-step sign-in yourself.
           </li>
           <li>
-            Check the <a href="#gear-categories">Gear categories</a>, create your first race (see{' '}
-            <a href="#races">Races and the calendar</a>) and invite your operators.
+            Check the <a href="#gear-categories">Gear categories</a>, create your first event (see{' '}
+            <a href="#events">Events and the calendar</a>) and invite your operators.
           </li>
         </ol>
         <h3>Using this guide</h3>
@@ -72,52 +72,53 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: 'Roles and what they can do',
     content: (
       <>
-        <p>RaceOrg has four roles.</p>
+        <p>HamComms has four roles.</p>
         <ul>
           <li>
-            <strong>Operator</strong>: keeps a profile and gear list, asks to work races, sees their
-            assignments and race team, and writes and reads after-action reports.
+            <strong>Operator</strong>: keeps a profile and gear list, asks to work events, sees
+            their assignments and event team, and writes and reads after-action reports.
           </li>
           <li>
-            <strong>Race Coordinator</strong> (for a particular race): everything an Operator can
-            do, plus running that race: its details, stations, frequencies, documentation, requests,
-            staffing, attendance and schedule. Coordinators can also invite and link Race Organizers
-            for their races. They can’t create, copy, delete or cancel races, or appoint other
-            Coordinators.
+            <strong>Event Coordinator</strong> (for a particular event): everything an Operator can
+            do, plus running that event: its details, stations, frequencies, documentation,
+            requests, staffing, attendance and schedule. Coordinators can also invite and link Event
+            Organizers for their events. They can’t create, copy, delete or cancel events, or
+            appoint other Coordinators.
           </li>
           <li>
-            <strong>Race Organizer</strong> (for particular races, read-only): usually someone from
-            the race itself, such as the race director. They see only the races they are linked to:
-            the details, stations, frequencies, documentation, coverage, team and schedule. They
-            don’t see requests or after-action reports, and they don’t ask to work races.
+            <strong>Event Organizer</strong> (for particular events, read-only): usually someone
+            from the event itself, such as the event director. They see only the events they are
+            linked to: the details, stations, frequencies, documentation, coverage, team and
+            schedule. They don’t see requests or after-action reports, and they don’t ask to work
+            events.
           </li>
           <li>
-            <strong>Administrator</strong>: everything, for every race, plus the Administration
+            <strong>Administrator</strong>: everything, for every event, plus the Administration
             pages.
           </li>
         </ul>
         <p>
-          The Coordinator role belongs to a race, not to a person’s account. An operator can be
-          Coordinator of one race and an ordinary Operator in another. Administrators appoint
-          Coordinators on the race’s Overview (see <a href="#races">Races and the calendar</a>).
-          Race Organizers have their own kind of account, created by invitation.
+          The Coordinator role belongs to an event, not to a person’s account. An operator can be
+          Coordinator of one event and an ordinary Operator in another. Administrators appoint
+          Coordinators on the event’s Overview (see <a href="#events">Events and the calendar</a>).
+          Event Organizers have their own kind of account, created by invitation.
         </p>
         <h3>Who sees contact details</h3>
         <p>
           Each operator chooses whether to share their phone number and email address with their
-          race team, with the <strong>Share my phone and email with my race team</strong> switch.
+          event team, with the <strong>Share my phone and email with my event team</strong> switch.
           They choose when they accept their invitation and can change it later on their profile.
         </p>
         <ul>
           <li>Administrators always see everyone’s full contact details.</li>
           <li>
-            Race Coordinators always see the full details of everyone who asked to work, or is
-            assigned to, their races.
+            Event Coordinators always see the full details of everyone who asked to work, or is
+            assigned to, their events.
           </li>
-          <li>Race Organizers always see their race’s Coordinators’ details.</li>
+          <li>Event Organizers always see their event’s Coordinators’ details.</li>
           <li>
-            If an operator shares, the other operators assigned to the same race, and that race’s
-            Race Organizers, see their phone number and email address.
+            If an operator shares, the other operators assigned to the same event, and that event’s
+            Event Organizers, see their phone number and email address.
           </li>
           <li>Otherwise, other people don’t see them.</li>
         </ul>
@@ -141,7 +142,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           On the sign-in page, <strong>Forgot your password?</strong> asks for an email address and
           sends a reset link. The link works once and expires in one hour. Passwords must be at
-          least 12 characters, and RaceOrg refuses passwords that have appeared in known data
+          least 12 characters, and HamComms refuses passwords that have appeared in known data
           breaches.
         </p>
         <h3>Lockout and signing out</h3>
@@ -151,7 +152,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             by itself; nobody needs to do anything.
           </li>
           <li>
-            RaceOrg signs people out after a period without activity, set in{' '}
+            HamComms signs people out after a period without activity, set in{' '}
             <a href="#settings">Settings</a> (30 minutes unless you change it).
           </li>
           <li>Changing your password signs you out on your other devices.</li>
@@ -172,13 +173,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Add security key</strong> and touch the key. You can add more than one.
           </li>
           <li>
-            <strong>Recovery codes</strong>: when two-step sign-in is first turned on, RaceOrg shows
-            10 recovery codes once. Each signs you in once without your phone or key. Save them
-            somewhere safe. <strong>New recovery codes</strong> replaces them.
+            <strong>Recovery codes</strong>: when two-step sign-in is first turned on, HamComms
+            shows 10 recovery codes once. Each signs you in once without your phone or key. Save
+            them somewhere safe. <strong>New recovery codes</strong> replaces them.
           </li>
         </ul>
         <p>
-          When signing in, after the password RaceOrg asks for a security key (
+          When signing in, after the password HamComms asks for a security key (
           <strong>Use security key</strong>) or a code from the app or a recovery code (
           <strong>Sign in with code</strong>). This second step must be finished within a few
           minutes. Removing a method or making new recovery codes needs your password.
@@ -216,7 +217,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Contact details</strong>: Full name, Callsign (always shown in capitals), Mobile
             phone, Other phone and Mailing address, and the{' '}
-            <strong>Share my phone and email with my race team</strong> switch (see{' '}
+            <strong>Share my phone and email with my event team</strong> switch (see{' '}
             <a href="#roles">Roles and what they can do</a>).
           </li>
           <li>
@@ -226,16 +227,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
         </ul>
         <p>
-          Choose <strong>Save profile</strong> to keep changes. Race Organizers have a shorter
+          Choose <strong>Save profile</strong> to keep changes. Event Organizers have a shorter
           profile: name and mobile phone.
         </p>
         <h3>Gear</h3>
         <p>
-          On <strong>Gear</strong>, operators list what they could bring to a race. Each item has a
-          Category, an optional Description (make and model), a Quantity and Notes. Radio categories
-          also have bands, modes, other bands and power output. Operators offer items from this list
-          when they ask to work a race, and Administrators can find people by gear on the{' '}
-          <a href="#operators">Operators</a> page.
+          On <strong>Gear</strong>, operators list what they could bring to an event. Each item has
+          a Category, an optional Description (make and model), a Quantity and Notes. Radio
+          categories also have bands, modes, other bands and power output. Operators offer items
+          from this list when they ask to work an event, and Administrators can find people by gear
+          on the <a href="#operators">Operators</a> page.
         </p>
         <h3>Password and sign-in email</h3>
         <ul>
@@ -286,7 +287,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             ones, and <strong>Past assignments</strong> folded away underneath.
           </li>
           <li>
-            <strong>My requests</strong> lists the person’s requests to work races, with each
+            <strong>My requests</strong> lists the person’s requests to work events, with each
             request’s status (Pending, Assigned, Not assigned or Withdrawn).
           </li>
           <li>
@@ -294,13 +295,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             and <strong>After-action reports</strong>.
           </li>
           <li>
-            <strong>System status</strong> shows whether RaceOrg’s server and database are working.
+            <strong>System status</strong> shows whether HamComms’s server and database are working.
           </li>
         </ul>
         <h3>An assignment’s page</h3>
         <p>
-          Selecting an assignment opens <strong>My assignment</strong>: the race, station, the
-          operator’s own hours and the station’s open hours, all in race time, and how full the
+          Selecting an assignment opens <strong>My assignment</strong>: the event, station, the
+          operator’s own hours and the station’s open hours, all in event time, and how full the
           station’s team is. Four keys lead on:
         </p>
         <ul>
@@ -308,13 +309,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Directions</strong> opens a map, if the station has a map location.
           </li>
           <li>
-            <strong>Station docs</strong> opens the race’s documentation.
+            <strong>Station docs</strong> opens the event’s documentation.
           </li>
           <li>
-            <strong>My team</strong> opens the race’s Team page.
+            <strong>My team</strong> opens the event’s Team page.
           </li>
           <li>
-            <strong>Submit AAR</strong> opens the race’s reports, from race day.
+            <strong>Submit AAR</strong> opens the event’s reports, from event day.
           </li>
         </ul>
         <p>
@@ -325,15 +326,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
-    id: 'races',
-    title: 'Races and the calendar',
+    id: 'events',
+    title: 'Events and the calendar',
     content: (
       <>
         <p>
-          <strong>Races</strong> lists every race (Race Organizers see only theirs), soonest first,
-          with its dates, status, number of stations and slots, and whether you coordinate it.{' '}
-          <strong>Calendar</strong> shows the same races three ways, chosen with the keys at the
-          top:
+          <strong>Events</strong> lists every event (Event Organizers see only theirs), soonest
+          first, with its dates, status, number of stations and slots, and whether you coordinate
+          it. <strong>Calendar</strong> shows the same events three ways, chosen with the keys at
+          the top:
         </p>
         <ul>
           <li>
@@ -341,66 +342,66 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>This month</strong> and the next month.
           </li>
           <li>
-            <strong>List</strong>: upcoming and past races. Operators see a{' '}
-            <strong>Request to work</strong> button on races that are open for requests, or their
+            <strong>List</strong>: upcoming and past events. Operators see a{' '}
+            <strong>Request to work</strong> button on events that are open for requests, or their
             request’s status if they have one.
           </li>
           <li>
-            <strong>Mine</strong>: races you have asked to work or coordinate.
+            <strong>Mine</strong>: events you have asked to work or coordinate.
           </li>
         </ul>
-        <h3>Creating a race</h3>
+        <h3>Creating an event</h3>
         <p>
-          On <strong>Races</strong>, choose <strong>New race</strong> (Administrators only). Enter
-          the Race name, First day, Last day, Time zone (station times are entered and shown in this
-          zone), and optionally the Venue and Tracking system, then <strong>Create race</strong>.
-          Add stations and documentation next.
+          On <strong>Events</strong>, choose <strong>New event</strong> (Administrators only). Enter
+          the Event name, First day, Last day, Time zone (station times are entered and shown in
+          this zone), and optionally the Venue and Tracking method, then{' '}
+          <strong>Create event</strong>. Add stations and documentation next.
         </p>
-        <h3>Copying a race</h3>
+        <h3>Copying an event</h3>
         <p>
-          To start next year’s event from this year’s, open the race’s <strong>Overview</strong>{' '}
-          and, under <strong>Administration</strong>, enter a <strong>New race name</strong> and{' '}
-          <strong>New first day</strong>, then choose <strong>Copy race</strong>. Stations (moved to
-          the new dates), their required gear, frequencies, contacts, documentation, guidelines and
-          files are copied. Coordinators, Race Organizer logins, requests and staffing are not; each
-          race gets its own.
+          To start next year’s event from this year’s, open the event’s <strong>Overview</strong>{' '}
+          and, under <strong>Administration</strong>, enter a <strong>New event name</strong> and{' '}
+          <strong>New first day</strong>, then choose <strong>Copy event</strong>. Stations (moved
+          to the new dates), their required gear, frequencies, contacts, documentation, guidelines
+          and files are copied. Coordinators, Event Organizer logins, requests and staffing are not;
+          each event gets its own.
         </p>
-        <h3>A race’s pages</h3>
+        <h3>An event’s pages</h3>
         <p>
-          Inside a race, keys switch between Overview, Stations, Frequencies, Docs and Guidelines,
-          and then, depending on your part in the race, Coverage, Requests, Team, Schedule, Reports
+          Inside an event, keys switch between Overview, Stations, Frequencies, Docs and Guidelines,
+          and then, depending on your part in the event, Coverage, Requests, Team, Schedule, Reports
           and My request.
         </p>
         <h3>The Overview</h3>
         <ul>
           <li>
             <strong>Details</strong>: <strong>Edit details</strong> changes the name, dates, time
-            zone, venue, tracking system and status.
+            zone, venue, tracking method and status.
           </li>
           <li>
-            <strong>Race organizer contacts</strong>: people at the race, such as the race director
-            or medical lead, with phone, email and notes. Everyone who can see the race sees them. A
-            contact can be linked to their Race Organizer login.
+            <strong>Event organizer contacts</strong>: people at the event, such as the event
+            director or medical lead, with phone, email and notes. Everyone who can see the event
+            sees them. A contact can be linked to their Event Organizer login.
           </li>
           <li>
-            <strong>Race Coordinators</strong>: Administrators choose an operator under{' '}
-            <strong>Add a Race Coordinator</strong> and choose <strong>Add coordinator</strong>. The
-            new Coordinator is emailed, and their name, callsign, email and mobile phone become
-            visible to the race’s Race Organizers.
+            <strong>Event Coordinators</strong>: Administrators choose an operator under{' '}
+            <strong>Add an Event Coordinator</strong> and choose <strong>Add coordinator</strong>.
+            The new Coordinator is emailed, and their name, callsign, email and mobile phone become
+            visible to the event’s Event Organizers.
           </li>
           <li>
-            <strong>Race Organizer logins</strong> (race managers only): see{' '}
+            <strong>Event Organizer logins</strong> (event managers only): see{' '}
             <a href="#invitations">Invitations</a>.
           </li>
           <li>
-            <strong>Administration</strong> (Administrators only): Copy race,{' '}
-            <strong>Archive race</strong> and <strong>Delete race</strong>. Deleting removes the
-            race’s stations, documentation and files and can’t be undone; archiving keeps its
+            <strong>Administration</strong> (Administrators only): Copy event,{' '}
+            <strong>Archive event</strong> and <strong>Delete event</strong>. Deleting removes the
+            event’s stations, documentation and files and can’t be undone; archiving keeps its
             history (see <a href="#archive">Archive</a>).
           </li>
         </ul>
-        <h3>Race status</h3>
-        <p>A race’s status is set by hand under Edit details:</p>
+        <h3>Event status</h3>
+        <p>An event’s status is set by hand under Edit details:</p>
         <ul>
           <li>
             <strong>Planned</strong>: being set up.
@@ -413,11 +414,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Staffed</strong>: staffing is done.
           </li>
           <li>
-            <strong>Completed</strong>: the race is over. Mark every race Completed when it’s done:
-            only completed races count in people’s participation history.
+            <strong>Completed</strong>: the event is over. Mark every event Completed when it’s
+            done: only completed events count in people’s participation history.
           </li>
           <li>
-            <strong>Cancelled</strong>: only Administrators can cancel a race, or un-cancel it.
+            <strong>Cancelled</strong>: only Administrators can cancel an event, or un-cancel it.
             Coordinators can change the other statuses.
           </li>
         </ul>
@@ -430,9 +431,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          A race’s <strong>Stations</strong> page lists its aid stations, checkpoints and net
-          control. Administrators and the race’s Coordinators add, edit and remove them; everyone
-          who can see the race can read them.
+          An event’s <strong>Stations</strong> page lists its aid stations, checkpoints and net
+          control. Administrators and the event’s Coordinators add, edit and remove them; everyone
+          who can see the event can read them.
         </p>
         <h3>Adding a station</h3>
         <p>
@@ -441,14 +442,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ul>
           <li>
             <strong>Number</strong>: shown with two digits, such as 00 or 07. A new station gets the
-            lowest free number, counting from 00. Two stations in a race can’t share a number.
+            lowest free number, counting from 00. Two stations in an event can’t share a number.
           </li>
           <li>
             <strong>Name</strong>.
           </li>
           <li>
-            <strong>Opens</strong> and <strong>Closes</strong>: in race time, the time zone set in
-            the race’s details.
+            <strong>Opens</strong> and <strong>Closes</strong>: in event time, the time zone set in
+            the event’s details.
           </li>
           <li>
             <strong>Operator slots</strong>: how many operators the station needs at once.
@@ -468,9 +469,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <h3>Net Control</h3>
         <p>
-          Switch on <strong>Net Control: this station coordinates the race’s communications</strong>{' '}
-          for the station that runs the net. A race has one Net Control. Marking another station
-          moves Net Control to it; the form tells you which station it replaces.
+          Switch on{' '}
+          <strong>Net Control: this station coordinates the event’s communications</strong> for the
+          station that runs the net. An event has one Net Control. Marking another station moves Net
+          Control to it; the form tells you which station it replaces.
         </p>
         <h3>When station hours change</h3>
         <ul>
@@ -482,7 +484,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <p>
           Removing a station removes its assignments, and the people assigned are emailed. Their
-          requests go back to Pending unless they have another assignment in the race.
+          requests go back to Pending unless they have another assignment in the event.
         </p>
       </>
     ),
@@ -493,9 +495,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          A race’s <strong>Frequencies</strong> page lists the simplex and repeater frequencies for
-          that race. Everyone who can see the race can read it, and it appears on the schedule.
-          Administrators and the race’s Coordinators edit it.
+          An event’s <strong>Frequencies</strong> page lists the simplex and repeater frequencies
+          for that event. Everyone who can see the event can read it, and it appears on the
+          schedule. Administrators and the event’s Coordinators edit it.
         </p>
         <p>
           Choose <strong>Add frequency</strong> and fill in:
@@ -515,7 +517,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             For a repeater, the <strong>Output frequency (MHz)</strong> (what operators listen on)
-            and the <strong>Offset (MHz)</strong>, such as +0.600 or -5.000. RaceOrg shows the
+            and the <strong>Offset (MHz)</strong>, such as +0.600 or -5.000. HamComms shows the
             frequency operators transmit on, worked out from the two. A Repeater callsign can be
             added.
           </li>
@@ -541,7 +543,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Each race has two pages of formatted text, reached with the <strong>Docs</strong> and{' '}
+          Each event has two pages of formatted text, reached with the <strong>Docs</strong> and{' '}
           <strong>Guidelines</strong> keys:
         </p>
         <ul>
@@ -555,16 +557,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
         </ul>
         <p>
-          Everyone who can see the race can read them. Administrators and the race’s Coordinators
+          Everyone who can see the event can read them. Administrators and the event’s Coordinators
           choose <strong>Edit</strong>, use the toolbar (Heading, Subheading, Bold, Italic, Bullets,
           Numbered, Quote and Link), then <strong>Save</strong>. Editing these pages doesn’t email
           anyone.
         </p>
         <h3>Files</h3>
         <p>
-          The Documentation page also holds the race’s files, such as maps and forms. Race managers
-          add one with <strong>Attach a file</strong> and remove it with <strong>Remove</strong>.
-          RaceOrg accepts:
+          The Documentation page also holds the event’s files, such as maps and forms. Event
+          managers add one with <strong>Attach a file</strong> and remove it with{' '}
+          <strong>Remove</strong>. HamComms accepts:
         </p>
         <ul>
           <li>PDF</li>
@@ -575,7 +577,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <p>
           Older .doc and .xls files are refused; save them in a newer format first. Files have a
-          size limit (20 MB unless whoever looks after the server has changed it). RaceOrg checks
+          size limit (20 MB unless whoever looks after the server has changed it). HamComms checks
           what a file really contains, not just its name.
         </p>
       </>
@@ -587,9 +589,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Operators (including Coordinators and Administrators) ask to work a race from the race’s{' '}
-          <strong>My request</strong> page, or with <strong>Request to work</strong> on the
-          calendar’s list. Each operator has one request per race.
+          Operators (including Coordinators and Administrators) ask to work an event from the
+          event’s <strong>My request</strong> page, or with <strong>Request to work</strong> on the
+          calendar’s list. Each operator has one request per event.
         </p>
         <h3>What a request says</h3>
         <ul>
@@ -599,7 +601,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Stations, in order of preference</strong>: choose stations with{' '}
-            <strong>Add a station</strong> (each shows its open hours in race time) and reorder
+            <strong>Add a station</strong> (each shows its open hours in event time) and reorder
             them. Instead of, or after, listed stations, operators can switch on{' '}
             <strong>Any station where I’m needed</strong>. A request needs at least one station or
             Any station.
@@ -608,8 +610,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Gear you can bring</strong>: ticked from the operator’s gear list.
           </li>
           <li>
-            <strong>I’m available for only part of the race</strong>: adds{' '}
-            <strong>Available from</strong> and <strong>Available until</strong>, in race time.
+            <strong>I’m available for only part of the event</strong>: adds{' '}
+            <strong>Available from</strong> and <strong>Available until</strong>, in event time.
           </li>
           <li>
             <strong>Notes for the Coordinator</strong> (optional).
@@ -617,21 +619,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <h3>When requests can be made</h3>
         <ul>
-          <li>New requests only while the race is Open for requests.</li>
+          <li>New requests only while the event is Open for requests.</li>
           <li>
             An existing request can be changed (<strong>Change request</strong>) or withdrawn (
-            <strong>Withdraw</strong>) until the race starts, even after requests close. A race
+            <strong>Withdraw</strong>) until the event starts, even after requests close. An event
             starts when its first station opens.
           </li>
           <li>
-            Withdrawing after requests close is final: RaceOrg warns that a new request can’t be
+            Withdrawing after requests close is final: HamComms warns that a new request can’t be
             sent.
           </li>
-          <li>Nothing can be made or changed once the race has started, or if it’s cancelled.</li>
+          <li>Nothing can be made or changed once the event has started, or if it’s cancelled.</li>
         </ul>
         <h3>The Requests page</h3>
         <p>
-          Administrators and the race’s Coordinators see a <strong>Requests</strong> page, grouped
+          Administrators and the event’s Coordinators see a <strong>Requests</strong> page, grouped
           by status: Pending, Assigned, Not assigned and Withdrawn. Each request shows the person’s
           availability, stations, gear offered, notes and any assignments.
         </p>
@@ -645,14 +647,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Back to pending</strong> undoes it.
           </li>
           <li>
-            <strong>Email operators</strong> sends a message to everyone assigned to the race, or
+            <strong>Email operators</strong> sends a message to everyone assigned to the event, or
             everyone who requested it. Replies come to you.
           </li>
         </ul>
         <p>
-          A request becomes Assigned when the person has an assignment in the race, and goes back to
-          Pending when the last one is removed. Withdrawing a request removes the person’s
-          assignments in that race and emails the race’s Coordinators.
+          A request becomes Assigned when the person has an assignment in the event, and goes back
+          to Pending when the last one is removed. Withdrawing a request removes the person’s
+          assignments in that event and emails the event’s Coordinators.
         </p>
       </>
     ),
@@ -663,8 +665,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          A race’s <strong>Coverage</strong> page shows how well the stations are staffed over race
-          day, and is where Administrators and the race’s Coordinators assign people. Race
+          An event’s <strong>Coverage</strong> page shows how well the stations are staffed over
+          event day, and is where Administrators and the event’s Coordinators assign people. Event
           Organizers see it read-only.
         </p>
         <p>
@@ -675,11 +677,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Reading the screen</h3>
         <ul>
           <li>
-            The header shows the dates, a countdown to race day, how many stations are fully staffed
-            and what share of hours is covered.
+            The header shows the dates, a countdown to event day, how many stations are fully
+            staffed and what share of hours is covered.
           </li>
           <li>
-            The <strong>Time cursor</strong> shows one moment of race day, with how many operators
+            The <strong>Time cursor</strong> shows one moment of event day, with how many operators
             are <strong>On duty</strong> against how many are needed, and which stations are{' '}
             <strong>Open</strong>.
           </li>
@@ -717,24 +719,24 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Assign an operator</strong>: set the hours to fill, then choose{' '}
-            <strong>Assign</strong> next to a person. The list shows people who requested the race;
+            <strong>Assign</strong> next to a person. The list shows people who requested the event;
             search by name or callsign, or choose <strong>Show everyone</strong>. Each person gets
             those hours cut to what they said they can work.
           </li>
         </ul>
         <h3>Warnings and capacity</h3>
         <p>
-          RaceOrg warns (and asks you to confirm with “Assign anyway?”) when the person is already
-          at another station at overlapping times in any race, is available only at other times,
-          said they are not available, or withdrew their request. RaceOrg refuses an assignment that
-          would put more operators on duty than the station’s slots at any moment, or assign the
-          same person to the same station twice.
+          HamComms warns (and asks you to confirm with “Assign anyway?”) when the person is already
+          at another station at overlapping times in any event, is available only at other times,
+          said they are not available, or withdrew their request. HamComms refuses an assignment
+          that would put more operators on duty than the station’s slots at any moment, or assign
+          the same person to the same station twice.
         </p>
         <h3>Emails</h3>
         <p>
           Operators are emailed when they are assigned, moved or removed; when their station’s name,
-          number, hours or location change; and when the race’s name, dates, time zone or venue
-          change or the race is cancelled.
+          number, hours or location change; and when the event’s name, dates, time zone or venue
+          change or the event is cancelled.
         </p>
       </>
     ),
@@ -745,18 +747,18 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          A race’s <strong>Team</strong> page lists who is at each station, with each person’s
-          hours. Administrators, the race’s Coordinators and Race Organizers, and everyone assigned
-          to the race can see it.
+          An event’s <strong>Team</strong> page lists who is at each station, with each person’s
+          hours. Administrators, the event’s Coordinators and Event Organizers, and everyone
+          assigned to the event can see it.
         </p>
         <p>
           Phone numbers and email addresses appear only when the viewer may see them: for people who
-          chose to share them, and always for race managers (see{' '}
+          chose to share them, and always for event managers (see{' '}
           <a href="#roles">Roles and what they can do</a>).
         </p>
         <h3>Marking attendance</h3>
         <p>
-          After the race, Administrators and the race’s Coordinators mark who worked. Once a shift
+          After the event, Administrators and the event’s Coordinators mark who worked. Once a shift
           has started, it shows two buttons, <strong>Worked</strong> and <strong>No-show</strong>.
           Choosing the pressed button again clears the mark.
         </p>
@@ -778,14 +780,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          A race’s <strong>Schedule</strong> page puts everything operators need in one place: race
-          details, time zone, contacts and Coordinators, frequencies, and each station with its
-          hours and operators. Stations with gaps show what is not staffed.
+          An event’s <strong>Schedule</strong> page puts everything operators need in one place:
+          event details, time zone, contacts and Coordinators, frequencies, and each station with
+          its hours and operators. Stations with gaps show what is not staffed.
         </p>
         <p>
-          The same people who can see the Team page can see the schedule: Administrators, the race’s
-          Coordinators and Race Organizers, and its assigned operators. Contact details follow each
-          person’s sharing choice, in every format.
+          The same people who can see the Team page can see the schedule: Administrators, the
+          event’s Coordinators and Event Organizers, and its assigned operators. Contact details
+          follow each person’s sharing choice, in every format.
         </p>
         <h3>Print, PDF and CSV</h3>
         <ul>
@@ -803,7 +805,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <h3>Gear summary</h3>
         <p>
-          Administrators and the race’s Coordinators also see a <strong>Gear summary</strong>: the
+          Administrators and the event’s Coordinators also see a <strong>Gear summary</strong>: the
           gear required at each station, against what the assigned operators offered.
         </p>
       </>
@@ -826,17 +828,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             no-show, can write one report for that station.
           </li>
           <li>
-            <strong>Race reports</strong>: Administrators and the race’s Coordinators can write one
-            race-level report each.
+            <strong>Event reports</strong>: Administrators and the event’s Coordinators can write
+            one event-level report each.
           </li>
           <li>
-            Reports can be written from race day (in the race’s time zone), never for cancelled
-            races.
+            Reports can be written from event day (in the event’s time zone), never for cancelled
+            events.
           </li>
         </ul>
         <p>
-          Write one from the race’s <strong>Reports</strong> page (<strong>Write a report</strong>{' '}
-          or <strong>Write a race report</strong>), or with <strong>Submit AAR</strong> on an
+          Write one from the event’s <strong>Reports</strong> page (<strong>Write a report</strong>{' '}
+          or <strong>Write an event report</strong>), or with <strong>Submit AAR</strong> on an
           assignment.
         </p>
         <h3>Editing and attachments</h3>
@@ -845,14 +847,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <strong>Attach a photo, log or document</strong>, for a number of days after first
           submitting it. The report shows the last day. The number of days is set in{' '}
           <a href="#settings">Settings</a> (14 unless you change it). Attachments accept the same
-          file types as race documentation.
+          file types as event documentation.
         </p>
         <h3>Reading and searching</h3>
         <p>
-          All operators can read all reports; Race Organizers can’t. <strong>Reports</strong> in the
-          side menu (reached from Mine on a phone) lists every report, newest first. Search with{' '}
+          All operators can read all reports; Event Organizers can’t. <strong>Reports</strong> in
+          the side menu (reached from Mine on a phone) lists every report, newest first. Search with{' '}
           <strong>Search the text</strong>, which also finds related word forms (“battery” finds
-          “batteries”), and filter by Race, Station, Author and race dates.
+          “batteries”), and filter by Event, Station, Author and event dates.
         </p>
         <p>
           Administrators can <strong>Archive report</strong> to take a report out of the lists (see{' '}
@@ -867,22 +869,22 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Each operator’s <strong>My history</strong> (linked from Mine) lists the races they have
+          Each operator’s <strong>My history</strong> (linked from Mine) lists the events they have
           worked, newest first. Administrators see anyone’s history on their{' '}
           <a href="#operators">Operators</a> page.
         </p>
         <h3>What counts</h3>
         <ul>
-          <li>Assignments in races marked Completed. Mark races Completed when they’re over.</li>
+          <li>Assignments in events marked Completed. Mark events Completed when they’re over.</li>
           <li>Shifts marked as a no-show are left out.</li>
         </ul>
-        <h3>Earlier races</h3>
+        <h3>Earlier events</h3>
         <p>
-          Races worked before your organization used RaceOrg can be added by hand. On someone’s
-          Operators page, under <strong>History</strong>, choose <strong>Add a past race</strong>{' '}
-          and enter the Race name, Race date, and optionally the Station and Notes (for example,
-          where the record came from), then <strong>Add to history</strong>. The race doesn’t need
-          to exist in RaceOrg. These entries are marked “Added by an Administrator” and can be
+          Events worked before your organization used HamComms can be added by hand. On someone’s
+          Operators page, under <strong>History</strong>, choose <strong>Add a past event</strong>{' '}
+          and enter the Event name, Event date, and optionally the Station and Notes (for example,
+          where the record came from), then <strong>Add to history</strong>. The event doesn’t need
+          to exist in HamComms. These entries are marked “Added by an Administrator” and can be
           removed again.
         </p>
       </>
@@ -904,10 +906,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             or new lines. Everyone in one batch gets the same role.
           </li>
           <li>
-            Choose the <strong>Role</strong>: Operator, Race Organizer or Administrator.
+            Choose the <strong>Role</strong>: Operator, Event Organizer or Administrator.
           </li>
           <li>
-            For a Race Organizer, tick the <strong>Races they can see</strong> (at least one).
+            For an Event Organizer, tick the <strong>Events they can see</strong> (at least one).
           </li>
           <li>
             Choose <strong>Send invitations</strong>.
@@ -915,16 +917,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ol>
         <p>
           Each person gets an email with a link that works once. An address that already has an
-          account, or an open invitation, is refused. Race Coordinators aren’t invited as such:
-          invite them as Operators, then appoint them on the race’s Overview.
+          account, or an open invitation, is refused. Event Coordinators aren’t invited as such:
+          invite them as Operators, then appoint them on the event’s Overview.
         </p>
         <p>
-          Race Coordinators can use this page too, to invite Race Organizers for the races they
+          Event Coordinators can use this page too, to invite Event Organizers for the events they
           coordinate. They see only the invitations they sent.
         </p>
         <h3>Following up</h3>
         <p>
-          The list shows each invitation’s role, races, status (pending, accepted, expired or
+          The list shows each invitation’s role, events, status (pending, accepted, expired or
           revoked) and expiry date.
         </p>
         <ul>
@@ -953,16 +955,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Step 2 of 2: Your details</strong>: full name. Operators and Administrators also
             enter their callsign and mobile phone, choose a T-shirt size (required), and decide
-            whether to share their phone and email with their race team. Then{' '}
+            whether to share their phone and email with their event team. Then{' '}
             <strong>Create account</strong>.
           </li>
         </ol>
-        <h3>Linking Race Organizers to more races</h3>
+        <h3>Linking Event Organizers to more events</h3>
         <p>
-          On a race’s Overview, <strong>Race Organizer logins</strong> lists the Race Organizer
-          accounts that can see the race. <strong>Link an existing login</strong> and{' '}
-          <strong>Link login</strong> add an existing Race Organizer;{' '}
-          <strong>Invite a new Race Organizer</strong> opens the Invitations page.
+          On an event’s Overview, <strong>Event Organizer logins</strong> lists the Event Organizer
+          accounts that can see the event. <strong>Link an existing login</strong> and{' '}
+          <strong>Link login</strong> add an existing Event Organizer;{' '}
+          <strong>Invite a new Event Organizer</strong> opens the Invitations page.
         </p>
       </>
     ),
@@ -980,7 +982,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ul>
           <li>
             <strong>Make admin</strong> or <strong>Remove admin</strong>: gives or takes away the
-            Administrator role. Only operator accounts can be Administrators, not Race Organizer
+            Administrator role. Only operator accounts can be Administrators, not Event Organizer
             accounts.
           </li>
           <li>
@@ -999,7 +1001,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
         </ul>
         <p>
-          RaceOrg always keeps at least one active Administrator: it won’t let you remove the role
+          HamComms always keeps at least one active Administrator: it won’t let you remove the role
           from, deactivate or archive the last one. You can’t archive your own account.
         </p>
         <p>
@@ -1041,7 +1043,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>See their gear.</li>
           <li>
-            See their <strong>History</strong>, and add or remove races worked before RaceOrg (see{' '}
+            See their <strong>History</strong>, and add or remove events worked before HamComms (see{' '}
             <a href="#history">Participation history</a>).
           </li>
         </ul>
@@ -1092,20 +1094,20 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Archiving tidies away old races, accounts and reports. Archived things disappear from
+          Archiving tidies away old events, accounts and reports. Archived things disappear from
           everyday lists but are kept in full, and can be unarchived at any time. Nothing is ever
           archived or deleted automatically; it’s always done by an Administrator.
         </p>
         <h3>What can be archived</h3>
         <ul>
           <li>
-            <strong>Races</strong>: from a race’s Overview (<strong>Archive race</strong>), or
+            <strong>Events</strong>: from an event’s Overview (<strong>Archive event</strong>), or
             several at once on the <strong>Archive</strong> page. There,{' '}
-            <strong>Archive races</strong> lists races not yet archived; enter a date in{' '}
-            <strong>Completed races that ended before</strong> to list only those, tick them (or{' '}
+            <strong>Archive events</strong> lists events not yet archived; enter a date in{' '}
+            <strong>Completed events that ended before</strong> to list only those, tick them (or{' '}
             <strong>Select all listed</strong>) and choose <strong>Archive selected</strong>. A
-            race’s stations, requests, assignments and reports go with it and become read-only.
-            Administrators can still open an archived race; nobody else can.
+            event’s stations, requests, assignments and reports go with it and become read-only.
+            Administrators can still open an archived event; nobody else can.
           </li>
           <li>
             <strong>Accounts</strong>: from the <a href="#users">Users</a> page. The person is
@@ -1118,10 +1120,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>Participation history is kept whatever is archived.</p>
         <h3>Finding and restoring</h3>
         <p>
-          The lower part of the Archive page lists archived records. Choose <strong>Races</strong>,{' '}
+          The lower part of the Archive page lists archived records. Choose <strong>Events</strong>,{' '}
           <strong>People</strong> or <strong>Reports</strong>, search or filter by date, and choose{' '}
-          <strong>Unarchive</strong>. An unarchived race returns exactly as it was. A race can also
-          be unarchived from its Overview.
+          <strong>Unarchive</strong>. An unarchived event returns exactly as it was. An event can
+          also be unarchived from its Overview.
         </p>
       </>
     ),
@@ -1132,7 +1134,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          The <strong>Audit log</strong> records every change to races, stations, assignments,
+          The <strong>Audit log</strong> records every change to events, stations, assignments,
           invitations, accounts, reports and settings, as well as attendance and history entries,
           newest first. Each entry shows when the change was made, who made it, what was changed and
           the changed fields, with old and new values.
@@ -1163,7 +1165,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Organization name</strong>.
           </li>
           <li>
-            <strong>Default time zone for new races</strong>: each race still has its own time zone.
+            <strong>Default time zone for new events</strong>: each event still has its own time
+            zone.
           </li>
           <li>
             <strong>T-shirt sizes</strong>: separated by commas, smallest first. Operators choose
@@ -1205,7 +1208,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          <strong>Role preview</strong> shows RaceOrg as an Operator, Race Coordinator, Race
+          <strong>Role preview</strong> shows HamComms as an Operator, Event Coordinator, Event
           Organizer or another Administrator sees it. Use it to check what people can see, or to
           help someone who is stuck.
         </p>
@@ -1218,12 +1221,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             Choose the <strong>Data</strong>:
             <ul>
               <li>
-                <strong>Live data</strong>: the real races and people, through your own account with
-                only that role’s rights. For a Race Coordinator or Race Organizer, also choose the{' '}
-                <strong>Race</strong>.
+                <strong>Live data</strong>: the real events and people, through your own account
+                with only that role’s rights. For an Event Coordinator or Event Organizer, also
+                choose the <strong>Event</strong>.
               </li>
               <li>
-                <strong>Sample data</strong>: made-up people and races, so you can look at anything
+                <strong>Sample data</strong>: made-up people and events, so you can look at anything
                 without touching real records.
               </li>
             </ul>
@@ -1250,7 +1253,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: 'Exports',
     content: (
       <>
-        <p>RaceOrg can download data as CSV files, which open in any spreadsheet program.</p>
+        <p>HamComms can download data as CSV files, which open in any spreadsheet program.</p>
         <h3>Organization-wide (Administrators)</h3>
         <p>
           On the <strong>Settings</strong> page, under <strong>Data exports</strong>:
@@ -1261,18 +1264,18 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             license class and account status.
           </li>
           <li>
-            <strong>Races CSV</strong>: every race.
+            <strong>Events CSV</strong>: every event.
           </li>
           <li>
-            <strong>Assignments CSV</strong>: every shift in every race, with station, hours and
+            <strong>Assignments CSV</strong>: every shift in every event, with station, hours and
             attendance.
           </li>
         </ul>
         <p>These include archived records.</p>
-        <h3>One race’s schedule</h3>
+        <h3>One event’s schedule</h3>
         <p>
-          On a race’s <strong>Schedule</strong> page, <strong>Download CSV</strong> downloads that
-          race’s schedule. Anyone who can see the schedule can download it, and contact details
+          On an event’s <strong>Schedule</strong> page, <strong>Download CSV</strong> downloads that
+          event’s schedule. Anyone who can see the schedule can download it, and contact details
           follow the usual sharing rules (see <a href="#schedule">Schedule, printing and export</a>
           ).
         </p>
@@ -1336,14 +1339,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <tr>
               <td>Operators can’t find the Request to work button</td>
               <td>
-                The race must be <strong>Open for requests</strong>. Check its status under Edit
+                The event must be <strong>Open for requests</strong>. Check its status under Edit
                 details.
               </td>
             </tr>
             <tr>
               <td>An operator can’t change their request</td>
               <td>
-                Requests can’t be changed once the race has started (its first station has opened)
+                Requests can’t be changed once the event has started (its first station has opened)
                 or if it’s cancelled.
               </td>
             </tr>
@@ -1355,21 +1358,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               </td>
             </tr>
             <tr>
-              <td>A race shows “This race is read-only”</td>
+              <td>An event shows “This event is read-only”</td>
               <td>
                 It’s archived. Unarchive it from its Overview or the <a href="#archive">Archive</a>{' '}
                 page.
               </td>
             </tr>
             <tr>
-              <td>Someone’s races are missing from their history</td>
+              <td>Someone’s events are missing from their history</td>
               <td>
-                Mark the race <strong>Completed</strong>, and check they weren’t marked a no-show on
-                the Team page.
+                Mark the event <strong>Completed</strong>, and check they weren’t marked a no-show
+                on the Team page.
               </td>
             </tr>
             <tr>
-              <td>An email says “RaceOrg backup failed”</td>
+              <td>An email says “HamComms backup failed”</td>
               <td>Tell whoever looks after the server.</td>
             </tr>
             <tr>

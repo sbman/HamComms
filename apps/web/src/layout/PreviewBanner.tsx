@@ -1,4 +1,4 @@
-import { PREVIEW_DATA_LABELS, PREVIEW_ROLE_LABELS } from '@raceorg/shared';
+import { PREVIEW_DATA_LABELS, PREVIEW_ROLE_LABELS } from '@hamcomms/shared';
 import { Link, useNavigate } from 'react-router';
 import { useSession } from '../lib/auth.ts';
 import { useEndPreview } from '../lib/preview.ts';
@@ -22,8 +22,8 @@ export function PreviewBanner() {
       <p>
         <strong className="font-display tracking-[0.08em] uppercase">Preview:</strong>{' '}
         {PREVIEW_ROLE_LABELS[preview.role]}
-        {preview.raceName ? ` of ${preview.raceName}` : ''} · {PREVIEW_DATA_LABELS[preview.data]} ·
-        read-only
+        {preview.eventName ? ` of ${preview.eventName}` : ''} · {PREVIEW_DATA_LABELS[preview.data]}{' '}
+        · read-only
       </p>
       <div className="flex gap-2">
         <Link to="/admin/preview" className={action}>

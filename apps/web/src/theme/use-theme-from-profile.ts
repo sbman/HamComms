@@ -1,4 +1,4 @@
-import { THEME_PREFERENCES } from '@raceorg/shared';
+import { THEME_PREFERENCES } from '@hamcomms/shared';
 import { useEffect, useRef } from 'react';
 import { useSession } from '../lib/auth.ts';
 import { useTheme } from './theme-context.ts';

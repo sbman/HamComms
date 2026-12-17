@@ -1,45 +1,45 @@
-import { zonedToUtc, type MyRaceRequest, type RequestWindow } from '@raceorg/shared';
+import { zonedToUtc, type MyEventRequest, type RequestWindow } from '@hamcomms/shared';
 import { and, asc, eq, inArray, min } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import {
   gearCategories,
   gearItems,
-  raceRequests,
+  eventRequests,
   requestGear,
   requestStations,
   stations,
-  type Race,
-  type RaceRequestRow,
+  type Event,
+  type EventRequestRow,
 } from '../../db/schema/index.ts';
 import { knownIcon } from '../gear/gear.service.ts';
 
 /**
- * When the race starts: its first station opening, or midnight at the start of
- * its first day (race time) when it has no stations yet.
+ * When the event starts: its first station opening, or midnight at the start of
+ * its first day (event time) when it has no stations yet.
  */
-export async function raceStart(db: Database, race: Race): Promise<Date> {
+export async function eventStart(db: Database, event: Event): Promise<Date> {
   const [first] = await db
     .select({ opensAt: min(stations.opensAt) })
     .from(stations)
-    .where(eq(stations.raceId, race.id));
-  return first?.opensAt ?? zonedToUtc(`${race.startDate}T00:00`, race.timeZone);
+    .where(eq(stations.eventId, event.id));
+  return first?.opensAt ?? zonedToUtc(`${event.startDate}T00:00`, event.timeZone);
 }
 
-/** FR-10.6, FR-10.7: what an operator may do with a request for this race now. */
-export function requestWindow(race: Race, start: Date, now = new Date()): RequestWindow {
-  if (race.status === 'cancelled')
-    return { canCreate: false, canChange: false, reason: 'This race was cancelled.' };
-  if (race.status === 'completed' || now >= start)
+/** FR-10.6, FR-10.7: what an operator may do with a request for this event now. */
+export function requestWindow(event: Event, start: Date, now = new Date()): RequestWindow {
+  if (event.status === 'cancelled')
+    return { canCreate: false, canChange: false, reason: 'This event was cancelled.' };
+  if (event.status === 'completed' || now >= start)
     return {
       canCreate: false,
       canChange: false,
-      reason: 'The race has started, so requests can no longer be made or changed.',
+      reason: 'The event has started, so requests can no longer be made or changed.',
     };
-  if (race.status !== 'open')
+  if (event.status !== 'open')
     return {
       canCreate: false,
       canChange: true,
-      reason: 'New requests can be made only while the race is Open for Requests.',
+      reason: 'New requests can be made only while the event is Open for Requests.',
     };
   return { canCreate: true, canChange: true, reason: null };
 }
@@ -47,8 +47,8 @@ export function requestWindow(race: Race, start: Date, now = new Date()): Reques
 /** The full request, with station preferences and offered gear. */
 export async function describeRequest(
   db: Database,
-  request: RaceRequestRow,
-): Promise<MyRaceRequest> {
+  request: EventRequestRow,
+): Promise<MyEventRequest> {
   const chosenStations = await db
     .select({ id: stations.id, number: stations.number, name: stations.name })
     .from(requestStations)
@@ -92,11 +92,11 @@ async function gearOffered(db: Database, requestIds: string[]) {
   }));
 }
 
-/** The actor's request for a race, if any. */
-export async function findRequest(db: Database, raceId: string, userId: string) {
+/** The actor's request for an event, if any. */
+export async function findRequest(db: Database, eventId: string, userId: string) {
   const [row] = await db
     .select()
-    .from(raceRequests)
-    .where(and(eq(raceRequests.raceId, raceId), eq(raceRequests.userId, userId)));
+    .from(eventRequests)
+    .where(and(eq(eventRequests.eventId, eventId), eq(eventRequests.userId, userId)));
   return row ?? null;
 }

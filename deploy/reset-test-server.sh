@@ -29,12 +29,12 @@ if [ -z "$email" ]; then
   exit 2
 fi
 
-# The stack's volumes, found by their Compose labels (project "raceorg").
+# The stack's volumes, found by their Compose labels (project "hamcomms").
 volumes=$(docker volume ls -q \
-  --filter label=com.docker.compose.project=raceorg \
+  --filter label=com.docker.compose.project=hamcomms \
   | grep -E '_(pgdata|data)$' || true)
 
-echo "This deletes the RaceOrg database and uploaded files on this server:"
+echo "This deletes the HamComms database and uploaded files on this server:"
 echo "  ${volumes:-"(no volumes yet)"}" | tr '\n' ' '
 echo
 if [ "$yes" != true ]; then
@@ -69,4 +69,4 @@ until docker compose exec -T app sh -c 'wget -qO /dev/null "http://127.0.0.1:${A
 done
 
 echo "==> Inviting $email as an Administrator"
-docker compose exec -T app raceorg invite-admin "$email"
+docker compose exec -T app hamcomms invite-admin "$email"

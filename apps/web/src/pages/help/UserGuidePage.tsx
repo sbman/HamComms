@@ -22,7 +22,7 @@ export function UserGuidePage() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <PageHeader title="User guide">
-        How each part of RaceOrg works. The Help button in the top bar opens the section for the
+        How each part of HamComms works. The Help button in the top bar opens the section for the
         page you’re on.
       </PageHeader>
 

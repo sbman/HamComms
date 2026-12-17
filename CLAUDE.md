@@ -1,10 +1,12 @@
-# CLAUDE.md — RaceOrg
+# CLAUDE.md — HamComms
 
-Project notes and decision log for RaceOrg. Read this first in every session.
+Project notes and decision log for HamComms. Read this first in every session.
 
-## What RaceOrg Is
+## What HamComms Is
 
-A secure, web-based platform for coordinating volunteer amateur (ham) radio operators who provide communications at ultra-marathons and similar races. It tracks races and their stations, operator profiles and gear, requests to work, staffing assignments, printable schedules, after-action reports, and participation history. It is built for one organization but must not contain anything region-specific.
+A secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events of every kind: foot races, bicycle rides, parades, emergency exercises and more. Operators find events and request to work them; Event Administrators and groups (teams and verified clubs) organize them: stations, requests, staffing, schedules, after-action reports and participation history. One public deployment (hamcomms.net) serves many groups, and nothing may be region-specific.
+
+Version 1, called RaceOrg (one organization's races), is tagged `v1.0.0` on `main`. Version 2 is built on `next` by the plan in [Docs/ImplementationPlan.md](Docs/ImplementationPlan.md).
 
 ## Key Documents
 
@@ -45,7 +47,7 @@ packages/shared/   Zod schemas, types, constants shared by web and api
 Docs/              Requirements, plans, style guide
 Docs/ui-assets/    Icons (production SVGs) and style guide reference images
 tools/             Project scripts (license check, UI asset generator)
-docker/            Development database init script; raceorg.sh, the production image's entry point
+docker/            Development database init script; hamcomms.sh, the production image's entry point
 deploy/            Self-hosting: compose.yml (app, PostgreSQL, Caddy behind the `caddy` profile), Caddyfile, env.example, reset-test-server.sh
 Dockerfile         Production image; render.yaml is the Render Blueprint
 .github/           CI workflow and Dependabot configuration
@@ -67,15 +69,15 @@ Dockerfile         Production image; render.yaml is the Render Blueprint
 | `pnpm db:generate --name <name>` | Create a migration from schema changes (`apps/api/src/db/schema/`) |
 | `pnpm db:reset` | Recreate the local database volume (re-runs `docker/postgres/init-dev.sql`) and migrate |
 | `pnpm db:studio` | Browse the local database |
-| `pnpm db:seed` | Development test users (all `@raceorg.test`, password `radio-check-one-two`) and two sample races, "Ridgeline 100K" (stations, docs, Coordinator and Organizer) and "Canyon Rim 50". Re-run any time; refuses in production |
+| `pnpm db:seed` | Development test users (all `@hamcomms.test`, password `radio-check-one-two`) and two sample events (races), "Ridgeline 100K" (stations, docs, Coordinator and Organizer) and "Canyon Rim 50". Re-run any time; refuses in production |
 | `pnpm admin:invite <email>` | Create an Administrator invitation and print its link (first Administrator on a new install) |
 | `pnpm email:test [address]` | Queue and deliver a test email (view in Mailpit) |
-| `pnpm backup:now` / `pnpm backup:restore [list\|latest\|<date>] [--yes]` | Run a backup now; list or restore backups. Need `BACKUP_DRIVER` and `pg_dump`/`pg_restore` (in the production image as `raceorg backup-now` etc.) |
+| `pnpm backup:now` / `pnpm backup:restore [list\|latest\|<date>] [--yes]` | Run a backup now; list or restore backups. Need `BACKUP_DRIVER` and `pg_dump`/`pg_restore` (in the production image as `hamcomms backup-now` etc.) |
 | `pnpm check:licenses` | Fail if any dependency's license isn't AGPL-3.0 compatible |
-| `pnpm --filter @raceorg/<api\|web\|shared> <script>` | Run a script in one package |
+| `pnpm --filter @hamcomms/<api\|web\|shared> <script>` | Run a script in one package |
 | `python3 tools/generate_ui_assets.py` | Regenerate the style guide reference images and icon files from the color tokens in the script |
 
-Component gallery: http://localhost:5173/dev/gallery (dev only). Mailpit web UI (captured email): http://localhost:8025. API docs: http://localhost:3000/api/docs. Database: app role `postgres://raceorg_app:raceorg_app_dev@127.0.0.1:5432/raceorg`, owner `postgres://raceorg:raceorg_dev@…`.
+Component gallery: http://localhost:5173/dev/gallery (dev only). Mailpit web UI (captured email): http://localhost:8025. API docs: http://localhost:3000/api/docs. Database: app role `postgres://hamcomms_app:hamcomms_app_dev@127.0.0.1:5432/hamcomms`, owner `postgres://hamcomms:hamcomms_dev@…`.
 
 VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json` and `tasks.json` working as phases add apps or scripts.
 
@@ -91,7 +93,7 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 
 - Reference requirement IDs in test names where a test proves a requirement, e.g. `it('FR-5.4 rejects a station that closes before it opens')`.
 - Validation schemas live in `packages/shared` and are used by both the frontend and the backend.
-- Store times as `timestamptz` (UTC); every race has an IANA time zone; display in the race's local time.
+- Store times as `timestamptz` (UTC); every event has an IANA time zone; display in the event's local time.
 - Callsigns are stored and displayed in uppercase.
 - Placeholder data uses `N0CALL`-style callsigns and `555-01xx` phone numbers, never real people's details.
 - **API modules:** each feature lives in `apps/api/src/modules/<feature>/` with `<feature>.routes.ts` (Fastify plugin using `FastifyPluginAsyncZod`, Zod schemas for body/params/response) and `<feature>.repository.ts` (Drizzle queries). Dependencies (db, queue, storage) are passed in as plugin options from `buildApp`, not imported globally.
@@ -106,17 +108,17 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **Sign-in state** in the web app: `useSession()` (`src/lib/auth.ts`). Pages behind sign-in go under the `RequireAuth` route; role-limited pages wrap in `RequireRole`. After any sign-in or switch, call `useSetSignedInUser()` so other users' cached data is dropped.
 - **Forms:** react-hook-form with `zodResolver` and the shared schemas; show server field errors with `applyServerErrors()`.
 - **Requests to work:** API in `apps/api/src/modules/requests/` (`requestWindow()` decides what's allowed); web hooks in `src/lib/requests.ts` (`useMyRequest`, `useMyRequests`, `useRequestChange`), form in `src/pages/requests/RequestForm.tsx`. Calendar date math is in `src/lib/calendar.ts` (plain `YYYY-MM-DD` strings, UTC arithmetic).
-- **Shifts:** every assignment has `startsAt`/`endsAt` within its station's window. Coverage is over time: use `stationSegments`, `stationGaps`, `stationLevel`, `onDutyAt` and `fitsCapacity` from `packages/shared/src/staffing.ts` (web wrappers in `pages/races/coverage-utils.ts`), never a head count.
+- **Shifts:** every assignment has `startsAt`/`endsAt` within its station's window. Coverage is over time: use `stationSegments`, `stationGaps`, `stationLevel`, `onDutyAt` and `fitsCapacity` from `packages/shared/src/staffing.ts` (web wrappers in `pages/events/coverage-utils.ts`), never a head count.
 - **Schedule:** `buildSchedule()` in `apps/api/src/modules/schedule/` is the one source for the schedule page, print, PDF (`schedule-pdf.tsx`, loaded on demand) and CSV (`toCsv()` escapes formulas). Hide screen-only controls in print with `print:hidden`.
 - **Staffing:** API in `apps/api/src/modules/staffing/` (`staffing.service.ts` has warnings, gear coverage, `syncRequestStatus` and `lockStation`). Any change to assignments locks the station row first (TR-4.6) and calls `syncRequestStatus`. Web hooks in `src/lib/staffing.ts`; wrap assign/move in `withWarnings()` so FR-11.4 warnings get a confirmation. Coverage arithmetic (`hourlyCoverage`, `staffingLevel`) is in `packages/shared/src/staffing.ts`.
-- **Archived races:** load a race for any change with `loadRace(..., { write: true })` or `loadManagedRace`, so archived races stay read-only (FR-15.6). New everyday lists must leave out archived races, users and reports.
-- **Audit log:** call `recordAudit()` (`apps/api/src/lib/audit.ts`) for every create, update, delete, archive and unarchive of races, stations, assignments, invitations, accounts, reports and settings; inside the same transaction when there is one. Use `diff()` to record changed fields, listing only safe ones (never password hashes or tokens).
-- **Race pages** live under `apps/web/src/pages/races/`; pages inside a race get it from `useCurrentRace()` (`race-context.ts`). Changes go through `useRaceChange()` (`src/lib/races.ts`), which refreshes the race and the race list. Race-local times: `utcToZoned`/`zonedToUtc` from `@raceorg/shared`; display with `src/lib/format.ts`.
-- **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table. Read uploads with `readUpload()` and serve them with `sendFile()` (`apps/api/src/lib/uploads.ts`). Race documentation files have `reportId` null; report attachments set it.
+- **Archived events:** load an event for any change with `loadEvent(..., { write: true })` or `loadManagedEvent`, so archived events stay read-only (FR-15.6). New everyday lists must leave out archived events, users and reports.
+- **Audit log:** call `recordAudit()` (`apps/api/src/lib/audit.ts`) for every create, update, delete, archive and unarchive of events, stations, assignments, invitations, accounts, reports and settings; inside the same transaction when there is one. Use `diff()` to record changed fields, listing only safe ones (never password hashes or tokens).
+- **Event pages** live under `apps/web/src/pages/events/`; pages inside an event get it from `useCurrentEvent()` (`event-context.ts`). Changes go through `useEventChange()` (`src/lib/events.ts`), which refreshes the event and the event list. Event-local times: `utcToZoned`/`zonedToUtc` from `@hamcomms/shared`; display with `src/lib/format.ts`.
+- **Uploaded files** go through the `storage` route option (`FileStorage`), never the file system directly; record metadata in the `files` table. Read uploads with `readUpload()` and serve them with `sendFile()` (`apps/api/src/lib/uploads.ts`). Event documentation files have `reportId` null; report attachments set it.
 - **Reports and history:** API in `apps/api/src/modules/reports/` (`reportOptions`, `checkCanWrite`, `listReports` with full-text search) and `apps/api/src/modules/history/` (`historyOf`, attendance). Web hooks in `src/lib/reports.ts` and `src/lib/history.ts`.
 - **Rich-text HTML** from the server is shown in a `rich-text` container (utility in `src/styles/app.css`); it must have been through `sanitizeRichText()` (`apps/api/src/lib/sanitize.ts`).
 - **Role preview (FR-1.13):** the preview lives on the session; `auth/preview.ts` builds the previewed Actor (`actor.preview` is set). It is read-only: a new state-changing route that must still work during a preview needs `config.allowInPreview: true` (only preview, sign-out). Route modules get `switchableDb(db)` from `buildApp`, which reads the `sample` schema during a sample-data preview, so always use the `db` you are given; code that must see live data (like the preview routes) takes the real database explicitly. Sample data comes from `insertSampleData()` (`db/sample-data.ts`), shared with `pnpm db:seed`; `pnpm db:migrate` rebuilds the sample schema, so new tables appear there automatically.
-- **Production build:** `pnpm build` bundles the API with esbuild (`apps/api/build.ts`) into flat `apps/api/dist/*.js` entries; new command-line scripts need an entry there and in `docker/raceorg.sh`. Don't add code that finds files from `import.meta.dirname` except via `REPO_ROOT` (`config.ts`). Anything the browser loads must satisfy the page CSP in `plugins/web-app.ts` (no inline styles or `<style>` injection, no third-party origins); `pnpm test:e2e:prod` checks.
+- **Production build:** `pnpm build` bundles the API with esbuild (`apps/api/build.ts`) into flat `apps/api/dist/*.js` entries; new command-line scripts need an entry there and in `docker/hamcomms.sh`. Don't add code that finds files from `import.meta.dirname` except via `REPO_ROOT` (`config.ts`). Anything the browser loads must satisfy the page CSP in `plugins/web-app.ts` (no inline styles or `<style>` injection, no third-party origins); `pnpm test:e2e:prod` checks.
 - **Storage drivers:** `FileStorage` has local-disk and S3 implementations (`storage/`); keys come from `newStorageKey()` and are checked with `checkStorageKey()`. Backups use `BackupStore` (`backups/store.ts`).
 - **Backups and errors:** the daily backup is a pg-boss scheduled job (`backups/backup.jobs.ts`). Unexpected errors go to `ErrorReporter` (`lib/error-tracking.ts`); the error handler reports 500s, and the web app reports crashes with `reportError()` (`src/lib/report-error.ts`).
 - **Two-step sign-in (FR-2.9):** an authenticator app (TOTP helpers in `auth/mfa.ts`), security keys (WebAuthn via SimpleWebAuthn, `auth/security-keys.ts`), or both. "On" means either method is set up: ask `hasSecondFactor()`/`mfaMethods()` in `auth/mfa.service.ts`, never `totpEnabledAt` alone. Recovery codes are made when the first method is added and removed with the last. Profile routes in `auth/mfa.routes.ts`; second step in `auth.routes.ts` (`/login/mfa` for codes, `/login/security-key` for keys). `mfaSetupNeeded()` (`auth.service.ts`) withholds Administrator rights when the organization requires two-step sign-in and the Administrator hasn't set it up. WebAuthn's origin and RP ID come from `APP_URL`, so it must be the address the browser uses. API tests use a software key (`test/soft-key.ts`); browser tests use Chromium's virtual authenticator.
@@ -124,7 +126,7 @@ VS Code debugging: see README "Debugging in VS Code". Keep `.vscode/launch.json`
 - **User guide and Help (Administrators only):** the guide's text is `apps/web/src/pages/help/guide-content.tsx` (`GUIDE_SECTIONS`, one anchor per section), shown at `/help`. The top bar's Help button opens the section for the current page through `helpSectionFor()` (`pages/help/help-sections.ts`). When you add or change a page or feature, update its guide section, and map any new route there; a test checks every mapped section exists.
 - **Top bar:** Help (Administrators), the theme switch and the profile menu (`layout/TopBarMenus.tsx`: who is signed in, Profile, Sign out). The menu is a disclosure button with a panel, not an ARIA menu.
 - **Password managers:** every form with a password has a field with `autoComplete="username"` holding the sign-in email (a hidden one where the email isn't shown); new passwords use `new-password`, others `current-password`, codes `one-time-code`.
-- **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createRace`, `createStation`, `giveRaceRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
+- **Tests that need data** use the helpers in `apps/api/test/helpers.ts` (`createTestApp`, `createUser`, `createEvent`, `createStation`, `giveEventRole`, `signIn`, `resetDatabase`, `tokenFromEmail`); web tests fake the API with `fakeApi()` (`src/test/fake-api.ts`) and render with `renderApp()`.
 
 ## Decision Log
 
@@ -275,6 +277,9 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-16 | Data retention policy with Administrator tools: events due for archiving 12 months and removal 5 years after they end (history kept as short entries), dormant accounts after 3 years, audit log 3 years; nothing is removed without an Administrator starting it | Owner decision: data must eventually expire, under Administrators' control. Replaces the 2026-12-01 "never deleted automatically" rule for events (FR-15.2) |
 | 2026-12-16 | Draft terms of use, privacy policy and Event Administrator agreement in `Docs/policies/`, for the owner's review; published texts live in the database with versions | Open question 8. They need checking by someone qualified before launch (minimum age, liability, GDPR if non-U.S. members) |
 | 2026-12-16 | Version 2 plan: Phases 14–22 on `next`, building on version 1's code (rename first, then roles, events, groups, invitation requests, search and public page, privacy and retention, hardening, go-live); version 1's plan moved to `Docs/archive/` | Phase numbers continue so commits stay unambiguous; the rename alone first, so broken tests point at rename mistakes rather than new features |
+| 2026-12-16 | Phase 14 rename done by script (case- and camelCase-aware), with version 2's migrations restarted as a generated baseline plus one gear-category seed; verified by comparing the old and new schemas statement by statement | Mechanical and checkable; a fresh baseline keeps the history readable (TR-4.14) |
+| 2026-12-16 | The `--ro-*` color tokens keep their names | Internal names used throughout the styles and style guide; renaming gains nothing |
+| 2026-12-16 | "Tracking system" is now "tracking method" (`tracking_method`), still optional | FR-4.6 in Requirements 2.0: not every event tracks participants |
 
 ## Open Items
 

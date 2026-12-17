@@ -11,8 +11,8 @@ const OPERATOR = {
   callsign: 'N2OPA',
   kind: 'operator',
   isAdmin: false,
-  coordinatorRaceIds: [],
-  organizerRaceIds: [],
+  coordinatorEventIds: [],
+  organizerEventIds: [],
   contactSharing: true,
   themePreference: 'system',
 };
@@ -23,13 +23,13 @@ async function fakeSession(page: Page, user: object | null) {
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/health', (route) =>
-    route.fulfill({ json: { status: 'ok', app: 'RaceOrg', database: 'ok' } }),
+    route.fulfill({ json: { status: 'ok', app: 'HamComms', database: 'ok' } }),
   );
   await page.route('**/api/dev/personas', (route) => route.fulfill({ status: 404, json: {} }));
-  await page.route('**/api/v1/races', (route) =>
+  await page.route('**/api/v1/events', (route) =>
     route.fulfill({
       json: {
-        races: [
+        events: [
           {
             id: '0198a000-0000-7000-8000-0000000000a1',
             name: 'Ridgeline 100K Trail Ultramarathon',
@@ -144,7 +144,7 @@ test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async (
     '/mine',
     '/dev/gallery',
     '/profile',
-    '/races',
+    '/events',
     '/calendar?view=list',
     '/calendar?view=month&month=2027-06',
   ]) {

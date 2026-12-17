@@ -83,13 +83,13 @@ describe('LedSwitch', () => {
   function Example() {
     const [on, setOn] = useState(false);
     return (
-      <LedSwitch label="Share my contact info with my race team" checked={on} onChange={setOn} />
+      <LedSwitch label="Share my contact info with my event team" checked={on} onChange={setOn} />
     );
   }
 
   it('is a labelled switch that toggles by click and keyboard', async () => {
     const { container } = render(<Example />);
-    const toggle = screen.getByRole('switch', { name: 'Share my contact info with my race team' });
+    const toggle = screen.getByRole('switch', { name: 'Share my contact info with my event team' });
 
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(toggle);

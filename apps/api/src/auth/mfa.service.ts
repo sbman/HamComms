@@ -1,4 +1,4 @@
-import type { MfaMethods } from '@raceorg/shared';
+import type { MfaMethods } from '@hamcomms/shared';
 import { and, count, eq } from 'drizzle-orm';
 import type { DbOrTx } from '../db/client.ts';
 import { mfaRecoveryCodes, securityKeys, users, type User } from '../db/schema/index.ts';

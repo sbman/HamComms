@@ -1,26 +1,26 @@
-import type { ReportSummary } from '@raceorg/shared';
+import type { ReportSummary } from '@hamcomms/shared';
 import { Link } from 'react-router';
-import { formatRaceDates } from '../../lib/format.ts';
+import { formatEventDates } from '../../lib/format.ts';
 
-/** One report in a list: race, station, author, date and the start of the text. */
+/** One report in a list: event, station, author, date and the start of the text. */
 export function ReportCard({
   report: r,
-  showRace = true,
+  showEvent = true,
 }: {
   report: ReportSummary;
-  showRace?: boolean;
+  showEvent?: boolean;
 }) {
-  const title = r.station ? r.station.label : 'Race report';
+  const title = r.station ? r.station.label : 'Event report';
   return (
     <li className="lcd flex flex-col gap-1.5 p-4">
       <Link
         to={`/reports/${r.id}`}
         className="focus-ring font-display text-lg font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
       >
-        {showRace ? `${r.race.name}: ${title}` : title}
+        {showEvent ? `${r.event.name}: ${title}` : title}
       </Link>
       <p className="font-readout text-sm text-label">
-        {formatRaceDates(r.race.startDate, r.race.startDate)} ·{' '}
+        {formatEventDates(r.event.startDate, r.event.startDate)} ·{' '}
         {r.author
           ? `${r.author.fullName}${r.author.callsign ? ` ${r.author.callsign}` : ''}`
           : 'Former member'}

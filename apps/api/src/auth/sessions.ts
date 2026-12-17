@@ -4,9 +4,9 @@ import type { Database, DbOrTx } from '../db/client.ts';
 import { sessions } from '../db/schema/index.ts';
 import { hashToken, randomToken } from './tokens.ts';
 
-export const SESSION_COOKIE = 'raceorg_session';
+export const SESSION_COOKIE = 'hamcomms_session';
 /** Readable by the web app, which echoes it in the x-csrf-token header (TR-5.13). */
-export const CSRF_COOKIE = 'raceorg_csrf';
+export const CSRF_COOKIE = 'hamcomms_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
 
 export interface NewSession {

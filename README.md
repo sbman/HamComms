@@ -1,8 +1,8 @@
-# RaceOrg
+# HamComms
 
-A secure, web-based platform for coordinating the volunteer amateur (ham) radio operators who provide communications support at ultra-marathons and similar races. It tracks races and their stations, operator profiles and gear, requests to work, staffing, printable schedules, after-action reports and participation history.
+A secure, web-based platform for coordinating the volunteer amateur (ham) radio operators who provide communications support at ultra-marathons and similar events. It tracks events and their stations, operator profiles and gear, requests to work, staffing, printable schedules, after-action reports and participation history.
 
-> **Status:** version 1 (RaceOrg) is complete and tagged `v1.0.0`. Version 2, renamed HamComms, is being built on the `next` branch; see the [implementation plan](Docs/ImplementationPlan.md) for progress.
+> **Status:** version 1 (HamComms) is complete and tagged `v1.0.0`. Version 2, renamed HamComms, is being built on the `next` branch; see the [implementation plan](Docs/ImplementationPlan.md) for progress.
 
 ## Documentation
 
@@ -13,7 +13,7 @@ A secure, web-based platform for coordinating the volunteer amateur (ham) radio 
 | [UI style guide](Docs/UIStyleGuide.md)                  | Colors, type, icons and components            |
 | [Hosting](Docs/Hosting.md)                              | Hosting options and costs                     |
 | [Deployment](Docs/Deployment.md)                        | Setting up production, backups and monitoring |
-| [Administrator guide](Docs/AdministratorGuide.md)       | Running RaceOrg for the organization          |
+| [Administrator guide](Docs/AdministratorGuide.md)       | Running HamComms for the organization         |
 | [Implementation plan](Docs/ImplementationPlan.md)       | Phased build plan and progress                |
 
 ## Prerequisites
@@ -25,8 +25,8 @@ A secure, web-based platform for coordinating the volunteer amateur (ham) radio 
 ## Getting Started
 
 ```bash
-git clone git@github.com:sbman/RaceOrg.git
-cd RaceOrg
+git clone git@github.com:sbman/HamComms.git
+cd HamComms
 pnpm install
 cp .env.example .env
 pnpm dev
@@ -34,31 +34,31 @@ pnpm dev
 
 `pnpm dev` starts PostgreSQL and Mailpit in Docker, applies database migrations, then runs the API and the web app:
 
-| Service                         | URL                                                                                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Web app                         | http://localhost:5173                                                                                                         |
-| Component gallery (development) | http://localhost:5173/dev/gallery                                                                                             |
-| API                             | http://localhost:3000 (also proxied at http://localhost:5173/api)                                                             |
-| API docs (Swagger UI)           | http://localhost:3000/api/docs                                                                                                |
-| Mailpit (captured email)        | http://localhost:8025                                                                                                         |
-| PostgreSQL                      | `localhost:5432`, database `raceorg`; the app uses role `raceorg_app`, migrations use `raceorg` (passwords in `.env.example`) |
+| Service                         | URL                                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Web app                         | http://localhost:5173                                                                                                            |
+| Component gallery (development) | http://localhost:5173/dev/gallery                                                                                                |
+| API                             | http://localhost:3000 (also proxied at http://localhost:5173/api)                                                                |
+| API docs (Swagger UI)           | http://localhost:3000/api/docs                                                                                                   |
+| Mailpit (captured email)        | http://localhost:8025                                                                                                            |
+| PostgreSQL                      | `localhost:5432`, database `hamcomms`; the app uses role `hamcomms_app`, migrations use `hamcomms` (passwords in `.env.example`) |
 
 ## Signing In During Development
 
 Run `pnpm db:seed` once (and again any time) to create test users for every role, all with the password `radio-check-one-two`:
 
-| Email                                           | Role                                                                |
-| ----------------------------------------------- | ------------------------------------------------------------------- |
-| admin@raceorg.test                              | Administrator                                                       |
-| coordinator@raceorg.test                        | Race Coordinator of the "Ridgeline 100K" sample race                |
-| organizer@raceorg.test                          | Race Organizer linked to that race                                  |
-| operator1@raceorg.test – operator3@raceorg.test | Operators with some sample gear (operator2 has contact sharing off) |
+| Email                                             | Role                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| admin@hamcomms.test                               | Administrator                                                       |
+| coordinator@hamcomms.test                         | Event Coordinator of the "Ridgeline 100K" sample event              |
+| organizer@hamcomms.test                           | Event Organizer linked to that event                                |
+| operator1@hamcomms.test – operator3@hamcomms.test | Operators with some sample gear (operator2 has contact sharing off) |
 
-The seed also creates two sample races: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact) and **Canyon Rim 50** (no Coordinator or Organizer, to show how race roles limit access).
+The seed also creates two sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact) and **Canyon Rim 50** (no Coordinator or Organizer, to show how event roles limit access).
 
 With `DEV_ROLE_SWITCHER=true` in `.env` (the default in `.env.example`), a **Dev** button in the top bar signs you in as any of them with one click. It exists only in development builds.
 
-Administrators can also see the app as another role, in any build, from **Administration › Role preview**: an Operator, or a Race Coordinator or Race Organizer of a chosen race, with live data; or any role with built-in sample data (made-up people and races, kept in the database's `sample` schema, rebuilt by `pnpm db:migrate`). A preview is read-only.
+Administrators can also see the app as another role, in any build, from **Administration › Role preview**: an Operator, or an Event Coordinator or Event Organizer of a chosen event, with live data; or any role with built-in sample data (made-up people and events, kept in the database's `sample` schema, rebuilt by `pnpm db:migrate`). A preview is read-only.
 
 To create a real first Administrator on a new installation, run `pnpm admin:invite you@example.org` and open the printed link.
 
@@ -74,7 +74,7 @@ To create a real first Administrator on a new installation, run `pnpm admin:invi
 | `pnpm build`                                   | Build all packages                                                                          |
 | `pnpm db:migrate`                              | Apply database migrations                                                                   |
 | `pnpm db:generate --name <name>`               | Create a migration from changes in `apps/api/src/db/schema/`                                |
-| `pnpm db:seed`                                 | Create the development test users and sample race (see above)                               |
+| `pnpm db:seed`                                 | Create the development test users and sample event (see above)                              |
 | `pnpm admin:invite <email>`                    | Create an Administrator invitation and print its link                                       |
 | `pnpm db:studio`                               | Browse and edit the local database in Drizzle Studio                                        |
 | `pnpm db:reset`                                | Delete the local database and recreate it from migrations                                   |
@@ -103,7 +103,7 @@ The **Testing** panel (beaker icon, from the Vitest extension) lists every test;
 
 ## Deployment
 
-RaceOrg ships as one Docker image (`Dockerfile`): the API, which also serves the built web app, configured entirely through environment variables. [Docs/Deployment.md](Docs/Deployment.md) covers everything needed to run it in production:
+HamComms ships as one Docker image (`Dockerfile`): the API, which also serves the built web app, configured entirely through environment variables. [Docs/Deployment.md](Docs/Deployment.md) covers everything needed to run it in production:
 
 - **Render and Cloudflare (recommended):** the `render.yaml` blueprint, with uploads and backups in Cloudflare R2.
 - **Self-hosting:** Docker Compose with PostgreSQL, and HTTPS from Caddy in the stack or from a reverse proxy you already run, such as nginx (`deploy/`).
@@ -115,7 +115,7 @@ RaceOrg ships as one Docker image (`Dockerfile`): the API, which also serves the
 apps/web/          React frontend
 apps/api/          Fastify API server
 packages/shared/   Validation schemas, types and constants shared by web and api
-docker/            Development database setup; the image's `raceorg` command
+docker/            Development database setup; the image's `hamcomms` command
 deploy/            Self-hosting: Docker Compose (app, PostgreSQL, optional Caddy)
 Docs/              Requirements, plans and the UI style guide
 tools/             Project scripts
@@ -123,4 +123,4 @@ tools/             Project scripts
 
 ## License
 
-RaceOrg is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version on a server that others use, you must make your modified source code available to those users.
+HamComms is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version on a server that others use, you must make your modified source code available to those users.

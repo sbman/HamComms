@@ -1,4 +1,4 @@
-import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from '@raceorg/shared';
+import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from '@hamcomms/shared';
 import { and, asc, eq, exists, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

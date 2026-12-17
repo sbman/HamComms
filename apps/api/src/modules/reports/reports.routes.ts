@@ -1,15 +1,15 @@
 import multipart from '@fastify/multipart';
-import { reportQuerySchema, reportSchema, reportUpdateSchema } from '@raceorg/shared';
+import { reportQuerySchema, reportSchema, reportUpdateSchema } from '@hamcomms/shared';
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
-import { files, races, reports, users } from '../../db/schema/index.ts';
+import { files, events, reports, users } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { readUpload, sendFile } from '../../lib/uploads.ts';
-import { loadRace } from '../races/races.service.ts';
+import { loadEvent } from '../events/events.service.ts';
 import {
   checkCanWrite,
   listReports,
@@ -33,7 +33,12 @@ const MAX_ATTACHMENTS = 20;
 
 const summarySchema = z.object({
   id: z.string(),
-  race: z.object({ id: z.string(), name: z.string(), startDate: z.string(), timeZone: z.string() }),
+  event: z.object({
+    id: z.string(),
+    name: z.string(),
+    startDate: z.string(),
+    timeZone: z.string(),
+  }),
   station: z.object({ id: z.string().nullable(), label: z.string() }).nullable(),
   author: z
     .object({ id: z.string(), fullName: z.string(), callsign: z.string().nullable() })
@@ -73,7 +78,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['reports'],
-        summary: 'Browse, filter and search reports, newest race first (FR-13.5, FR-13.6, TR-4.8)',
+        summary: 'Browse, filter and search reports, newest event first (FR-13.5, FR-13.6, TR-4.8)',
         querystring: reportQuerySchema,
         response: {
           200: z.object({
@@ -98,11 +103,11 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['reports'],
-        summary: 'Races, stations and authors that have reports, for the filters (FR-13.6)',
-        querystring: z.object({ raceId: z.uuid().optional() }),
+        summary: 'Events, stations and authors that have reports, for the filters (FR-13.6)',
+        querystring: z.object({ eventId: z.uuid().optional() }),
         response: {
           200: z.object({
-            races: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
+            events: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
             stations: z.array(z.object({ id: z.string(), label: z.string() })),
             authors: z.array(
               z.object({ id: z.string(), fullName: z.string(), callsign: z.string().nullable() }),
@@ -114,31 +119,31 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       requireReader(requireActor(request));
-      const visible = and(isNull(reports.archivedAt), isNull(races.archivedAt));
-      const raceRows = await db
-        .selectDistinct({ id: races.id, name: races.name, startDate: races.startDate })
+      const visible = and(isNull(reports.archivedAt), isNull(events.archivedAt));
+      const eventRows = await db
+        .selectDistinct({ id: events.id, name: events.name, startDate: events.startDate })
         .from(reports)
-        .innerJoin(races, eq(races.id, reports.raceId))
+        .innerJoin(events, eq(events.id, reports.eventId))
         .where(visible)
-        .orderBy(sql`${races.startDate} DESC`, asc(races.name));
-      const { raceId } = request.query;
-      const stationRows = raceId
+        .orderBy(sql`${events.startDate} DESC`, asc(events.name));
+      const { eventId } = request.query;
+      const stationRows = eventId
         ? await db
             .selectDistinct({ id: reports.stationId, label: reports.stationLabel })
             .from(reports)
-            .innerJoin(races, eq(races.id, reports.raceId))
-            .where(and(visible, eq(reports.raceId, raceId)))
+            .innerJoin(events, eq(events.id, reports.eventId))
+            .where(and(visible, eq(reports.eventId, eventId)))
             .orderBy(asc(reports.stationLabel))
         : [];
       const authorRows = await db
         .selectDistinct({ id: users.id, fullName: users.fullName, callsign: users.callsign })
         .from(reports)
-        .innerJoin(races, eq(races.id, reports.raceId))
+        .innerJoin(events, eq(events.id, reports.eventId))
         .innerJoin(users, eq(users.id, reports.authorId))
         .where(visible)
         .orderBy(asc(users.fullName));
       return {
-        races: raceRows,
+        events: eventRows,
         stations: stationRows.flatMap((s) =>
           s.id && s.label ? [{ id: s.id, label: s.label }] : [],
         ),
@@ -166,12 +171,12 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   );
 
   app.get(
-    '/races/:id/report-options',
+    '/events/:id/report-options',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['reports'],
-        summary: 'What you can report on for this race (FR-13.1, FR-13.3, FR-13.7)',
+        summary: 'What you can report on for this event (FR-13.1, FR-13.3, FR-13.7)',
         params: idParams,
         response: {
           200: z.object({
@@ -184,7 +189,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 reportId: z.string().nullable(),
               }),
             ),
-            raceLevel: z.object({ allowed: z.boolean(), reportId: z.string().nullable() }),
+            eventLevel: z.object({ allowed: z.boolean(), reportId: z.string().nullable() }),
           }),
           ...errors,
         },
@@ -193,19 +198,19 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       requireReader(actor);
-      const race = await loadRace(db, actor, request.params.id);
-      return reportOptions(db, actor, race);
+      const event = await loadEvent(db, actor, request.params.id);
+      return reportOptions(db, actor, event);
     },
   );
 
   app.post(
-    '/races/:id/reports',
+    '/events/:id/reports',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['reports'],
         summary:
-          'Submit a report for a station you worked, or a race-level report (FR-13.1–13.3, FR-13.7)',
+          'Submit a report for a station you worked, or an event-level report (FR-13.1–13.3, FR-13.7)',
         params: idParams,
         body: reportSchema,
         response: { 201: z.object({ id: z.string() }), ...errors },
@@ -214,15 +219,15 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request, reply) => {
       const actor = requireActor(request);
       requireReader(actor);
-      const race = await loadRace(db, actor, request.params.id, { write: true });
+      const event = await loadEvent(db, actor, request.params.id, { write: true });
       const { stationId, ...sections } = request.body;
-      const stationLabel = await checkCanWrite(db, actor, race, stationId);
+      const stationLabel = await checkCanWrite(db, actor, event, stationId);
       const [existing] = await db
         .select({ id: reports.id })
         .from(reports)
         .where(
           and(
-            eq(reports.raceId, race.id),
+            eq(reports.eventId, event.id),
             eq(reports.authorId, actor.userId),
             stationId ? eq(reports.stationId, stationId) : isNull(reports.stationId),
           ),
@@ -235,13 +240,13 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         );
       const [row] = await db
         .insert(reports)
-        .values({ raceId: race.id, stationId, stationLabel, authorId: actor.userId, ...sections })
+        .values({ eventId: event.id, stationId, stationLabel, authorId: actor.userId, ...sections })
         .returning({ id: reports.id });
       await recordAudit(db, actor, {
         action: 'create',
         entityType: 'report',
         entityId: row!.id,
-        label: `${race.name}: ${stationLabel ?? 'Race report'}`,
+        label: `${event.name}: ${stationLabel ?? 'Event report'}`,
       });
       return reply.status(201).send({ id: row!.id });
     },
@@ -301,7 +306,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         const [row] = await db
           .insert(files)
           .values({
-            raceId: report.raceId,
+            eventId: report.eventId,
             reportId: report.id,
             uploadedBy: actor.userId,
             originalName: name,

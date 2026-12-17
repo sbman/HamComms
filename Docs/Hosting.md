@@ -1,4 +1,4 @@
-# RaceOrg — Hosting Options and Costs
+# HamComms — Hosting Options and Costs
 
 **Version:** 0.1 (Draft)
 **Date:** 2026-12-01
@@ -8,9 +8,9 @@
 
 ---
 
-## 1. What RaceOrg Needs
+## 1. What HamComms Needs
 
-RaceOrg is a small application: a few hundred users, a few dozen at once at most, and busy mainly in the weeks around each race. The full stack needs:
+HamComms is a small application: a few hundred users, a few dozen at once at most, and busy mainly in the weeks around each event. The full stack needs:
 
 | Component | Minimum | Recommended |
 |---|---|---|
@@ -76,7 +76,7 @@ You push the code or Docker image; the platform runs it, provides HTTPS, and off
 
 | Item | Approx. cost | Notes |
 |---|---|---|
-| Domain name (e.g. `raceorg-yourclub.org`) | $10–20 per **year** | Any registrar (Cloudflare, Porkbun, Namecheap). Required for HTTPS and for reliable email delivery. |
+| Domain name (e.g. `hamcomms-yourclub.org`) | $10–20 per **year** | Any registrar (Cloudflare, Porkbun, Namecheap). Required for HTTPS and for reliable email delivery. |
 | Off-site backup storage (TR-11.8) | $0–1 | Backblaze B2 or Cloudflare R2. A few GB of backups costs pennies, and Cloudflare R2 includes 10 GB free. |
 | Uptime monitoring (TR-11.12) | $0 | Free tiers from UptimeRobot, Better Stack, or Healthchecks.io. |
 | Error tracking (TR-11.13) | $0 | Sentry free tier, or self-hosted GlitchTip. |
@@ -86,16 +86,16 @@ You push the code or Docker image; the platform runs it, provides HTTPS, and off
 
 ## 5. Email Delivery
 
-RaceOrg sends invitations, password resets and notifications by SMTP (TR-6.1). Sending directly from a VPS is unreliable (mail is often blocked or marked as spam), so use a transactional email service:
+HamComms sends invitations, password resets and notifications by SMTP (TR-6.1). Sending directly from a VPS is unreliable (mail is often blocked or marked as spam), so use a transactional email service:
 
 | Service | Free allowance | Paid entry | Notes |
 |---|---|---|---|
-| **Brevo** | ~300 emails/day | ~$9+ | Free tier is enough for RaceOrg. |
+| **Brevo** | ~300 emails/day | ~$9+ | Free tier is enough for HamComms. |
 | **Resend** | ~3,000 emails/month (100/day) | ~$20 | Developer-friendly. |
 | **Amazon SES** | — | ~$0.10 per 1,000 emails | Cheapest at volume. New accounts require a sandbox exit request. |
 | **Mailgun / SendGrid / Postmark** | Limited or trial | ~$15+ | Established alternatives. |
 
-At RaceOrg's volume, email should cost **$0–1 per month**. Free-tier allowances change often; confirm before choosing.
+At HamComms's volume, email should cost **$0–1 per month**. Free-tier allowances change often; confirm before choosing.
 
 ---
 
@@ -110,7 +110,7 @@ At RaceOrg's volume, email should cost **$0–1 per month**. Free-tier allowance
 Add roughly **$1–2/month** for the domain name (paid yearly), with free tiers covering email, monitoring and off-site backups.
 
 ### Why "least maintenance" is the default recommendation
-For a volunteer group, the main risk is not the monthly bill. It is the server being neglected when the volunteer who set it up moves on. A PaaS removes operating system patching, certificate management and database backups from the to-do list, at an extra cost of about $10/month. Because RaceOrg is packaged as a standard Docker image configured through environment variables (TR-11.1, TR-11.3), it can move between any of these options later without code changes.
+For a volunteer group, the main risk is not the monthly bill. It is the server being neglected when the volunteer who set it up moves on. A PaaS removes operating system patching, certificate management and database backups from the to-do list, at an extra cost of about $10/month. Because HamComms is packaged as a standard Docker image configured through environment variables (TR-11.1, TR-11.3), it can move between any of these options later without code changes.
 
 ---
 

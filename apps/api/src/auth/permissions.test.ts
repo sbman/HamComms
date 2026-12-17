@@ -1,11 +1,11 @@
-import type { InvitationRole } from '@raceorg/shared';
+import type { InvitationRole } from '@hamcomms/shared';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createRace,
+  createEvent,
   createTestApp,
   createUser,
-  giveRaceRole,
+  giveEventRole,
   resetDatabase,
   signIn,
   testConfig,
@@ -17,8 +17,8 @@ import { closeDb, createDb } from '../db/client.ts';
 import { registerAuth } from './auth.hooks.ts';
 import { can, type Actor, type ContactAccess, type ContactSubject } from './permissions.ts';
 
-const RACE_A = 'race-a';
-const RACE_B = 'race-b';
+const EVENT_A = 'event-a';
+const EVENT_B = 'event-b';
 
 function actor(overrides: Partial<Actor>): Actor {
   return {
@@ -32,17 +32,17 @@ function actor(overrides: Partial<Actor>): Actor {
     isAdmin: false,
     contactSharing: false,
     themePreference: 'system',
-    coordinatorRaceIds: new Set(),
-    organizerRaceIds: new Set(),
+    coordinatorEventIds: new Set(),
+    organizerEventIds: new Set(),
     ...overrides,
   };
 }
 
 const ACTORS = {
   administrator: actor({ isAdmin: true }),
-  coordinatorOfA: actor({ coordinatorRaceIds: new Set([RACE_A]) }),
+  coordinatorOfA: actor({ coordinatorEventIds: new Set([EVENT_A]) }),
   operator: actor({}),
-  organizerOfA: actor({ kind: 'organizer', callsign: null, organizerRaceIds: new Set([RACE_A]) }),
+  organizerOfA: actor({ kind: 'organizer', callsign: null, organizerEventIds: new Set([EVENT_A]) }),
 };
 type Who = keyof typeof ACTORS;
 
@@ -65,53 +65,53 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
-      'view race A',
-      (a) => can.viewRace(a, RACE_A),
+      'view event A',
+      (a) => can.viewEvent(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: true },
     ],
     [
-      'view race B',
-      (a) => can.viewRace(a, RACE_B),
+      'view event B',
+      (a) => can.viewEvent(a, EVENT_B),
       { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
     ],
     [
-      'manage race A',
-      (a) => can.manageRace(a, RACE_A),
+      'manage event A',
+      (a) => can.manageEvent(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
-      'create, cancel, copy and delete races; appoint coordinators',
-      (a) => can.administerRaces(a),
+      'create, cancel, copy and delete events; appoint coordinators',
+      (a) => can.administerEvents(a),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
-      'link organizers to race A',
-      (a) => can.linkOrganizers(a, RACE_A),
+      'link organizers to event A',
+      (a) => can.linkOrganizers(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
-      'link organizers to race B',
-      (a) => can.linkOrganizers(a, RACE_B),
+      'link organizers to event B',
+      (a) => can.linkOrganizers(a, EVENT_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
-      'request to work races',
+      'request to work events',
       (a) => can.requestToWork(a),
       { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
     ],
     [
-      'view staffing for race A',
-      (a) => can.viewStaffing(a, RACE_A),
+      'view staffing for event A',
+      (a) => can.viewStaffing(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
     ],
     [
-      'view the race A team (operator not assigned)',
-      (a) => can.viewTeam(a, RACE_A),
+      'view the event A team (operator not assigned)',
+      (a) => can.viewTeam(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: true },
     ],
     [
-      'view the race B team',
-      (a) => can.viewTeam(a, RACE_B),
+      'view the event B team',
+      (a) => can.viewTeam(a, EVENT_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
@@ -120,13 +120,13 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: true, operator: true, organizerOfA: false },
     ],
     [
-      'write a race-level report for race A',
-      (a) => can.writeRaceReport(a, RACE_A),
+      'write an event-level report for event A',
+      (a) => can.writeEventReport(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
-      'mark attendance for race A',
-      (a) => can.markAttendance(a, RACE_A),
+      'mark attendance for event A',
+      (a) => can.markAttendance(a, EVENT_A),
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
@@ -140,8 +140,8 @@ describe('permission matrix (TR-5.12)', () => {
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
-      'manage race B',
-      (a) => can.manageRace(a, RACE_B),
+      'manage event B',
+      (a) => can.manageEvent(a, EVENT_B),
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
@@ -169,17 +169,17 @@ describe('permission matrix (TR-5.12)', () => {
     ],
     [
       'organizer',
-      [RACE_A],
+      [EVENT_A],
       { administrator: true, coordinatorOfA: true, operator: false, organizerOfA: false },
     ],
     [
       'organizer',
-      [RACE_B],
+      [EVENT_B],
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
     [
       'organizer',
-      [RACE_A, RACE_B],
+      [EVENT_A, EVENT_B],
       { administrator: true, coordinatorOfA: false, operator: false, organizerOfA: false },
     ],
   ];
@@ -192,19 +192,19 @@ describe('permission matrix (TR-5.12)', () => {
     }
   }
 
-  for (const [role, raceIds, expected] of inviteCases) {
+  for (const [role, eventIds, expected] of inviteCases) {
     for (const who of Object.keys(ACTORS) as Who[]) {
-      it(`${who} ${expected[who] ? 'can' : 'cannot'} invite a ${role} for [${raceIds.join(', ')}]`, () => {
-        expect(can.invite(ACTORS[who], role, raceIds)).toBe(expected[who]);
+      it(`${who} ${expected[who] ? 'can' : 'cannot'} invite a ${role} for [${eventIds.join(', ')}]`, () => {
+        expect(can.invite(ACTORS[who], role, eventIds)).toBe(expected[who]);
       });
     }
   }
 });
 
 describe('route access declarations (TR-5.10)', () => {
-  it('FR-10.3 operators assigned to a race see its team', () => {
-    expect(can.viewTeam(actor({ assignedRaceIds: [RACE_A] }), RACE_A)).toBe(true);
-    expect(can.viewTeam(actor({ assignedRaceIds: [RACE_A] }), RACE_B)).toBe(false);
+  it('FR-10.3 operators assigned to an event see its team', () => {
+    expect(can.viewTeam(actor({ assignedEventIds: [EVENT_A] }), EVENT_A)).toBe(true);
+    expect(can.viewTeam(actor({ assignedEventIds: [EVENT_A] }), EVENT_B)).toBe(false);
   });
 
   it('refuses to start if an API route does not declare who may call it', async () => {
@@ -228,7 +228,7 @@ describe('route access declarations (TR-5.10)', () => {
   });
 });
 
-describe('race visibility for Race Organizers (FR-4.9)', () => {
+describe('event visibility for Event Organizers (FR-4.9)', () => {
   let t: TestContext;
   beforeAll(async () => {
     t = await createTestApp();
@@ -236,17 +236,17 @@ describe('race visibility for Race Organizers (FR-4.9)', () => {
   afterAll(async () => t.close());
   beforeEach(resetDatabase);
 
-  it('Race Organizers see only their linked races; operators see all', async () => {
-    const linked = await createRace(t.db, 'Linked');
-    await createRace(t.db, 'Other');
+  it('Event Organizers see only their linked events; operators see all', async () => {
+    const linked = await createEvent(t.db, 'Linked');
+    await createEvent(t.db, 'Other');
     const organizer = await createUser(t.db, { kind: 'organizer' });
-    await giveRaceRole(t.db, organizer.id, linked.id, 'organizer');
+    await giveEventRole(t.db, organizer.id, linked.id, 'organizer');
     const operator = await createUser(t.db);
 
     const names = async (email: string) => {
       const { headers } = await signIn(t.app, email);
-      const res = await t.app.inject({ method: 'GET', url: '/api/v1/races', headers });
-      return res.json().races.map((r: { name: string }) => r.name);
+      const res = await t.app.inject({ method: 'GET', url: '/api/v1/events', headers });
+      return res.json().events.map((r: { name: string }) => r.name);
     };
 
     expect(await names(organizer.email)).toEqual(['Linked']);
@@ -262,7 +262,7 @@ describe('development role switcher (TR-12.4–12.7)', () => {
       loadConfig({
         NODE_ENV: 'production',
         DEV_ROLE_SWITCHER: 'true',
-        APP_URL: 'https://raceorg.example.org',
+        APP_URL: 'https://hamcomms.example.org',
         DATABASE_URL: 'postgres://a:b@localhost/db',
         SMTP_HOST: 'smtp.example.org',
         SMTP_PORT: '587',
@@ -290,12 +290,12 @@ describe('development role switcher (TR-12.4–12.7)', () => {
     const config = testConfig({ NODE_ENV: 'development', DEV_ROLE_SWITCHER: 'true' });
     const db = createDb(config.DATABASE_URL);
     const app = await buildApp({ config, db, sendEmail: async () => {} });
-    const seeded = await createUser(db, { email: 'operator1@raceorg.test' });
+    const seeded = await createUser(db, { email: 'operator1@hamcomms.test' });
     const real = await createUser(db, { email: 'real.person@example.org', isAdmin: true });
 
     const personas = await app.inject({ method: 'GET', url: '/api/dev/personas' });
     expect(personas.json().personas.map((p: { email: string }) => p.email)).toEqual([
-      'operator1@raceorg.test',
+      'operator1@hamcomms.test',
     ]);
 
     const asReal = await app.inject({
@@ -329,20 +329,20 @@ describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () =
   const subject = (overrides: Partial<ContactSubject> = {}): ContactSubject => ({
     id: 'subject',
     contactSharing: true,
-    workingRaceIds: [],
-    assignedRaceIds: [],
-    coordinatorRaceIds: [],
+    workingEventIds: [],
+    assignedEventIds: [],
+    coordinatorEventIds: [],
     ...overrides,
   });
-  const onTeamA = subject({ workingRaceIds: [RACE_A], assignedRaceIds: [RACE_A] });
+  const onTeamA = subject({ workingEventIds: [EVENT_A], assignedEventIds: [EVENT_A] });
   const privateOnTeamA = subject({
-    workingRaceIds: [RACE_A],
-    assignedRaceIds: [RACE_A],
+    workingEventIds: [EVENT_A],
+    assignedEventIds: [EVENT_A],
     contactSharing: false,
   });
-  const requestedA = subject({ workingRaceIds: [RACE_A] });
-  const coordinatorOfA = subject({ coordinatorRaceIds: [RACE_A], contactSharing: false });
-  const teammateOnA = actor({ assignedRaceIds: [RACE_A] });
+  const requestedA = subject({ workingEventIds: [EVENT_A] });
+  const coordinatorOfA = subject({ coordinatorEventIds: [EVENT_A], contactSharing: false });
+  const teammateOnA = actor({ assignedEventIds: [EVENT_A] });
 
   const cases: [string, Actor, ContactSubject, ContactAccess][] = [
     [
@@ -358,41 +358,41 @@ describe('contact visibility (FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11)', () =
       'full',
     ],
     [
-      'Coordinators see operators assigned to their race',
+      'Coordinators see operators assigned to their event',
       ACTORS.coordinatorOfA,
       privateOnTeamA,
       'full',
     ],
     [
-      'Coordinators see operators who requested their race',
+      'Coordinators see operators who requested their event',
       ACTORS.coordinatorOfA,
       requestedA,
       'full',
     ],
     [
-      'Coordinators do not see operators of other races',
-      actor({ coordinatorRaceIds: new Set([RACE_B]) }),
+      'Coordinators do not see operators of other events',
+      actor({ coordinatorEventIds: new Set([EVENT_B]) }),
       onTeamA,
       'none',
     ],
-    ['teammates see opted-in operators on the same race', teammateOnA, onTeamA, 'shared'],
+    ['teammates see opted-in operators on the same event', teammateOnA, onTeamA, 'shared'],
     ['teammates do not see operators who opted out', teammateOnA, privateOnTeamA, 'none'],
-    ['operators not on the race see nothing', ACTORS.operator, onTeamA, 'none'],
+    ['operators not on the event see nothing', ACTORS.operator, onTeamA, 'none'],
     [
-      'Organizers see opted-in operators assigned to their race',
+      'Organizers see opted-in operators assigned to their event',
       ACTORS.organizerOfA,
       onTeamA,
       'shared',
     ],
     ['Organizers do not see operators who opted out', ACTORS.organizerOfA, privateOnTeamA, 'none'],
     [
-      "Organizers always see their race's Coordinators",
+      "Organizers always see their event's Coordinators",
       ACTORS.organizerOfA,
       coordinatorOfA,
       'full',
     ],
     [
-      'requesting a race does not share contact with Organizers',
+      'requesting an event does not share contact with Organizers',
       ACTORS.organizerOfA,
       requestedA,
       'none',

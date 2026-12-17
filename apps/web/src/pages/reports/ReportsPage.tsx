@@ -8,12 +8,12 @@ import {
   LoadingState,
   Select,
 } from '../../components/ui/index.ts';
-import { formatRaceDates } from '../../lib/format.ts';
+import { formatEventDates } from '../../lib/format.ts';
 import { useReportFilters, useReports, type ReportFilterValues } from '../../lib/reports.ts';
 import { PageHeader } from '../PageHeader.tsx';
 import { ReportCard } from './report-parts.tsx';
 
-const KEYS = ['raceId', 'stationId', 'authorId', 'from', 'until', 'q'] as const;
+const KEYS = ['eventId', 'stationId', 'authorId', 'from', 'until', 'q'] as const;
 
 /** Every after-action report, filtered and searched (FR-13.5, FR-13.6, TR-4.8). */
 export function ReportsPage() {
@@ -23,7 +23,7 @@ export function ReportsPage() {
   );
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [search, setSearch] = useState(filters.q ?? '');
-  const options = useReportFilters(filters.raceId);
+  const options = useReportFilters(filters.eventId);
   const reports = useReports({ ...filters, page });
 
   const set = (changes: Partial<Record<(typeof KEYS)[number] | 'page', string | undefined>>) =>
@@ -42,7 +42,7 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Reports">After-action reports from every race, newest first.</PageHeader>
+      <PageHeader title="Reports">After-action reports from every event, newest first.</PageHeader>
       <div className="flex max-w-5xl flex-col gap-6">
         <form
           role="search"
@@ -68,22 +68,22 @@ export function ReportsPage() {
             </Button>
           </div>
           <Select
-            label="Race"
-            value={filters.raceId ?? ''}
-            onChange={(e) => set({ raceId: e.target.value || undefined, stationId: undefined })}
+            label="Event"
+            value={filters.eventId ?? ''}
+            onChange={(e) => set({ eventId: e.target.value || undefined, stationId: undefined })}
             options={[
-              { value: '', label: 'All races' },
-              ...(options.data?.races ?? []).map((r) => ({
+              { value: '', label: 'All events' },
+              ...(options.data?.events ?? []).map((r) => ({
                 value: r.id,
-                label: `${r.name} (${formatRaceDates(r.startDate, r.startDate)})`,
+                label: `${r.name} (${formatEventDates(r.startDate, r.startDate)})`,
               })),
             ]}
           />
           <Select
             label="Station"
             value={filters.stationId ?? ''}
-            disabled={!filters.raceId}
-            hint={filters.raceId ? undefined : 'Choose a race first.'}
+            disabled={!filters.eventId}
+            hint={filters.eventId ? undefined : 'Choose an event first.'}
             onChange={(e) => set({ stationId: e.target.value || undefined })}
             options={[
               { value: '', label: 'All stations' },
@@ -103,13 +103,13 @@ export function ReportsPage() {
             ]}
           />
           <DisplayField
-            label="Race date from"
+            label="Event date from"
             type="date"
             value={filters.from ?? ''}
             onChange={(e) => set({ from: e.target.value || undefined })}
           />
           <DisplayField
-            label="Race date until"
+            label="Event date until"
             type="date"
             value={filters.until ?? ''}
             onChange={(e) => set({ until: e.target.value || undefined })}
@@ -137,7 +137,7 @@ export function ReportsPage() {
           <EmptyState title="No reports found">
             {params.size > 0
               ? 'Try fewer filters or other words.'
-              : 'Reports appear here after races.'}
+              : 'Reports appear here after events.'}
           </EmptyState>
         ) : (
           <section aria-label="Results" className="flex flex-col gap-3">

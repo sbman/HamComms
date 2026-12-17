@@ -5,7 +5,7 @@ import { expectAccessible, SEEDED, signInWithForm } from './helpers.ts';
 // both themes, checked with axe for WCAG 2.2 AA including color contrast.
 // Screen-reader checks of the key journeys are done by hand.
 
-const RACE_PAGES = [
+const EVENT_PAGES = [
   '',
   '/stations',
   '/frequencies',
@@ -21,7 +21,7 @@ const RACE_PAGES = [
 const PAGES = [
   '/mine',
   '/mine/history',
-  '/races',
+  '/events',
   '/calendar',
   '/reports',
   '/profile',
@@ -50,12 +50,12 @@ for (const theme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await signInWithForm(page, SEEDED.admin);
 
-    await page.goto('/races');
+    await page.goto('/events');
     await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
-    await expect(page).toHaveURL(/\/races\/[0-9a-f-]{36}$/);
-    const race = new URL(page.url()).pathname;
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    const event = new URL(page.url()).pathname;
 
-    for (const path of [...PAGES, ...RACE_PAGES.map((p) => race + p)]) {
+    for (const path of [...PAGES, ...EVENT_PAGES.map((p) => event + p)]) {
       await test.step(path, async () => {
         await page.goto(path);
         await settle(page);

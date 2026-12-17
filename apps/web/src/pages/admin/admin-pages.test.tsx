@@ -62,7 +62,7 @@ describe('operator directory (FR-8.5)', () => {
   });
 
   it('is only for Administrators', async () => {
-    fakeApi(signedInAs(testUser({ coordinatorRaceIds: ['r1'] })));
+    fakeApi(signedInAs(testUser({ coordinatorEventIds: ['r1'] })));
     renderApp('/admin/operators');
 
     expect(await screen.findByText('Not available')).toBeInTheDocument();

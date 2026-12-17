@@ -24,7 +24,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 
 | Phase | Name | Status |
 |---|---|---|
-| 14 | The rename: HamComms and events | Not started |
+| 14 | The rename: HamComms and events | In progress: built and tested; the owner commits and renames the GitHub repository |
 | 15 | Event Administrators and the system Administrator | Not started |
 | 16 | Events of every kind: types, locations, drafts | Not started |
 | 17 | Groups and verified clubs | Not started |
@@ -63,22 +63,30 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** the same application as version 1, called HamComms and talking about events instead of races everywhere: code, database, API, screens, emails and documents. Nothing new is built in this phase, so any test that breaks shows a rename mistake.
 
 **Tasks**
-- [ ] Product name: RaceOrg → HamComms in the app (wordmark, titles, page `<title>`, emails, PDF and CSV output, the user guide), README, CLAUDE.md (including "What RaceOrg Is"), and the documents in `Docs/` that are still current
-- [ ] Packages `@raceorg/*` → `@hamcomms/*`; scripts, imports, Vite and esbuild settings
-- [ ] Race → event in the database (tables, columns, constraints, indexes), the API (`/api/v1/races` → `/api/v1/events`, module `races` → `events`), the web app (routes `/races` → `/events`, pages, hooks, components) and shared schemas and constants
-- [ ] Roles: Race Coordinator → Event Coordinator, Race Organizer → Event Organizer (role values, labels, emails, guide); "race manager" → "event manager" in code and comments
-- [ ] Tracking system → tracking method, now optional (FR-4.6)
-- [ ] New migration history: replace migrations `0000`–`0018` with one baseline migration of the renamed schema (TR-4.14); the sample-data schema and grants rebuild as before
-- [ ] Names in operations: database and role names (`hamcomms`, `hamcomms_app`), cookie names, the theme's `localStorage` key, Docker image and Compose project, the `raceorg` command in the image (`hamcomms`), `render.yaml`, `deploy/` files, environment variable examples, `.vscode/` configurations
-- [ ] Seed data and browser tests renamed; seeded events keep their names ("Ridgeline 100K" is still a race, now an event of type foot race in Phase 16)
-- [ ] Test names keep their requirement IDs (the IDs didn't change)
+- [x] Product name: RaceOrg → HamComms in the app (wordmark, titles, page `<title>`, emails, PDF and CSV output, the user guide), README, CLAUDE.md (including "What RaceOrg Is"), and the documents in `Docs/` that are still current
+- [x] Packages `@raceorg/*` → `@hamcomms/*`; scripts, imports, Vite and esbuild settings
+- [x] Race → event in the database (tables, columns, constraints, indexes), the API (`/api/v1/races` → `/api/v1/events`, module `races` → `events`), the web app (routes `/races` → `/events`, pages, hooks, components) and shared schemas and constants
+- [x] Roles: Race Coordinator → Event Coordinator, Race Organizer → Event Organizer (role values, labels, emails, guide); "race manager" → "event manager" in code and comments
+- [x] Tracking system → tracking method, now optional (FR-4.6)
+- [x] New migration history: replace migrations `0000`–`0018` with one baseline migration of the renamed schema (TR-4.14); the sample-data schema and grants rebuild as before
+- [x] Names in operations: database and role names (`hamcomms`, `hamcomms_app`), cookie names, the theme's `localStorage` key, Docker image and Compose project, the `raceorg` command in the image (`hamcomms`), `render.yaml`, `deploy/` files, environment variable examples, `.vscode/` configurations
+- [x] Seed data and browser tests renamed; seeded events keep their names ("Ridgeline 100K" is still a race, now an event of type foot race in Phase 16)
+- [x] Test names keep their requirement IDs (the IDs didn't change)
 - [ ] The owner renames the GitHub repository (GitHub redirects the old address) and updates the local remote
 
 **Exit criteria**
-- [ ] `git grep -i -E 'raceorg|race ?org'` finds only the archived plan, the decision log's history, the revision histories and the version 1 tag's notes; `git grep -w -i race` finds only places where a race really is meant (e.g. the "foot race" event type, seed data)
-- [ ] All tests pass; the development stack starts from a fresh database (`pnpm db:reset`)
+- [x] `git grep -i -E 'raceorg|race ?org'` finds only the archived plan, the decision log's history, the revision histories and the version 1 tag's notes; `git grep -w -i race` finds only places where a race really is meant (e.g. the "foot race" event type, seed data)
+- [x] All tests pass; the development stack starts from a fresh database (`pnpm db:reset`)
 
 **Notes**
+- **How it was done:** a script replaced `RaceOrg`/`raceorg` with `HamComms`/`hamcomms` and race with event in every tracked text file, keeping case and camelCase (`raceId` → `eventId`, `loadRace` → `loadEvent`, `RACE_A` → `EVENT_A`), leaving words like "trace" and "brace" and the phrase "race condition" alone, and correcting "a event" to "an event". Then 42 files and folders were renamed (`modules/races` → `modules/events`, `pages/races` → `pages/events`, `race-context.ts` → `event-context.ts`, `docker/raceorg.sh` → `docker/hamcomms.sh`, …). The requirement documents, the policies, the archive and CLAUDE.md's decision log were left as written.
+- **Browser event handlers** in three event pages were named `event`, which would have clashed with the renamed variables; they are now `e`.
+- **Baseline migration:** `apps/api/drizzle/` now holds `0000_baseline.sql`, generated from the schema, and `0001_seed_gear_categories.sql`, the two version 1 gear seeds combined. The test helpers load the seed by its new name. Checked by applying version 1's 19 migrations and the new two to separate databases: after renaming, the schemas match statement for statement (169 each), apart from the organization name's default, which is now "HamComms"; the gear categories match row for row.
+- **Tracking method:** the column, API field and labels are now "tracking method" (`tracking_method`, `trackingMethod`). It was already optional.
+- **Operations names:** databases and roles `hamcomms` and `hamcomms_app`; the theme key `hamcomms-theme`; the image's command `hamcomms`; Compose project `hamcomms` in `deploy/`. On the test server a new deployment makes new volumes (`hamcomms_…`), so the old `raceorg_…` volumes can be deleted once version 1 is retired there. The local development containers are still named after the repository folder (`raceorg-…`) until the folder is renamed.
+- **Kept on purpose:** the `--ro-*` color tokens (internal names, used in hundreds of places; renaming them gains nothing), the sample events' names, and test names (their requirement IDs didn't change).
+- **Local set-up after pulling:** update `.env` from `.env.example` (database names and roles changed), then `pnpm install` and `pnpm db:reset`.
+- **Checks:** `pnpm check` passes with the same counts as before (375 API, 145 web, 21 shared tests); browser tests 47 passed in development (a first run hit the known Vite start-up reload, re-run clean) and 42 against the production build; the production image builds and contains the `hamcomms` command; the style-guide images regenerate identically.
 
 ---
 

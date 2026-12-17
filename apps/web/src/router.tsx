@@ -15,23 +15,23 @@ import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
 import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
-import { RaceDocumentPage } from './pages/races/RaceDocumentPage.tsx';
-import { RaceLayout } from './pages/races/RaceLayout.tsx';
-import { FrequenciesPage } from './pages/races/FrequenciesPage.tsx';
-import { CoveragePage } from './pages/races/CoveragePage.tsx';
-import { RequestsReviewPage } from './pages/races/RequestsReviewPage.tsx';
+import { EventDocumentPage } from './pages/events/EventDocumentPage.tsx';
+import { EventLayout } from './pages/events/EventLayout.tsx';
+import { FrequenciesPage } from './pages/events/FrequenciesPage.tsx';
+import { CoveragePage } from './pages/events/CoveragePage.tsx';
+import { RequestsReviewPage } from './pages/events/RequestsReviewPage.tsx';
 import { HistoryPage } from './pages/history/HistoryPage.tsx';
-import { RaceReportsPage } from './pages/races/RaceReportsPage.tsx';
+import { EventReportsPage } from './pages/events/EventReportsPage.tsx';
 import { EditReportPage, NewReportPage } from './pages/reports/ReportFormPage.tsx';
 import { ReportPage } from './pages/reports/ReportPage.tsx';
 import { ReportsPage } from './pages/reports/ReportsPage.tsx';
-import { SchedulePage } from './pages/races/SchedulePage.tsx';
-import { TeamPage } from './pages/races/TeamPage.tsx';
+import { SchedulePage } from './pages/events/SchedulePage.tsx';
+import { TeamPage } from './pages/events/TeamPage.tsx';
 import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
-import { RaceOverviewPage } from './pages/races/RaceOverviewPage.tsx';
-import { RaceRequestPage } from './pages/races/RaceRequestPage.tsx';
-import { RacesPage } from './pages/races/RacesPage.tsx';
-import { StationsPage } from './pages/races/StationsPage.tsx';
+import { EventOverviewPage } from './pages/events/EventOverviewPage.tsx';
+import { EventRequestPage } from './pages/events/EventRequestPage.tsx';
+import { EventsPage } from './pages/events/EventsPage.tsx';
+import { StationsPage } from './pages/events/StationsPage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -76,35 +76,35 @@ export const routes: RouteObject[] = [
               { path: 'reports', element: <ReportsPage /> },
               { path: 'reports/:reportId', element: <ReportPage /> },
               { path: 'reports/:reportId/edit', element: <EditReportPage /> },
-              { path: 'races', element: <RacesPage /> },
+              { path: 'events', element: <EventsPage /> },
               {
-                path: 'races/new',
+                path: 'events/new',
                 lazy: async () => {
-                  const { RaceCreatePage } = await import('./pages/races/RaceCreatePage.tsx');
+                  const { EventCreatePage } = await import('./pages/events/EventCreatePage.tsx');
                   return {
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
-                        <RaceCreatePage />
+                        <EventCreatePage />
                       </RequireRole>
                     ),
                   };
                 },
               },
               {
-                path: 'races/:id',
-                element: <RaceLayout />,
+                path: 'events/:id',
+                element: <EventLayout />,
                 children: [
-                  { index: true, element: <RaceOverviewPage /> },
+                  { index: true, element: <EventOverviewPage /> },
                   { path: 'stations', element: <StationsPage /> },
                   { path: 'frequencies', element: <FrequenciesPage /> },
-                  { path: 'documentation', element: <RaceDocumentPage kind="documentation" /> },
-                  { path: 'guidelines', element: <RaceDocumentPage kind="guidelines" /> },
-                  { path: 'request', element: <RaceRequestPage /> },
+                  { path: 'documentation', element: <EventDocumentPage kind="documentation" /> },
+                  { path: 'guidelines', element: <EventDocumentPage kind="guidelines" /> },
+                  { path: 'request', element: <EventRequestPage /> },
                   { path: 'coverage', element: <CoveragePage /> },
                   { path: 'requests', element: <RequestsReviewPage /> },
                   { path: 'team', element: <TeamPage /> },
                   { path: 'schedule', element: <SchedulePage /> },
-                  { path: 'reports', element: <RaceReportsPage /> },
+                  { path: 'reports', element: <EventReportsPage /> },
                   { path: 'reports/new', element: <NewReportPage /> },
                 ],
               },

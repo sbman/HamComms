@@ -1,5 +1,5 @@
 import multipart from '@fastify/multipart';
-import { settingsSchema } from '@raceorg/shared';
+import { settingsSchema } from '@hamcomms/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

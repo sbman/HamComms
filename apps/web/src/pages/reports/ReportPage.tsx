@@ -1,11 +1,11 @@
-import { REPORT_SECTIONS } from '@raceorg/shared';
+import { REPORT_SECTIONS } from '@hamcomms/shared';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
 import { useArchiveChange } from '../../lib/admin.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
-import { formatFileSize, formatRaceDates } from '../../lib/format.ts';
+import { formatFileSize, formatEventDates } from '../../lib/format.ts';
 import { useReport, useReportActions } from '../../lib/reports.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
@@ -44,11 +44,11 @@ export function ReportPage() {
           ← All reports
         </Link>
       </p>
-      <PageHeader title={r.station ? r.station.label : 'Race report'}>
-        <Link to={`/races/${r.race.id}`} className="focus-ring text-accent-text underline">
-          {r.race.name}
+      <PageHeader title={r.station ? r.station.label : 'Event report'}>
+        <Link to={`/events/${r.event.id}`} className="focus-ring text-accent-text underline">
+          {r.event.name}
         </Link>
-        , {formatRaceDates(r.race.startDate, r.race.startDate)} · by{' '}
+        , {formatEventDates(r.event.startDate, r.event.startDate)} · by{' '}
         {r.author
           ? `${r.author.fullName}${r.author.callsign ? ` (${r.author.callsign})` : ''}`
           : 'a former member'}

@@ -4,16 +4,16 @@ services:
   postgres:
     image: postgres:18.7-alpine
     environment:
-      POSTGRES_USER: raceorg
-      POSTGRES_PASSWORD: raceorg_dev
-      POSTGRES_DB: raceorg
+      POSTGRES_USER: hamcomms
+      POSTGRES_PASSWORD: hamcomms_dev
+      POSTGRES_DB: hamcomms
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql
       - ./docker/postgres/init-dev.sql:/docker-entrypoint-initdb.d/init-dev.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U raceorg -d raceorg']
+      test: ['CMD-SHELL', 'pg_isready -U hamcomms -d hamcomms']
       interval: 2s
       timeout: 3s
       retries: 15

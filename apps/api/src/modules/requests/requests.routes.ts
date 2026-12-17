@@ -1,11 +1,11 @@
 import {
   AVAILABILITIES,
   GEAR_ICON_NAMES,
-  RACE_STATUSES,
-  raceRequestSchema,
+  EVENT_STATUSES,
+  eventRequestSchema,
   REQUEST_STATUSES,
   zonedToUtc,
-} from '@raceorg/shared';
+} from '@hamcomms/shared';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -16,19 +16,19 @@ import type { Database } from '../../db/client.ts';
 import {
   assignments,
   gearItems,
-  raceRequests,
-  races,
+  eventRequests,
+  events,
   requestGear,
   requestStations,
   stations,
-  type Race,
+  type Event,
 } from '../../db/schema/index.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden } from '../../lib/errors.ts';
 import { withdrawnEmail } from '../../email/templates/staffing-emails.ts';
-import { loadRace } from '../races/races.service.ts';
+import { loadEvent } from '../events/events.service.ts';
 import { coordinatorEmails } from '../staffing/staffing.service.ts';
-import { describeRequest, findRequest, raceStart, requestWindow } from './requests.service.ts';
+import { describeRequest, findRequest, eventStart, requestWindow } from './requests.service.ts';
 
 const myRequestSchema = z.object({
   id: z.string(),
@@ -60,28 +60,28 @@ const errors = {
   404: errorResponseSchema,
   409: errorResponseSchema,
 };
-const raceParams = z.object({ id: z.uuid() });
+const eventParams = z.object({ id: z.uuid() });
 
-type RequestInput = z.output<typeof raceRequestSchema>;
+type RequestInput = z.output<typeof eventRequestSchema>;
 
 const closed = (reason: string | null) =>
-  new AppError(409, 'REQUESTS_CLOSED', reason ?? 'Requests are closed for this race.');
+  new AppError(409, 'REQUESTS_CLOSED', reason ?? 'Requests are closed for this event.');
 
-/** Only operators work races (FR-1.8); Race Organizers don't make requests. */
+/** Only operators work events (FR-1.8); Event Organizers don't make requests. */
 function requireOperator(actor: Actor) {
-  if (!can.requestToWork(actor)) throw forbidden('Race Organizers don’t request to work races.');
+  if (!can.requestToWork(actor)) throw forbidden('Event Organizers don’t request to work events.');
 }
 
-/** Stations must belong to the race; gear must belong to the operator. */
-async function checkChoices(db: Database, race: Race, userId: string, input: RequestInput) {
+/** Stations must belong to the event; gear must belong to the operator. */
+async function checkChoices(db: Database, event: Event, userId: string, input: RequestInput) {
   if (input.stationIds.length > 0) {
     const found = await db
       .select({ id: stations.id })
       .from(stations)
-      .where(and(eq(stations.raceId, race.id), inArray(stations.id, input.stationIds)));
+      .where(and(eq(stations.eventId, event.id), inArray(stations.id, input.stationIds)));
     if (found.length !== input.stationIds.length)
-      throw new AppError(400, 'VALIDATION_ERROR', 'Choose stations from this race.', {
-        stationIds: 'Choose stations from this race.',
+      throw new AppError(400, 'VALIDATION_ERROR', 'Choose stations from this event.', {
+        stationIds: 'Choose stations from this event.',
       });
   }
   if (input.gearItemIds.length > 0) {
@@ -96,25 +96,25 @@ async function checkChoices(db: Database, race: Race, userId: string, input: Req
   }
 }
 
-/** Requests to work races (FR-10). */
+/** Requests to work events (FR-10). */
 export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app,
   { db, config, sendEmail },
 ) => {
-  async function context(actor: Actor, raceId: string, write = false) {
-    const race = await loadRace(db, actor, raceId, { write });
-    const window = requestWindow(race, await raceStart(db, race));
-    return { race, window, existing: await findRequest(db, race.id, actor.userId) };
+  async function context(actor: Actor, eventId: string, write = false) {
+    const event = await loadEvent(db, actor, eventId, { write });
+    const window = requestWindow(event, await eventStart(db, event));
+    return { event, window, existing: await findRequest(db, event.id, actor.userId) };
   }
 
   app.get(
-    '/races/:id/my-request',
+    '/events/:id/my-request',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['requests'],
-        summary: 'Your request for this race, and whether you can make or change one (FR-10)',
-        params: raceParams,
+        summary: 'Your request for this event, and whether you can make or change one (FR-10)',
+        params: eventParams,
         response: { 200: responseSchema, ...errors },
       },
     },
@@ -127,38 +127,38 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   );
 
   app.put(
-    '/races/:id/my-request',
+    '/events/:id/my-request',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['requests'],
-        summary: 'Make or change your request to work this race (FR-10.1–10.7)',
-        params: raceParams,
-        body: raceRequestSchema,
+        summary: 'Make or change your request to work this event (FR-10.1–10.7)',
+        params: eventParams,
+        body: eventRequestSchema,
         response: { 200: responseSchema, ...errors },
       },
     },
     async (request) => {
       const actor = requireActor(request);
       requireOperator(actor);
-      const { race, window, existing } = await context(actor, request.params.id, true);
+      const { event, window, existing } = await context(actor, request.params.id, true);
       // A withdrawn request counts as new when it's sent again (FR-10.7).
       const isNew = !existing || existing.status === 'withdrawn';
       if (isNew ? !window.canCreate : !window.canChange) throw closed(window.reason);
 
       const input = request.body;
-      await checkChoices(db, race, actor.userId, input);
+      await checkChoices(db, event, actor.userId, input);
       // Not available: no stations, gear or time window to record.
       const declined = input.availability === 'not_available';
       const values = {
         availability: input.availability,
         anyStation: !declined && input.anyStation,
         availableFrom:
-          declined || !input.availableFrom ? null : zonedToUtc(input.availableFrom, race.timeZone),
+          declined || !input.availableFrom ? null : zonedToUtc(input.availableFrom, event.timeZone),
         availableUntil:
           declined || !input.availableUntil
             ? null
-            : zonedToUtc(input.availableUntil, race.timeZone),
+            : zonedToUtc(input.availableUntil, event.timeZone),
         notes: input.notes,
         ...(isNew ? { status: 'pending' as const } : {}),
       };
@@ -166,15 +166,15 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const id = await db.transaction(async (tx) => {
         let requestId: string;
         if (existing) {
-          await tx.update(raceRequests).set(values).where(eq(raceRequests.id, existing.id));
+          await tx.update(eventRequests).set(values).where(eq(eventRequests.id, existing.id));
           requestId = existing.id;
           await tx.delete(requestStations).where(eq(requestStations.requestId, requestId));
           await tx.delete(requestGear).where(eq(requestGear.requestId, requestId));
         } else {
           const [row] = await tx
-            .insert(raceRequests)
-            .values({ ...values, raceId: race.id, userId: actor.userId })
-            .returning({ id: raceRequests.id });
+            .insert(eventRequests)
+            .values({ ...values, eventId: event.id, userId: actor.userId })
+            .returning({ id: eventRequests.id });
           requestId = row!.id;
         }
         if (!declined && input.stationIds.length > 0)
@@ -190,40 +190,40 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         return requestId;
       });
 
-      const saved = (await findRequest(db, race.id, actor.userId))!;
+      const saved = (await findRequest(db, event.id, actor.userId))!;
       if (saved.id !== id) throw new Error('Request was not saved.');
       return { request: await describeRequest(db, saved), window };
     },
   );
 
   app.delete(
-    '/races/:id/my-request',
+    '/events/:id/my-request',
     {
       config: { access: 'authenticated' },
       schema: {
         tags: ['requests'],
-        summary: 'Withdraw your request to work this race (FR-10.6)',
-        params: raceParams,
+        summary: 'Withdraw your request to work this event (FR-10.6)',
+        params: eventParams,
         response: { 200: responseSchema, ...errors },
       },
     },
     async (request) => {
       const actor = requireActor(request);
       requireOperator(actor);
-      const { race, window, existing } = await context(actor, request.params.id, true);
+      const { event, window, existing } = await context(actor, request.params.id, true);
       if (!existing || existing.status === 'withdrawn')
-        throw new AppError(404, 'NOT_FOUND', 'You have no request for this race.');
+        throw new AppError(404, 'NOT_FOUND', 'You have no request for this event.');
       if (!window.canChange) throw closed(window.reason);
       // Withdrawing frees any stations they were assigned to; the Coordinators are told.
       const { withdrawn, removed } = await db.transaction(async (tx) => {
         const removed = await tx
           .delete(assignments)
-          .where(and(eq(assignments.raceId, race.id), eq(assignments.userId, actor.userId)))
+          .where(and(eq(assignments.eventId, event.id), eq(assignments.userId, actor.userId)))
           .returning({ stationId: assignments.stationId });
         const [withdrawn] = await tx
-          .update(raceRequests)
+          .update(eventRequests)
           .set({ status: 'withdrawn' })
-          .where(eq(raceRequests.id, existing.id))
+          .where(eq(eventRequests.id, existing.id))
           .returning();
         return { withdrawn: withdrawn!, removed };
       });
@@ -238,14 +238,14 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             ),
           );
         const operator = actor.callsign ? `${actor.fullName} (${actor.callsign})` : actor.fullName;
-        for (const to of await coordinatorEmails(db, race.id))
+        for (const to of await coordinatorEmails(db, event.id))
           await sendEmail({
             to,
             ...withdrawnEmail({
-              raceName: race.name,
+              eventName: event.name,
               operator,
               stations: freed.map((f) => `${String(f.number).padStart(2, '0')} ${f.name}`),
-              url: new URL(`/races/${race.id}/coverage`, config.APP_URL).toString(),
+              url: new URL(`/events/${event.id}/coverage`, config.APP_URL).toString(),
             }),
           });
       }
@@ -265,12 +265,12 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             requests: z.array(
               z.object({
                 id: z.string(),
-                raceId: z.string(),
-                raceName: z.string(),
+                eventId: z.string(),
+                eventName: z.string(),
                 startDate: z.string(),
                 endDate: z.string(),
                 timeZone: z.string(),
-                raceStatus: z.enum(RACE_STATUSES),
+                eventStatus: z.enum(EVENT_STATUSES),
                 availability: z.enum(AVAILABILITIES),
                 status: z.enum(REQUEST_STATUSES),
                 stations: z.array(z.object({ number: z.number(), name: z.string() })),
@@ -286,23 +286,23 @@ export const requestRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const actor = requireActor(request);
       const rows = await db
         .select({
-          id: raceRequests.id,
-          raceId: races.id,
-          raceName: races.name,
-          startDate: races.startDate,
-          endDate: races.endDate,
-          timeZone: races.timeZone,
-          raceStatus: races.status,
-          availability: raceRequests.availability,
-          status: raceRequests.status,
-          anyStation: raceRequests.anyStation,
-          updatedAt: raceRequests.updatedAt,
+          id: eventRequests.id,
+          eventId: events.id,
+          eventName: events.name,
+          startDate: events.startDate,
+          endDate: events.endDate,
+          timeZone: events.timeZone,
+          eventStatus: events.status,
+          availability: eventRequests.availability,
+          status: eventRequests.status,
+          anyStation: eventRequests.anyStation,
+          updatedAt: eventRequests.updatedAt,
         })
-        .from(raceRequests)
-        .innerJoin(races, eq(races.id, raceRequests.raceId))
-        // FR-15.4: archived races leave everyday lists.
-        .where(and(eq(raceRequests.userId, actor.userId), isNull(races.archivedAt)))
-        .orderBy(desc(races.startDate));
+        .from(eventRequests)
+        .innerJoin(events, eq(events.id, eventRequests.eventId))
+        // FR-15.4: archived events leave everyday lists.
+        .where(and(eq(eventRequests.userId, actor.userId), isNull(events.archivedAt)))
+        .orderBy(desc(events.startDate));
       const chosen = rows.length
         ? await db
             .select({

@@ -14,7 +14,7 @@ describe('logging (TR-11.11)', () => {
     expect(redactUrl('/api/v1/invitations/lookup?token=abc123&x=1')).toBe(
       '/api/v1/invitations/lookup?token=[redacted]&x=1',
     );
-    expect(redactUrl('/api/v1/races')).toBe('/api/v1/races');
+    expect(redactUrl('/api/v1/events')).toBe('/api/v1/events');
   });
 
   it('never writes invitation tokens, cookies or CSRF tokens to the log', async () => {
@@ -29,7 +29,7 @@ describe('logging (TR-11.11)', () => {
     await app.inject({
       method: 'GET',
       url: '/api/v1/invitations/lookup?token=very-secret-token',
-      headers: { cookie: 'raceorg_session=secret-cookie', 'x-csrf-token': 'secret-csrf' },
+      headers: { cookie: 'hamcomms_session=secret-cookie', 'x-csrf-token': 'secret-csrf' },
     });
     await app.close();
     const log = lines.join('');

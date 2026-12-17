@@ -253,7 +253,7 @@ importers:
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
-      '@raceorg/shared':
+      '@hamcomms/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@simplewebauthn/server':
@@ -356,7 +356,7 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.10
         version: 7.0.10(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
-      '@raceorg/shared':
+      '@hamcomms/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@react-pdf/renderer':

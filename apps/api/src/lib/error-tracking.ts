@@ -64,7 +64,7 @@ export function createErrorReporter(
   const project = segments.pop();
   const prefix = segments.length ? `/${segments.join('/')}` : '';
   const endpoint = `${parsed.protocol}//${parsed.host}${prefix}/api/${project}/envelope/`;
-  const auth = `Sentry sentry_version=7, sentry_key=${key}, sentry_client=raceorg/1`;
+  const auth = `Sentry sentry_version=7, sentry_key=${key}, sentry_client=hamcomms/1`;
   const pending = new Set<Promise<void>>();
 
   return {

@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * RaceOrg design tokens (Docs/UIStyleGuide.md §2 and §11).
+ * HamComms design tokens (Docs/UIStyleGuide.md §2 and §11).
  * Components use only these tokens, through the Tailwind colors mapped below.
  * A data-theme attribute on any element switches that subtree's theme.
  */
@@ -269,7 +269,7 @@
   box-shadow: 0 6px 16px var(--ro-knob-shadow);
 }
 
-/* Race documentation and guidelines (FR-4.7, FR-4.8): the sanitized HTML subset
+/* Event documentation and guidelines (FR-4.7, FR-4.8): the sanitized HTML subset
    the rich-text editor produces. Element styles can't be set with utilities on
    HTML that comes from the server, so they live here. */
 @utility rich-text {

@@ -1,4 +1,4 @@
-import type { UserSummary } from '@raceorg/shared';
+import type { UserSummary } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
@@ -10,7 +10,7 @@ import { PageHeader } from '../PageHeader.tsx';
 const USERS_KEY = ['users'];
 
 const roleText = (u: UserSummary) =>
-  u.isAdmin ? 'Administrator' : u.kind === 'organizer' ? 'Race Organizer' : 'Operator';
+  u.isAdmin ? 'Administrator' : u.kind === 'organizer' ? 'Event Organizer' : 'Operator';
 
 const th = 'label-caps border-b border-line px-3 py-2.5 text-left font-semibold';
 const td = 'border-b border-line-subtle px-3 py-3 align-middle';

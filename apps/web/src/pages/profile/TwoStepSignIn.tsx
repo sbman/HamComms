@@ -1,4 +1,4 @@
-import { securityKeyNameFormSchema, type MfaSetup, type MfaStatus } from '@raceorg/shared';
+import { securityKeyNameFormSchema, type MfaSetup, type MfaStatus } from '@hamcomms/shared';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, DisplayField, FormMessage, LoadingState } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';

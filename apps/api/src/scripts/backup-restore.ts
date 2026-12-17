@@ -59,7 +59,7 @@ if (!args.includes('--yes')) {
   process.exit(0);
 }
 
-const work = await mkdtemp(path.join(tmpdir(), 'raceorg-restore-'));
+const work = await mkdtemp(path.join(tmpdir(), 'hamcomms-restore-'));
 try {
   const file = path.join(work, 'backup.dump');
   await pipeline(await store.get(key), createWriteStream(file));

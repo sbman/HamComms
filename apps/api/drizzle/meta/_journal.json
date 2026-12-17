@@ -5,134 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796181882399,
-      "tag": "0000_init",
+      "when": 1797434789475,
+      "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796223340451,
-      "tag": "0001_auth",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796224894325,
-      "tag": "0002_profile_and_gear",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1796224894796,
-      "tag": "0003_seed_gear_categories",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1796262096264,
-      "tag": "0004_radio_gear",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1796262096764,
-      "tag": "0005_gmrs_and_first_aid",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1796262890562,
-      "tag": "0006_optional_gear_description",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1796263456246,
-      "tag": "0007_races_and_stations",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1796265342624,
-      "tag": "0008_station_net_control",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1796265708666,
-      "tag": "0009_race_requests",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1796267047716,
-      "tag": "0010_request_any_station",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1796267679508,
-      "tag": "0011_race_frequencies",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1796268689037,
-      "tag": "0012_assignments",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1796270423827,
-      "tag": "0013_assignment_shifts",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1797206287261,
-      "tag": "0014_reports_and_history",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1797210631508,
-      "tag": "0015_audit_and_logo",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1797225309508,
-      "tag": "0016_role_preview",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1797226265302,
-      "tag": "0017_two_step_sign_in",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1797304602016,
-      "tag": "0018_security_keys_and_email_change",
+      "when": 1797434790060,
+      "tag": "0001_seed_gear_categories",
       "breakpoints": true
     }
   ]

@@ -1,4 +1,4 @@
-import { AUDIT_PAGE_SIZE, auditQuerySchema, type AuditEntityType } from '@raceorg/shared';
+import { AUDIT_PAGE_SIZE, auditQuerySchema, type AuditEntityType } from '@hamcomms/shared';
 import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ export const auditRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db })
                 actor: z.string(),
                 action: z.enum(['create', 'update', 'delete', 'archive', 'unarchive']),
                 entityType: z.enum([
-                  'race',
+                  'event',
                   'station',
                   'assignment',
                   'invitation',

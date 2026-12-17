@@ -1,0 +1,80 @@
+import { Link, Outlet, useParams } from 'react-router';
+import { ErrorState, LoadingState, SoftkeyBar, SoftkeyLink } from '../../components/ui/index.ts';
+import { ApiError } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
+import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
+import { useEvent } from '../../lib/events.ts';
+import { NotFoundPage } from '../NotFoundPage.tsx';
+import { PageHeader } from '../PageHeader.tsx';
+import { EventStatusTag } from './event-parts.tsx';
+
+/** One event, with its sections switched by softkeys (Style Guide §6.2). */
+export function EventLayout() {
+  const { id = '' } = useParams();
+  const event = useEvent(id);
+  const { data: user } = useSession();
+
+  if (event.isPending) return <LoadingState />;
+  if (event.isError) {
+    if (event.error instanceof ApiError && event.error.status === 404) return <NotFoundPage />;
+    return <ErrorState message="Couldn't load this event." onRetry={() => void event.refetch()} />;
+  }
+  const r = event.data;
+  const base = `/events/${r.id}`;
+  // Everyone sees the first five; the rest depend on the viewer's part in the event.
+  const sections = [
+    { path: '', label: 'Overview' },
+    { path: '/stations', label: 'Stations' },
+    { path: '/frequencies', label: 'Frequencies' },
+    { path: '/documentation', label: 'Docs' },
+    { path: '/guidelines', label: 'Guidelines' },
+    ...(r.permissions.viewStaffing ? [{ path: '/coverage', label: 'Coverage' }] : []),
+    ...(r.permissions.manage ? [{ path: '/requests', label: 'Requests' }] : []),
+    ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
+    ...(r.permissions.viewTeam ? [{ path: '/schedule', label: 'Schedule' }] : []),
+    ...(user?.kind === 'operator' ? [{ path: '/reports', label: 'Reports' }] : []),
+    ...(user?.kind === 'operator' ? [{ path: '/request', label: 'My request' }] : []),
+  ];
+
+  return (
+    <>
+      <p className="mb-2 print:hidden">
+        <Link to="/events" className="focus-ring text-sm text-accent-text underline">
+          ← All events
+        </Link>
+      </p>
+      <PageHeader title={r.name}>
+        <span className="flex flex-wrap items-center gap-3">
+          <span className="font-readout text-text">
+            {formatEventDates(r.startDate, r.endDate)} ·{' '}
+            {timeZoneAbbreviation(r.timeZone, r.startDate)}
+          </span>
+          <EventStatusTag status={r.status} />
+        </span>
+      </PageHeader>
+      {r.archived && (
+        <p
+          role="status"
+          className="mb-4 max-w-5xl rounded border border-dashed border-label p-3 text-text-soft print:hidden"
+        >
+          <span className="label-caps mr-2">Archived</span>
+          This event is read-only. An Administrator can unarchive it from the Overview.
+        </p>
+      )}
+      <nav aria-label="Event sections" className="mb-6 max-w-5xl print:hidden">
+        <SoftkeyBar label="Event sections" wrap>
+          {sections.map((section, i) => (
+            <SoftkeyLink
+              key={section.path}
+              to={`${base}${section.path}`}
+              end={section.path === ''}
+              fkey={`F${i + 1}`}
+              label={section.label}
+            />
+          ))}
+        </SoftkeyBar>
+      </nav>
+      <Outlet context={r} />
+    </>
+  );
+}
