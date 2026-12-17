@@ -6,6 +6,7 @@ import { clearMfa, hasSecondFactor, securityKeyCounts } from '../../auth/mfa.ser
 import { deleteUserSessions } from '../../auth/sessions.ts';
 import { users, type User } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
+import { orphanEvents } from '../event-admin/event-admin.routes.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, notFound } from '../../lib/errors.ts';
 
@@ -113,6 +114,8 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) 
         }
       }
 
+      // FR-1.20: without the Administrator role, their events need the Event Administrator role.
+      if (isAdmin === false && user.isAdmin && !user.isEventAdmin) await orphanEvents(db, user.id);
       const [updated] = await db
         .update(users)
         .set({

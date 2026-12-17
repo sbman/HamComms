@@ -8,6 +8,7 @@ import {
   resetDatabase,
   signIn,
   type SignedIn,
+  OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
 import type { Event } from '../../db/schema/index.ts';
@@ -64,6 +65,7 @@ describe('events (FR-4)', () => {
     timeZone: 'America/Denver',
     venue: 'Ridgeline Trailhead',
     trackingMethod: 'Paper logs',
+    eventTypeId: OTHER_EVENT_TYPE,
     status: 'open',
   };
 
@@ -79,6 +81,7 @@ describe('events (FR-4)', () => {
       endDate: '2027-06-15',
       venue: 'Ridgeline Trailhead',
       trackingMethod: 'Paper logs',
+      eventTypeId: OTHER_EVENT_TYPE,
       status: 'open',
       stationCount: 0,
       permissions: {
@@ -92,17 +95,29 @@ describe('events (FR-4)', () => {
     });
   });
 
-  it('FR-1.7 FR-1.18 only Event Administrators create events, and only the owner deletes one', async () => {
+  it('FR-1.7 FR-1.18 only Event Administrators and Administrators create events, and only the owner deletes one', async () => {
     expect((await request(coordinator, 'POST', '/events', details)).statusCode).toBe(403);
     expect((await request(operator, 'POST', '/events', details)).statusCode).toBe(403);
-    // An Administrator isn't an Event Administrator unless they upgrade too (FR-1.2).
-    expect((await request(admin, 'POST', '/events', details)).statusCode).toBe(403);
     expect((await request(coordinator, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
     expect((await request(admin, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
     const stranger = await signIn(t.app, (await createUser(t.db, { isEventAdmin: true })).email);
     expect((await request(stranger, 'DELETE', `/events/${event.id}`)).statusCode).toBe(403);
     expect((await request(owner, 'DELETE', `/events/${event.id}`)).statusCode).toBe(200);
     expect((await request(owner, 'GET', `/events/${event.id}`)).statusCode).toBe(404);
+  });
+
+  it('FR-1.20 an Administrator creates events and runs the ones they own, without upgrading', async () => {
+    const res = await request(admin, 'POST', '/events', { ...details, name: 'County SET' });
+    expect(res.statusCode).toBe(201);
+    const detail = (await request(admin, 'GET', `/events/${res.json().id}`)).json().event;
+    expect(detail.myRoles).toEqual(['owner']);
+    expect(detail.permissions).toMatchObject({ manage: true, administer: true, suspend: true });
+    expect((await request(admin, 'GET', '/auth/session')).json().user).toMatchObject({
+      isAdmin: true,
+      isEventAdmin: true,
+    });
+    // Someone else's event is still theirs to run (FR-1.19).
+    expect((await request(admin, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(403);
   });
 
   it('FR-1.18 FR-1.19 another Event Administrator can’t change the event; an Administrator sees it but doesn’t edit it', async () => {
@@ -397,9 +412,12 @@ describe('events (FR-4)', () => {
       name: 'Ridgeline 100K 2028',
       startDate: '2028-06-12',
       endDate: '2028-06-13',
-      status: 'planned',
+      // FR-4.10: a copy starts as a Draft, keeps the kind of event and remembers its original.
+      status: 'draft',
+      eventTypeId: OTHER_EVENT_TYPE,
       venue: 'Ridgeline Trailhead',
       coordinators: [],
+      earlierYears: [{ id: event.id, name: 'Ridgeline 100K', startDate: event.startDate }],
     });
     // Contacts are copied without their account link: organizer access is granted per event.
     expect(copy.contacts).toEqual([expect.objectContaining({ name: 'Riley Event-Director' })]);

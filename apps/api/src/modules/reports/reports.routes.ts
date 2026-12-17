@@ -17,6 +17,7 @@ import {
   reportDetail,
   reportOptions,
   requireReader,
+  visibleReports,
 } from './reports.service.ts';
 
 const errors = {
@@ -93,7 +94,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       requireReader(requireActor(request));
-      return listReports(db, request.query);
+      return listReports(db, requireActor(request), request.query);
     },
   );
 
@@ -118,8 +119,9 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       },
     },
     async (request) => {
-      requireReader(requireActor(request));
-      const visible = and(isNull(reports.archivedAt), isNull(events.archivedAt));
+      const actor = requireActor(request);
+      requireReader(actor);
+      const visible = visibleReports(actor);
       const eventRows = await db
         .selectDistinct({ id: events.id, name: events.name, startDate: events.startDate })
         .from(reports)

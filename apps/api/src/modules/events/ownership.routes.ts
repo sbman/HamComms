@@ -1,5 +1,5 @@
 import { eventTransferSchema, reasonSchema, type TransferOffer } from '@hamcomms/shared';
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -37,14 +37,13 @@ const offerSchema = z.object({
   createdAt: z.string(),
 });
 
-/** An active Event Administrator account (the role held; the rights are checked when they act). */
+/**
+ * Can run events: an Event Administrator or an Administrator (FR-1.20), with
+ * an active account. The rights themselves are checked when they act.
+ */
+const runsEvents = or(eq(users.isEventAdmin, true), eq(users.isAdmin, true));
 const activeEventAdmin = (id: string) =>
-  and(
-    eq(users.id, id),
-    eq(users.isEventAdmin, true),
-    isNull(users.archivedAt),
-    isNull(users.deactivatedAt),
-  );
+  and(eq(users.id, id), runsEvents, isNull(users.archivedAt), isNull(users.deactivatedAt));
 
 /**
  * Who owns an event and whether it is visible: archiving by its Event
@@ -119,7 +118,7 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         .from(users)
         .where(
           and(
-            eq(users.isEventAdmin, true),
+            runsEvents,
             isNull(users.archivedAt),
             isNull(users.deactivatedAt),
             event.ownerId ? ne(users.id, event.ownerId) : undefined,

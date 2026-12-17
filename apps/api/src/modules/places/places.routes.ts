@@ -1,0 +1,58 @@
+import { placeLookupSchema } from '@hamcomms/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { requireActor } from '../../auth/auth.hooks.ts';
+import type { RouteDeps } from '../../lib/deps.ts';
+import { AppError, errorResponseSchema } from '../../lib/errors.ts';
+import { GeocoderUnavailable } from '../../places/geocoder.ts';
+import { lookupPlaces } from '../../places/places.service.ts';
+
+const placeSchema = z.object({
+  label: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  countryCode: z.string().nullable(),
+  regionName: z.string().nullable(),
+  regionCode: z.string().nullable(),
+  county: z.string().nullable(),
+  locality: z.string().nullable(),
+  timeZone: z.string().nullable(),
+});
+
+/** Place lookup (TR-2.14, TR-13.6): on submit, never while typing; from the server only. */
+export const placeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, geocoder }) => {
+  app.post(
+    '/places/lookup',
+    {
+      config: {
+        access: 'authenticated',
+        // Per person; the service's own limit is kept by `lookupPlaces`.
+        rateLimit: { max: 20, timeWindow: '1 minute' },
+      },
+      schema: {
+        tags: ['places'],
+        summary: 'Look up a place by text: matches with region and time zone (TR-2.14, TR-13.8)',
+        body: placeLookupSchema,
+        response: {
+          200: z.object({ places: z.array(placeSchema) }),
+          400: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      requireActor(request);
+      try {
+        return { places: await lookupPlaces(db, geocoder, request.body.query) };
+      } catch (err) {
+        if (!(err instanceof GeocoderUnavailable)) throw err;
+        request.log.warn({ err }, 'Place lookup unavailable');
+        throw new AppError(
+          503,
+          'LOOKUP_UNAVAILABLE',
+          'Place lookup isn’t available right now. Enter the country and region yourself.',
+        );
+      }
+    },
+  );
+};

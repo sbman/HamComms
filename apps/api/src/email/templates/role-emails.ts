@@ -103,3 +103,19 @@ export function eventSuspensionEmail(data: {
     data.suspended ? data.reason : undefined,
   );
 }
+
+/** FR-4.20: an existing member is invited to work an event. */
+export function eventInvitedEmail(data: {
+  eventName: string;
+  inviterName: string;
+  url: string;
+}): RenderedEmail {
+  return simpleEmail(
+    `You're invited to work ${data.eventName}`,
+    [
+      `${data.inviterName} has invited you to help with communications at ${data.eventName}.`,
+      'Open the event to see its details and stations, and ask to work it if you can.',
+    ],
+    { url: data.url, label: `Open ${data.eventName}` },
+  );
+}

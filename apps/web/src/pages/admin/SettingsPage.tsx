@@ -84,6 +84,8 @@ function SettingsForm({
       invitationExpiryDays: initial.invitationExpiryDays,
       sessionInactivityMinutes: initial.sessionInactivityMinutes,
       reportEditDays: initial.reportEditDays,
+      eventInvitationsPerWeek: initial.eventInvitationsPerWeek,
+      inviteMinAccountDays: initial.inviteMinAccountDays,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -151,6 +153,21 @@ function SettingsForm({
           inputMode="numeric"
           error={errors.reportEditDays?.message}
           {...form.register('reportEditDays')}
+        />
+        <DisplayField
+          label="Event invitations to new people (per week)"
+          type="number"
+          inputMode="numeric"
+          hint="For each event manager: invitations to people who aren’t members yet."
+          error={errors.eventInvitationsPerWeek?.message}
+          {...form.register('eventInvitationsPerWeek')}
+        />
+        <DisplayField
+          label="Account age before inviting new people (days)"
+          type="number"
+          inputMode="numeric"
+          error={errors.inviteMinAccountDays?.message}
+          {...form.register('inviteMinAccountDays')}
         />
       </div>
       <div>

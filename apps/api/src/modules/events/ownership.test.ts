@@ -7,6 +7,7 @@ import {
   resetDatabase,
   signIn,
   type SignedIn,
+  OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
 import type { Event, User } from '../../db/schema/index.ts';
@@ -36,7 +37,10 @@ describe('event ownership: transfer, suspension, archiving (FR-4.16, FR-4.17, FR
     await giveEventRole(t.db, coordinator.id, event.id, 'coordinator');
     asOwner = await signIn(t.app, owner.email);
     asSuccessor = await signIn(t.app, successor.email);
-    asAdmin = await signIn(t.app, (await createUser(t.db, { isAdmin: true })).email);
+    asAdmin = await signIn(
+      t.app,
+      (await createUser(t.db, { isAdmin: true, fullName: 'Avery Admin' })).email,
+    );
     asCoordinator = await signIn(t.app, coordinator.email);
     asOperator = await signIn(t.app, (await createUser(t.db)).email);
   });
@@ -57,7 +61,11 @@ describe('event ownership: transfer, suspension, archiving (FR-4.16, FR-4.17, FR
       const candidates = (
         await call(asOwner, 'GET', `/events/${event.id}/transfer-candidates`)
       ).json().candidates;
-      expect(candidates.map((c: { fullName: string }) => c.fullName)).toEqual(['Rowan Eventadmin']);
+      // Event Administrators, and Administrators, who can run events too (FR-1.20).
+      expect(candidates.map((c: { fullName: string }) => c.fullName).sort()).toEqual([
+        'Avery Admin',
+        'Rowan Eventadmin',
+      ]);
       expect(
         (
           await call(asCoordinator, 'PUT', `/events/${event.id}/transfer`, {
@@ -190,6 +198,7 @@ describe('event ownership: transfer, suspension, archiving (FR-4.16, FR-4.17, FR
         timeZone: 'America/Denver',
         venue: null,
         trackingMethod: null,
+        eventTypeId: OTHER_EVENT_TYPE,
         status: 'planned',
       });
       expect(edit.statusCode).toBe(409);

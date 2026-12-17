@@ -1,7 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { id, timestamptz } from '../columns.ts';
-import { users } from './auth.ts';
+import { invitations, users } from './auth.ts';
 import { events } from './events.ts';
 
 /** Published texts members accept. Phase 20 adds the terms of use and privacy policy. */
@@ -64,3 +73,40 @@ export const eventTransfers = pgTable('event_transfers', {
 
 export type Agreement = typeof agreements.$inferSelect;
 export type EventTransfer = typeof eventTransfers.$inferSelect;
+
+/**
+ * Invitations to work an event (FR-4.20, FR-4.21): an existing member
+ * (`userId`), or someone without an account (`invitationId`, an account
+ * invitation; `userId` is filled in when they accept it). Invited operators
+ * see the event whatever its visibility.
+ */
+export const eventInvitations = pgTable(
+  'event_invitations',
+  {
+    id: id(),
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
+    invitationId: uuid().references(() => invitations.id, { onDelete: 'cascade' }),
+    /** The address it was sent to, for the managers' list. */
+    email: text().notNull(),
+    invitedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    declinedAt: timestamptz(),
+    withdrawnAt: timestamptz(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    index('event_invitations_user_id').on(t.userId),
+    index('event_invitations_invited_by').on(t.invitedBy, t.createdAt),
+    uniqueIndex('event_invitations_event_user')
+      .on(t.eventId, t.userId)
+      .where(sql`${t.userId} IS NOT NULL AND ${t.withdrawnAt} IS NULL`),
+    check(
+      'event_invitations_someone',
+      sql`${t.userId} IS NOT NULL OR ${t.invitationId} IS NOT NULL`,
+    ),
+  ],
+);
+
+export type EventInvitation = typeof eventInvitations.$inferSelect;

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { inject } from 'vitest';
 import { buildApp, type App } from '../src/app.ts';
@@ -14,6 +14,7 @@ import { closeDb, createDb, type Database } from '../src/db/client.ts';
 import {
   agreementAcceptances,
   eventRoles,
+  eventTypes,
   events,
   stations,
   users,
@@ -22,6 +23,7 @@ import {
 import { SAMPLE_SCHEMA } from '../src/db/sample-data.ts';
 import type { EmailMessage } from '../src/email/mailer.ts';
 import type { ErrorReporter } from '../src/lib/error-tracking.ts';
+import { noGeocoder, type Geocoder } from '../src/places/geocoder.ts';
 
 /**
  * Awaits a query that should fail and returns PostgreSQL's error message.
@@ -76,6 +78,8 @@ export async function createTestApp(
     config?: Record<string, string>;
     breachCheck?: BreachCheck;
     errorReporter?: ErrorReporter;
+    /** Place lookups; by default turned off, so tests never call Nominatim. */
+    geocoder?: Geocoder;
   } = {},
 ): Promise<TestContext> {
   const config = testConfig(options.config);
@@ -88,6 +92,7 @@ export async function createTestApp(
     sampleDb,
     sendEmail: async (message) => void emails.push(message),
     breachCheck: options.breachCheck ?? noBreachCheck,
+    geocoder: options.geocoder ?? noGeocoder,
     ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
   });
   await app.ready();
@@ -109,9 +114,9 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle CASCADE`,
   );
-  // Restore the gear categories and agreement the migrations install.
+  // Restore the gear categories, agreement and event types the migrations install.
   for (const file of MIGRATION_SEEDS) {
     await owner.execute(
       sql.raw(readFileSync(file, 'utf8').replaceAll('--> statement-breakpoint', '')),
@@ -123,6 +128,7 @@ export async function resetDatabase(): Promise<void> {
 const MIGRATION_SEEDS = [
   '0001_seed_gear_categories.sql',
   '0003_seed_event_admin_agreement.sql',
+  '0005_seed_event_types.sql',
 ].map((name) => path.resolve(import.meta.dirname, '../drizzle', name));
 
 export const TEST_PASSWORD = 'correct-horse-battery';
@@ -177,11 +183,27 @@ export async function acceptAgreement(db: Database, userId: string) {
     .onConflictDoNothing();
 }
 
+/** The "Other" event type, installed with a fixed id by migration 0005. */
+export const OTHER_EVENT_TYPE = '170ad5eb-ec71-4bc0-aedb-f03c992722aa';
+
+/** An event type's id by name (FR-4.13), e.g. 'Foot race'. */
+export async function eventTypeId(db: Database, name = 'Other'): Promise<string> {
+  const [type] = await db.select().from(eventTypes).where(eq(eventTypes.name, name));
+  if (!type) throw new Error(`No event type "${name}".`);
+  return type.id;
+}
+
 /**
- * An event owned by `ownerId`, or by a new Event Administrator when omitted
- * (an event without an owner is read-only, FR-1.17; pass null for one).
+ * A Planned, Public event of type Other, owned by `ownerId`, or by a new Event
+ * Administrator when omitted (an event without an owner is read-only,
+ * FR-1.17; pass null for one).
  */
-export async function createEvent(db: Database, name = 'Test Event', ownerId?: string | null) {
+export async function createEvent(
+  db: Database,
+  name = 'Test Event',
+  ownerId?: string | null,
+  overrides: Partial<typeof events.$inferInsert> = {},
+) {
   if (ownerId === undefined) ownerId = (await createUser(db, { isEventAdmin: true })).id;
   const [event] = await db
     .insert(events)
@@ -190,7 +212,10 @@ export async function createEvent(db: Database, name = 'Test Event', ownerId?: s
       startDate: '2027-06-14',
       endDate: '2027-06-14',
       timeZone: 'America/Denver',
+      status: 'planned',
+      eventTypeId: await eventTypeId(db),
       ownerId,
+      ...overrides,
     })
     .returning();
   if (!event) throw new Error('Event was not created.');

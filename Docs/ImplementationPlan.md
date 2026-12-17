@@ -2,7 +2,7 @@
 
 **Version:** 2.0 (Living document)
 **Started:** 2026-12-16
-**Related:** [Requirements.md](Requirements.md) (2.1) · [TechnicalRequirements.md](TechnicalRequirements.md) (2.0) · [UIStyleGuide.md](UIStyleGuide.md) · [Hosting.md](Hosting.md) · [policies/](policies/) · [CLAUDE.md](../CLAUDE.md)
+**Related:** [Requirements.md](Requirements.md) (2.3) · [TechnicalRequirements.md](TechnicalRequirements.md) (2.1) · [UIStyleGuide.md](UIStyleGuide.md) · [Hosting.md](Hosting.md) · [policies/](policies/) · [CLAUDE.md](../CLAUDE.md)
 **Version 1:** RaceOrg, tagged `v1.0.0`; its plan (Phases 0–13) is in [archive/ImplementationPlan-v1.md](archive/ImplementationPlan-v1.md).
 
 This plan turns RaceOrg into HamComms: a hub where Event Administrators and groups organize volunteer communications at any kind of event, and operators find events to work. It builds on version 1's code rather than starting again: most of version 1 (stations, requests, staffing, schedules, reports, history, archiving, the design system, security and deployment) carries over, renamed and widened.
@@ -25,8 +25,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | Phase | Name | Status |
 |---|---|---|
 | 14 | The rename: HamComms and events | Complete (`b57095a`) |
-| 15 | Event Administrators and the system Administrator | In progress: built and tested; the owner reviews and commits |
-| 16 | Events of every kind: types, locations, drafts | Not started |
+| 15 | Event Administrators and the system Administrator | Complete (`7e69ffb`) |
+| 16 | Events of every kind: types, locations, drafts | In progress: built and tested; the owner reviews and commits |
 | 17 | Groups and verified clubs | Not started |
 | 18 | Invitation requests, vouching and the licence check | Not started |
 | 19 | Finding events and the public landing page | Not started |
@@ -138,25 +138,44 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ## Phase 16 — Events of Every Kind: Types, Locations, Drafts
 
-**Goal:** events of any type, with a location the system understands (point and region), mobile stations, and a Draft status so events stay private until they're ready.
+**Goal:** events of any type, with a location the system understands (point and region), mobile stations, a Draft status so events stay private until they're ready, and a choice of who can see each event: Public or Invite only (Group comes with groups in Phase 17).
 
 **Tasks**
-- [ ] Event types: a table managed by Administrators, seeded (foot race, bicycle ride, triathlon, parade, equestrian endurance ride, public-service event, emergency exercise, field day, other), with icons where the style guide has them (FR-4.13)
-- [ ] Draft status, visible only to event managers; Planned and later as before (FR-4.3)
-- [ ] Event location: address or place text, map point and region (country code, first-level division) (FR-4.3, FR-4.14)
-- [ ] Geocoding service module: Nominatim through the job queue, one request a second, identifying User-Agent, cached results, configurable service address, attribution shown with results (TR-13.6–TR-13.8, TR-13.7)
-- [ ] Place lookup in forms: look up on submit, pick from the matches, correct the region, or enter the region by hand when the lookup fails (TR-2.14, NFR-3.7)
-- [ ] Suggest the event's time zone from its location
-- [ ] Visibility setting: everyone or members (group comes in Phase 17) (FR-17.11)
-- [ ] Mobile stations: route or area description instead of a fixed location (FR-5.11)
-- [ ] Copying an event keeps type, location and visibility, and links the copy to its original, for "earlier years" (FR-4.10)
-- [ ] Screens: event editor with type, location and visibility; event header shows type and region
-- [ ] Seed: events of several types in several regions and countries
+- [x] Event types: a table managed by Administrators, seeded (foot race, bicycle ride, triathlon, parade, equestrian endurance ride, public-service event, emergency exercise, field day, other), with icons where the style guide has them (FR-4.13)
+- [x] Draft status, visible only to event managers; Planned and later as before (FR-4.3)
+- [x] Event location: address or place text, map point and region (country code, first-level division) (FR-4.3, FR-4.14)
+- [x] Geocoding service module: Nominatim through the job queue, one request a second, identifying User-Agent, cached results, configurable service address, attribution shown with results (TR-13.6–TR-13.8, TR-13.7)
+- [x] Place lookup in forms: look up on submit, pick from the matches, correct the region, or enter the region by hand when the lookup fails (TR-2.14, NFR-3.7)
+- [x] Suggest the event's time zone from its location
+- [x] Visibility setting on every event: Public (the default) or Invite only; the Group option arrives in Phase 17 (FR-4.18)
+- [x] One visibility rule in the permission module, used as a database filter by every event list, calendar, count and request check, and covering the operators who keep access after it narrows (TR-5.21, FR-4.22)
+- [x] Event invitations: invite existing members by callsign or email, or new people by email (an account invitation linked to the event, counting as vouching, limited to 50 a week per event manager by a new setting); withdraw while unanswered; the event shows as Invited for them; invitation list with statuses for event managers; emails (FR-4.20, FR-4.21)
+- [x] "Keep off the public page" choice for Public events, stored now and used by the landing page in Phase 19 (S) (FR-4.23)
+- [x] Mobile stations: route or area description instead of a fixed location (FR-5.11)
+- [x] Copying an event keeps type, location and visibility, and links the copy to its original, for "earlier years" (FR-4.10)
+- [x] Screens: event editor with type, location and visibility (three choices, explained in words); event header shows type, region and visibility; an Invitations page in each event for its managers; "Invited" in operators' event lists
+- [x] Seed: events of several types in several regions and countries
 
 **Exit criteria**
-- [ ] An Event Administrator creates a Draft event of any type at a looked-up location, sees its region, and opens it for requests; Nominatim's limits are respected (a test with a fake service checks the throttle and cache)
+- [x] An Event Administrator creates a Draft event of any type at a looked-up location, sees its region, and opens it for requests; Nominatim's limits are respected (a test with a fake service checks the throttle and cache)
+- [x] An Invite only event is seen and requested only by the operators invited to it (an existing member and a newly invited person), and narrowing a Public event leaves it visible only to those who already requested it (API and browser tests; permission matrix by visibility)
 
 **Notes**
+- **Data:** migration `0004_event_kinds_places_visibility` adds `event_types`, `event_invitations`, `geocode_cache` and `service_throttle`; on events the type, place (`location`, `latitude`, `longitude`), region (`country_code`, `region_name`, `region_code`), `geocoded`, `visibility` (`public` or `invite`; `group` comes in Phase 17), `public_listing` and `copied_from_id`; `stations.is_mobile`; two organization settings, `event_invitations_per_week` (50) and `invite_min_account_days` (14). `0005_seed_event_types` installs the nine types with fixed ids, gives existing events "Other", then requires a type. The status list gains Draft, now the default.
+- **Event types (FR-4.13):** `/api/v1/event-types`; Administration › Event types adds, renames, reorders, retires and restores them, like gear categories. No icons: the style guide has none for event types.
+- **Places (TR-2.14, TR-13.6–TR-13.8):** `places/` has the `Geocoder` interface, the Nominatim implementation (identifying User-Agent, 10-second timeout, region from `ISO3166-2-lvl4` and the state or province) and `lookupPlaces()`, which caches by normalized text for 90 days, keeps one call a second across processes by reserving a slot in `service_throttle` (TR-13.6 updated to say so), and adds each match's time zone with `@photostructure/tz-lookup` (CC0). `POST /api/v1/places/lookup` answers 503 `LOOKUP_UNAVAILABLE` when the service can't help; the form then asks for the region by hand. `GEOCODER_URL` picks the service, or `off`.
+- **Event form:** kind of event; a Place section (address or place, **Look up place**, pick a match, which fills the country, region and map point and sets the time zone, with the OpenStreetMap attribution; country code, region and region code editable; optional latitude and longitude); status with Draft; "Who can see it" (Public, Invite only) and, for Public, the public-page choice. The header shows the kind, region, Invite only and Invited; the Overview shows the place, region, who can see it and earlier years.
+- **Visibility (TR-5.21):** `can.viewEvent` and `visibleEventsWhere()` in `auth/permissions.ts`. The Actor now carries `requestedEventIds` and `invitedEventIds`. Drafts are seen by their managers and Administrators; Invite only events by managers, Administrators, linked Event Organizers and operators who are invited, requested or assigned (so narrowing keeps those who already asked). Event lists and report lists and filters use the filter.
+- **Event invitations (FR-4.20, FR-4.21):** the event's **Invitations** page (managers): callsigns or email addresses, one per line; every line is checked first and nothing is sent if any can't be used; members are emailed; people without an account get a HamComms invitation that names the event (or the event is added to one already on its way), within the weekly limit and only from accounts old enough; statuses Invited, Requested, Declined, Withdrawn; withdraw while unanswered. Invited operators see the event marked Invited, with **Ask to work it** and **Decline** on its Overview.
+- **Mobile stations (FR-5.11):** a Mobile switch; the place becomes "Route or area" and the map point is refused; stations show a Mobile tag.
+- **Copies (FR-4.10):** keep the kind, place and visibility, start as a Draft, and link to the original; the Overview lists the earlier years the viewer can see.
+- **Seed:** two more events: Harbour Lights Parade (British Columbia, Canada) and the Invite only Coastal Comms Exercise (England), to which `operator1` is invited; every sample event has a type and region.
+- **Web app:** requests answered with a 4xx error are no longer retried (a page someone lost access to showed "Loading…" for seconds).
+- **Tests:** API tests for the place lookup (cache, one call a second, unavailable service, the Nominatim request and parsing), visibility and invitations (Invite only, invited members and new people, the weekly limit and account age, withdraw and decline, narrowing, Drafts, reports), event types, the place and region fields and mobile stations; the permission matrix gains Draft and Invite only rows. Web tests for the place lookup in the form, the manual fallback, the Overview, the Invitations page, Event types and event lists. A browser journey for an Invite only event. `createEvent` in the API test helpers makes Planned, Public events of type Other; `test/event-fixtures.ts` holds web fixtures for new tests.
+- **Checks:** `pnpm check` passes (512 API, 159 web, 23 shared tests); browser tests 50 passed in development (2 skipped) and 45 against the production build (7 skipped); the production image builds and its time-zone lookup works.
+- **Owner's changes after the first review:** Administrators have every Event Administrator right (FR-1.20): `roleStanding()` gives them `isEventAdmin`, they appear among transfer candidates, giving up the Event Administrator role doesn't orphan an Administrator's events, and removing the Administrator role does when the person isn't also an Event Administrator (`orphanEvents()`). Places also record a county or district and a city or town (migration `0006_event_county_locality`; from Nominatim's `county`/`state_district` and `city`/`town`/`village`/`municipality`), editable in the form and shown as "city, county, state, country".
+- **Checks after those changes:** `pnpm check` passes (514 API, 159 web, 23 shared tests); browser tests 50 passed in development and 45 against the production build.
+- **For the owner:** after pulling, run `pnpm install`, `pnpm db:migrate` and `pnpm db:seed`. In development, place lookups go to the public Nominatim unless `GEOCODER_URL=off` is in `.env`.
 
 ---
 
@@ -170,7 +189,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Joining: open or by approval; leaving; removing members; Group Managers inviting existing members (S) (FR-17.5–FR-17.7, FR-17.6)
 - [ ] Group directory and group page: search by name and region; upcoming events; member list for members (FR-17.8, FR-17.9)
 - [ ] Group-owned events, run by all Group Managers; transferring events to a group (FR-17.10, FR-4.16)
-- [ ] Group visibility for group-owned events (FR-17.11)
+- [ ] Group visibility: limit any event to one group or club its Event Administrator manages, not only the owning group; members see it in lists, search and on the group page; joining and leaving change access at once; a deleted group's events become Invite only, with their managers emailed (FR-4.18, FR-4.19, FR-4.22, FR-17.11)
 - [ ] Contact sharing split into two choices: event teams and groups (FR-7.8–FR-7.10, TR-5.11)
 - [ ] After-action report access: event managers, assigned operators and the owning group's members; "share with all members" for Event Administrators (FR-13.5, FR-13.6)
 - [ ] Club applications: form, pending list, Administrator email (FR-17.16, FR-17.21)
@@ -183,7 +202,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Seed: a verified club, a team, a pending club application
 
 **Exit criteria**
-- [ ] A team runs a group-only event with two Group Managers; a member who isn't in the group can't see it; a club application is verified and approved by an Administrator, and a team can't take the club's name (API and browser tests)
+- [ ] A team runs a group-only event with two Group Managers; an Event Administrator limits their own event to a group they manage; a member who isn't in the group can't see either; a club application is verified and approved by an Administrator, and a team can't take the club's name (API and browser tests)
 
 **Notes**
 
@@ -224,11 +243,11 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Home location on the profile and at invitation acceptance: looked up with Nominatim, rounded to about 1 km, never shown to others (FR-7.11, FR-3.7, TR-4.13, NFR-2.11)
 - [ ] Miles or kilometres preference (S) (FR-7.12)
 - [ ] Distance search: `cube` and `earthdistance` extensions, GiST index, "within N" queries (TR-4.12)
-- [ ] Event search and filters: distance from home or a chosen place, region, dates, type, group, gear needed and "matches my gear", open for requests, positions still needed; results sortable by date or distance (FR-19.1, FR-19.2)
+- [ ] Event search and filters: distance from home or a chosen place, region, dates, type, group, gear needed and "matches my gear", open for requests, positions still needed; results sortable by date. Results and counts go through the visibility filter, so Group and Invite only events reach only the people they include (TR-5.21, FR-4.23) or distance (FR-19.1, FR-19.2)
 - [ ] Starting view: open events near me, my groups' first (S) (FR-19.3)
 - [ ] Calendar shows only events visible to the member (FR-9.1)
-- [ ] Operator search for Event Administrators: opt-in only, by gear and distance from an event, no contact details; "invite to request" email sent by the system (S) (FR-7.13, FR-8.5)
-- [ ] Public summaries: one function builds them; public endpoints with their own response schemas; a test proves forbidden fields never appear (FR-20.2, FR-20.3, TR-3.10)
+- [ ] Operator search for Event Administrators: opt-in only, by gear and distance from an event, no contact details; "invite to request" email sent by the system, which also makes them invited to the event (FR-4.20) (S) (FR-7.13, FR-8.5)
+- [ ] Public summaries: one function builds them, only for Public events not kept off the public page; public endpoints with their own response schemas; a test proves forbidden fields, and Group and Invite only events, never appear (FR-20.2, FR-20.3, FR-4.23, TR-3.10)
 - [ ] Landing page: what HamComms is, how to join, upcoming public summaries with filters (S), links to request an invitation and sign in (FR-20.1, FR-20.4, FR-20.5, TR-2.15)
 - [ ] Event managers preview their event's public summary (S) (FR-4.15)
 - [ ] Design review with the owner: the landing page's look in the Amber Hybrid style, and how search results read on a phone

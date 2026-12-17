@@ -2,6 +2,7 @@ import type { BreachCheck } from '../auth/passwords.ts';
 import type { Config } from '../config.ts';
 import type { Database } from '../db/client.ts';
 import type { EmailMessage } from '../email/mailer.ts';
+import type { Geocoder } from '../places/geocoder.ts';
 import type { FileStorage } from '../storage/storage.ts';
 
 /** Dependencies passed to feature route plugins (see CLAUDE.md conventions). */
@@ -13,6 +14,8 @@ export interface RouteDeps {
   breachCheck: BreachCheck;
   /** Uploaded files (TR-7.1). */
   storage: FileStorage;
+  /** Place lookups (TR-13.6); tests substitute a fake. */
+  geocoder: Geocoder;
 }
 
 /** Rate limit for login, reset and invitation endpoints (TR-5.7). */

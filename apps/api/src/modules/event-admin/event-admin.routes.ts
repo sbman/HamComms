@@ -74,6 +74,18 @@ const noAgreement = () =>
  */
 async function endEventAdmin(tx: DbOrTx, user: User): Promise<number> {
   await tx.update(users).set({ isEventAdmin: false }).where(eq(users.id, user.id));
+  // FR-1.20: an Administrator still runs their events.
+  if (user.isAdmin) return 0;
+  return orphanEvents(tx, user.id);
+}
+
+/**
+ * FR-1.17: someone who can no longer run events leaves theirs without an
+ * owner (read-only until transferred), and offers made to them lapse.
+ * Returns how many events they owned.
+ */
+export async function orphanEvents(tx: DbOrTx, userId: string): Promise<number> {
+  const user = { id: userId };
   const orphaned = await tx
     .update(events)
     .set({ ownerId: null })

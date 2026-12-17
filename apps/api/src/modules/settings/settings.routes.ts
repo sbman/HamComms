@@ -32,6 +32,8 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       invitationExpiryDays: s.invitationExpiryDays,
       sessionInactivityMinutes: s.sessionInactivityMinutes,
       reportEditDays: s.reportEditDays,
+      eventInvitationsPerWeek: s.eventInvitationsPerWeek,
+      inviteMinAccountDays: s.inviteMinAccountDays,
       hasLogo: s.logoKey !== null,
     };
   };
@@ -103,6 +105,8 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         'invitationExpiryDays',
         'sessionInactivityMinutes',
         'reportEditDays',
+        'eventInvitationsPerWeek',
+        'inviteMinAccountDays',
       ]);
       if (Object.keys(changes).length > 0)
         await recordAudit(db, actor, {

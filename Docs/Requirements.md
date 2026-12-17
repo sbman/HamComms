@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.1 (Draft)
+**Version:** 2.3 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -15,6 +15,8 @@
 | 0.5 | 2026-12-14 | FR-2.9: security keys (such as a YubiKey) alongside authenticator apps. FR-7.5: users change their own sign-in email, confirmed by a link sent to the new address. FR-3.7: T-shirt size required for Operators; the password on its own screen, with the email typed again. Version 1 of the application (RaceOrg, tagged `v1.0.0`) implements this version. |
 | 2.0 | 2026-12-16 | Renamed HamComms. The system becomes a hub for volunteer communications at events of any kind, run by many Event Administrators and groups. Races become events with event types and locations. New roles: Event Administrator (self-service upgrade, with two-step sign-in and an agreement) and a system-wide Administrator. New sections: groups (FR-17), invitation requests with automatic approval (FR-18), finding events (FR-19), a public landing page (FR-20), and privacy and account data (FR-21). Contact visibility, gear search and after-action report access narrowed for a hub of strangers. |
 | 2.1 | 2026-12-16 | Open questions 4–8 answered: group-only events, member invitations, a 14-day wait before new members can vouch or invite, closed accounts' reports kept. Verified clubs approved by an Administrator (FR-17.15–FR-17.21). Data retention and removal by Administrators (FR-15.9–FR-15.16); FR-15.2 changed accordingly. Draft agreement and policy texts in [policies/](policies/). |
+| 2.2 | 2026-12-17 | Event visibility (FR-4.18–FR-4.23) replaces FR-17.11's three settings: Public, Group (any group or club the Event Administrator manages, not only the owning group) and Invite only, with event invitations to existing members and to new people (new people limited to 50 a week per event manager). Public events may stay off the public page. References to FR-17.11 now point to FR-4.18. |
+| 2.3 | 2026-12-17 | Administrators have every Event Administrator right as well (FR-1.2, FR-1.19, FR-1.20), without upgrading. Places record a county or district and a city or town as well as the first-level division (FR-4.14), and public summaries show the county (FR-20.2). |
 
 ---
 
@@ -74,7 +76,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-1.1 | The system shall support the following roles: Operator, Event Coordinator (per event), Event Organizer (per event), Event Administrator, and Administrator; and, within groups, Group Member and Group Manager (FR-17). | M |
-| FR-1.2 | Event Administrators and Administrators shall keep every permission an Operator has. The two roles are independent: a member may hold either, both or neither. | M |
+| FR-1.2 | Event Administrators and Administrators shall keep every permission an Operator has. Administrators shall also have every Event Administrator right (FR-1.20). | M |
 | FR-1.3 | An Administrator shall be able to grant or revoke the Administrator role for any Operator account. | M |
 | FR-1.4 | The system shall prevent removal of the last remaining active Administrator account. | M |
 | FR-1.5 | An event's Event Administrators shall be able to make any Operator an Event Coordinator for that event, and remove that designation. An event may have more than one Event Coordinator. | M |
@@ -91,7 +93,8 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-1.16 | An Event Administrator or Administrator who no longer has two-step sign-in set up shall keep only Operator rights until they set it up again. | M |
 | FR-1.17 | An Event Administrator shall be able to give up the role, and an Administrator shall be able to revoke it, with a reason that is emailed to the member. Events the member owned shall then be transferred (FR-4.16) or become read-only until an Administrator transfers them. | M |
 | FR-1.18 | An Event Administrator shall have, for the events they own and the events of groups they manage, every event permission: creating, editing, cancelling, copying, archiving, unarchiving, deleting and transferring events; stations, required gear and frequencies; documentation and guidelines; appointing Event Coordinators; inviting and linking Event Organizers; requests, staffing and schedules; messaging operators; attendance; and the event's audit trail. They shall have no rights over other events. | M |
-| FR-1.19 | An Administrator shall be able to: manage all accounts (deactivate, reactivate, archive, change sign-in email, reset two-step sign-in); grant and revoke roles; review invitation requests (FR-18); manage event types, gear categories, site settings, the Event Administrator agreement, and the privacy policy and terms of use; view the whole audit log; and view any event or group, suspend it, and transfer ownership of events. An Administrator shall not edit an event's content unless they are also one of its event managers. | M |
+| FR-1.19 | An Administrator shall be able to: manage all accounts (deactivate, reactivate, archive, change sign-in email, reset two-step sign-in); grant and revoke roles; review invitation requests (FR-18); manage event types, gear categories, site settings, the Event Administrator agreement, and the privacy policy and terms of use; view the whole audit log; and view any event or group, suspend it, and transfer ownership of events. An Administrator shall not edit another member's event unless they are also one of its event managers. | M |
+| FR-1.20 | Administrators shall have every Event Administrator right (FR-1.18) without upgrading or accepting the Event Administrator agreement: they can create events, which they then own, and run the events they own. Losing the Administrator role leaves those rights only if the member is also an Event Administrator; otherwise their events become read-only until transferred (FR-1.17). | M |
 
 ---
 
@@ -156,21 +159,27 @@ Anyone may also run their own independent copy of the software (it is licensed u
 |---|---|---|
 | FR-4.1 | An Event Administrator shall be able to create events, owned by themselves or by a group they manage, and cancel, archive and delete the events they administer. | M |
 | FR-4.2 | An event manager shall be able to edit event details. | M |
-| FR-4.3 | Each event shall record: name, event type, date(s), time zone, venue and location (an address or place description, and a map point), owner, visibility (FR-17.11), and status (Draft, Planned, Open for Requests, Staffed, Completed, Cancelled). A Draft event shall be visible only to its event managers. | M |
+| FR-4.3 | Each event shall record: name, event type, date(s), time zone, venue and location (an address or place description, and a map point), owner, visibility (FR-4.18), and status (Draft, Planned, Open for Requests, Staffed, Completed, Cancelled). A Draft event shall be visible only to its event managers. | M |
 | FR-4.4 | The system shall support events that span more than one day. | M |
 | FR-4.5 | Each event shall record contact information for the organization putting it on: name, phone, email, and optional notes. An event may have more than one organizer contact. A contact may optionally be linked to an Event Organizer account. | M |
 | FR-4.6 | Each event may record the tracking method used for it. | S |
 | FR-4.7 | Each event shall have a general documentation page where event managers can enter formatted text and attach files (e.g. course maps, frequency plans, PDFs). | M |
 | FR-4.8 | Each event shall have a general guidelines section (e.g. operating procedures, dress code, check-in instructions) that event managers can edit. | M |
-| FR-4.9 | Operators shall be able to view event details, documentation, guidelines and frequencies for every non-archived, non-Draft event whose visibility includes them (FR-17.11). Event Organizers shall see only their linked events. | M |
+| FR-4.9 | Operators shall be able to view event details, documentation, guidelines and frequencies for every non-archived, non-Draft event whose visibility includes them (FR-4.18). Event Organizers shall see only their linked events. | M |
 | FR-4.10 | An Event Administrator shall be able to copy an event they administer (including its stations, required gear, frequencies and documentation) as the starting point for a new event, e.g. the same event in a following year. | S |
 | FR-4.11 | Deleting an event that has assignments or after-action reports shall require confirmation. The system shall suggest archiving instead, so that history is kept. | M |
 | FR-4.12 | Event managers shall be able to keep a list of any number of radio frequencies for an event, added when the event is created or later. Each entry shall record whether it is simplex or a repeater; for a repeater its offset (shift), tone (CTCSS/PL or DCS) and callsign; its mode; whether it is a primary, secondary or backup frequency (or other); and notes for operators. Everyone who can see the event's details shall be able to see its frequencies. | M |
 | FR-4.13 | Administrators shall be able to manage the list of event types. | M |
-| FR-4.14 | The system shall work out an event's region (country and first-level division) from its location, and let event managers correct it. | M |
+| FR-4.14 | The system shall work out an event's place from its location: country, first-level division (state, province or nation), county or district (second-level division), and city or town; and let event managers correct them or enter them by hand. Each part may be blank where it doesn't apply. | M |
 | FR-4.15 | Event managers should be able to see the event's public summary exactly as visitors will see it (FR-20.2). | S |
 | FR-4.16 | An event's Event Administrators shall be able to transfer it to another Event Administrator (who must accept) or to a group they manage. Administrators shall be able to transfer any event. | M |
 | FR-4.17 | An Administrator shall be able to suspend an event, hiding it from everyone except its event managers and Administrators, with a reason sent to its Event Administrators, and lift the suspension. | M |
+| FR-4.18 | Each event shall have one of three visibility settings, chosen by its event managers when they create or edit it: **Public** (every operator can see it, find it in search and request to work it); **Group** (only members of one chosen group or club can); or **Invite only** (only the operators invited to the event can, FR-4.20). New events shall default to Public. | M |
+| FR-4.19 | For Group visibility, an event's Event Administrator shall be able to choose any group or club they manage (FR-17.3), whether or not the group owns the event; a group-owned event may choose its owning group or another group its Group Managers manage. Event Administrators can create a group for this purpose (FR-17.2). | M |
+| FR-4.20 | Event managers shall be able to invite operators to an event: existing members, chosen by callsign or email address, who are emailed and see the event (marked Invited) in their event lists; and people without an account, by email address, who receive a HamComms invitation (FR-3) that also invites them to the event. An event invitation can be withdrawn while it is unanswered. Inviting a new person counts as vouching for them, and the 14-day account age of FR-3.12 applies, but event invitations to new people have their own limit (configurable; default 50 a week for each event manager), separate from FR-3.12's. Invitations to existing members aren't limited. | M |
+| FR-4.21 | Invited operators shall be able to see and request to work an event whatever its visibility, so invitations also work for Public and Group events (e.g. to add someone outside the group). Event managers shall see the list of invitations with their status (Invited, Requested, Declined, Withdrawn). | M |
+| FR-4.22 | Operators who have requested to work an event, or are assigned to it, shall keep seeing it if its visibility later narrows; everyone else shall lose access at once. Event managers, its Event Organizers and Administrators always see it. When a group used for visibility is deleted, its events shall become Invite only, and their managers shall be emailed. | M |
+| FR-4.23 | A Public event shall show a public summary on the landing page (FR-20.2) unless its event managers choose to keep it off the public page. Group and Invite only events shall never appear on the public page, in another group's listings, or in search results for people they don't include. | S |
 
 ### 4.2 Station Details
 
@@ -214,7 +223,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-17.8 | Signed-in members shall be able to browse and search groups by name and region, and see each group's description, region and upcoming events visible to them. | M |
 | FR-17.9 | A group's members shall be able to see the names and callsigns of the group's other members. Contact details follow FR-7.8. | M |
 | FR-17.10 | A group-owned event shall be administered by all the group's Group Managers, as well as its Event Coordinators. An Event Administrator shall be able to transfer their own events to a group they manage (FR-4.16). | M |
-| FR-17.11 | Each event shall have a visibility: everyone (all members, and a public summary for visitors, FR-20), members (all signed-in members, no public summary), or group (only members of the owning group; group-owned events only). | S |
+| FR-17.11 | An event limited to a group (FR-4.18, FR-4.19) shall be visible to that group's members and listed on the group's page for them. Joining the group gives access to its events; leaving it removes access, except to events the member has requested or is assigned to (FR-4.22). | M |
 | FR-17.12 | Group Managers should be able to email all members of the group. | S |
 | FR-17.13 | Administrators shall be able to edit, suspend and delete any group. A group that owns events can be deleted only after its events are transferred or archived. | M |
 | FR-17.14 | Members should be able to choose to be emailed when a group they belong to opens an event for requests. | S |
@@ -269,7 +278,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-9.2 | Each calendar entry shall link to the event details page. | M |
 | FR-9.3 | The calendar shall show, for each event, whether the current operator has requested, been assigned to, or not responded to it. | S |
 | FR-9.4 | Users should be able to export events (all they can see, or only those they are assigned to) as an iCalendar (.ics) feed or file. | C |
-| FR-19.1 | Operators shall be able to search and filter events by: distance from their home location or a place they choose; region; dates; event type; owning group; gear needed (including "matches my gear"); whether requests are open; and whether stations still need operators. | M |
+| FR-19.1 | Operators shall be able to search and filter events by: distance from their home location or a place they choose; region (first-level division or county); dates; event type; owning group; gear needed (including "matches my gear"); whether requests are open; and whether stations still need operators. | M |
 | FR-19.2 | Search results shall list each event's name, type, dates, region, distance, owner, number of operators still needed, and gear categories needed, sortable by date or distance. | M |
 | FR-19.3 | A signed-in operator's starting view should show open events near their home location, with events of their groups first. | S |
 | FR-19.4 | Operators could save a search and choose to be emailed when new events match it. | C |
@@ -279,7 +288,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-20.1 | The system shall have a public landing page, for visitors who are not signed in, that explains what HamComms is and how to join, with links to request an invitation (FR-18) and to sign in. | M |
-| FR-20.2 | The landing page shall list upcoming events whose visibility is everyone (FR-17.11), each as a public summary showing only: event type, region, month and year, number of days, number of stations and of operator positions (and how many are still open), the gear categories needed, and whether requests are open. | M |
+| FR-20.2 | The landing page shall list upcoming Public events not kept off the public page (FR-4.18, FR-4.23), each as a public summary showing only: event type, region (county or district, first-level division and country), month and year, number of days, number of stations and of operator positions (and how many are still open), the gear categories needed, and whether requests are open. | M |
 | FR-20.3 | Public summaries shall never show an event's name, exact dates, venue, addresses, coordinates, station names or locations, frequencies, documentation, contacts, owner, or any member's name or callsign. The server shall send public pages only the fields in FR-20.2. | M |
 | FR-20.4 | Visitors should be able to filter the public list by region, event type and gear category. | S |
 | FR-20.5 | Each public summary shall invite the visitor to request an invitation to volunteer. | M |
@@ -296,7 +305,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-10.4 | When requesting to work an event, an operator shall be able to select which items from their gear inventory they can bring. | M |
 | FR-10.5 | An operator shall be able to state partial availability for an event (e.g. available only from a given time to a given time). | S |
 | FR-10.6 | An operator shall be able to change or withdraw their request until the event starts. | M |
-| FR-10.7 | Operators shall be able to submit requests only for events whose status is Open for Requests and whose visibility includes them. | M |
+| FR-10.7 | Operators shall be able to submit requests only for events whose status is Open for Requests and whose visibility includes them (FR-4.18, FR-4.21). | M |
 | FR-10.8 | An operator shall be able to view all of their own current and past requests and their status (Pending, Assigned, Not Assigned, Withdrawn). | M |
 
 ---
@@ -470,7 +479,7 @@ None at this time. Questions 1–8 of version 2.0 were answered by the owner on 
 1. Public summaries show no event name, group or exact dates; month and year only (FR-20.2, FR-20.3).
 2. After-action reports are read by the event's managers, the operators who worked it and its group's members; the Event Administrator can share them with all members (FR-13.5).
 3. Only Event Administrators create groups (FR-17.2).
-4. Group-only events: yes (FR-17.11).
+4. Group-only events: yes (FR-17.11). On 2026-12-17 the owner widened this to three visibility settings, Public, Group (any group the Event Administrator manages) and Invite only (FR-4.18–FR-4.23).
 5. Any member may invite people directly, limited to 10 a week (FR-3.12).
 6. New members can't vouch or invite until their account is 14 days old (FR-3.12, FR-18.6).
 7. A closed account's reports are kept under "Former member" (FR-21.4).

@@ -1,3 +1,4 @@
+import { regionLabel } from '@hamcomms/shared';
 import { Link, Outlet, useParams } from 'react-router';
 import { ErrorState, LoadingState, SoftkeyBar, SoftkeyLink } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
@@ -7,7 +8,7 @@ import { useEvent } from '../../lib/events.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
 import { EventNotices } from './event-ownership.tsx';
-import { EventStatusTag } from './event-parts.tsx';
+import { EventStatusTag, Tag } from './event-parts.tsx';
 
 /** One event, with its sections switched by softkeys (Style Guide §6.2). */
 export function EventLayout() {
@@ -31,6 +32,7 @@ export function EventLayout() {
     { path: '/guidelines', label: 'Guidelines' },
     ...(r.permissions.viewStaffing ? [{ path: '/coverage', label: 'Coverage' }] : []),
     ...(r.permissions.manage ? [{ path: '/requests', label: 'Requests' }] : []),
+    ...(r.permissions.manage ? [{ path: '/invitations', label: 'Invitations' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/schedule', label: 'Schedule' }] : []),
     ...(user?.kind === 'operator' ? [{ path: '/reports', label: 'Reports' }] : []),
@@ -51,6 +53,11 @@ export function EventLayout() {
             {timeZoneAbbreviation(r.timeZone, r.startDate)}
           </span>
           <EventStatusTag status={r.status} />
+          {r.visibility === 'invite' && <Tag>Invite only</Tag>}
+          {r.invited && <Tag tone="accent">Invited</Tag>}
+        </span>
+        <span className="mt-1 block text-text-soft">
+          {[r.eventTypeName, regionLabel(r)].filter(Boolean).join(' · ')}
         </span>
       </PageHeader>
       {r.archived && (

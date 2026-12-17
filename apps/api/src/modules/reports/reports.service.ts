@@ -6,7 +6,7 @@ import {
   type ReportSummary,
 } from '@hamcomms/shared';
 import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
-import { can, type Actor } from '../../auth/permissions.ts';
+import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   assignments,
@@ -161,7 +161,9 @@ async function attachmentCounts(db: Database, reportIds: string[]) {
 }
 
 /** Reports readers may see: not archived, in events that aren't archived. */
-const visible = and(isNull(reports.archivedAt), isNull(events.archivedAt));
+/** Reports the reader may see: not archived, of events they can see (TR-5.21). */
+export const visibleReports = (actor: Actor) =>
+  and(isNull(reports.archivedAt), isNull(events.archivedAt), visibleEventsWhere(actor));
 
 export interface ReportFilters {
   eventId?: string;
@@ -174,8 +176,8 @@ export interface ReportFilters {
 }
 
 /** FR-13.6, TR-4.8: browse and filter, with full-text search, newest first. */
-export async function listReports(db: Database, f: ReportFilters) {
-  const conditions: (SQL | undefined)[] = [visible];
+export async function listReports(db: Database, actor: Actor, f: ReportFilters) {
+  const conditions: (SQL | undefined)[] = [visibleReports(actor)];
   if (f.eventId) conditions.push(eq(reports.eventId, f.eventId));
   if (f.stationId) conditions.push(eq(reports.stationId, f.stationId));
   if (f.authorId) conditions.push(eq(reports.authorId, f.authorId));
@@ -222,7 +224,7 @@ export async function reportDetail(db: Database, actor: Actor, id: string): Prom
     .from(reports)
     .innerJoin(events, eq(events.id, reports.eventId))
     .leftJoin(users, eq(users.id, reports.authorId))
-    .where(and(eq(reports.id, id), visible));
+    .where(and(eq(reports.id, id), visibleReports(actor)));
   if (!row) throw notFound('Report not found.');
   const attached = await db
     .select({
@@ -252,7 +254,7 @@ export async function loadOwnEditable(db: Database, actor: Actor, id: string) {
     .select({ report: reports })
     .from(reports)
     .innerJoin(events, eq(events.id, reports.eventId))
-    .where(and(eq(reports.id, id), visible));
+    .where(and(eq(reports.id, id), visibleReports(actor)));
   if (!row) throw notFound('Report not found.');
   if (row.report.authorId !== actor.userId) throw forbidden('Only the author can change a report.');
   if (new Date() >= (await editableUntil(db, row.report)))

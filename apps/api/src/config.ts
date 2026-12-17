@@ -90,6 +90,12 @@ const configSchema = z.object({
    * errors, and errors reported by the web app, are sent there.
    */
   ERROR_TRACKING_DSN: z.url().optional(),
+  /**
+   * Place lookups (TR-13.6): a Nominatim service. The public one is used under
+   * its usage policy; a self-hosted copy can point at its own. `off` turns
+   * lookups off, and event managers enter regions by hand (NFR-3.7).
+   */
+  GEOCODER_URL: z.union([z.literal('off'), z.url()]).default('https://nominatim.openstreetmap.org'),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });

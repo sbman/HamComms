@@ -11,6 +11,8 @@ export type SettingsUpdate = Partial<
     | 'invitationExpiryDays'
     | 'sessionInactivityMinutes'
     | 'reportEditDays'
+    | 'eventInvitationsPerWeek'
+    | 'inviteMinAccountDays'
     | 'logoKey'
     | 'logoContentType'
   >

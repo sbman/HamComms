@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { events } from '../../db/schema/index.ts';
 import {
+  createEvent,
   createTestApp,
   createUser,
   resetDatabase,
@@ -61,6 +63,18 @@ describe('user management', () => {
 
     expect((await patch(admin, user.id, { isAdmin: true })).json().user.isAdmin).toBe(true);
     expect((await patch(admin, user.id, { isAdmin: false })).json().user.isAdmin).toBe(false);
+  });
+
+  it('FR-1.20 FR-1.17 without the Administrator role, their events need the Event Administrator role', async () => {
+    const both = await createUser(t.db, { isAdmin: true, isEventAdmin: true });
+    const onlyAdmin = await createUser(t.db, { isAdmin: true });
+    const kept = await createEvent(t.db, 'Kept', both.id);
+    const orphaned = await createEvent(t.db, 'Orphaned', onlyAdmin.id);
+    await patch(admin, both.id, { isAdmin: false });
+    await patch(admin, onlyAdmin.id, { isAdmin: false });
+    const owners = await t.db.select({ id: events.id, ownerId: events.ownerId }).from(events);
+    expect(owners.find((e) => e.id === kept.id)?.ownerId).toBe(both.id);
+    expect(owners.find((e) => e.id === orphaned.id)?.ownerId).toBeNull();
   });
 
   it('FR-1.4 never removes or deactivates the last active Administrator', async () => {

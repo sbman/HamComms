@@ -28,6 +28,13 @@ const summary: EventSummary = {
   myRoles: [],
   myRequest: null,
   suspended: false,
+  eventTypeName: 'Foot race',
+  countryCode: 'US',
+  regionName: 'Colorado',
+  county: null,
+  locality: null,
+  visibility: 'public',
+  invited: false,
 };
 
 function event(overrides: Partial<EventDetail> = {}): EventDetail {
@@ -36,6 +43,14 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
     trackingMethod: 'Paper logs',
     archived: false,
     owner: null,
+    eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
+    location: null,
+    latitude: null,
+    longitude: null,
+    regionCode: 'US-CO',
+    geocoded: false,
+    publicListing: true,
+    earlierYears: [],
     suspension: null,
     transfer: null,
     contacts: [
@@ -76,10 +91,23 @@ const station: Station = {
   slots: 2,
   notes: null,
   isNetControl: false,
+  isMobile: false,
   requiredGear: [
     { categoryId: BATTERY, categoryName: 'Battery', icon: 'battery', quantity: 2, notes: null },
   ],
 };
+
+const eventTypes = json({
+  types: [
+    {
+      id: '0198a000-0000-7000-8000-0000000000f1',
+      name: 'Foot race',
+      sortOrder: 10,
+      archived: false,
+    },
+    { id: '0198a000-0000-7000-8000-0000000000f2', name: 'Parade', sortOrder: 20, archived: false },
+  ],
+});
 
 const settings = json({
   organizationName: 'County ARES',
@@ -133,6 +161,7 @@ describe('event list (FR-4.9)', () => {
       ...signedInAs(testUser({ isEventAdmin: true })),
       'GET /api/v1/events': json({ events: [] }),
       'GET /api/v1/settings': settings,
+      'GET /api/v1/event-types': eventTypes,
       'POST /api/v1/events': json({ id: EVENT_ID }, 201),
       [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event() }),
     });
@@ -140,6 +169,7 @@ describe('event list (FR-4.9)', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'New event' }));
     await userEvent.type(await screen.findByLabelText('Event name'), 'High Desert 200');
+    await userEvent.selectOptions(await screen.findByLabelText('Kind of event'), 'Parade');
     expect(screen.getByLabelText('Time zone')).toHaveValue('America/Denver');
     // An event can't be created as cancelled.
     expect(
@@ -152,7 +182,10 @@ describe('event list (FR-4.9)', () => {
       name: 'High Desert 200',
       timeZone: 'America/Denver',
       venue: null,
-      status: 'planned',
+      eventTypeId: '0198a000-0000-7000-8000-0000000000f2',
+      // FR-4.3: new events start as a Draft, Public.
+      status: 'draft',
+      visibility: 'public',
     });
   });
 });
@@ -203,6 +236,7 @@ describe('event page', () => {
       }),
       [`GET /api/v1/events/${EVENT_ID}/organizer-accounts`]: json({ accounts: [] }),
       [`PUT /api/v1/events/${EVENT_ID}`]: json({ ok: true }),
+      'GET /api/v1/event-types': eventTypes,
     });
     renderApp(`/events/${EVENT_ID}`);
 
@@ -282,6 +316,14 @@ describe('event page', () => {
         event: event({
           archived: false,
           owner: null,
+          eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
+          location: null,
+          latitude: null,
+          longitude: null,
+          regionCode: 'US-CO',
+          geocoded: false,
+          publicListing: true,
+          earlierYears: [],
           suspension: null,
           transfer: null,
           contacts: [],
@@ -400,6 +442,7 @@ describe('stations (FR-5, FR-6)', () => {
         slots: 2,
         notes: null,
         isNetControl: true,
+        isMobile: false,
         requiredGear: [{ categoryId: BATTERY, quantity: 1, notes: null }],
       }),
     );

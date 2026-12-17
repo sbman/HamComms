@@ -45,6 +45,7 @@ export const stationResponseSchema = z.object({
   slots: z.number(),
   notes: z.string().nullable(),
   isNetControl: z.boolean(),
+  isMobile: z.boolean(),
   requiredGear: z.array(
     z.object({
       categoryId: z.string(),
@@ -105,6 +106,7 @@ export async function listStations(db: Database, eventId: string): Promise<Stati
     slots: row.slots,
     notes: row.notes,
     isNetControl: row.isNetControl,
+    isMobile: row.isMobile,
     requiredGear: gear
       .filter((g) => g.stationId === row.id)
       .map(({ stationId: _, icon, ...item }) => ({ ...item, icon: knownIcon(icon) })),
@@ -356,6 +358,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
               'slots',
               'notes',
               'isNetControl',
+              'isMobile',
             ]),
             ...(dropped.length > 0 && { shiftsRemoved: dropped.length }),
           },

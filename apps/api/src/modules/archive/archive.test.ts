@@ -10,6 +10,7 @@ import {
   resetDatabase,
   signIn,
   type SignedIn,
+  OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
 import {
@@ -130,6 +131,7 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
       timeZone: 'America/Denver',
       venue: null,
       trackingMethod: null,
+      eventTypeId: OTHER_EVENT_TYPE,
       status: 'completed',
     });
     expect(res.statusCode).toBe(409);
@@ -229,6 +231,7 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
         timeZone: 'America/Denver',
         venue: null,
         trackingMethod: null,
+        eventTypeId: OTHER_EVENT_TYPE,
         status: 'planned',
       })
     ).json().id;
@@ -239,6 +242,7 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
       timeZone: 'America/Denver',
       venue: 'Ridgeline Trailhead',
       trackingMethod: null,
+      eventTypeId: OTHER_EVENT_TYPE,
       status: 'open',
     });
     const station = (
@@ -342,6 +346,8 @@ describe('organization settings (NFR-3.5)', () => {
     invitationExpiryDays: 10,
     sessionInactivityMinutes: 45,
     reportEditDays: 21,
+    eventInvitationsPerWeek: 60,
+    inviteMinAccountDays: 7,
   };
 
   it('an Administrator changes the settings, and the change is audited', async () => {

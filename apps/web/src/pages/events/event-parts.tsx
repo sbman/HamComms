@@ -2,20 +2,30 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   EVENT_STATUS_LABELS,
   EVENT_STATUSES,
+  EVENT_VISIBILITIES,
+  EVENT_VISIBILITY_HELP,
+  EVENT_VISIBILITY_LABELS,
   eventSchema,
+  OSM_ATTRIBUTION,
+  regionLabel,
   type EventPerson,
   type EventStatus,
   type EventSummary,
+  type PlaceMatch,
 } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { z } from 'zod';
 import { Button, DisplayField, FormMessage, Select } from '../../components/ui/index.ts';
+import { ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
+import { useEventTypes, usePlaceLookup } from '../../lib/events.ts';
 import { formatEventDates, TIME_ZONES } from '../../lib/format.ts';
+import { eventFormSchema, type EventFormInput } from './event-form.ts';
 
 const STATUS_STYLES: Record<EventStatus, string> = {
+  draft: 'border border-dashed border-text-soft text-text-soft',
   planned: 'border border-label text-label',
   open: 'border border-accent-text text-accent-text',
   staffed: 'border border-ok text-ok',
@@ -30,6 +40,25 @@ export function EventStatusTag({ status }: { status: EventStatus }) {
       className={`inline-flex items-center rounded-[2px] px-2.5 py-1 font-readout text-sm uppercase ${STATUS_STYLES[status]}`}
     >
       {EVENT_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** A small labelled tag; color always comes with words. */
+export function Tag({
+  children,
+  tone = 'plain',
+}: {
+  children: ReactNode;
+  tone?: 'plain' | 'accent';
+}) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-[2px] border px-2.5 py-1 font-readout text-sm uppercase ${
+        tone === 'accent' ? 'border-accent-text text-accent-text' : 'border-label text-label'
+      }`}
+    >
+      {children}
     </span>
   );
 }
@@ -54,6 +83,8 @@ export function EventCard({ event }: { event: EventSummary }) {
           {event.name}
         </Link>
         <span className="flex flex-wrap gap-2">
+          {event.invited && <Tag tone="accent">Invited</Tag>}
+          {event.visibility === 'invite' && <Tag>Invite only</Tag>}
           {event.suspended && (
             <span className="inline-flex items-center rounded-[2px] border border-alert px-2.5 py-1 font-readout text-sm text-alert uppercase">
               Suspended
@@ -63,7 +94,9 @@ export function EventCard({ event }: { event: EventSummary }) {
         </span>
       </div>
       <p className="font-readout text-text">{formatEventDates(event.startDate, event.endDate)}</p>
-      {event.venue && <p className="text-text-soft">{event.venue}</p>}
+      <p className="text-text-soft">
+        {[event.eventTypeName, regionLabel(event), event.venue].filter(Boolean).join(' · ')}
+      </p>
       <p className="label-caps">
         {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'} · {event.slotCount}{' '}
         {event.slotCount === 1 ? 'slot' : 'slots'}
@@ -132,28 +165,223 @@ export function PersonLine({ person }: { person: EventPerson }) {
 }
 
 export type EventInput = z.output<typeof eventSchema>;
-type FormInput = z.input<typeof eventSchema>;
 
 interface EventFormProps {
-  initial: FormInput;
-  /** Administrators may cancel an event or bring it back (FR-4.1). */
+  initial: EventFormInput;
+  /** The event's type when it has been retired, so it can stay chosen. */
+  currentTypeName?: string;
+  /** The event's Event Administrator may cancel it or bring it back (FR-4.1). */
   canCancel: boolean;
   submitLabel: string;
   onSave: (event: EventInput) => Promise<unknown>;
   onCancel?: () => void;
 }
 
-/** Event details (FR-4.2–4.6). */
-export function EventForm({ initial, canCancel, submitLabel, onSave, onCancel }: EventFormProps) {
+/**
+ * The place: looked up from text on request (TR-2.14), with the region and a
+ * suggested time zone filled in from the match; or typed by hand when the
+ * lookup can't help (NFR-3.7).
+ */
+function PlaceFields({ form }: { form: UseFormReturn<EventFormInput, unknown, EventInput> }) {
+  const lookup = usePlaceLookup();
+  const [matches, setMatches] = useState<PlaceMatch[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const { errors } = form.formState;
+  const geocoded = useWatch({ control: form.control, name: 'geocoded' });
+
+  const find = () => {
+    setNote(null);
+    setMatches(null);
+    const query = (form.getValues('location') ?? '').trim();
+    if (query.length < 3) {
+      form.setError('location', { message: 'Enter the place to look up first.' });
+      return;
+    }
+    lookup.mutate(query, {
+      onSuccess: (places) => {
+        setMatches(places);
+        if (places.length === 0)
+          setNote('Nothing matched. Try other words, or type the region below.');
+      },
+      onError: (e) =>
+        setNote(
+          e instanceof ApiError ? e.message : 'The lookup didn’t work. Type the region below.',
+        ),
+    });
+  };
+
+  const choose = (place: PlaceMatch) => {
+    const set = (name: keyof EventFormInput, value: string | boolean) =>
+      form.setValue(name, value, { shouldDirty: true, shouldValidate: false });
+    set('latitude', place.latitude.toString());
+    set('longitude', place.longitude.toString());
+    set('countryCode', place.countryCode ?? '');
+    set('regionName', place.regionName ?? '');
+    set('regionCode', place.regionCode ?? '');
+    set('county', place.county ?? '');
+    set('locality', place.locality ?? '');
+    set('geocoded', true);
+    if (place.timeZone && place.timeZone !== form.getValues('timeZone')) {
+      set('timeZone', place.timeZone);
+      setNote(`Time zone set to ${place.timeZone.replaceAll('_', ' ')}, from the place.`);
+    } else setNote(null);
+    setMatches(null);
+  };
+
+  return (
+    <fieldset className="flex flex-col gap-4">
+      <legend className="label-caps mb-1">Place</legend>
+      <DisplayField
+        label="Address or place"
+        hint="E.g. a town, park or street address. Look it up to fill in the region and time zone."
+        error={errors.location?.message}
+        {...form.register('location')}
+      />
+      <div>
+        <Button variant="secondary" disabled={lookup.isPending} onClick={find}>
+          {lookup.isPending ? 'Looking up…' : 'Look up place'}
+        </Button>
+      </div>
+      {note && (
+        <p role="status" className="text-sm text-text-soft">
+          {note}
+        </p>
+      )}
+      {matches && matches.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <ul aria-label="Places found" className="flex flex-col gap-2">
+            {matches.map((place, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className="focus-ring key-face w-full px-4 py-3 text-left"
+                  onClick={() => choose(place)}
+                >
+                  {place.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-text-soft">{OSM_ATTRIBUTION}</p>
+        </div>
+      )}
+      <div className="grid gap-5 sm:grid-cols-[8rem_1fr_9rem]">
+        <DisplayField
+          label="Country code"
+          hint="E.g. US, CA, GB."
+          maxLength={2}
+          error={errors.countryCode?.message}
+          {...form.register('countryCode')}
+        />
+        <DisplayField
+          label="Region"
+          hint="State, province or nation."
+          error={errors.regionName?.message}
+          {...form.register('regionName')}
+        />
+        <DisplayField
+          label="Region code (optional)"
+          hint="E.g. US-CO."
+          error={errors.regionCode?.message}
+          {...form.register('regionCode')}
+        />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <DisplayField
+          label="County or district"
+          hint="E.g. Larimer County. Operators search by it."
+          error={errors.county?.message}
+          {...form.register('county')}
+        />
+        <DisplayField
+          label="City or town (optional)"
+          error={errors.locality?.message}
+          {...form.register('locality')}
+        />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <DisplayField
+          label="Latitude (optional)"
+          inputMode="decimal"
+          error={errors.latitude?.message}
+          {...form.register('latitude', {
+            onChange: () => form.setValue('geocoded', false),
+          })}
+        />
+        <DisplayField
+          label="Longitude (optional)"
+          inputMode="decimal"
+          error={errors.longitude?.message}
+          {...form.register('longitude', {
+            onChange: () => form.setValue('geocoded', false),
+          })}
+        />
+      </div>
+      {geocoded && <p className="text-xs text-text-soft">Place found with {OSM_ATTRIBUTION}.</p>}
+    </fieldset>
+  );
+}
+
+/** Who can see the event (FR-4.18, FR-4.23). */
+function VisibilityFields({ form }: { form: UseFormReturn<EventFormInput, unknown, EventInput> }) {
+  const visibility = useWatch({ control: form.control, name: 'visibility' });
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="label-caps mb-1">Who can see it</legend>
+      {EVENT_VISIBILITIES.map((value) => (
+        <label key={value} className="flex min-h-11 items-start gap-3">
+          <input
+            type="radio"
+            value={value}
+            className="mt-1 size-5 accent-[var(--ro-accent-fill)]"
+            {...form.register('visibility')}
+          />
+          <span>
+            <span className="font-semibold">{EVENT_VISIBILITY_LABELS[value]}</span>
+            <span className="block text-sm text-text-soft">{EVENT_VISIBILITY_HELP[value]}</span>
+          </span>
+        </label>
+      ))}
+      {visibility === 'public' && (
+        <label className="flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5 accent-[var(--ro-accent-fill)]"
+            {...form.register('publicListing')}
+          />
+          Show a summary (no name or place) on the public page
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
+/** Event details (FR-4.2–4.6, FR-4.13, FR-4.14, FR-4.18). */
+export function EventForm({
+  initial,
+  currentTypeName,
+  canCancel,
+  submitLabel,
+  onSave,
+  onCancel,
+}: EventFormProps) {
   const [message, setMessage] = useState<string | null>(null);
-  const form = useForm<FormInput, unknown, EventInput>({
-    resolver: zodResolver(eventSchema),
+  const types = useEventTypes();
+  const form = useForm<EventFormInput, unknown, EventInput>({
+    resolver: zodResolver(eventFormSchema),
     defaultValues: initial,
   });
   const { errors, isSubmitting } = form.formState;
   const statuses = EVENT_STATUSES.filter(
     (s) => canCancel || (s === 'cancelled') === (initial.status === 'cancelled'),
   );
+  const typeOptions = [
+    { value: '', label: types.isPending ? 'Loading…' : 'Choose the kind of event' },
+    ...(types.data ?? []).map((t) => ({ value: t.id, label: t.name })),
+    ...(initial.eventTypeId && types.data && !types.data.some((t) => t.id === initial.eventTypeId)
+      ? [{ value: initial.eventTypeId, label: `${currentTypeName ?? 'Current type'} (retired)` }]
+      : []),
+  ];
 
   return (
     <form
@@ -171,6 +399,12 @@ export function EventForm({ initial, canCancel, submitLabel, onSave, onCancel }:
     >
       {message && <FormMessage tone="error">{message}</FormMessage>}
       <DisplayField label="Event name" error={errors.name?.message} {...form.register('name')} />
+      <Select
+        label="Kind of event"
+        error={errors.eventTypeId?.message}
+        options={typeOptions}
+        {...form.register('eventTypeId')}
+      />
       <div className="grid gap-5 sm:grid-cols-2">
         <DisplayField
           label="First day"
@@ -186,6 +420,13 @@ export function EventForm({ initial, canCancel, submitLabel, onSave, onCancel }:
           {...form.register('endDate')}
         />
       </div>
+      <DisplayField
+        label="Venue (optional)"
+        hint="Its name, e.g. the trailhead or park."
+        error={errors.venue?.message}
+        {...form.register('venue')}
+      />
+      <PlaceFields form={form} />
       <Select
         label="Time zone"
         hint="Station times are entered and shown in this zone."
@@ -194,24 +435,23 @@ export function EventForm({ initial, canCancel, submitLabel, onSave, onCancel }:
         {...form.register('timeZone')}
       />
       <DisplayField
-        label="Venue (optional)"
-        hint="General location, e.g. the trailhead or park."
-        error={errors.venue?.message}
-        {...form.register('venue')}
-      />
-      <DisplayField
         label="Tracking method (optional)"
-        hint="How runners are tracked, e.g. a tracking app, paper logs or APRS."
+        hint="How participants are tracked, e.g. a tracking app, paper logs or APRS."
         error={errors.trackingMethod?.message}
         {...form.register('trackingMethod')}
       />
       <Select
         label="Status"
-        hint={canCancel ? undefined : 'Only an Administrator can cancel an event.'}
+        hint={
+          canCancel
+            ? 'A Draft is seen only by you and the event’s Coordinators.'
+            : 'A Draft is seen only by the event’s managers. Only its Event Administrator can cancel it.'
+        }
         error={errors.status?.message}
         options={statuses.map((s) => ({ value: s, label: EVENT_STATUS_LABELS[s] }))}
         {...form.register('status')}
       />
+      <VisibilityFields form={form} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isSubmitting}>
           {submitLabel}

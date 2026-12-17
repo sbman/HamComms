@@ -63,6 +63,11 @@ export const stations = pgTable(
     notes: text(),
     /** The station coordinating communications; at most one per event. */
     isNetControl: boolean().notNull().default(false),
+    /**
+     * FR-5.11: a mobile station (sag vehicle, sweep, shadow); `location`
+     * describes its route or area, and it has no map point.
+     */
+    isMobile: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -74,6 +79,7 @@ export const stations = pgTable(
     check('stations_closes_after_opens', sql`${t.closesAt} > ${t.opensAt}`),
     check('stations_slots', sql`${t.slots} BETWEEN 1 AND 50`),
     check('stations_number', sql`${t.number} >= 0`),
+    check('stations_mobile_no_point', sql`NOT ${t.isMobile} OR ${t.latitude} IS NULL`),
     check(
       'stations_coordinates',
       sql`(${t.latitude} IS NULL) = (${t.longitude} IS NULL)

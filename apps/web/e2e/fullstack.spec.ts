@@ -175,6 +175,7 @@ test('FR-4.1 FR-5.1 FR-4.7 an Event Administrator sets up an event with stations
   await page.goto('/events');
   await page.getByRole('link', { name: 'New event' }).click();
   await page.getByLabel('Event name').fill(name);
+  await page.getByLabel('Kind of event').selectOption('Foot race');
   await page.getByLabel('First day').fill('2027-08-21');
   await page.getByLabel('Last day').fill('2027-08-22');
   await page.getByLabel('Time zone').selectOption('America/Denver');
@@ -580,6 +581,7 @@ test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Admi
   const name = `E2E Upgrade ${Date.now()}`;
   await page.getByRole('link', { name: 'New event' }).click();
   await page.getByLabel('Event name').fill(name);
+  await page.getByLabel('Kind of event').selectOption('Field day');
   await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete event' })).toBeVisible();
@@ -616,9 +618,10 @@ test('FR-4.16 an Event Administrator transfers an event to another, who accepts 
   await expect(other.getByRole('list', { name: 'Events you run' })).toContainText(name);
   await other.close();
 
+  // The copy is still a Draft, which only its managers see: the previous owner no longer can.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
-  await expect(page.getByText('Rowan Eventadmin')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'No signal' })).toBeVisible();
 });
 
 test('FR-1.13 an Administrator previews roles with live and sample data, in both themes', async ({
@@ -923,4 +926,48 @@ test.describe('on a phone', () => {
     );
     expect(overflow).toBeLessThanOrEqual(0);
   });
+});
+
+test('FR-4.18 FR-4.20 an Invite only event is seen only by the operators invited to it', async ({
+  page,
+  browser,
+}) => {
+  // The seeded Coastal Comms Exercise is Invite only; Parker (operator1) is invited.
+  await signInWithForm(page, SEEDED.requester);
+  await page.goto('/events');
+  await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(
+    'Coastal Comms Exercise',
+  );
+
+  const invited = await (await browser.newContext()).newPage();
+  await signInWithForm(invited, SEEDED.operator);
+  await invited.goto('/events');
+  const card = invited
+    .getByRole('list', { name: 'Events' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Coastal Comms Exercise' });
+  await expect(card).toContainText('Invited');
+  await card.getByRole('link', { name: 'Coastal Comms Exercise' }).click();
+  await expect(invited.getByRole('region', { name: 'Your invitation' })).toBeVisible();
+  await expectAccessible(invited);
+  await invited.close();
+
+  // The Event Administrator sees the invitation list and invites Riley (operator3) by callsign.
+  const owner = await (await browser.newContext()).newPage();
+  await signInWithForm(owner, SEEDED.eventAdmin);
+  await owner.goto('/manage');
+  await owner.getByRole('link', { name: 'Coastal Comms Exercise' }).click();
+  await owner
+    .getByRole('navigation', { name: 'Event sections' })
+    .getByRole('link', { name: /Invitations/ })
+    .click();
+  await expect(owner.getByRole('table', { name: /Invitations to work/ })).toContainText('N2OPA');
+  await owner.getByLabel('Callsigns or email addresses').fill('N4OPC');
+  await owner.getByRole('button', { name: 'Send invitations' }).click();
+  await expect(owner.getByText(/Invited 1 member/)).toBeVisible();
+  await expectAccessible(owner);
+  await owner.close();
+
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Events' })).toContainText('Coastal Comms Exercise');
 });

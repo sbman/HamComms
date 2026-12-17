@@ -27,6 +27,10 @@ import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
 import { operatorRoutes } from './modules/operators/operators.routes.ts';
 import { profileRoutes } from './modules/profile/profile.routes.ts';
 import { eventFileRoutes } from './modules/events/files.routes.ts';
+import { createNominatimGeocoder, noGeocoder, type Geocoder } from './places/geocoder.ts';
+import { placeRoutes } from './modules/places/places.routes.ts';
+import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
+import { eventInvitationRoutes } from './modules/events/event-invitations.routes.ts';
 import { eventAdminRoutes } from './modules/event-admin/event-admin.routes.ts';
 import { eventOwnershipRoutes } from './modules/events/ownership.routes.ts';
 import { eventRoutes } from './modules/events/events.routes.ts';
@@ -65,6 +69,8 @@ export interface AppDeps {
   errorReporter?: ErrorReporter;
   /** Overrides the breached-password check (default: Have I Been Pwned, if enabled). */
   breachCheck?: BreachCheck;
+  /** Place lookups; defaults to Nominatim at `GEOCODER_URL` (TR-13.6). */
+  geocoder?: Geocoder;
 }
 
 /** True when the development role switcher should be available (TR-12.7). */
@@ -119,6 +125,11 @@ export async function buildApp(deps: AppDeps) {
     breachCheck:
       deps.breachCheck ??
       (config.PASSWORD_BREACH_CHECK ? createHibpBreachCheck(app.log) : noBreachCheck),
+    geocoder:
+      deps.geocoder ??
+      (config.GEOCODER_URL === 'off'
+        ? noGeocoder
+        : createNominatimGeocoder(config.GEOCODER_URL, config.APP_URL)),
   };
 
   await app.register(healthRoutes, { db });
@@ -134,6 +145,9 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(eventRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventOwnershipRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventAdminRoutes, routeDeps);
+      await v1.register(placeRoutes, routeDeps);
+      await v1.register(eventTypeRoutes, routeDeps);
+      await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(frequencyRoutes, { ...routeDeps, prefix: '/events' });

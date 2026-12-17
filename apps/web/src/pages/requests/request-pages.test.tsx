@@ -38,6 +38,13 @@ const summary: EventSummary = {
   myRoles: [],
   myRequest: null,
   suspended: false,
+  eventTypeName: 'Foot race',
+  countryCode: 'US',
+  regionName: 'Colorado',
+  county: null,
+  locality: null,
+  visibility: 'public',
+  invited: false,
 };
 const past: EventSummary = {
   ...summary,
@@ -53,6 +60,14 @@ const detail: EventDetail = {
   trackingMethod: null,
   archived: false,
   owner: null,
+  eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
+  location: null,
+  latitude: null,
+  longitude: null,
+  regionCode: 'US-CO',
+  geocoded: false,
+  publicListing: true,
+  earlierYears: [],
   suspension: null,
   transfer: null,
   contacts: [],
@@ -82,6 +97,7 @@ const station = (id: string, number: number, name: string): Station => ({
   slots: 2,
   notes: null,
   isNetControl: number === 0,
+  isMobile: false,
   requiredGear: [],
 });
 const stations = [station(NET, 0, 'Net Control'), station(RIDGE, 2, 'Ridge Top')];

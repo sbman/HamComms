@@ -84,6 +84,7 @@ describe('event rules', () => {
     venue: '',
     trackingMethod: '',
     status: 'planned',
+    eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
   };
 
   it('FR-4.4 allows multi-day events but not ones that end before they start', () => {
@@ -95,5 +96,28 @@ describe('event rules', () => {
 
   it('rejects an unknown time zone', () => {
     expect(eventSchema.safeParse({ ...event, timeZone: 'Nowhere/Land' }).success).toBe(false);
+  });
+
+  it('FR-4.13 FR-4.18 needs a kind of event; defaults to Public with no place', () => {
+    const { eventTypeId: _, ...withoutType } = event;
+    expect(eventSchema.safeParse(withoutType).error?.issues[0]?.path).toEqual(['eventTypeId']);
+    expect(eventSchema.parse(event)).toMatchObject({
+      visibility: 'public',
+      publicListing: true,
+      location: null,
+      latitude: null,
+      countryCode: null,
+      geocoded: false,
+    });
+  });
+
+  it('FR-4.14 upper-cases region codes and needs a whole map point', () => {
+    expect(eventSchema.parse({ ...event, countryCode: 'us', regionCode: 'us-co' })).toMatchObject({
+      countryCode: 'US',
+      regionCode: 'US-CO',
+    });
+    expect(eventSchema.safeParse({ ...event, latitude: 39.5 }).error?.issues[0]?.path).toEqual([
+      'longitude',
+    ]);
   });
 });

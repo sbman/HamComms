@@ -14,7 +14,14 @@ import { okSchema, sessionResponseSchema } from '../../auth/auth.schemas.ts';
 import { signIn } from '../../auth/auth.service.ts';
 import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
-import { invitationEvents, invitations, eventRoles, events, users } from '../../db/schema/index.ts';
+import {
+  eventInvitations,
+  eventRoles,
+  events,
+  invitationEvents,
+  invitations,
+  users,
+} from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
@@ -412,6 +419,11 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             );
           }
         }
+        // FR-4.20: events they were invited to work are now theirs to see.
+        await tx
+          .update(eventInvitations)
+          .set({ userId: created.id })
+          .where(eq(eventInvitations.invitationId, invitation.id));
         await tx
           .update(invitations)
           .set({ acceptedAt: new Date(), acceptedUserId: created.id })

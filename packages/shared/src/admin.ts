@@ -123,6 +123,18 @@ export const settingsSchema = z.object({
     .int()
     .min(1, { error: 'At least 1 day.' })
     .max(365, { error: 'At most 365 days.' }),
+  /** FR-4.20: event invitations to people without an account, per event manager per week. */
+  eventInvitationsPerWeek: z.coerce
+    .number({ error: 'Enter a number.' })
+    .int()
+    .min(0, { error: 'At least 0.' })
+    .max(1000, { error: 'At most 1,000.' }),
+  /** FR-3.12, FR-4.20: an account's age, in days, before it can invite new people. */
+  inviteMinAccountDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(0, { error: 'At least 0.' })
+    .max(365, { error: 'At most 365 days.' }),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {

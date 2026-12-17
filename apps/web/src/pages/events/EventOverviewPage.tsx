@@ -1,11 +1,14 @@
+import { EVENT_VISIBILITY_LABELS, mapLink, OSM_ATTRIBUTION, regionLabel } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Button } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEventChange } from '../../lib/events.ts';
 import { EventAdminActions } from './event-admin.tsx';
-import { SuspensionSection, TransferSection } from './event-ownership.tsx';
+import { InvitationNotice, SuspensionSection, TransferSection } from './event-ownership.tsx';
 import { ContactsSection, CoordinatorsSection, OrganizersSection } from './event-people.tsx';
+import { eventFormValues } from './event-form.ts';
 import { EventForm, PersonLine, Section, type EventInput } from './event-parts.tsx';
 import { useCurrentEvent } from './event-context.ts';
 
@@ -30,6 +33,7 @@ export function EventOverviewPage() {
   return (
     <div className="grid max-w-5xl gap-10 xl:grid-cols-2">
       <div className="flex flex-col gap-10">
+        <InvitationNotice event={event} />
         <Section
           title="Details"
           action={
@@ -43,15 +47,8 @@ export function EventOverviewPage() {
         >
           {editing ? (
             <EventForm
-              initial={{
-                name: event.name,
-                startDate: event.startDate,
-                endDate: event.endDate,
-                timeZone: event.timeZone,
-                venue: event.venue ?? '',
-                trackingMethod: event.trackingMethod ?? '',
-                status: event.status,
-              }}
+              initial={eventFormValues(event)}
+              currentTypeName={event.eventTypeName}
               canCancel={event.permissions.administer}
               submitLabel="Save details"
               onSave={async (details) => {
@@ -66,11 +63,55 @@ export function EventOverviewPage() {
               <Detail term="Time zone">
                 {event.timeZone.replaceAll('_', ' ')} ({zone})
               </Detail>
+              <Detail term="Kind of event">{event.eventTypeName}</Detail>
               <Detail term="Venue">{event.venue ?? 'Not set'}</Detail>
+              <Detail term="Place">
+                {event.location ?? 'Not set'}
+                {mapLink(event) && (
+                  <>
+                    {' · '}
+                    <a
+                      className="focus-ring text-accent-text underline"
+                      href={mapLink(event)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Map <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </>
+                )}
+                {event.geocoded && (
+                  <span className="block text-xs text-text-soft">{OSM_ATTRIBUTION}</span>
+                )}
+              </Detail>
+              <Detail term="Region">{regionLabel(event) ?? 'Not set'}</Detail>
+              <Detail term="Who can see it">
+                {EVENT_VISIBILITY_LABELS[event.visibility]}
+                {event.visibility === 'public' &&
+                  !event.publicListing &&
+                  ' (not on the public page)'}
+              </Detail>
               <Detail term="Tracking method">{event.trackingMethod ?? 'Not set'}</Detail>
               <Detail term="Event Administrator">
                 {event.owner ? <PersonLine person={event.owner} /> : 'None (read-only)'}
               </Detail>
+              {event.earlierYears.length > 0 && (
+                <Detail term="Earlier years">
+                  <ul className="flex flex-col gap-1">
+                    {event.earlierYears.map((e) => (
+                      <li key={e.id}>
+                        <Link
+                          to={`/events/${e.id}`}
+                          className="focus-ring text-accent-text underline"
+                        >
+                          {e.name}
+                        </Link>{' '}
+                        <span className="font-readout text-sm text-label">{e.startDate}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Detail>
+              )}
               <Detail term="Stations">
                 {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'},{' '}
                 {event.slotCount} operator {event.slotCount === 1 ? 'slot' : 'slots'}

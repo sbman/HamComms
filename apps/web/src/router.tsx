@@ -17,6 +17,7 @@ import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
 import { EventAdminPage } from './pages/profile/EventAdminPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 import { EventDocumentPage } from './pages/events/EventDocumentPage.tsx';
+import { EventInvitationsPage } from './pages/events/EventInvitationsPage.tsx';
 import { EventLayout } from './pages/events/EventLayout.tsx';
 import { FrequenciesPage } from './pages/events/FrequenciesPage.tsx';
 import { CoveragePage } from './pages/events/CoveragePage.tsx';
@@ -104,6 +105,7 @@ export const routes: RouteObject[] = [
                   { path: 'request', element: <EventRequestPage /> },
                   { path: 'coverage', element: <CoveragePage /> },
                   { path: 'requests', element: <RequestsReviewPage /> },
+                  { path: 'invitations', element: <EventInvitationsPage /> },
                   { path: 'team', element: <TeamPage /> },
                   { path: 'schedule', element: <SchedulePage /> },
                   { path: 'reports', element: <EventReportsPage /> },
@@ -240,6 +242,19 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <GearCategoriesPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/event-types',
+                lazy: async () => {
+                  const { EventTypesPage } = await import('./pages/admin/EventTypesPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <EventTypesPage />
                       </RequireRole>
                     ),
                   };

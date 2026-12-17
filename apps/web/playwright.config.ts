@@ -32,6 +32,8 @@ const devServers: WebServer[] = [
       // The address the browser uses: security keys (WebAuthn) check it, and email links use it.
       APP_URL: `http://localhost:${PORT}`,
       AUTH_RATE_LIMIT_PER_MINUTE: '1000',
+      // Tests never call the real place lookup (Nominatim's usage policy, TR-13.6).
+      GEOCODER_URL: 'off',
     },
   },
 ];
@@ -48,6 +50,7 @@ const productionServer: WebServer = {
     APP_URL: `http://localhost:${API_PORT}`,
     WEB_DIST_PATH: 'apps/web/dist',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000',
+    GEOCODER_URL: 'off',
   },
 };
 

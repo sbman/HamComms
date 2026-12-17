@@ -13,6 +13,8 @@ import {
   eventRequests,
   reports,
   eventRoles,
+  eventInvitations,
+  eventTypes,
   events,
   requestStations,
   stationGear,
@@ -26,6 +28,16 @@ export const SAMPLE_EVENT = 'Ridgeline 100K';
 export const SECOND_EVENT = 'Canyon Rim 50';
 /** An event that has already happened, for reports and history (Phase 9). */
 export const PAST_EVENT = 'Desert Sky 50K';
+/** Events of other kinds and countries (Phase 16): a parade, and an invite-only exercise. */
+export const PARADE_EVENT = 'Harbour Lights Parade';
+export const EXERCISE_EVENT = 'Coastal Comms Exercise';
+export const SAMPLE_EVENT_NAMES = [
+  SAMPLE_EVENT,
+  SECOND_EVENT,
+  PAST_EVENT,
+  PARADE_EVENT,
+  EXERCISE_EVENT,
+];
 
 export interface SampleDataOptions {
   /** Domain of the sample people's email addresses. */
@@ -100,10 +112,26 @@ export async function insertSampleData(
     { userId: eventAdmin2!.id, agreementId: agreement!.id },
   ]);
 
+  // Event types come from the migrations (FR-4.13).
+  const types = await db.select().from(eventTypes);
+  const typeId = (name: string) => {
+    const found = types.find((t) => t.name === name);
+    if (!found) throw new Error(`Event type "${name}" is missing; run pnpm db:migrate.`);
+    return found.id;
+  };
+  const colorado = { countryCode: 'US', regionName: 'Colorado', regionCode: 'US-CO' };
+  // FR-4.14: a county as well as the state, which can be very large.
+  const clearCreek = { ...colorado, county: 'Clear Creek County', locality: 'Georgetown' };
+
   const [event] = await db
     .insert(events)
     .values({
       name: SAMPLE_EVENT,
+      eventTypeId: typeId('Foot race'),
+      location: 'Ridgeline Trailhead, Forest Road 42',
+      latitude: 39.55,
+      longitude: -105.78,
+      ...clearCreek,
       ownerId: eventAdmin1!.id,
       startDate: eventDate,
       endDate: eventDate,
@@ -121,12 +149,56 @@ export async function insertSampleData(
   await db.insert(events).values({
     name: SECOND_EVENT,
     ownerId: eventAdmin2!.id,
+    eventTypeId: typeId('Bicycle ride'),
+    location: 'Canyon Rim State Park visitor centre',
+    ...colorado,
+    county: 'Mesa County',
     startDate: secondEventDate,
     endDate: secondEventDate,
     timeZone,
     status: 'planned',
     venue: 'Canyon Rim State Park',
   });
+  // Other kinds of event in other countries (FR-4.13, FR-4.14).
+  await db.insert(events).values({
+    name: PARADE_EVENT,
+    ownerId: eventAdmin2!.id,
+    eventTypeId: typeId('Parade'),
+    startDate: addDays(secondEventDate, 30),
+    endDate: addDays(secondEventDate, 30),
+    timeZone: 'America/Vancouver',
+    status: 'planned',
+    venue: 'Harbour front',
+    location: 'Waterfront Road, Vancouver',
+    latitude: 49.29,
+    longitude: -123.11,
+    countryCode: 'CA',
+    regionName: 'British Columbia',
+    regionCode: 'CA-BC',
+    county: 'Metro Vancouver',
+    locality: 'Vancouver',
+  });
+  // FR-4.18: only the operators invited to it can see it.
+  const [exercise] = await db
+    .insert(events)
+    .values({
+      name: EXERCISE_EVENT,
+      ownerId: eventAdmin1!.id,
+      eventTypeId: typeId('Emergency exercise'),
+      startDate: addDays(eventDate, 45),
+      endDate: addDays(eventDate, 45),
+      timeZone: 'Europe/London',
+      status: 'open',
+      visibility: 'invite',
+      venue: 'County emergency centre',
+      location: 'Truro, Cornwall',
+      countryCode: 'GB',
+      regionName: 'England',
+      regionCode: 'GB-ENG',
+      county: 'Cornwall',
+      locality: 'Truro',
+    })
+    .returning();
 
   const people: {
     email: string;
@@ -205,6 +277,13 @@ export async function insertSampleData(
     .returning();
 
   const byEmail = new Map(created.map((u) => [u.email, u.id]));
+  // Parker is invited to the invite-only exercise (FR-4.20).
+  await db.insert(eventInvitations).values({
+    eventId: exercise!.id,
+    userId: byEmail.get(email('operator1'))!,
+    email: email('operator1'),
+    invitedBy: eventAdmin1!.id,
+  });
   await db.insert(eventRoles).values([
     { userId: byEmail.get(email('coordinator'))!, eventId: event.id, role: 'coordinator' },
     { userId: byEmail.get(email('organizer'))!, eventId: event.id, role: 'organizer' },
@@ -477,6 +556,12 @@ export async function insertSampleData(
     .values({
       name: PAST_EVENT,
       ownerId: eventAdmin1!.id,
+      eventTypeId: typeId('Foot race'),
+      location: 'Desert Sky Trailhead',
+      countryCode: 'US',
+      regionName: 'Utah',
+      regionCode: 'US-UT',
+      county: 'Washington County',
       startDate: pastDate,
       endDate: pastDate,
       timeZone,
@@ -630,6 +715,8 @@ export async function refreshSampleData(sampleDb: Database, { force = false } = 
       )}`,
     );
     await tx.execute(sql`INSERT INTO ${s}.gear_categories SELECT * FROM public.gear_categories`);
+    await tx.execute(sql`INSERT INTO ${s}.event_types SELECT * FROM public.event_types`);
+    await tx.execute(sql`INSERT INTO ${s}.agreements SELECT * FROM public.agreements`);
     await tx.execute(
       sql`INSERT INTO ${s}.organization_settings SELECT * FROM public.organization_settings`,
     );

@@ -10,7 +10,7 @@ import {
   type stationSchema,
 } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
   Button,
@@ -49,11 +49,18 @@ export function StationCard({
           <h3 className="font-display text-lg font-bold tracking-[0.04em] uppercase">
             <span className="sr-only">Station {station.number}:</span> {station.name}
           </h3>
-          {station.isNetControl && (
-            <p className="my-1">
-              <span className="inline-flex items-center rounded-[2px] bg-accent px-2.5 py-1 font-readout text-sm text-on-accent uppercase">
-                Net Control
-              </span>
+          {(station.isNetControl || station.isMobile) && (
+            <p className="my-1 flex flex-wrap gap-2">
+              {station.isNetControl && (
+                <span className="inline-flex items-center rounded-[2px] bg-accent px-2.5 py-1 font-readout text-sm text-on-accent uppercase">
+                  Net Control
+                </span>
+              )}
+              {station.isMobile && (
+                <span className="inline-flex items-center rounded-[2px] border border-accent-text px-2.5 py-1 font-readout text-sm text-accent-text uppercase">
+                  Mobile
+                </span>
+              )}
             </p>
           )}
           <p className="font-readout text-text">
@@ -168,6 +175,7 @@ export function StationForm({
       slots: station?.slots ?? 1,
       notes: station?.notes ?? '',
       isNetControl: station?.isNetControl ?? false,
+      isMobile: station?.isMobile ?? false,
       requiredGear:
         station?.requiredGear.map(({ categoryId, quantity, notes }) => ({
           categoryId,
@@ -180,6 +188,7 @@ export function StationForm({
   const { errors, isSubmitting } = form.formState;
   const title = station ? `Edit ${station.name}` : 'Add station';
   const otherNetControl = stations.find((s) => s.isNetControl && s.id !== station?.id);
+  const mobile = useWatch({ control: form.control, name: 'isMobile' });
   // A retired category stays available for a station that already lists it.
   const choices = [
     ...categories,
@@ -263,28 +272,52 @@ export function StationForm({
           />
         )}
       />
+      <Controller
+        control={form.control}
+        name="isMobile"
+        render={({ field }) => (
+          <LedSwitch
+            label="Mobile: moves along the course, e.g. a sag vehicle, sweep or shadow"
+            checked={field.value ?? false}
+            onChange={(on) => {
+              field.onChange(on);
+              // FR-5.11: a mobile station has a route or area, not a fixed point.
+              if (on) {
+                form.setValue('latitude', '');
+                form.setValue('longitude', '');
+              }
+            }}
+          />
+        )}
+      />
       <DisplayField
-        label="Location (optional)"
-        hint="How to find it, e.g. “Mile 18, end of forest road 42”."
+        label={mobile ? 'Route or area (optional)' : 'Location (optional)'}
+        hint={
+          mobile
+            ? 'Where it goes, e.g. “Follows the last riders over the whole course”.'
+            : 'How to find it, e.g. “Mile 18, end of forest road 42”.'
+        }
         error={errors.location?.message}
         {...form.register('location')}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DisplayField
-          label="Latitude (optional)"
-          inputMode="decimal"
-          hint="Decimal degrees, e.g. 39.5501."
-          error={errors.latitude?.message}
-          {...form.register('latitude')}
-        />
-        <DisplayField
-          label="Longitude (optional)"
-          inputMode="decimal"
-          hint="E.g. -105.7821."
-          error={errors.longitude?.message}
-          {...form.register('longitude')}
-        />
-      </div>
+      {!mobile && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DisplayField
+            label="Latitude (optional)"
+            inputMode="decimal"
+            hint="Decimal degrees, e.g. 39.5501."
+            error={errors.latitude?.message}
+            {...form.register('latitude')}
+          />
+          <DisplayField
+            label="Longitude (optional)"
+            inputMode="decimal"
+            hint="E.g. -105.7821."
+            error={errors.longitude?.message}
+            {...form.register('longitude')}
+          />
+        </div>
+      )}
       <TextAreaField
         label="Notes (optional)"
         hint="Access directions, power, shelter."

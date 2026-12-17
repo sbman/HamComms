@@ -20,6 +20,7 @@ import {
   eventFrequencies,
   eventRoles,
   events,
+  eventTypes,
   stationGear,
   stations,
   users,
@@ -91,6 +92,15 @@ function shiftDays(instant: Date, days: number, timeZone: string): Date {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
+/** FR-4.13: an event type from the list; a retired one only if the event already has it. */
+async function checkEventType(db: Database, eventTypeId: string, current?: string) {
+  const [type] = await db.select().from(eventTypes).where(eq(eventTypes.id, eventTypeId));
+  if (!type || (type.archivedAt && type.id !== current)) {
+    const message = 'Choose the kind of event from the list.';
+    throw new AppError(400, 'VALIDATION_ERROR', message, { eventTypeId: message });
+  }
+}
+
 async function nameOf(db: Database, userId: string) {
   const [u] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId));
   return u?.fullName ?? userId;
@@ -153,6 +163,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request, reply) => {
       const actor = requireActor(request);
       if (!can.createEvents(actor)) throw forbidden('Only Event Administrators can create events.');
+      await checkEventType(db, request.body.eventTypeId);
       const [event] = await db
         .insert(events)
         .values({ ...request.body, ownerId: actor.userId })
@@ -200,6 +211,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const actor = requireActor(request);
       const event = await loadManagedEvent(db, actor, request.params.id);
+      await checkEventType(db, request.body.eventTypeId, event.eventTypeId);
       // FR-4.1, FR-1.7: cancelling is the Event Administrator's decision, not a Coordinator's.
       const cancelling = event.status === 'cancelled' || request.body.status === 'cancelled';
       if (
@@ -216,11 +228,19 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         label: request.body.name,
         changes: diff(event, request.body, [
           'name',
+          'eventTypeId',
           'startDate',
           'endDate',
           'timeZone',
           'venue',
+          'location',
+          'countryCode',
+          'regionName',
+          'county',
+          'locality',
           'status',
+          'visibility',
+          'publicListing',
           'trackingMethod',
         ]),
       });
@@ -305,6 +325,22 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             .values({
               name: request.body.name,
               ownerId: actor.userId,
+              // FR-4.10: the copy keeps the kind, place and visibility, starts as a
+              // Draft, and remembers its original, for "earlier years".
+              copiedFromId: source.id,
+              status: 'draft',
+              eventTypeId: source.eventTypeId,
+              location: source.location,
+              latitude: source.latitude,
+              longitude: source.longitude,
+              countryCode: source.countryCode,
+              regionName: source.regionName,
+              regionCode: source.regionCode,
+              county: source.county,
+              locality: source.locality,
+              geocoded: source.geocoded,
+              visibility: source.visibility,
+              publicListing: source.publicListing,
               startDate: request.body.startDate,
               endDate: endDate.toISOString().slice(0, 10),
               timeZone: source.timeZone,
@@ -373,6 +409,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 slots: station.slots,
                 notes: station.notes,
                 isNetControl: station.isNetControl,
+                isMobile: station.isMobile,
               })
               .returning({ id: stations.id });
             const items = gear.filter((g) => g.stationId === station.id);

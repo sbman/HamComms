@@ -37,9 +37,10 @@ export interface RoleStanding {
 }
 
 /**
- * TR-5.20, FR-1.14–FR-1.16, FR-2.9: Administrator and Event Administrator
- * rights apply only with two-step sign-in set up, and Event Administrator
- * rights only with the current agreement accepted. Otherwise the member acts
+ * TR-5.20, FR-1.14–FR-1.16, FR-1.20, FR-2.9: Administrator and Event
+ * Administrator rights apply only with two-step sign-in set up, and Event
+ * Administrator rights only with the current agreement accepted, except
+ * that Administrators have them anyway. Otherwise the member acts
  * as an Operator. Worked out on every request, so a change applies at once.
  */
 export async function roleStanding(
@@ -55,18 +56,20 @@ export async function roleStanding(
     const current = await currentAgreement(db);
     agreed = current !== undefined && (await acceptedVersion(db, user.id)) === current.version;
   }
+  const isAdmin = user.isAdmin && mfa;
   return {
-    isAdmin: user.isAdmin && mfa,
-    isEventAdmin: user.isEventAdmin && mfa && agreed,
+    isAdmin,
+    // FR-1.20: Administrators have every Event Administrator right, without the agreement.
+    isEventAdmin: isAdmin || (user.isEventAdmin && mfa && agreed),
     mfaSetupNeeded: !mfa,
-    agreementNeeded: user.isEventAdmin && !agreed,
+    agreementNeeded: user.isEventAdmin && !user.isAdmin && !agreed,
   };
 }
 
 /** A role held as it is, for sample-data previews (the made-up people have no second factor). */
 export const trustedStanding = (user: Pick<User, 'isAdmin' | 'isEventAdmin'>): RoleStanding => ({
   isAdmin: user.isAdmin,
-  isEventAdmin: user.isEventAdmin,
+  isEventAdmin: user.isAdmin || user.isEventAdmin,
   mfaSetupNeeded: false,
   agreementNeeded: false,
 });

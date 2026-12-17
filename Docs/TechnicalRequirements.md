@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.0 (Draft)
+**Version:** 2.1 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -10,6 +10,7 @@
 |---|---|---|
 | 0.1 | 2026-12-01 | Initial draft. Version 1 of the application (RaceOrg) was built to it, with the decisions recorded in CLAUDE.md. |
 | 2.0 | 2026-12-16 | Renamed HamComms; races become events. Removal of expired events and audit entries (TR-4.15, TR-4.16). New Section 14, outside services: the licence check (callook.info live, with the FCC's weekly file as a backup), geocoding with Nominatim, and distance search with PostgreSQL's `cube` and `earthdistance` extensions. Authorization extended to Event Administrators, groups and event visibility; public endpoints; required two-step sign-in. |
+| 2.1 | 2026-12-17 | TR-5.21: one server-side visibility rule for events (Public, Group, Invite only) used by every list, search, count and page. TR-13.6: the one-request-a-second limit is kept by a slot reserved in the database rather than a job-queue worker. TR-13.8: county or district, and city or town. |
 
 ---
 
@@ -142,6 +143,7 @@ HamComms is a **modular monolith**: one backend application, one database, and o
 | TR-5.7 | Login, password reset, invitation acceptance and invitation requests shall be rate-limited per IP address and per account or email address. The invitation request form shall also have a hidden trap field; a request that fills it is accepted silently and discarded. No third-party CAPTCHA shall be used. | NFR-2.5, FR-18.11 |
 | TR-5.8 | Multi-factor authentication shall use TOTP (RFC 6238), security keys through WebAuthn (W3C Web Authentication, FIDO2), or both, with one-time recovery codes. Security keys shall be a second factor after the password, store only public keys, and be checked against the site's own origin and the key's signature counter. | FR-2.9 |
 | TR-5.20 | Event Administrator and Administrator rights shall be granted per request only when the member has a second factor set up (and, for Event Administrators, has accepted the current agreement); otherwise the request is treated as an Operator's. This generalizes version 1's `mfaSetupNeeded()`. | FR-1.14–FR-1.16, FR-2.9 |
+| TR-5.21 | Event visibility (Public, Group, Invite only, invitations, and the people who keep access after it narrows) shall be decided by one server-side rule, applied as a database filter by every event list, search, calendar, count, group page and public summary, and as a check by every event page and request. No endpoint shall return or count an event the caller can't see. | FR-4.18–FR-4.23, NFR-2.3 |
 
 ### 6.2 Authorization
 
@@ -295,9 +297,9 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (one throttled job-queue worker); no lookup while typing (TR-2.14); no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
+| TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (each call reserves the next one-second slot in the database, so the limit holds across processes); no lookup while typing (TR-2.14); no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
 | TR-13.7 | Requests to outside services shall send a `User-Agent` naming the application, its version and the deployment's address (e.g. `HamComms/2.0 (+https://hamcomms.net)`). | TR-13.1, TR-13.6 |
-| TR-13.8 | A looked-up event location shall record its point and region (country code and first-level division, from Nominatim's address details). Event managers can correct the region; a manual entry is allowed when the lookup fails. | FR-4.14, NFR-3.7 |
+| TR-13.8 | A looked-up event location shall record its point and place: country code, first-level division (name and ISO 3166-2 code), county or district (Nominatim's `county`, or `state_district` where there is no county), and city or town (`city`, `town`, `village` or `municipality`). Event managers can correct them; a manual entry is allowed when the lookup fails. | FR-4.14, NFR-3.7 |
 
 ---
 

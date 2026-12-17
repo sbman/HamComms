@@ -1,4 +1,6 @@
 import type { InvitationRole, PreviewInfo, SessionUser } from '@hamcomms/shared';
+import { and, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { events } from '../db/schema/index.ts';
 
 /** The signed-in user making a request, with their roles. */
 export interface Actor {
@@ -21,6 +23,10 @@ export interface Actor {
   organizerEventIds: ReadonlySet<string>;
   /** Events the viewer is assigned to work. */
   assignedEventIds?: readonly string[];
+  /** Events the viewer asked to work (FR-4.22: they keep seeing them if visibility narrows). */
+  requestedEventIds?: readonly string[];
+  /** Events the viewer has an open invitation to (FR-4.20, FR-4.21). */
+  invitedEventIds?: readonly string[];
   /** Set while an Administrator previews a role (FR-1.13); the rest describes the previewed role. */
   preview?: PreviewInfo;
   /** FR-1.16: holds a role that needs two-step sign-in, and hasn't set it up. */
@@ -29,11 +35,22 @@ export interface Actor {
   agreementNeeded?: boolean;
 }
 
-/** The facts about an event that decide who may see it (FR-4.9, FR-4.17). */
+/** The facts about an event that decide who may see it (FR-4.3, FR-4.9, FR-4.17, FR-4.18). */
 export interface EventVisibility {
   id: string;
   suspendedAt: Date | null;
+  status: string;
+  visibility: string;
 }
+
+/** Events the viewer is involved in: invited, requested or assigned (FR-4.21, FR-4.22). */
+export const involvedEventIds = (actor: Actor): string[] => [
+  ...new Set([
+    ...(actor.invitedEventIds ?? []),
+    ...(actor.requestedEventIds ?? []),
+    ...(actor.assignedEventIds ?? []),
+  ]),
+];
 
 /** Event managers (FR-1.6): the event's Event Administrator and its Event Coordinators. */
 const manages = (actor: Actor, eventId: string) =>
@@ -85,14 +102,18 @@ export const can = {
   createEvents: (actor: Actor) => actor.isEventAdmin,
 
   /**
-   * FR-4.9, FR-4.17, FR-1.19: Operators see every event, Event Organizers only
-   * their linked events. A suspended event is hidden from all but its managers
-   * and Administrators, who see every event.
+   * Who sees an event (TR-5.21). Its managers and Administrators always do
+   * (FR-1.19). Otherwise not while it is suspended (FR-4.17) or a Draft
+   * (FR-4.3). Event Organizers see only their linked events (FR-4.9).
+   * Operators see Public events, and any event they are invited to, asked to
+   * work or are assigned to (FR-4.18, FR-4.21, FR-4.22). `visibleEventsWhere`
+   * is the same rule as a database filter; keep them in step.
    */
   viewEvent: (actor: Actor, event: EventVisibility) => {
     if (actor.isAdmin || manages(actor, event.id)) return true;
-    if (event.suspendedAt) return false;
-    return actor.kind === 'operator' || actor.organizerEventIds.has(event.id);
+    if (event.suspendedAt || event.status === 'draft') return false;
+    if (actor.kind === 'organizer') return actor.organizerEventIds.has(event.id);
+    return event.visibility === 'public' || involvedEventIds(actor).includes(event.id);
   },
 
   /** FR-1.6, FR-4.2: event managers edit the event, its stations, staffing and documents. */
@@ -212,4 +233,32 @@ export function toSessionUser(actor: Omit<Actor, 'sessionId' | 'csrfToken'>): Se
     ...(actor.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
     ...(actor.agreementNeeded ? { agreementNeeded: true } : {}),
   };
+}
+
+/**
+ * `can.viewEvent` as a filter on the `events` table, for every list, search,
+ * calendar and count (TR-5.21), so none returns or counts an event the viewer
+ * can't see. Undefined means no limit (Administrators).
+ */
+export function visibleEventsWhere(actor: Actor): SQL | undefined {
+  if (actor.isAdmin) return undefined;
+  const managed = [...managedEventIds(actor)];
+  const open = and(isNull(events.suspendedAt), ne(events.status, 'draft'));
+  let seen: SQL | undefined;
+  if (actor.kind === 'organizer') {
+    const linked = [...actor.organizerEventIds];
+    seen = linked.length ? and(open, inArray(events.id, linked)) : undefined;
+  } else {
+    const involved = involvedEventIds(actor);
+    seen = and(
+      open,
+      involved.length
+        ? or(eq(events.visibility, 'public'), inArray(events.id, involved))
+        : eq(events.visibility, 'public'),
+    );
+  }
+  const parts = [seen, managed.length ? inArray(events.id, managed) : undefined].filter(
+    (p): p is SQL => p !== undefined,
+  );
+  return parts.length === 0 ? sql`false` : parts.length === 1 ? parts[0] : or(...parts);
 }

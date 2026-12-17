@@ -47,16 +47,16 @@ pnpm dev
 
 Run `pnpm db:seed` once (and again any time) to create test users for every role, all with the password `radio-check-one-two`:
 
-| Email                                             | Role                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------- |
-| admin@hamcomms.test                               | Administrator (two-step sign-in, see below)                         |
-| eventadmin1@hamcomms.test                         | Event Administrator who owns "Ridgeline 100K" and "Desert Sky 50K"  |
-| eventadmin2@hamcomms.test                         | Event Administrator who owns "Canyon Rim 50"                        |
-| coordinator@hamcomms.test                         | Event Coordinator of the "Ridgeline 100K" sample event              |
-| organizer@hamcomms.test                           | Event Organizer linked to that event                                |
-| operator1@hamcomms.test – operator3@hamcomms.test | Operators with some sample gear (operator2 has contact sharing off) |
+| Email                                             | Role                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| admin@hamcomms.test                               | Administrator (two-step sign-in, see below)                                                  |
+| eventadmin1@hamcomms.test                         | Event Administrator who owns "Ridgeline 100K", "Desert Sky 50K" and "Coastal Comms Exercise" |
+| eventadmin2@hamcomms.test                         | Event Administrator who owns "Canyon Rim 50" and "Harbour Lights Parade"                     |
+| coordinator@hamcomms.test                         | Event Coordinator of the "Ridgeline 100K" sample event                                       |
+| organizer@hamcomms.test                           | Event Organizer linked to that event                                                         |
+| operator1@hamcomms.test – operator3@hamcomms.test | Operators with some sample gear (operator2 has contact sharing off)                          |
 
-The seed also creates sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact), **Canyon Rim 50** (another Event Administrator's, with no Coordinator or Organizer, to show how event roles limit access) and **Desert Sky 50K** (eight weeks ago, with a report).
+The seed also creates sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact), **Canyon Rim 50** (another Event Administrator's, with no Coordinator or Organizer, to show how event roles limit access) **Desert Sky 50K** (eight weeks ago, with a report), **Harbour Lights Parade** (a parade in British Columbia, Canada) and **Coastal Comms Exercise** (an Invite only emergency exercise in England; only `operator1` is invited, so other operators don't see it).
 
 Administrators and Event Administrators must use two-step sign-in, so the seeded `admin` and `eventadmin` accounts have it. To sign in with the form, add the authenticator secret the seed prints to an authenticator app, or use a recovery code such as `admin-code-01` (`<name>-code-01` to `-40`; each works once until you seed again).
 

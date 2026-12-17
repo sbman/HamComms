@@ -1,26 +1,15 @@
 import {
   AVAILABILITIES,
   EVENT_STATUSES,
+  EVENT_VISIBILITIES,
   REQUEST_STATUSES,
   type EventDetail,
   type EventPerson,
   type EventSummary,
 } from '@hamcomms/shared';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sum,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sum, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
+import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   assignments,
@@ -30,6 +19,7 @@ import {
   eventRoles,
   events,
   eventTransfers,
+  eventTypes,
   stations,
   users,
   type Event,
@@ -58,12 +48,27 @@ export const eventSummarySchema = z.object({
   slotCount: z.number(),
   myRoles: z.array(z.enum(['owner', 'coordinator', 'organizer'])),
   suspended: z.boolean(),
+  eventTypeName: z.string(),
+  countryCode: z.string().nullable(),
+  regionName: z.string().nullable(),
+  county: z.string().nullable(),
+  locality: z.string().nullable(),
+  visibility: z.enum(EVENT_VISIBILITIES),
+  invited: z.boolean(),
   myRequest: z
     .object({ status: z.enum(REQUEST_STATUSES), availability: z.enum(AVAILABILITIES) })
     .nullable(),
 });
 
 export const eventDetailSchema = eventSummarySchema.extend({
+  eventTypeId: z.string(),
+  location: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  regionCode: z.string().nullable(),
+  geocoded: z.boolean(),
+  publicListing: z.boolean(),
+  earlierYears: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
   archived: z.boolean(),
   owner: eventPersonSchema.nullable(),
   suspension: z.object({ at: z.string(), reason: z.string() }).nullable(),
@@ -159,12 +164,16 @@ function myRoles(actor: Actor, eventId: string): EventSummary['myRoles'] {
 interface Extras {
   totals: Map<string, { stations: number; slots: number }>;
   requests: Map<string, NonNullable<EventSummary['myRequest']>>;
+  typeNames: Map<string, string>;
 }
 
 /** Station totals for each event, and the actor's own request for each (FR-9.3). */
 async function summaryExtras(db: Database, actor: Actor, eventIds: string[]): Promise<Extras> {
-  const extras: Extras = { totals: new Map(), requests: new Map() };
+  const extras: Extras = { totals: new Map(), requests: new Map(), typeNames: new Map() };
   if (eventIds.length === 0) return extras;
+  // A short list (FR-4.13); fetched whole.
+  for (const t of await db.select({ id: eventTypes.id, name: eventTypes.name }).from(eventTypes))
+    extras.typeNames.set(t.id, t.name);
   const totals = await db
     .select({ eventId: stations.eventId, stations: count(), slots: sum(stations.slots) })
     .from(stations)
@@ -199,11 +208,18 @@ function toSummary(actor: Actor, event: Event, extras: Extras): EventSummary {
     myRoles: myRoles(actor, event.id),
     myRequest: extras.requests.get(event.id) ?? null,
     suspended: event.suspendedAt !== null,
+    eventTypeName: extras.typeNames.get(event.eventTypeId) ?? '',
+    countryCode: event.countryCode,
+    regionName: event.regionName,
+    county: event.county,
+    locality: event.locality,
+    visibility: event.visibility,
+    invited: (actor.invitedEventIds ?? []).includes(event.id),
   };
 }
 
 /**
- * Events the actor can see (FR-4.9, FR-4.17), soonest first. With `archived`,
+ * Events the actor can see (FR-4.9, FR-4.17, FR-4.18), soonest first. With `archived`,
  * the archived events they may open instead (FR-15.4): their own, or every
  * one for Administrators.
  */
@@ -212,21 +228,14 @@ export async function listEvents(
   actor: Actor,
   options: { archived?: boolean } = {},
 ): Promise<EventSummary[]> {
-  const managed = [...managedEventIds(actor)];
   let visible: SQL | undefined;
   if (options.archived) {
     const owned = [...actor.ownedEventIds];
     if (!can.superviseEvents(actor) && owned.length === 0) return [];
     visible = can.superviseEvents(actor) ? undefined : inArray(events.id, owned);
-  } else if (!can.superviseEvents(actor)) {
-    const linked = [...actor.organizerEventIds];
-    if (actor.kind === 'organizer' && linked.length === 0 && managed.length === 0) return [];
-    const ordinary =
-      actor.kind === 'organizer'
-        ? and(inArray(events.id, linked), isNull(events.suspendedAt))
-        : isNull(events.suspendedAt);
-    // Suspended events stay visible to their managers.
-    visible = managed.length ? or(ordinary, inArray(events.id, managed)) : ordinary;
+  } else {
+    // TR-5.21: the one visibility rule.
+    visible = visibleEventsWhere(actor);
   }
   const rows = await db
     .select()
@@ -312,6 +321,27 @@ async function eventOwner(db: Database, viewer: Actor, event: Event): Promise<Ev
   return person;
 }
 
+/**
+ * FR-4.10: the events this one was copied from, newest first (last year's,
+ * the year before, …), leaving out any the viewer can't see.
+ */
+async function earlierYears(db: Database, actor: Actor, event: Event) {
+  const found: EventDetail['earlierYears'] = [];
+  const seen = new Set([event.id]);
+  let nextId = event.copiedFromId;
+  while (nextId && !seen.has(nextId) && found.length < 20) {
+    seen.add(nextId);
+    const [earlier] = await db.select().from(events).where(eq(events.id, nextId));
+    if (!earlier) break;
+    const archivedHidden =
+      earlier.archivedAt && !can.superviseEvents(actor) && !can.administerEvent(actor, earlier.id);
+    if (can.viewEvent(actor, earlier) && !archivedHidden)
+      found.push({ id: earlier.id, name: earlier.name, startDate: earlier.startDate });
+    nextId = earlier.copiedFromId;
+  }
+  return found;
+}
+
 /** Everything on the event page except stations and documents (FR-4.3–4.6, FR-1.5–1.11). */
 export async function eventDetail(db: Database, actor: Actor, event: Event): Promise<EventDetail> {
   const extras = await summaryExtras(db, actor, [event.id]);
@@ -345,6 +375,14 @@ export async function eventDetail(db: Database, actor: Actor, event: Event): Pro
     : [];
   return {
     ...toSummary(actor, event, extras),
+    eventTypeId: event.eventTypeId,
+    location: event.location,
+    latitude: event.latitude,
+    longitude: event.longitude,
+    regionCode: event.regionCode,
+    geocoded: event.geocoded,
+    publicListing: event.publicListing,
+    earlierYears: await earlierYears(db, actor, event),
     trackingMethod: event.trackingMethod,
     archived,
     owner: await eventOwner(db, actor, event),

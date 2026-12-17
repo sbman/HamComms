@@ -1,5 +1,8 @@
 import type {
   EventDetail,
+  EventInvitationSummary,
+  EventTypeOption,
+  PlaceMatch,
   EventDocuments,
   EventFile,
   EventFrequency,
@@ -79,5 +82,46 @@ export function useEventChange<T>(eventId: string, change: (input: T) => Promise
         queryClient.invalidateQueries({ queryKey: EVENTS_KEY }),
       ]);
     },
+  });
+}
+
+/** Kinds of event (FR-4.13); Administrators can ask for retired ones too. */
+export function useEventTypes(all = false) {
+  return useQuery({
+    queryKey: ['event-types', all],
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ types: EventTypeOption[] }>(`/api/v1/event-types${all ? '?all=true' : ''}`, {
+          signal,
+        })
+      ).types,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Looks a place up when the form asks (TR-2.14): never while typing. */
+export function usePlaceLookup() {
+  return useMutation({
+    mutationFn: async (query: string) =>
+      (
+        await api<{ places: PlaceMatch[] }>('/api/v1/places/lookup', {
+          method: 'POST',
+          body: { query },
+        })
+      ).places,
+  });
+}
+
+/** Who has been invited to work an event (FR-4.21); for its managers. */
+export function useEventInvitations(eventId: string) {
+  return useQuery({
+    queryKey: [...eventKey(eventId), 'invitations'],
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ invitations: EventInvitationSummary[] }>(
+          `/api/v1/events/${eventId}/invitations`,
+          { signal },
+        )
+      ).invitations,
   });
 }

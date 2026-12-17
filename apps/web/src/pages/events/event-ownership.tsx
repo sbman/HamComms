@@ -1,5 +1,6 @@
 import type { EventDetail } from '@hamcomms/shared';
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { Button, FormMessage, Select, TextAreaField } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useTransferCandidates } from '../../lib/event-admin.ts';
@@ -188,5 +189,50 @@ export function SuspensionSection({ event }: { event: EventDetail }) {
         </form>
       )}
     </Section>
+  );
+}
+
+/**
+ * FR-4.21: an operator invited to the event can ask to work it, or decline.
+ * Shown until they have a request.
+ */
+export function InvitationNotice({ event }: { event: EventDetail }) {
+  const navigate = useNavigate();
+  const decline = useEventChange(event.id, async () => {
+    await api(`/api/v1/events/${event.id}/invitation/decline`, { method: 'POST' });
+    // An Invite only event disappears once declined.
+    if (event.visibility === 'invite') await navigate('/events');
+  });
+  if (!event.invited || event.myRequest) return null;
+  return (
+    <section aria-label="Your invitation" className="lcd flex flex-col gap-3 p-4">
+      <p>
+        You’re invited to help with communications at this event.
+        {event.status === 'open'
+          ? ' Ask to work it from My request.'
+          : ' You can ask to work it once it opens for requests.'}
+      </p>
+      {decline.isError && <FormMessage tone="error">{errorText(decline.error)}</FormMessage>}
+      <div className="flex flex-wrap gap-3">
+        {event.status === 'open' && (
+          <Link
+            to={`/events/${event.id}/request`}
+            className="focus-ring inline-flex h-11 items-center rounded bg-accent px-5 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
+          >
+            Ask to work it
+          </Link>
+        )}
+        <Button
+          variant="secondary"
+          disabled={decline.isPending}
+          onClick={() => {
+            if (window.confirm(`Decline the invitation to ${event.name}?`))
+              decline.mutate(undefined);
+          }}
+        >
+          Decline
+        </Button>
+      </div>
+    </section>
   );
 }

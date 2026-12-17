@@ -4,10 +4,21 @@ import { optionalPhone, optionalText, type GearIconName } from './profile.ts';
 import type { Availability, RequestStatus } from './requests.ts';
 import { isLocalDateTime, isValidTimeZone } from './time.ts';
 
-/** Event status (FR-4.3). Only Administrators cancel an event or bring it back (FR-4.1). */
-export const EVENT_STATUSES = ['planned', 'open', 'staffed', 'completed', 'cancelled'] as const;
+/**
+ * Event status (FR-4.3). A Draft is seen only by its event managers; only the
+ * event's Event Administrator cancels it or brings it back (FR-4.1).
+ */
+export const EVENT_STATUSES = [
+  'draft',
+  'planned',
+  'open',
+  'staffed',
+  'completed',
+  'cancelled',
+] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  draft: 'Draft',
   planned: 'Planned',
   open: 'Open for requests',
   staffed: 'Staffed',
@@ -15,7 +26,48 @@ export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+/**
+ * Who can see and request to work an event (FR-4.18). Group comes with groups
+ * in Phase 17.
+ */
+export const EVENT_VISIBILITIES = ['public', 'invite'] as const;
+export type EventVisibility = (typeof EVENT_VISIBILITIES)[number];
+export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
+  public: 'Public',
+  invite: 'Invite only',
+};
+export const EVENT_VISIBILITY_HELP: Record<EventVisibility, string> = {
+  public: 'Every operator can see this event, find it and ask to work it.',
+  invite: 'Only the operators you invite can see this event and ask to work it.',
+};
+
 const isoDate = z.iso.date({ error: 'Enter a date.' });
+
+const coordinate = (min: number, max: number) =>
+  z
+    .number({ error: 'Enter a number.' })
+    .min(min, { error: `Between ${min} and ${max}.` })
+    .max(max, { error: `Between ${min} and ${max}.` })
+    .nullable();
+
+/** ISO 3166-1 alpha-2 country code, e.g. US (FR-4.14). */
+export const countryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, { error: 'Use the two-letter country code, e.g. US or GB.' });
+
+const pointPair = (
+  place: { latitude: number | null; longitude: number | null },
+  ctx: z.RefinementCtx,
+) => {
+  if ((place.latitude === null) !== (place.longitude === null))
+    ctx.addIssue({
+      code: 'custom',
+      path: [place.latitude === null ? 'latitude' : 'longitude'],
+      message: 'Enter both latitude and longitude, or neither.',
+    });
+};
 
 /** Event details an event manager edits (FR-4.2–4.6). */
 export const eventFieldsSchema = z.object({
@@ -27,21 +79,61 @@ export const eventFieldsSchema = z.object({
   startDate: isoDate,
   endDate: isoDate,
   timeZone: z.string().refine(isValidTimeZone, { error: 'Choose a time zone from the list.' }),
+  eventTypeId: z.uuid({ error: 'Choose the kind of event.' }),
   venue: optionalText(200),
+  /** The place as an address or description (FR-4.3). Place fields default to none. */
+  location: optionalText(300).default(null),
+  latitude: coordinate(-90, 90).default(null),
+  longitude: coordinate(-180, 180).default(null),
+  /** The region (FR-4.14): looked up, corrected or typed. */
+  countryCode: z
+    .union([z.literal('').transform(() => null), countryCodeSchema])
+    .nullable()
+    .default(null),
+  regionName: optionalText(100).default(null),
+  regionCode: z
+    .union([
+      z.literal('').transform(() => null),
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/, { error: 'Use a code like US-CO.' }),
+    ])
+    .nullable()
+    .default(null),
+  /** FR-4.14: county or district (second-level division), and city or town. */
+  county: optionalText(100).default(null),
+  locality: optionalText(100).default(null),
+  /** The point and region came from a lookup (its attribution is shown, TR-13.6). */
+  geocoded: z.boolean().default(false),
   trackingMethod: optionalText(100),
   status: z.enum(EVENT_STATUSES),
+  visibility: z.enum(EVENT_VISIBILITIES).default('public'),
+  /** FR-4.23: Public events appear on the public page unless this is false. */
+  publicListing: z.boolean().default(true),
 });
 
-const endNotBeforeStart = (event: { startDate: string; endDate: string }, ctx: z.RefinementCtx) => {
+/** Cross-field rules for an event: the dates, and a whole map point or none. */
+export const eventRules = (
+  event: {
+    startDate: string;
+    endDate: string;
+    latitude: number | null;
+    longitude: number | null;
+  },
+  ctx: z.RefinementCtx,
+) => {
   if (event.endDate < event.startDate)
     ctx.addIssue({
       code: 'custom',
       path: ['endDate'],
       message: 'The last day can’t be before the first day.',
     });
+  pointPair(event, ctx);
 };
 
-export const eventSchema = eventFieldsSchema.superRefine(endNotBeforeStart);
+export const eventSchema = eventFieldsSchema.superRefine(eventRules);
 
 /** Copy an event as the start of a new one, e.g. next year's event (FR-4.10). */
 export const eventCopySchema = z
@@ -79,13 +171,6 @@ const requiredGearSchema = z.object({
   notes: optionalText(200),
 });
 
-const coordinate = (min: number, max: number) =>
-  z
-    .number({ error: 'Enter a number.' })
-    .min(min, { error: `Between ${min} and ${max}.` })
-    .max(max, { error: `Between ${min} and ${max}.` })
-    .nullable();
-
 /**
  * A station (FR-5.1–5.6) and its required gear (FR-6.1, FR-6.2). Times are
  * wall-clock times in the event's time zone ("2027-06-14T06:30").
@@ -110,13 +195,15 @@ export const stationFieldsSchema = z.object({
   notes: optionalText(1000),
   /** The station coordinating the event's communications; at most one per event. */
   isNetControl: z.boolean(),
+  /** FR-5.11: moves around; `location` describes its route or area, and it has no map point. */
+  isMobile: z.boolean().default(false),
   requiredGear: z.array(requiredGearSchema).max(30),
 });
 
 export const stationRules = (
   station: Pick<
     z.output<typeof stationFieldsSchema>,
-    'opensAt' | 'closesAt' | 'latitude' | 'longitude'
+    'opensAt' | 'closesAt' | 'latitude' | 'longitude' | 'isMobile'
   >,
   ctx: z.RefinementCtx,
 ) => {
@@ -127,11 +214,12 @@ export const stationRules = (
       path: ['closesAt'],
       message: 'The station must close after it opens.',
     });
-  if ((station.latitude === null) !== (station.longitude === null))
+  pointPair(station, ctx);
+  if (station.isMobile && station.latitude !== null)
     ctx.addIssue({
       code: 'custom',
-      path: [station.latitude === null ? 'latitude' : 'longitude'],
-      message: 'Enter both latitude and longitude, or neither.',
+      path: ['latitude'],
+      message: 'A mobile station has no fixed point; describe its route or area instead.',
     });
 };
 
@@ -171,11 +259,33 @@ export interface EventSummary {
   suspended: boolean;
   /** The viewer's request status for this event, if they made one (FR-9.3). */
   myRequest: { status: RequestStatus; availability: Availability } | null;
+  /** FR-4.13 */
+  eventTypeName: string;
+  /** FR-4.14: the region, e.g. Colorado, US. */
+  countryCode: string | null;
+  regionName: string | null;
+  /** County or district, and city or town (FR-4.14). */
+  county: string | null;
+  locality: string | null;
+  /** FR-4.18 */
+  visibility: EventVisibility;
+  /** FR-4.20: the viewer has an open invitation to work it. */
+  invited: boolean;
 }
 
 export type EventRole = 'owner' | 'coordinator' | 'organizer';
 
 export interface EventDetail extends EventSummary {
+  eventTypeId: string;
+  location: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  regionCode: string | null;
+  /** The point and region came from Nominatim; show its attribution (TR-13.6). */
+  geocoded: boolean;
+  publicListing: boolean;
+  /** FR-4.10: the same event in earlier years (copies of copies), newest first, that the viewer can see. */
+  earlierYears: { id: string; name: string; startDate: string }[];
   /** Archived events are read-only, seen only by their Event Administrators and Administrators (FR-15.4, FR-15.6). */
   archived: boolean;
   /** The Event Administrator who owns it; null when it has none and is read-only (FR-1.17). */
@@ -230,6 +340,7 @@ export interface Station {
   slots: number;
   notes: string | null;
   isNetControl: boolean;
+  isMobile: boolean;
   requiredGear: RequiredGear[];
 }
 
@@ -263,3 +374,96 @@ export const mapLink = (station: { latitude: number | null; longitude: number | 
   station.latitude === null || station.longitude === null
     ? null
     : `https://www.openstreetmap.org/?mlat=${station.latitude}&mlon=${station.longitude}#map=15/${station.latitude}/${station.longitude}`;
+
+/**
+ * "Fort Collins, Larimer County, Colorado, US", or null when the place isn't
+ * known (FR-4.14). Without the city for public summaries (FR-20.2).
+ */
+export function regionLabel(
+  place: {
+    countryCode: string | null;
+    regionName: string | null;
+    county?: string | null;
+    locality?: string | null;
+  },
+  options: { withLocality?: boolean } = {},
+): string | null {
+  const parts = [
+    options.withLocality === false ? null : place.locality,
+    place.county,
+    place.regionName,
+    place.countryCode,
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
+/** A kind of event (FR-4.13). */
+export interface EventTypeOption {
+  id: string;
+  name: string;
+  sortOrder: number;
+  archived: boolean;
+}
+
+export const eventTypeSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'Enter a name.' })
+    .max(60, { error: 'Use at most 60 characters.' }),
+});
+
+/** A place found by a lookup (TR-2.14, TR-13.8), with a suggested time zone. */
+export interface PlaceMatch {
+  label: string;
+  latitude: number;
+  longitude: number;
+  countryCode: string | null;
+  regionName: string | null;
+  regionCode: string | null;
+  county: string | null;
+  locality: string | null;
+  /** IANA time zone at the point. */
+  timeZone: string | null;
+}
+
+export const placeLookupSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(3, { error: 'Enter at least 3 characters.' })
+    .max(200, { error: 'Use at most 200 characters.' }),
+});
+
+/** Nominatim's data licence requires this wherever its results are shown (TR-13.6). */
+export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+
+/** Inviting operators to an event (FR-4.20): callsigns or email addresses, one per line. */
+export const eventInvitationsCreateSchema = z.object({
+  people: z
+    .array(z.string().trim().min(1).max(254))
+    .min(1, { error: 'Enter at least one callsign or email address.' })
+    .max(100, { error: 'Invite at most 100 people at once.' }),
+});
+
+export type EventInvitationStatus = 'invited' | 'requested' | 'declined' | 'withdrawn';
+
+export const EVENT_INVITATION_STATUS_LABELS: Record<EventInvitationStatus, string> = {
+  invited: 'Invited',
+  requested: 'Requested',
+  declined: 'Declined',
+  withdrawn: 'Withdrawn',
+};
+
+/** An invitation to work an event, as its managers see it (FR-4.21). */
+export interface EventInvitationSummary {
+  id: string;
+  email: string;
+  /** The member, once they have an account. */
+  person: { id: string; fullName: string; callsign: string | null } | null;
+  /** True while they haven't yet accepted their HamComms invitation. */
+  newMember: boolean;
+  status: EventInvitationStatus;
+  invitedBy: string | null;
+  createdAt: string;
+}

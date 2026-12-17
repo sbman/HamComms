@@ -116,18 +116,19 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Administrator</strong>: runs HamComms: accounts and roles, gear categories,
-            settings, the Event Administrator agreement, the archive and the audit log. They can see
-            every event, suspend one, or transfer it to another Event Administrator, but they don’t
-            edit an event unless they also manage it.
+            event types, settings, the Event Administrator agreement, the archive and the audit log.
+            Administrators can also do everything an Event Administrator can, without upgrading:
+            create events and run the ones they own. They can see every event, suspend one, or
+            transfer it to another Event Administrator, but they don’t edit someone else’s event
+            unless they also manage it.
           </li>
         </ul>
         <p>
-          A member can hold both Administrator and Event Administrator, either, or neither. Both
-          need two-step sign-in. The Coordinator role belongs to an event, not to a person’s
-          account: an operator can coordinate one event and be an ordinary Operator in another. An
-          event’s Event Administrator appoints its Coordinators on the event’s Overview (see{' '}
-          <a href="#events">Events and the calendar</a>). Event Organizers have their own kind of
-          account, created by invitation.
+          Administrators and Event Administrators need two-step sign-in. The Coordinator role
+          belongs to an event, not to a person’s account: an operator can coordinate one event and
+          be an ordinary Operator in another. An event’s Event Administrator appoints its
+          Coordinators on the event’s Overview (see <a href="#events">Events and the calendar</a>).
+          Event Organizers have their own kind of account, created by invitation.
         </p>
         <h3>Who sees contact details</h3>
         <p>
@@ -377,9 +378,36 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           On <strong>Events</strong> or <strong>Events I manage</strong>, choose{' '}
           <strong>New event</strong> (Event Administrators only). You own the events you create.
-          Enter the Event name, First day, Last day, Time zone (station times are entered and shown
-          in this zone), and optionally the Venue and Tracking method, then{' '}
-          <strong>Create event</strong>. Add stations and documentation next.
+          Enter the Event name, the <strong>Kind of event</strong> (foot race, parade, emergency
+          exercise and so on), First day and Last day, and optionally the Venue and Tracking method.
+          Then:
+        </p>
+        <ul>
+          <li>
+            <strong>Place</strong>: type an address or place under <strong>Address or place</strong>{' '}
+            and choose <strong>Look up place</strong>. Pick the right match: HamComms fills in the
+            country, region (state or province), county or district, city or town and map point, and
+            sets the time zone for that place. If the lookup can’t find it, or isn’t available, type
+            them yourself: at least the <strong>Country code</strong> (e.g. US),{' '}
+            <strong>Region</strong> and <strong>County or district</strong>. These are how operators
+            find events near them.
+          </li>
+          <li>
+            <strong>Time zone</strong>: station times are entered and shown in this zone.
+          </li>
+          <li>
+            <strong>Status</strong>: new events start as a <strong>Draft</strong>, which only the
+            event’s managers can see. Change it to Planned or Open for requests when it’s ready.
+          </li>
+          <li>
+            <strong>Who can see it</strong>: <strong>Public</strong> (every operator can see it and
+            ask to work it; you can also keep its summary off the public page) or{' '}
+            <strong>Invite only</strong> (only the operators you invite, see{' '}
+            <a href="#event-invitations">Event invitations</a>).
+          </li>
+        </ul>
+        <p>
+          Choose <strong>Create event</strong>, then add stations and documentation.
         </p>
         <h3>Copying an event</h3>
         <p>
@@ -387,8 +415,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           and, under <strong>Event Administrator</strong>, enter a <strong>New event name</strong>{' '}
           and <strong>New first day</strong>, then choose <strong>Copy event</strong>. Stations
           (moved to the new dates), their required gear, frequencies, contacts, documentation,
-          guidelines and files are copied. Coordinators, Event Organizer logins, requests and
-          staffing are not; each event gets its own.
+          guidelines and files are copied, with the kind of event, place and visibility. The copy
+          starts as a Draft. Coordinators, Event Organizer logins, invitations, requests and
+          staffing are not copied; each event gets its own. The Overview lists the{' '}
+          <strong>Earlier years</strong> an event was copied from.
         </p>
         <h3>An event’s pages</h3>
         <p>
@@ -440,6 +470,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Event status</h3>
         <p>An event’s status is set by hand under Edit details:</p>
         <ul>
+          <li>
+            <strong>Draft</strong>: being prepared; only the event’s managers see it.
+          </li>
           <li>
             <strong>Planned</strong>: being set up.
           </li>
@@ -513,6 +546,41 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
+    id: 'event-invitations',
+    title: 'Event invitations',
+    content: (
+      <>
+        <p>
+          An event’s managers can invite operators to work it, from the event’s{' '}
+          <strong>Invitations</strong> page. Invited operators are emailed, see the event marked{' '}
+          <strong>Invited</strong>, and can ask to work it or decline. Invitations matter most for{' '}
+          <strong>Invite only</strong> events, which nobody else can see, but they work for Public
+          events too.
+        </p>
+        <ul>
+          <li>
+            Under <strong>Callsigns or email addresses</strong>, enter one per line and choose{' '}
+            <strong>Send invitations</strong>. Members can be given by callsign or email.
+          </li>
+          <li>
+            Someone who isn’t a member yet is invited by email: they get an invitation to join
+            HamComms that also invites them to the event. This vouches for them, so it needs an
+            account at least 14 days old, and each event manager can invite up to 50 new people a
+            week (both set by the Administrators).
+          </li>
+          <li>
+            The list shows each invitation’s status: Invited, Requested (they asked to work it),
+            Declined or Withdrawn. <strong>Withdraw</strong> cancels one that hasn’t been answered.
+          </li>
+        </ul>
+        <p>
+          If an event becomes Invite only after operators have already asked to work it, they keep
+          seeing it.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'stations',
     title: 'Stations',
     content: (
@@ -545,6 +613,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Location</strong>, <strong>Latitude</strong> and <strong>Longitude</strong>{' '}
             (optional). With coordinates, the station shows a <strong>Map</strong> link, and
             operators get Directions on their assignment.
+          </li>
+          <li>
+            <strong>Mobile</strong>: for a station that moves along the course, such as a sag
+            vehicle, a sweep or a shadow. Instead of a fixed point, describe its{' '}
+            <strong>Route or area</strong>.
           </li>
           <li>
             <strong>Notes</strong> (optional): access directions, power, shelter.
@@ -1148,6 +1221,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
+    id: 'event-types',
+    title: 'Event types',
+    content: (
+      <>
+        <p>
+          <strong>Administration › Event types</strong> lists the kinds of event Event
+          Administrators choose from: foot race, bicycle ride, parade, emergency exercise and so on.
+          Add one under <strong>New event type</strong>; rename one by editing its name; move one
+          with the arrows; <strong>Retire</strong> one to stop it being chosen for new events
+          (events that already have it keep it), and <strong>Restore</strong> it later.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'gear-categories',
     title: 'Gear categories',
     content: (
@@ -1300,6 +1388,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Reports can be edited for (days)</strong>: 1 to 365; 14 to start with. Counted
             from when each report was first submitted.
+          </li>
+          <li>
+            <strong>Event invitations to new people (per week)</strong>: how many people who aren’t
+            members yet each event manager can invite to events in a week; 50 to start with.
+          </li>
+          <li>
+            <strong>Account age before inviting new people (days)</strong>: 14 to start with, so a
+            brand-new account can’t invite strangers.
           </li>
         </ul>
         <h3>Logo</h3>

@@ -55,6 +55,7 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
     { to: '/admin/invitations', label: 'Invitations' },
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/operators', label: 'Operators' },
+    { to: '/admin/event-types', label: 'Event types' },
     { to: '/admin/gear-categories', label: 'Gear categories' },
     { to: '/admin/archive', label: 'Archive' },
     { to: '/admin/audit', label: 'Audit log' },

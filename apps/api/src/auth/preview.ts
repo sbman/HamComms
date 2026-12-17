@@ -2,7 +2,16 @@ import type { PreviewData, PreviewInfo, PreviewRole } from '@hamcomms/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { SAMPLE_PERSONAS, SAMPLE_EVENT } from '../db/sample-data.ts';
-import { assignments, eventRoles, events, sessions, users, type User } from '../db/schema/index.ts';
+import {
+  assignments,
+  eventInvitations,
+  eventRequests,
+  eventRoles,
+  events,
+  sessions,
+  users,
+  type User,
+} from '../db/schema/index.ts';
 import type { Actor } from './permissions.ts';
 import { trustedStanding, type RoleStanding } from './standing.ts';
 
@@ -27,6 +36,21 @@ export async function actorFor(
     .selectDistinct({ eventId: assignments.eventId })
     .from(assignments)
     .where(eq(assignments.userId, user.id));
+  // FR-4.21, FR-4.22: invitations and requests also show an event to them.
+  const requested = await db
+    .select({ eventId: eventRequests.eventId })
+    .from(eventRequests)
+    .where(eq(eventRequests.userId, user.id));
+  const invited = await db
+    .select({ eventId: eventInvitations.eventId })
+    .from(eventInvitations)
+    .where(
+      and(
+        eq(eventInvitations.userId, user.id),
+        isNull(eventInvitations.declinedAt),
+        isNull(eventInvitations.withdrawnAt),
+      ),
+    );
   return {
     userId: user.id,
     email: user.email,
@@ -43,6 +67,8 @@ export async function actorFor(
     ),
     organizerEventIds: new Set(roles.filter((r) => r.role === 'organizer').map((r) => r.eventId)),
     assignedEventIds: assigned.map((a) => a.eventId),
+    requestedEventIds: requested.map((r) => r.eventId),
+    invitedEventIds: invited.map((i) => i.eventId),
     ...(standing.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
     ...(standing.agreementNeeded ? { agreementNeeded: true } : {}),
   };
@@ -140,6 +166,8 @@ export async function previewActor(
     callsign: null,
     organizerEventIds: only,
     assignedEventIds: [],
+    requestedEventIds: [],
+    invitedEventIds: [],
     preview: info(event.id, event.name),
   };
 }

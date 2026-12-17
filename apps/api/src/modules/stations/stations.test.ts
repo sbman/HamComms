@@ -94,6 +94,7 @@ describe('stations (FR-5, FR-6)', () => {
         slots: 2,
         notes: 'Generator on site.',
         isNetControl: false,
+        isMobile: false,
         requiredGear: [
           {
             categoryId: batteryId,

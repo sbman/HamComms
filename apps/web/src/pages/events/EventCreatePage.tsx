@@ -6,6 +6,7 @@ import { SESSION_KEY } from '../../lib/auth.ts';
 import { useSettings } from '../../lib/profile.ts';
 import { EVENTS_KEY } from '../../lib/events.ts';
 import { PageHeader } from '../PageHeader.tsx';
+import { eventFormValues } from './event-form.ts';
 import { EventForm } from './event-parts.tsx';
 
 /** FR-4.1: an Event Administrator creates an event, which they own (FR-1.18). */
@@ -28,15 +29,11 @@ export function EventCreatePage() {
         Event Administrator, and its Event Organizers will see your contact details.
       </PageHeader>
       <EventForm
-        initial={{
-          name: '',
+        initial={eventFormValues({
+          timeZone: settings.data?.defaultTimeZone ?? 'UTC',
           startDate: today,
           endDate: today,
-          timeZone: settings.data?.defaultTimeZone ?? 'UTC',
-          venue: '',
-          trackingMethod: '',
-          status: 'planned',
-        }}
+        })}
         canCancel={false}
         submitLabel="Create event"
         onSave={async (event) => {

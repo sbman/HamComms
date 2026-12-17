@@ -27,6 +27,13 @@ const summary: EventSummary = {
   myRoles: ['owner'],
   myRequest: null,
   suspended: false,
+  eventTypeName: 'Foot race',
+  countryCode: 'US',
+  regionName: 'Colorado',
+  county: null,
+  locality: null,
+  visibility: 'public',
+  invited: false,
 };
 
 function event(overrides: Partial<EventDetail> = {}): EventDetail {
@@ -35,6 +42,14 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
     trackingMethod: null,
     archived: false,
     owner: { id: 'user-1', fullName: 'Parker Operator', callsign: 'N2OPA' },
+    eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
+    location: null,
+    latitude: null,
+    longitude: null,
+    regionCode: 'US-CO',
+    geocoded: false,
+    publicListing: true,
+    earlierYears: [],
     suspension: null,
     transfer: null,
     contacts: [],
@@ -93,7 +108,6 @@ describe('becoming an Event Administrator (FR-1.14)', () => {
       'GET /api/v1/event-admin': json(status()),
       'POST /api/v1/event-admin': json({ user: upgraded }),
       'GET /api/v1/events': json({ events: [] }),
-      'GET /api/v1/events?archived=true': json({ events: [] }),
       ...operatorsOk,
     });
     const { router } = renderApp('/profile/event-admin');
@@ -136,7 +150,6 @@ describe('Events I manage', () => {
     const api = fakeApi({
       ...signedInAs(testUser({ isEventAdmin: true, ownedEventIds: [EVENT_ID] })),
       'GET /api/v1/events': json({ events: [summary] }),
-      'GET /api/v1/events?archived=true': json({ events: [] }),
       'GET /api/v1/events/transfer-offers': json({
         offers: [
           {
@@ -239,6 +252,14 @@ describe('the event’s Event Administrator and Administrators (FR-4.16, FR-4.17
         event: event({
           myRoles: ['coordinator'],
           owner: null,
+          eventTypeId: '0198a000-0000-7000-8000-0000000000f1',
+          location: null,
+          latitude: null,
+          longitude: null,
+          regionCode: 'US-CO',
+          geocoded: false,
+          publicListing: true,
+          earlierYears: [],
           suspended: true,
           suspension: { at: '2026-12-17T00:00:00.000Z', reason: 'Duplicate listing.' },
           permissions: {

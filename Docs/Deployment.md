@@ -71,6 +71,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 |---|---|---|
 | `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render, Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
+| `GEOCODER_URL` | `https://nominatim.openstreetmap.org` | Place lookups for event locations (Nominatim, under its usage policy: one request a second for the whole app, results cached). Point it at your own Nominatim, or `off` to have regions typed by hand |
 | `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
 | `UPLOAD_MAX_MB` | `20` | Largest upload |
 | `SESSION_MAX_AGE_DAYS` | `7` | Sessions end after this long, active or not |

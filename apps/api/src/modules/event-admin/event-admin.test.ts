@@ -8,6 +8,7 @@ import {
   resetDatabase,
   signIn,
   type SignedIn,
+  OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
 import { auditLog, events, users, type User } from '../../db/schema/index.ts';
@@ -40,6 +41,7 @@ describe('Event Administrators (FR-1.14–FR-1.17)', () => {
     timeZone: 'America/Denver',
     venue: null,
     trackingMethod: null,
+    eventTypeId: OTHER_EVENT_TYPE,
     status: 'planned',
   };
 

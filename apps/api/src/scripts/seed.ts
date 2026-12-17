@@ -6,7 +6,7 @@ import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import { files, invitations, events, mfaRecoveryCodes, users } from '../db/schema/index.ts';
-import { insertSampleData, PAST_EVENT, SAMPLE_EVENT, SECOND_EVENT } from '../db/sample-data.ts';
+import { insertSampleData, SAMPLE_EVENT_NAMES } from '../db/sample-data.ts';
 import { SEED_EMAIL_DOMAIN } from '../modules/dev/dev.routes.ts';
 import { createStorage } from '../storage/storage.ts';
 
@@ -40,10 +40,7 @@ try {
   await db.delete(users).where(like(users.email, `%@${E2E_EMAIL_DOMAIN}`));
   await db.delete(invitations).where(like(invitations.email, `%@${E2E_EMAIL_DOMAIN}`));
   // The sample events, and events the browser tests create (named "E2E …"), with their files.
-  const replaced = or(
-    inArray(events.name, [SAMPLE_EVENT, SECOND_EVENT, PAST_EVENT]),
-    like(events.name, 'E2E %'),
-  );
+  const replaced = or(inArray(events.name, SAMPLE_EVENT_NAMES), like(events.name, 'E2E %'));
   const stored = await db
     .select({ key: files.storageKey })
     .from(files)
@@ -79,7 +76,7 @@ try {
   }
 
   console.log(
-    `Seeded ${created.length} test users and the "${SAMPLE_EVENT}", "${SECOND_EVENT}" and "${PAST_EVENT}" sample events.`,
+    `Seeded ${created.length} test users and the sample events: ${SAMPLE_EVENT_NAMES.join(', ')}.`,
   );
   console.log(`Sign in as any of them with password "${SEED_PASSWORD}":`);
   for (const u of created) console.log(`  ${u.email.padEnd(28)} ${u.fullName}`);

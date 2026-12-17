@@ -40,13 +40,16 @@ function actor(overrides: Partial<Actor>): Actor {
   };
 }
 
-const eventA = { id: EVENT_A, suspendedAt: null };
-const eventB = { id: EVENT_B, suspendedAt: null };
-const suspendedA = { id: EVENT_A, suspendedAt: new Date() };
+const visible = { suspendedAt: null, status: 'open', visibility: 'public' };
+const eventA = { id: EVENT_A, ...visible };
+const eventB = { id: EVENT_B, ...visible };
+const suspendedA = { ...eventA, suspendedAt: new Date() };
+const draftA = { ...eventA, status: 'draft' };
+const inviteOnlyA = { ...eventA, visibility: 'invite' };
 
 const ACTORS = {
-  /** A system Administrator, not an Event Administrator (the roles are independent, FR-1.2). */
-  administrator: actor({ isAdmin: true }),
+  /** A system Administrator, who has Event Administrator rights too (FR-1.20) but owns no event. */
+  administrator: actor({ isAdmin: true, isEventAdmin: true }),
   /** The Event Administrator who owns event A: "own event" (FR-1.18). */
   ownerOfA: actor({ isEventAdmin: true, ownedEventIds: new Set([EVENT_A]) }),
   /** An Event Administrator who owns event B: event A is "someone else's event". */
@@ -97,10 +100,10 @@ describe('permission matrix (TR-5.12)', () => {
       },
     ],
     [
-      'create events (FR-1.14, FR-4.1)',
+      'create events (FR-1.14, FR-1.20, FR-4.1)',
       (a) => can.createEvents(a),
       {
-        administrator: false,
+        administrator: true,
         ownerOfA: true,
         ownerOfB: true,
         coordinatorOfA: false,
@@ -130,6 +133,30 @@ describe('permission matrix (TR-5.12)', () => {
         coordinatorOfA: true,
         operator: true,
         organizerOfA: false,
+      },
+    ],
+    [
+      'view event A while it is a Draft (FR-4.3)',
+      (a) => can.viewEvent(a, draftA),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: false,
+      },
+    ],
+    [
+      'view event A when it is Invite only, without an invitation (FR-4.18)',
+      (a) => can.viewEvent(a, inviteOnlyA),
+      {
+        administrator: true,
+        ownerOfA: true,
+        ownerOfB: false,
+        coordinatorOfA: true,
+        operator: false,
+        organizerOfA: true,
       },
     ],
     [
@@ -464,6 +491,20 @@ describe('permission matrix (TR-5.12)', () => {
       });
     }
   }
+});
+
+describe('event visibility for operators (FR-4.18, FR-4.21, FR-4.22)', () => {
+  it('an Invite only event is seen by the operators invited to it, who asked to work it or who are assigned', () => {
+    expect(can.viewEvent(actor({ invitedEventIds: [EVENT_A] }), inviteOnlyA)).toBe(true);
+    expect(can.viewEvent(actor({ requestedEventIds: [EVENT_A] }), inviteOnlyA)).toBe(true);
+    expect(can.viewEvent(actor({ assignedEventIds: [EVENT_A] }), inviteOnlyA)).toBe(true);
+    expect(can.viewEvent(actor({ invitedEventIds: [EVENT_B] }), inviteOnlyA)).toBe(false);
+  });
+
+  it('an invitation doesn’t show a Draft or suspended event', () => {
+    expect(can.viewEvent(actor({ invitedEventIds: [EVENT_A] }), draftA)).toBe(false);
+    expect(can.viewEvent(actor({ invitedEventIds: [EVENT_A] }), suspendedA)).toBe(false);
+  });
 });
 
 describe('route access declarations (TR-5.10)', () => {

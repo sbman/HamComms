@@ -38,6 +38,8 @@ export async function sendInvitationEmail(
   deps: Pick<RouteDeps, 'db' | 'config' | 'sendEmail'>,
   invitation: Pick<Invitation, 'email' | 'role' | 'expiresAt' | 'invitedBy'>,
   token: string,
+  /** FR-4.20: the event the invitation also invites them to. */
+  eventName?: string,
 ): Promise<void> {
   const { db, config, sendEmail } = deps;
   const { organizationName } = await getSettings(db);
@@ -55,6 +57,7 @@ export async function sendInvitationEmail(
       inviterName: inviter?.fullName ?? null,
       acceptUrl: acceptUrl(config, token),
       expiresAt: invitation.expiresAt,
+      ...(eventName ? { eventName } : {}),
     }),
   });
 }
