@@ -21,7 +21,7 @@ export const callsignChanges = pgTable(
     newCallsign: text().notNull(),
     /** Who made the change: the member, or an Administrator. */
     changedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
-    licenceSource: text({ enum: ['callook', 'fcc'] }),
+    licenceSource: text({ enum: ['callook'] }),
     licenceResult: text({
       enum: ['match', 'name_mismatch', 'not_found', 'inactive', 'unavailable', 'not_checked'],
     }),

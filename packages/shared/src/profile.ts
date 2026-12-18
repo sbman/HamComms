@@ -169,7 +169,7 @@ export interface CallsignChangeView {
   licence: {
     result:
       'match' | 'name_mismatch' | 'not_found' | 'inactive' | 'unavailable' | 'not_checked' | null;
-    source: 'callook' | 'fcc' | null;
+    source: 'callook' | null;
     name: string | null;
     checkedAt: string | null;
   };

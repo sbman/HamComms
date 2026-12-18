@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.8 (Draft)
+**Version:** 2.9 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -22,6 +22,7 @@
 | 2.6 | 2026-12-17 | A home location is optional (FR-7.11, FR-3.7): offered when accepting an invitation and in the profile; without one, distances aren't shown and the member isn't found in the operator search. |
 | 2.7 | 2026-12-18 | Assumption 8: version 1's data isn't moved; version 2 starts empty and members are re-invited. From the Phase 21 security review: FR-1.17, a revoked Event Administrator can't upgrade again until an Administrator allows it; NFR-2.5, wrong two-step codes count towards the lockout; FR-11.2, managers assign only people who asked to work the event or members of their own groups. |
 | 2.8 | 2026-12-18 | FR-20.6 About page; FR-20.7 PayPal donation link (owner request). |
+| 2.9 | 2026-12-18 | FR-18.5: no local copy of the FCC's licence data; the live check (callook.info) is the only source, and when it can't answer the request moves on to vouching or review. |
 
 ---
 
@@ -145,7 +146,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-18.2 | The system shall confirm the email address with a link before considering the request. Requests not confirmed within 7 days shall be deleted. | M |
 | FR-18.3 | The form's response shall not reveal whether an email address or callsign already has an account or an open request. When one does, the system shall instead email the address with the right next step (e.g. sign in or reset the password). | M |
 | FR-18.4 | For a U.S. callsign, the system shall check the request against the FCC's amateur licence data. When the licence is active and the licensee's name matches the name given (family name, and given name or initial, ignoring case, punctuation and accents), the system shall approve the request automatically and send an invitation. | M |
-| FR-18.5 | The FCC licence data used by FR-18.4 shall be no more than 7 days old. If it can't be checked, the request shall go on to vouching or review rather than fail. | M |
+| FR-18.5 | The FCC licence data used by FR-18.4 shall be checked live (through a service that republishes it). If it can't be checked, the request shall go on to vouching or review rather than fail. | M |
 | FR-18.6 | When a request names a vouching member, that member shall be emailed and asked to vouch for or decline the request in the application. Any Operator whose account is at least 14 days old (configurable) can vouch for any callsign, from any country; a newer member is told they can't vouch yet, and the request goes on to review. Vouching approves the request and sends an invitation; the voucher is recorded on the new account. | M |
 | FR-18.7 | Requests not approved by FR-18.4 or FR-18.6 (no voucher named, the voucher declined or didn't answer within a configurable period, default 7 days) shall go to a review queue, where Administrators approve them (sending an invitation) or decline them. | M |
 | FR-18.8 | The requester shall be told the outcome by email. A declined requester may request again after a configurable waiting period (default 30 days). | S |

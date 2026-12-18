@@ -150,9 +150,7 @@ function CallsignHistory({ changes }: { changes: CallsignChangeView[] }) {
               Licence check:{' '}
               {c.licence.result ? LICENCE_RESULT_LABELS[c.licence.result] : 'waiting to run'}
               {c.licence.name && <> (licence name: {c.licence.name})</>}
-              {c.licence.source && (
-                <> · from {c.licence.source === 'callook' ? 'callook.info' : 'the FCC copy'}</>
-              )}
+              {c.licence.source && <> · from callook.info</>}
             </p>
           </li>
         ))}

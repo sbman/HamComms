@@ -1,0 +1,1 @@
+DROP TABLE "fcc_licences" CASCADE;

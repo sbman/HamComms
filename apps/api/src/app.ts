@@ -85,7 +85,7 @@ export interface AppDeps {
   breachCheck?: BreachCheck;
   /** Place lookups; defaults to Nominatim at `GEOCODER_URL` (TR-13.6). */
   geocoder?: Geocoder;
-  /** The licence check's sources; default callook.info then the FCC copy (TR-13.4). */
+  /** The licence check's sources; default callook.info (TR-13.1). */
   licenceSources?: LicenceSource[];
 }
 
@@ -158,7 +158,7 @@ export async function buildApp(deps: AppDeps) {
     db,
     config,
     sendEmail: routeDeps.sendEmail,
-    licenceSources: deps.licenceSources ?? createLicenceSources(config, db),
+    licenceSources: deps.licenceSources ?? createLicenceSources(config),
   };
 
   await app.register(healthRoutes, { db });

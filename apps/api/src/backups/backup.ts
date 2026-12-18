@@ -58,8 +58,6 @@ export function pgDump(databaseUrl: string): Dump {
       // The job queue: `hamcomms migrate` installs it afresh, and queued jobs
       // can hold one-time links.
       '--exclude-schema=pgboss',
-      // TR-11.7: the FCC licence copy is rebuilt by its weekly import.
-      '--exclude-table-data=public.fcc_licences',
       `--dbname=${url.toString()}`,
     ],
     // The password goes in the environment, not the command line.

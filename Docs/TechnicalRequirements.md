@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.2 (Draft)
+**Version:** 2.3 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -12,6 +12,7 @@
 | 2.0 | 2026-12-16 | Renamed HamComms; races become events. Removal of expired events and audit entries (TR-4.15, TR-4.16). New Section 14, outside services: the licence check (callook.info live, with the FCC's weekly file as a backup), geocoding with Nominatim, and distance search with PostgreSQL's `cube` and `earthdistance` extensions. Authorization extended to Event Administrators, groups and event visibility; public endpoints; required two-step sign-in. |
 | 2.1 | 2026-12-17 | TR-5.21: one server-side visibility rule for events (Public, Group, Invite only) used by every list, search, count and page. TR-13.6: the one-request-a-second limit is kept by a slot reserved in the database rather than a job-queue worker. TR-13.8: county or district, and city or town. |
 | 2.2 | 2026-12-18 | TR-4.14: version 1's data isn't moved; no migration script. |
+| 2.3 | 2026-12-18 | TR-13.3 withdrawn and TR-13.4, TR-11.7 updated: no local FCC licence copy. |
 
 ---
 
@@ -43,7 +44,7 @@ This document defines the technology stack, architecture and engineering standar
   └─┬───┬───┬───┬─┘
     │   │   │   └──────▶ File storage (local disk or S3-compatible)
     │   │   └──────────▶ SMTP email provider
-    │   └──────────────▶ Licence data: callook.info, FCC weekly file (Section 14)
+    │   └──────────────▶ Licence data: callook.info (Section 14)
     └──────────────────▶ Geocoding: Nominatim (Section 14)
 ```
 
@@ -244,7 +245,7 @@ HamComms is a **modular monolith**: one backend application, one database, and o
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| TR-11.7 | The database shall be backed up at least daily (leaving out tables that can be rebuilt, such as the FCC licence copy, TR-13.3). In the self-hosted setup this shall be a scheduled `pg_dump` job. With a managed database, the provider's automated backups may be used. | NFR-3.3 |
+| TR-11.7 | The database shall be backed up at least daily. In the self-hosted setup this shall be a scheduled `pg_dump` job. With a managed database, the provider's automated backups may be used. | NFR-3.3 |
 | TR-11.8 | Backups (database and uploaded files) shall be copied to a separate location from the server, e.g. S3-compatible object storage from a different provider. | NFR-3.3 |
 | TR-11.9 | Daily backups shall be kept for 30 days and monthly backups for 12 months (configurable). | NFR-3.3 |
 | TR-11.10 | The repository shall include a written restore procedure, and a restore shall be tested at least once before go-live and then at least yearly. | NFR-3.3 |
@@ -290,8 +291,8 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 |---|---|---|
 | TR-13.1 | U.S. callsigns in invitation requests shall be checked live against callook.info (`https://callook.info/<CALLSIGN>/json`, free, no key; it republishes the FCC's licence data). The request shall time out after 10 seconds, send an identifying `User-Agent` (TR-13.7), and be made once per request, from the job queue. | FR-18.4 |
 | TR-13.2 | A licence counts as active when the source reports it valid and unexpired. The name check shall compare the request's name with the licensee's: family name, and given name or its initial, after removing case, accents and punctuation. | FR-18.4 |
-| TR-13.3 | As a backup, a weekly scheduled job shall download the FCC's complete amateur licence file (`l_amat.zip`, from `data.fcc.gov/download/pub/uls/complete/`) and load the callsign, status, expiry date and name of active licences into a table of their own, replacing the previous copy in one transaction. The backup can be switched off by configuration. | FR-18.5, NFR-3.7 |
-| TR-13.4 | The check shall use the backup when callook.info times out, fails or reports that it is updating. When neither source answers, or the backup is older than 7 days, the request shall go on to vouching or review (FR-18.7). | FR-18.5, NFR-3.7 |
+| TR-13.3 | *Withdrawn (2026-12-18): there is no local copy of the FCC's licence file.* | — |
+| TR-13.4 | When callook.info times out, fails, reports that it is updating, or answers with something unexpected, the request shall go on to vouching or review (FR-18.7). | FR-18.5, NFR-3.7 |
 | TR-13.5 | Callsigns shall be recognized as U.S. by the country the requester chose; the format is not used to decide. | FR-18.4 |
 
 ### 14.2 Geocoding
@@ -322,7 +323,7 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 | Password hashing | Argon2id (`@node-rs/argon2`) | MIT |
 | Email | Nodemailer, plain TypeScript templates | MIT |
 | Distance search | PostgreSQL `cube` and `earthdistance` | PostgreSQL License |
-| Licence check | callook.info (live), FCC ULS weekly file (backup) | Public data |
+| Licence check | callook.info (live) | Public data |
 | Geocoding | Nominatim (OpenStreetMap) | Data © OpenStreetMap contributors, ODbL |
 | PDF | `@react-pdf/renderer` | MIT |
 | Testing | Vitest, React Testing Library, Playwright, axe-core | MIT / Apache 2.0 / MPL 2.0 |

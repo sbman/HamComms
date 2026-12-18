@@ -17,12 +17,11 @@ import { maintainRequests } from './requests.service.ts';
 
 /** A licence source answering from a table, or not at all. */
 function fakeSource(
-  name: 'callook' | 'fcc',
   licences: Record<string, string> | 'down',
 ): LicenceSource & { asked: string[] } {
   const asked: string[] = [];
   return {
-    name,
+    name: 'callook',
     asked,
     async lookup(callsign): Promise<LicenceAnswer> {
       asked.push(callsign);
@@ -47,17 +46,14 @@ function fakeSource(
 const LONG_AGO = new Date(Date.now() - 60 * 86_400_000);
 
 describe('invitation requests (FR-18)', () => {
-  const live = fakeSource('callook', { N2OPA: 'PARKER Q OPERATOR' });
+  const live = fakeSource({ N2OPA: 'PARKER Q OPERATOR' });
   const sources: LicenceSource[] = [live];
   let t: TestContext;
   let admin: SignedIn;
 
   beforeAll(async () => {
     t = await createTestApp({
-      licenceSources: [
-        { name: 'callook', lookup: (c) => sources[0]!.lookup(c) },
-        { name: 'fcc', lookup: (c) => (sources[1] ?? fakeSource('fcc', 'down')).lookup(c) },
-      ],
+      licenceSources: [{ name: 'callook', lookup: (c) => sources[0]!.lookup(c) }],
     });
   });
   afterAll(async () => t.close());
@@ -173,29 +169,15 @@ describe('invitation requests (FR-18)', () => {
     ]);
   });
 
-  it('FR-18.5 TR-13.4 the FCC copy answers when callook.info can’t, and neither answering means review', async () => {
-    sources.splice(
-      0,
-      sources.length,
-      fakeSource('callook', 'down'),
-      fakeSource('fcc', { N2OPA: 'PARKER OPERATOR' }),
-    );
-    await askAndConfirm();
-    expect(await request()).toMatchObject({ status: 'approved', licenceSource: 'fcc' });
-    // FR-16.3: the audit log says what each source was asked and answered.
-    const audit = await auditOf((await request()).id);
-    expect(audit).toContainEqual({
-      'licence check': 'match',
-      'licence name': 'PARKER OPERATOR',
-      'lookup 1': 'callook → down',
-      'lookup 2': 'fcc → found',
-    });
-
-    await resetDatabase();
-    await createUser(t.db, { isAdmin: true, email: 'admin@example.org' });
-    sources.splice(0, sources.length, fakeSource('callook', 'down'));
+  it('FR-18.5 TR-13.4 when callook.info can’t answer, the request goes on to review', async () => {
+    sources.splice(0, sources.length, fakeSource('down'));
     await askAndConfirm();
     expect(await request()).toMatchObject({ status: 'review', licenceResult: 'unavailable' });
+    // FR-16.3: the audit log says what was asked and answered.
+    const audit = await auditOf((await request()).id);
+    expect(audit).toContainEqual(
+      expect.objectContaining({ 'licence check': 'unavailable', 'lookup 1': 'callook → down' }),
+    );
   });
 
   it('TR-13.5 requests from outside the U.S. aren’t looked up, and the check can be turned off', async () => {

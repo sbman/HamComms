@@ -32,10 +32,9 @@ const devServers: WebServer[] = [
       // The address the browser uses: security keys (WebAuthn) check it, and email links use it.
       APP_URL: `http://localhost:${PORT}`,
       AUTH_RATE_LIMIT_PER_MINUTE: '1000',
-      // Tests never call the real place lookup (Nominatim's usage policy, TR-13.6), callook.info or the FCC.
+      // Tests never call the real place lookup (Nominatim's usage policy, TR-13.6), or callook.info.
       GEOCODER_URL: 'off',
       LICENCE_LOOKUP_URL: 'off',
-      FCC_IMPORT: 'false',
     },
   },
 ];
@@ -54,7 +53,6 @@ const productionServer: WebServer = {
     AUTH_RATE_LIMIT_PER_MINUTE: '1000',
     GEOCODER_URL: 'off',
     LICENCE_LOOKUP_URL: 'off',
-    FCC_IMPORT: 'false',
   },
 };
 

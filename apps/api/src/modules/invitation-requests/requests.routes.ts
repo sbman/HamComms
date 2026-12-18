@@ -46,7 +46,7 @@ const viewSchema = z.object({
   note: z.string().nullable(),
   status: z.enum(['unconfirmed', 'checking', 'vouching', 'review', 'approved', 'declined']),
   licence: z.object({
-    source: z.enum(['callook', 'fcc']).nullable(),
+    source: z.enum(['callook']).nullable(),
     result: z
       .enum(['match', 'name_mismatch', 'not_found', 'inactive', 'unavailable', 'not_checked'])
       .nullable(),

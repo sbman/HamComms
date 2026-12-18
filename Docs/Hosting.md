@@ -15,12 +15,10 @@ HamComms is one public hub for many groups. It is sized for at least 5,000 membe
 | Component | Minimum | Recommended |
 |---|---|---|
 | Application (Node.js) | 512 MB RAM | 1 GB RAM |
-| PostgreSQL | 1 GB RAM, 5 GB storage | 1 GB RAM or more, 10–20 GB storage |
+| PostgreSQL | 256 MB RAM, 1 GB storage | 1 GB RAM, 10 GB storage |
 | Combined, on one server | 2 GB RAM, 1 vCPU | **2–4 GB RAM, 2 vCPU, 40+ GB disk** |
 | Outbound email | ~5,000–20,000 emails per month at hub scale | |
 | File storage | A few GB to tens of GB (maps, PDFs, report photos) | |
-
-The database holds the weekly copy of the FCC's amateur licence data (the licence check's backup: every active U.S. amateur licence, several hundred thousand rows). It needs a few hundred MB, which rules out the smallest database plans.
 
 **Measured (Phase 21 load check, `pnpm test:load`):** with 5,000 members, 1,000 events, 8,000 stations and 15,000 requests on a development machine, every event search answered in under 60 ms, and the assignment screen listing all 5,000 members in under 100 ms. One app process handled about 60 searches a second. People send a request every several seconds, so 250 active users need a fraction of that.
 
@@ -68,7 +66,7 @@ You push the code or Docker image; the platform runs it, provides HTTPS, and off
 
 | Provider | Application | PostgreSQL | Approx. total | Notes |
 |---|---|---|---|---|
-| **Render** | Starter web service, $7 | Basic-1gb, $19 (Basic-256mb, $6, is too small for the FCC copy) | **~$26** | Simple and predictable. Render changed its plans in April 2026; the Hobby workspace is free, and Pro adds $25/month (not needed for this project). Free tiers sleep when idle and free databases expire after 30 days, so they are not suitable for production. |
+| **Render** | Starter web service, $7 | Basic-256mb, $6, to start (Basic-1gb, $19, as it grows) | **~$13–26** | Simple and predictable. Render changed its plans in April 2026; the Hobby workspace is free, and Pro adds $25/month (not needed for this project). Free tiers sleep when idle and free databases expire after 30 days, so they are not suitable for production. |
 | **Railway** | Usage-based | Usage-based | **~$5–15** | The Hobby plan is $5/month and includes $5 of usage. A small app plus database usually costs a few dollars beyond that. Costs are less predictable because billing is based on usage. |
 | **DigitalOcean App Platform** | ~$5–12 | Managed PostgreSQL, ~$15 | **~$20–27** | Good if you want to stay within DigitalOcean. |
 | **Fly.io** | ~$3–6 (shared CPU, 512 MB–1 GB) | Managed Postgres from ~$38 | **~$42+** | Strong platform, but its managed PostgreSQL is expensive at this scale. |
@@ -108,7 +106,7 @@ Small deployments fit in a free tier. At hub scale (thousands of members, invita
 HamComms uses two free services from the server. Neither needs a key, and browsers never contact them.
 
 - **Nominatim** (OpenStreetMap place lookup, `GEOCODER_URL`): its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request a second, with an identifying User-Agent, no autocomplete and attribution. HamComms keeps to this for the whole app, caches results for 90 days and shows the attribution. If lookups ever exceed what the public service allows, run your own Nominatim or use a commercial provider with a compatible API.
-- **callook.info** (live U.S. licence check, `LICENCE_LOOKUP_URL`): a volunteer-run service with no published limits. HamComms makes one lookup per request to join, and falls back to the weekly FCC copy when callook.info is unavailable.
+- **callook.info** (live U.S. licence check, `LICENCE_LOOKUP_URL`): a volunteer-run service with no published limits. HamComms makes one lookup per request to join (and per callsign change). When callook.info is unavailable, requests go to vouching or Administrator review.
 
 When either is down, slow or answers with nonsense, HamComms carries on without it (NFR-3.7).
 
@@ -119,7 +117,7 @@ When either is down, slow or answers with nonsense, HamComms carries on without 
 | Situation | Recommendation | Approx. monthly cost |
 |---|---|---|
 | **Lowest cost**, with a volunteer comfortable with Linux | **Hetzner CX23** (or DigitalOcean/Vultr 2 GB) running Docker Compose, nightly `pg_dump` to Backblaze B2 or Cloudflare R2 | **$6–13** |
-| **Least maintenance** (recommended, and planned for hamcomms.net) | **Render**: Starter web service + Basic-1gb PostgreSQL, Cloudflare R2 for uploads and backups | **~$26** |
+| **Least maintenance** (recommended, and planned for hamcomms.net) | **Render**: Starter web service + Basic PostgreSQL, Cloudflare R2 for uploads and backups | **~$13–26** |
 | **Balance** of control and safe data | **DigitalOcean**: Droplet + Managed PostgreSQL | **~$21** |
 
 Add roughly **$1–2/month** for the domain name (paid yearly), with free tiers covering email, monitoring and off-site backups.

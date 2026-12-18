@@ -71,9 +71,7 @@ function RequestCard({ request: r }: { request: InvitationRequestView }) {
         <Row label="Licence check">
           {r.licence.result ? LICENCE_RESULT_LABELS[r.licence.result] : '—'}
           {r.licence.name && <> (licence name: {r.licence.name})</>}
-          {r.licence.source && (
-            <> · from {r.licence.source === 'callook' ? 'callook.info' : 'the FCC copy'}</>
-          )}
+          {r.licence.source && <> · from callook.info</>}
         </Row>
         {r.voucherCallsign && (
           <Row label="Named voucher">

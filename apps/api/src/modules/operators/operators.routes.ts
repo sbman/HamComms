@@ -66,7 +66,7 @@ const callsignHistorySchema = z.object({
     result: z
       .enum(['match', 'name_mismatch', 'not_found', 'inactive', 'unavailable', 'not_checked'])
       .nullable(),
-    source: z.enum(['callook', 'fcc']).nullable(),
+    source: z.enum(['callook']).nullable(),
     name: z.string().nullable(),
     checkedAt: z.string().nullable(),
   }),

@@ -1348,10 +1348,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ol>
           <li>
             <strong>Licence check</strong>: for U.S. licences, HamComms looks the callsign up at
-            callook.info, or in its weekly copy of the FCC’s licence data when callook.info can’t
-            answer. An active licence whose name matches (family name, and the given name or its
-            initial) is approved at once, and the invitation sent. This can be turned off in{' '}
-            <a href="#settings">Settings</a>.
+            callook.info (which republishes the FCC’s licence data). An active licence whose name
+            matches (family name, and the given name or its initial) is approved at once, and the
+            invitation sent. When callook.info can’t answer, the request moves on to vouching or
+            review. This can be turned off in <a href="#settings">Settings</a>.
           </li>
           <li>
             <strong>Vouching</strong>: otherwise, if they named a member, that member is emailed and
@@ -1378,8 +1378,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           Each account records how it was approved: licence check, vouched for, invited, or by an
           Administrator. Request details are deleted 90 days after the decision. The{' '}
           <a href="#audit-log">audit log</a> keeps every step: each licence lookup (the callook.info
-          address called and its answer, or the date of the FCC copy used), the voucher’s answer,
-          and why a request went to review.
+          address called and its answer), the voucher’s answer, and why a request went to review.
         </p>
       </>
     ),

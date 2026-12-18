@@ -301,7 +301,7 @@ export async function processRequest(deps: RequestDeps, id: string): Promise<voi
         licenceName: check.licenceName,
       })
       .where(eq(invitationRequests.id, request.id));
-    // FR-16.3: what was asked of callook.info or the FCC copy, and the outcome.
+    // FR-16.3: what was asked of callook.info, and the outcome.
     await auditStep(db, request, {
       'licence check': check.result,
       ...(check.licenceName ? { 'licence name': check.licenceName } : {}),

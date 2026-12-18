@@ -46,7 +46,7 @@ We send the minimum needed to these services, from our server; your browser neve
 
 | Service | What is sent | Why |
 |---|---|---|
-| callook.info, and the U.S. FCC's public licence data | The callsign in an invitation request | To check a U.S. licence and approve the request automatically |
+| callook.info, which republishes the U.S. FCC's public licence data | The callsign in an invitation request | To check a U.S. licence and approve the request automatically |
 | OpenStreetMap's Nominatim geocoder | Place names and postal codes you enter | To turn them into a location and region |
 | Have I Been Pwned | The first 5 characters of a hash of a new password, never the password | To refuse passwords known from data breaches |
 | **[email provider]** | Email addresses and message content | To send invitations, notices and messages |

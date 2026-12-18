@@ -1,7 +1,9 @@
-# Render Blueprint (TR-11.3; Docs/Hosting.md): the app as a Docker web service
-# plus a managed PostgreSQL database. In the Render dashboard: New > Blueprint,
-# pick this repository, then fill in the values marked `sync: false`.
-# See Docs/Deployment.md.
+# Render Blueprint (TR-11.3; Docs/Hosting.md): the app as a Docker web service,
+# built by Render from this repository's Dockerfile, plus a managed PostgreSQL
+# database. In the Render dashboard: New > Blueprint, pick this repository,
+# then fill in the values marked `sync: false`. A coding agent connected to
+# Render's MCP server can apply it instead (Docs/Deployment.md §3.8); secret
+# values are still typed into the dashboard.
 services:
   - type: web
     name: hamcomms

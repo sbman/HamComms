@@ -62,16 +62,12 @@ const app = await buildApp({
   errorReporter: reporter,
 });
 await startEmailWorker(queue, createSmtpMailer(config), logger);
-await startRequestJobs(
-  queue,
-  {
-    db,
-    config,
-    sendEmail: (message) => enqueueEmail(queue, message),
-    licenceSources: createLicenceSources(config, db),
-  },
-  logger,
-);
+await startRequestJobs(queue, {
+  db,
+  config,
+  sendEmail: (message) => enqueueEmail(queue, message),
+  licenceSources: createLicenceSources(config),
+});
 
 // The retention policy's notices and summary, file deletion and expiring records (FR-15).
 await startRetentionJobs(

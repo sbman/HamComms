@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamps, timestamptz } from '../columns.ts';
 import { invitations, users } from './auth.ts';
 
@@ -37,7 +37,7 @@ export const invitationRequests = pgTable(
     confirmTokenHash: text().unique(),
     confirmedAt: timestamptz(),
     /** FR-18.4, TR-13.4: which source answered, and what. */
-    licenceSource: text({ enum: ['callook', 'fcc'] }),
+    licenceSource: text({ enum: ['callook'] }),
     licenceResult: text({
       enum: ['match', 'name_mismatch', 'not_found', 'inactive', 'unavailable', 'not_checked'],
     }),
@@ -65,21 +65,6 @@ export const invitationRequests = pgTable(
     check('invitation_requests_callsign_upper', sql`${t.callsign} = upper(${t.callsign})`),
   ],
 );
-
-/**
- * The backup copy of the FCC's active amateur licences (TR-13.3), replaced
- * by the weekly import. Left out of backups; it can be rebuilt.
- */
-export const fccLicences = pgTable('fcc_licences', {
-  callsign: text().primaryKey(),
-  status: text().notNull(),
-  expiresOn: date({ mode: 'string' }),
-  firstName: text(),
-  lastName: text(),
-  /** The licensee's name as one line, for entities without first and last names. */
-  entityName: text(),
-  importedAt: timestamptz().notNull().defaultNow(),
-});
 
 export type InvitationRequest = typeof invitationRequests.$inferSelect;
 

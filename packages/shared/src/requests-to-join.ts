@@ -49,7 +49,7 @@ export interface InvitationRequestView {
   note: string | null;
   status: InvitationRequestStatus;
   licence: {
-    source: 'callook' | 'fcc' | null;
+    source: 'callook' | null;
     result:
       'match' | 'name_mismatch' | 'not_found' | 'inactive' | 'unavailable' | 'not_checked' | null;
     name: string | null;

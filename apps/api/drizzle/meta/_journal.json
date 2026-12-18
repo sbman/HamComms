@@ -127,6 +127,13 @@
       "when": 1797618788308,
       "tag": "0017_donation_url",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797620359148,
+      "tag": "0018_drop_fcc_licences",
+      "breakpoints": true
     }
   ]
 }

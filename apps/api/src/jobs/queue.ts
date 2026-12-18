@@ -11,8 +11,6 @@ export const QUEUES = {
   callsignCheck: 'callsign.check',
   /** FR-18.2, FR-18.7, FR-18.9: expiring and removing requests, hourly. */
   requestMaintenance: 'invitation-request.maintenance',
-  /** TR-13.3: the weekly FCC licence import. */
-  fccImport: 'fcc.import',
   /** FR-15.13, FR-15.15: notices of what is newly due under the retention policy, daily. */
   retentionNotices: 'retention.notices',
   /** FR-15.10: the Administrators' monthly summary. */
@@ -35,7 +33,6 @@ const QUEUE_OPTIONS: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   [QUEUES.callsignCheck]: { retryLimit: 3, retryDelay: 60, expireInSeconds: 120 },
   [QUEUES.requestMaintenance]: { retryLimit: 1, expireInSeconds: 600 },
   // The download is large; a failed import is tried again an hour later.
-  [QUEUES.fccImport]: { retryLimit: 2, retryDelay: 3600, expireInSeconds: 3600 },
   [QUEUES.retentionNotices]: { retryLimit: 2, retryDelay: 600, expireInSeconds: 1800 },
   [QUEUES.retentionSummary]: { retryLimit: 2, retryDelay: 600, expireInSeconds: 600 },
   // Retried until done, so no file outlives its records (TR-4.15).

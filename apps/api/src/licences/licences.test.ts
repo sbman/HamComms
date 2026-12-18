@@ -1,16 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import yazl from 'yazl';
-import { createTestApp, resetDatabase, type TestContext } from '../../test/helpers.ts';
-import { fccLicences } from '../db/schema/index.ts';
-import { loadFccZip } from './fcc-import.ts';
+import { describe, expect, it } from 'vitest';
 import {
   checkLicence,
   createCallookSource,
-  createFccSource,
   namesMatch,
   type LicenceRecord,
   type LicenceSource,
@@ -102,95 +93,28 @@ describe('licence sources (TR-13.1, TR-13.4)', () => {
     }
   });
 
-  it('TR-13.4 uses the backup when the live source can’t answer, and says so when neither can', async () => {
+  it('FR-18.5 TR-13.4 says so when the licence check can’t answer, so the request moves on', async () => {
     const down: LicenceSource = {
       name: 'callook',
       lookup: async () => ({ kind: 'unavailable', why: 'down' }),
     };
-    const backup: LicenceSource = {
-      name: 'fcc',
-      lookup: async () => ({ kind: 'found', record: record('PARKER OPERATOR') }),
-    };
-    expect(await checkLicence([down, backup], 'N2OPA', 'Parker Operator')).toEqual({
-      result: 'match',
-      source: 'fcc',
-      licenceName: 'PARKER OPERATOR',
-      lookups: ['callook → down', 'fcc → found'],
-    });
     expect(await checkLicence([down], 'N2OPA', 'Parker Operator')).toEqual({
       result: 'unavailable',
       source: null,
       licenceName: null,
       lookups: ['callook → down'],
     });
+    expect(await checkLicence([], 'N2OPA', 'Parker Operator')).toMatchObject({
+      result: 'unavailable',
+      lookups: ['No licence sources are configured.'],
+    });
     const broken: LicenceSource = {
-      name: 'fcc',
-      lookup: () => Promise.reject(new Error('database gone')),
+      name: 'callook',
+      lookup: () => Promise.reject(new Error('connection reset')),
     };
     expect(await checkLicence([broken], 'N2OPA', 'Parker Operator')).toMatchObject({
       result: 'unavailable',
-      lookups: ['fcc → failed (database gone)'],
+      lookups: ['callook → failed (connection reset)'],
     });
-  });
-});
-
-describe('the FCC copy (TR-13.3, FR-18.5)', () => {
-  let t: TestContext;
-  beforeAll(async () => {
-    t = await createTestApp();
-  });
-  afterAll(async () => t.close());
-  beforeEach(resetDatabase);
-
-  /** A tiny l_amat.zip with HD.dat and EN.dat. */
-  async function zipFile(): Promise<string> {
-    const zip = new yazl.ZipFile();
-    zip.addBuffer(
-      Buffer.from(
-        [
-          'HD|1001|0001||N2OPA|A|HA|01/01/2020|01/01/2099|',
-          'HD|1002|0002||N0EXP|E|HA|01/01/2010|01/01/2020|',
-          'HD|1003|0003||N3OPB|A|HA|01/01/2020|01/01/2099|',
-        ].join('\r\n'),
-      ),
-      'HD.dat',
-    );
-    zip.addBuffer(
-      Buffer.from(
-        [
-          'EN|1001|0001||N2OPA|L|L001|OPERATOR, PARKER Q|PARKER|Q|OPERATOR|',
-          'EN|1002|0002||N0EXP|L|L002|EXPIRED, ED|ED||EXPIRED|',
-          'EN|1003|0003||N3OPB|L|L003|OPERATOR, QUINN|QUINN||OPERATOR|',
-        ].join('\r\n'),
-      ),
-      'EN.dat',
-    );
-    zip.end();
-    const chunks: Buffer[] = [];
-    for await (const chunk of zip.outputStream) chunks.push(chunk as Buffer);
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'hamcomms-fcc-test-')), 'l_amat.zip');
-    writeFileSync(file, Buffer.concat(chunks));
-    return file;
-  }
-
-  it('loads active licences with their names, and answers lookups while fresh', async () => {
-    const fcc = createFccSource(t.db);
-    expect(await fcc.lookup('N2OPA')).toMatchObject({
-      kind: 'unavailable',
-      detail: 'FCC copy → none downloaded',
-    });
-    expect(await loadFccZip(t.db, await zipFile())).toBe(2);
-    expect(await fcc.lookup('N2OPA')).toMatchObject({
-      kind: 'found',
-      record: { active: true, givenName: 'PARKER', familyName: 'OPERATOR' },
-    });
-    expect(await fcc.lookup('N0EXP')).toMatchObject({ kind: 'not_found' });
-    expect((await fcc.lookup('N2OPA')).detail).toMatch(
-      /^FCC copy imported \d{4}-\d\d-\d\dT.* → found, PARKER OPERATOR, status A, expires 2099-01-01$/,
-    );
-    // FR-18.5: more than 7 days old, and it isn't used.
-    await t.db.update(fccLicences).set({ importedAt: sql`now() - interval '8 days'` });
-    expect(await fcc.lookup('N2OPA')).toMatchObject({ kind: 'unavailable' });
-    expect((await fcc.lookup('N2OPA')).detail).toMatch(/→ too old to use$/);
   });
 });

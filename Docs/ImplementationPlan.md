@@ -379,6 +379,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Guides:** the in-app guide's opening sections (roles, first steps) are updated for groups, requests to join, policies and retention, and the security changes; `/report` and `/accept-terms` map to Help sections. The Administrator Guide is rewritten; Deployment.md covers the outside services and the policies in the go-live checklist; Hosting.md is updated for hub scale (the FCC copy rules out the smallest database plans; email volume; Nominatim and callook.info).
 - **Version 1's data** isn't moved (owner decision): TR-4.14 and Assumption 8 updated, and the migration script dropped.
 - **About page and donations (owner request, before Phase 22; FR-20.6, FR-20.7):** a public `/about` page (what HamComms is; who makes it: Jason Parr, KB3ERS, whose idea it was, who wrote the requirements and tests; Scott Winn, W9ACW, who built it), reached from an About key with a new info icon in the top bar for members and an About link in the public and sign-in footers. A **PayPal donation link** setting (Administration › Settings, paypal.com or paypal.me only; migration `0017_donation_url`) shows a **Donate with PayPal** button on About, a plain link that opens PayPal in a new tab: no PayPal script, so the page CSP and members' privacy are unchanged. The info icon starts a set of general app icons (`Docs/ui-assets/icons/app/`, `AppIcon`, Style Guide §5.4). Public pages show **Back to HamComms** instead of **Sign in** to members. A **Thanks** section credits callook.info (U.S. licence lookups) and OpenStreetMap contributors (place data).
+- **The local FCC copy is dropped (owner decision, 2026-12-18):** the weekly download of the FCC's licence file, its `fcc_licences` table (migration `0018_drop_fcc_licences`), the `FCC_IMPORT` setting and the `yauzl`/`yazl` packages are gone. callook.info is the only licence source; when it can't answer (down, slow, updating, or answering nonsense), the request goes to vouching or review, as before. FR-18.5 reworded; TR-13.3 withdrawn; TR-13.4 and TR-11.7 updated; the privacy policy draft names callook.info alone. Version 1 of the privacy policy in the database (migration `0014`) still mentions the FCC's data generally; the reviewed version replaces it.
 - **Checks:** `pnpm check` passes (630 API, 195 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build. The browser tests found that the profile had two fields labelled "Your password"; the security key's is now "Password to add a key".
 
 ---
@@ -388,23 +389,40 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** HamComms released through a repeatable process and running at hamcomms.net, with version 1 retired.
 
 **Tasks — in the repository**
-- [ ] Release workflow: on a version tag, build the image for Intel/AMD and ARM, push to GitHub Container Registry, create a GitHub Release with the deployment package (Compose file using the published image, `env.example`, Caddyfile, `render.yaml`, deployment documents) and checksums
-- [ ] The app shows its version (for Administrators) and its source-code link (AGPL)
+- [ ] Release workflow: on a version tag, build the image for Intel/AMD and ARM, push to GitHub Container Registry, create a GitHub Release with the deployment package (Compose file using the published image, `env.example`, Caddyfile, `render.yaml`, deployment documents) and checksums. The published image is for self-hosting; hamcomms.net is built by Render from the repository (see Notes)
+- [ ] The app shows its version (for Administrators) and a link to the public source code on About and in the footer (AGPL §13)
+- [ ] Third-party licence notices: a list generated at build time of every package shipped in the API and the web app, with its licence and copyright notice, served by the app (for example `/licenses`, linked from About) and included in the image; the fonts' SIL Open Font License text served with the font files
+- [ ] Before the repository goes public: check the code and the whole git history for secrets, credentials, real people's data other than the About page, and anything else that shouldn't be published; add a README section on contributing (contributions under AGPL-3.0-or-later, and a contributor agreement if the owner wants to keep the right to relicense)
 - [ ] Merge `next` into `main`; tag `v2.0.0`
 
-**Tasks — the owner's set-up**
-- [ ] Domain hamcomms.net: DNS, HTTPS, `APP_URL` (security keys are tied to it, so members of the test server re-add theirs)
+**Tasks — the owner's set-up** (accounts, money, DNS and secrets)
+- [ ] Render account and payment method; connect Render to the GitHub repository (it's private), limited to this repository
+- [ ] Connect Claude Code to Render's MCP server (`/plugin install render@claude-plugins-official`, or `claude mcp add --transport http render https://mcp.render.com/mcp` with browser sign-in), and choose the one workspace it may use
+- [ ] Domain hamcomms.net: Cloudflare DNS, the custom domain and HTTPS in Render's dashboard, `APP_URL` (security keys are tied to it, so members of the test server re-add theirs)
 - [ ] Email from hamcomms.net with SPF, DKIM and DMARC (TR-6.5)
-- [ ] Hosting (Render with PostgreSQL, R2 for uploads and backups), with the `cube` and `earthdistance` extensions available
-- [ ] Backups and restore tested; error tracking and uptime monitoring (NFR-3.3, TR-11.10, TR-11.12, TR-11.13)
+- [ ] Cloudflare R2: the uploads and backups buckets and their access keys
+- [ ] Secret values entered in Render's dashboard (SMTP, R2 keys, error-tracking DSN), never through Claude
+- [ ] Uptime monitoring and error tracking accounts (TR-11.12, TR-11.13)
+- [ ] Backups and restore tested: the restore runs `hamcomms backup-restore` in the service's shell, which Render's MCP doesn't offer (NFR-3.3, TR-11.10)
 - [ ] First Administrator; policies published (after Phase 20's policy to-dos); event types and gear categories checked
 - [ ] Version 1 retired (its data isn't moved; members are re-invited)
-- [ ] Optional: make the repository and image public; a downloads area on the site can then link to GitHub Releases
+- [ ] Make the GitHub repository and its published image public at go-live (owner decision, 2026-12-18), then turn on branch protection for `main`; a downloads area on the site can link to GitHub Releases
+
+**Tasks — Claude, through Render's MCP server, with the owner's approval at each step**
+- [ ] Create the PostgreSQL database and the web service from `render.yaml` (or tool by tool, since Render's Blueprint tools are early access), building from the repository at `main`
+- [ ] Set the non-secret environment variables (`APP_URL`, S3 endpoints and bucket names, `SMTP_HOST`, `SMTP_FROM`), checking first whether updating replaces the whole set
+- [ ] Trigger and watch deploys; read the logs until migrations and start-up are clean
+- [ ] Check it works: `/api/health`, a read-only query confirming the `cube` and `earthdistance` extensions and the app role, metrics after the first traffic
+- [ ] Run the go-live checklist (Deployment.md §9) with the owner, ticking what can be checked through logs, metrics and read-only queries
 
 **Exit criteria**
-- [ ] hamcomms.net serves the release built by the workflow; a new member can request an invitation, be approved, find an event and request it
+- [ ] hamcomms.net serves `main` at the `v2.0.0` tag, built by Render from the repository's Dockerfile, and the release workflow has published the same version's image; a new member can request an invitation, be approved, find an event and request it
 
 **Notes**
+- **Render's agent tools (2026-12-18):** Render offers an MCP server for coding agents (render.com/agents.md). Through it Claude can create web services (built from a repository, not image-backed) and PostgreSQL databases, apply Blueprints (early access), set environment variables, trigger deploys, read logs and metrics, and run read-only SQL. It can't manage custom domains, scale, roll back, open a shell, run one-off jobs or delete anything, and Render warns that secrets can reach the agent's context. So the owner keeps accounts, payment, DNS, the custom domain and secret values, and Claude does the service set-up and checks, each step approved by the owner.
+- **hamcomms.net builds from the repository:** Render builds the image from the Dockerfile at `main` (as `render.yaml` already says), because the MCP tools can't create image-backed services. The release workflow's image in GitHub Container Registry is for self-hosting; both come from the same Dockerfile and tag.
+- **Licensing (2026-12-18):** as copyright holder the owner isn't bound by the AGPL for his own code, and every production dependency has a permissive licence (MIT, Apache, BSD, ISC and similar; the fonts are under the SIL Open Font License), so nothing forces the repository public. The owner decided to make it public at go-live anyway, so that About's "free software" statement can be taken up and outside contributions can be accepted under the AGPL. The permissive licences still ask for their notices to travel with the code, and the web app sends code and fonts to every browser, hence the licence-notices task.
+- **No FCC copy (2026-12-18):** dropping the local FCC licence copy (see Phase 21 notes) keeps the database small, so `render.yaml`'s `basic-256mb` plan is enough to start; move to `basic-1gb` as it grows.
 
 ---
 

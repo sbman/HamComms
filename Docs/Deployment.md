@@ -74,8 +74,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render, Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
 | `GEOCODER_URL` | `https://nominatim.openstreetmap.org` | Place lookups for event locations (Nominatim, under its usage policy: one request a second for the whole app, results cached). Point it at your own Nominatim, or `off` to have regions typed by hand |
-| `LICENCE_LOOKUP_URL` | `https://callook.info` | Live licence check for U.S. callsigns in requests to join (TR-13.1). `off` relies on the FCC copy alone |
-| `FCC_IMPORT` | `true` in production | Weekly import (Sundays) of the FCC's amateur licence file, about 150 MB to download, as the licence check's backup (TR-13.3). It isn't backed up; `false` turns it off, and requests the live check can't answer go to vouching or review |
+| `LICENCE_LOOKUP_URL` | `https://callook.info` | Live licence check for U.S. callsigns in requests to join (TR-13.1). `off` turns it off; requests then go to vouching or review |
 | `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
 | `UPLOAD_MAX_MB` | `20` | Largest upload |
 | `SESSION_MAX_AGE_DAYS` | `7` | Sessions end after this long, active or not |
@@ -178,6 +177,25 @@ Render redeploys automatically when `main` changes on GitHub:
 If two instances start at once, they take turns migrating.
 
 ---
+
+### 3.8 Setting up Render with a coding agent
+
+Render runs an MCP server for coding agents such as Claude Code ([render.com/agents.md](https://render.com/agents.md)). Connected to it, the agent can do steps 3–7 of §3.4 for you, while you keep everything that involves money, DNS or secrets.
+
+**You do:**
+- create the Render account, add the payment method and connect Render to the GitHub repository;
+- connect the agent: in Claude Code, `/plugin install render@claude-plugins-official`, or `claude mcp add --transport http render https://mcp.render.com/mcp` and sign in through the browser. Choose the one workspace it may use. Browser sign-in expires and asks you again, which is the point; an API key never expires, so don't use one here;
+- the custom domain (Render's dashboard) and DNS (Cloudflare), which the MCP server doesn't offer (§3.5);
+- every secret value (`SMTP_PASSWORD`, the R2 keys, `ERROR_TRACKING_DSN`), typed into Render's dashboard. Render warns that values the agent handles can end up in its context;
+- testing a restore (§6.3), which needs the service's shell.
+
+**The agent can do, with your approval at each step:**
+- create the database and the web service from `render.yaml` (Render's Blueprint tools are early access; it can also create them one by one), built from the repository at `main`. The MCP server can't create services from a prebuilt image;
+- set the non-secret environment variables (`APP_URL`, the bucket names and endpoints, `SMTP_HOST`, `SMTP_FROM`). Updating replaces the whole set, so it reads the current values first;
+- trigger deploys, and read the logs until migrations and start-up are clean;
+- check the result: `/api/health`, a read-only database query confirming the `cube` and `earthdistance` extensions and the `hamcomms_app` role, and the service's metrics.
+
+It can't scale, roll back, delete anything, or change data in the database (its queries are read-only). Use the dashboard for those.
 
 ## 4. Self-Hosted with Docker Compose
 

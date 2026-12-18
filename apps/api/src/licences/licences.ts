@@ -1,7 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { DbOrTx } from '../db/client.ts';
-import { fccLicences } from '../db/schema/index.ts';
 
 /** A licence as a source reports it (TR-13.2). */
 export interface LicenceRecord {
@@ -18,7 +15,7 @@ export interface LicenceRecord {
 
 /**
  * A source's answer. `detail` says what was asked and what came back (the
- * address called, or the FCC copy's import date), for the audit log.
+ * address called and its answer), for the audit log.
  */
 export type LicenceAnswer = { detail?: string } & (
   | { kind: 'found'; record: LicenceRecord }
@@ -26,9 +23,9 @@ export type LicenceAnswer = { detail?: string } & (
   | { kind: 'unavailable'; why: string }
 );
 
-/** Somewhere to look U.S. licences up (TR-13.1, TR-13.3); tests use fakes. */
+/** Somewhere to look licences up (TR-13.1); tests use fakes. */
 export interface LicenceSource {
-  name: 'callook' | 'fcc';
+  name: 'callook';
   lookup(callsign: string): Promise<LicenceAnswer>;
 }
 
@@ -151,62 +148,17 @@ export function createCallookSource(baseUrl: string, appUrl: string): LicenceSou
   };
 }
 
-/** The FCC copy is used only when it is this fresh (FR-18.5). */
-const FCC_MAX_AGE_DAYS = 7;
-
-/** The weekly FCC copy (TR-13.3): unavailable when empty or older than 7 days. */
-export function createFccSource(db: DbOrTx): LicenceSource {
-  return {
-    name: 'fcc',
-    async lookup(callsign) {
-      const [copy] = await db
-        .select({ importedAt: sql<Date | null>`max(${fccLicences.importedAt})` })
-        .from(fccLicences);
-      const importedAt = copy?.importedAt ? new Date(copy.importedAt) : null;
-      if (!importedAt || importedAt.getTime() < Date.now() - FCC_MAX_AGE_DAYS * 86_400_000)
-        return {
-          kind: 'unavailable',
-          why: 'The FCC copy is missing or more than 7 days old.',
-          detail: importedAt
-            ? `FCC copy imported ${importedAt.toISOString()} → too old to use`
-            : 'FCC copy → none downloaded',
-        };
-      const asked = `FCC copy imported ${importedAt.toISOString()}`;
-      const [row] = await db
-        .select()
-        .from(fccLicences)
-        .where(and(eq(fccLicences.callsign, callsign)));
-      if (!row) return { kind: 'not_found', detail: `${asked} → not found` };
-      const expired = row.expiresOn ? Date.parse(row.expiresOn) < Date.now() : false;
-      const fullName =
-        [row.firstName, row.lastName].filter(Boolean).join(' ') || row.entityName || '';
-      return {
-        detail: `${asked} → found, ${fullName || 'no name'}, status ${row.status}${row.expiresOn ? `, expires ${row.expiresOn}` : ''}`,
-        kind: 'found',
-        record: {
-          callsign,
-          active: row.status === 'A' && !expired,
-          ...(!row.firstName || !row.lastName ? { entity: true } : {}),
-          givenName: row.firstName,
-          familyName: row.lastName,
-          fullName,
-        },
-      };
-    },
-  };
-}
-
 export interface LicenceCheck {
   result: 'match' | 'name_mismatch' | 'not_found' | 'inactive' | 'unavailable';
-  source: 'callook' | 'fcc' | null;
+  source: 'callook' | null;
   licenceName: string | null;
   /** What each source was asked and answered, in order, for the audit log. */
   lookups: string[];
 }
 
 /**
- * FR-18.4, FR-18.5, TR-13.4: ask the live source; when it can't answer, the
- * backup; when neither can, the request goes on to vouching or review.
+ * FR-18.4, FR-18.5, TR-13.4: ask each source in turn (callook.info); when
+ * none can answer, the request goes on to vouching or review.
  */
 export async function checkLicence(
   sources: LicenceSource[],
