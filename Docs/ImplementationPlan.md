@@ -302,7 +302,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Tasks**
 - [x] Terms of use and privacy policy as public pages, from versioned texts kept by Administrators; acceptance of a changed version at next sign-in (FR-21.1, FR-21.2)
-- [ ] Owner's review of the three policy drafts (Docs/policies), still to do (to-dos below); then the reviewed texts are loaded and published from Administration
+- [x] Owner's fill-ins for the three policy drafts (Docs/policies), and version 2 of each published from Administration (2026-12-18); a review by someone qualified remains a possible to-do (below)
   - [x] Who runs HamComms: Scott Winn (W9ACW) and Jason Parr (KB3ERS)
   - [x] Contact email for privacy questions: the owner's address
   - [x] Service providers named: Render, Cloudflare R2, the email delivery service (unnamed), callook.info, Nominatim, Have I Been Pwned; PayPal for donations (no data sent). Namecheap (DNS only) left out
@@ -398,15 +398,15 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Merge `next` into `main`; tag `v2.0.0` (done by Claude at the owner's request, 2026-12-18)
 
 **Tasks — the owner's set-up** (accounts, money, DNS and secrets)
-- [ ] Render account and payment method; Render deploys the repository once it's public (simplest), or through Render's GitHub app before then
-- [ ] Connect Claude Code to Render's MCP server (`/plugin install render@claude-plugins-official`, or `claude mcp add --transport http render https://mcp.render.com/mcp` with browser sign-in), and choose the one workspace it may use
-- [ ] Domain hamcomms.org: Cloudflare DNS, the custom domain and HTTPS in Render's dashboard, `APP_URL` (security keys are tied to it, so members of the test server re-add theirs)
-- [ ] Email from hamcomms.org with SPF, DKIM and DMARC (TR-6.5)
-- [ ] Cloudflare R2: the uploads and backups buckets and their access keys
-- [ ] Secret values entered in Render's dashboard (SMTP, R2 keys, error-tracking DSN), never through Claude
+- [x] Render account and payment method; Render deploys the repository once it's public (simplest), or through Render's GitHub app before then
+- [x] Connect Claude Code to Render's MCP server (`/plugin install render@claude-plugins-official`, or `claude mcp add --transport http render https://mcp.render.com/mcp` with browser sign-in), and choose the one workspace it may use
+- [x] Domain hamcomms.org: DNS at Namecheap, the custom domain and HTTPS in Render's dashboard, `APP_URL` (security keys are tied to it, so members of the test server re-add theirs)
+- [x] Email from hamcomms.org with SPF, DKIM and DMARC (TR-6.5); a test email arrived (2026-12-18)
+- [x] Cloudflare R2: the uploads and backups buckets and their access keys
+- [x] Secret values entered in Render's dashboard (SMTP, R2 keys, error-tracking DSN), never through Claude
 - [ ] Uptime monitoring and error tracking accounts (TR-11.12, TR-11.13)
 - [ ] Backups and restore tested: the restore runs `hamcomms backup-restore` in the service's shell, which Render's MCP doesn't offer (NFR-3.3, TR-11.10)
-- [ ] First Administrator; policies published (after Phase 20's policy to-dos); event types and gear categories checked
+- [ ] First Administrator (done) and policies published (done); event types and gear categories checked
 - [ ] Version 1 retired (its data isn't moved; members are re-invited)
 - [x] Make the GitHub repository and its published image public (2026-12-18); branch protection on `main` (CI's `check` and `image` must pass, no force-push or deletion, administrators exempt) and private vulnerability reporting turned on. A downloads area on the site can link to GitHub Releases later
 
@@ -421,6 +421,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] hamcomms.org serves `main` at the `v2.0.0` tag, built by Render from the repository's Dockerfile, and the release workflow has published the same version's image; a new member can request an invitation, be approved, find an event and request it
 
 **Notes**
+- **Email working (2026-12-18):** the owner's test email didn't arrive, and the log couldn't say why: failed sends were retried silently, and the old test command reported only the job's state. Now the worker logs each failed send with the SMTP server's code and reply (no recipient or password), and `hamcomms send-test-email` sends directly and prints the server's answer (commit `f968b5c`, deployed automatically once Render was connected to GitHub). The cause was the sender: Claude's placeholder `SMTP_FROM` said `no-reply@hamcomms.org`, but the address the owner created is `noreply@hamcomms.org`; corrected, and the test email arrived. The first Administrator is set up, and version 2 of the terms, privacy policy and agreement are published.
 - **Live at https://hamcomms.org (2026-12-18):** the owner filled in the settings (R2, email) and pointed Namecheap DNS at Render (bare domain `A` 216.24.57.1, `www` CNAME). Claude fast-forwarded `main` to `8971d0f` (the hamcomms.org change) and started the deploy by hand: pushes don't reach Render because it isn't connected to GitHub (the owner connects GitHub in Render's Git Deployment Credentials for auto-deploy). Migrations ran on first start; Render detected port 3000 itself. Read-only checks: PostgreSQL 18.7, `cube` and `earthdistance` installed, 19 migrations, `hamcomms_app` without superuser or role-creation rights and unable to delete audit entries, version 1 of the terms (naming hamcomms.org), privacy policy and agreement loaded, no users. The owner then closed the database's inbound IP rules (the app uses the private network); health stayed ok.
 - **Client addresses on Render:** with `TRUST_PROXY_HOPS=1`, every request appeared to come from a Cloudflare address, because Render's edge runs on Cloudflare (whatever the DNS provider) in front of its load balancer, so the per-address rate limits were shared. Set to `2` (service setting and `render.yaml`); a tagged request now logs the real address, and a forged `X-Forwarded-For` is ignored. Deployment.md updated, including DNS providers other than Cloudflare. Scanners probing `/.env` and `/.git/config` within seconds of going live get the web app's page, not files.
 - **Render set-up (2026-12-18):** workspace "HamComms". Blueprint `exs-dcipififngtc73efjr20` from `render.yaml` at `main` (auto-sync on), approved by the owner in the dashboard: database `hamcomms-db-33qj` (PostgreSQL 18, Oregon, Basic-256mb, 15 GB) and web service `hamcomms-33qj` (`srv-dcipm2ifngtc73eg12q0`, Docker, Starter). The dashboard's approval offered no place for the `sync: false` values, so Claude added every missing setting with placeholders (`APP_URL=https://hamcomms.org`, `SMTP_FROM`, and `REPLACE_ME` for the rest; the endpoint placeholders are deliberately invalid so the app can't start until they're replaced) without deploying; the owner fills them in on the service's Environment page. The first deploy built cleanly and stopped at the configuration check (as expected); Render's generated `MFA_SECRET_KEY` passed. Waiting for the email provider. The database's IP allow list is open to everywhere: close it after Claude's read-only checks.
