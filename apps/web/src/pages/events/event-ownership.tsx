@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button, FormMessage, Select, TextAreaField } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useTransferCandidates } from '../../lib/event-admin.ts';
+import { useManagedGroups } from '../../lib/groups.ts';
 import { useEventChange } from '../../lib/events.ts';
 import { Section } from './event-parts.tsx';
 
@@ -77,6 +78,7 @@ export function TransferSection({ event }: { event: EventDetail }) {
           <Button variant="secondary" onClick={() => setOpen(true)}>
             Transfer event
           </Button>
+          {event.permissions.administer && <GroupHandover event={event} />}
         </div>
       ) : (
         <form
@@ -122,6 +124,51 @@ export function TransferSection({ event }: { event: EventDetail }) {
         </form>
       )}
     </Section>
+  );
+}
+
+/** FR-4.16, FR-17.10: hand the event to a group its Event Administrator manages, at once. */
+function GroupHandover({ event }: { event: EventDetail }) {
+  const managed = useManagedGroups();
+  const [chosen, setChosen] = useState('');
+  const hand = useEventChange(event.id, (groupId: string) =>
+    api(`/api/v1/events/${event.id}/owner-group`, { method: 'PUT', body: { groupId } }),
+  );
+  const choices = managed.data.filter((g) => g.id !== event.ownerGroup?.id);
+  if (choices.length === 0) return null;
+  return (
+    <form
+      aria-label="Hand to a group"
+      className="mt-2 flex w-full flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const group = choices.find((g) => g.id === chosen);
+        if (
+          !group ||
+          !window.confirm(
+            `Hand ${event.name} to ${group.name}? All its Group Managers will run it.`,
+          )
+        )
+          return;
+        hand.mutate(chosen);
+      }}
+    >
+      {hand.isError && <FormMessage tone="error">{errorText(hand.error)}</FormMessage>}
+      <Select
+        label="Or hand it to a group you manage"
+        value={chosen}
+        onChange={(e) => setChosen(e.target.value)}
+        options={[
+          { value: '', label: 'Choose a group' },
+          ...choices.map((g) => ({ value: g.id, label: g.name })),
+        ]}
+      />
+      <div>
+        <Button type="submit" variant="secondary" disabled={!chosen || hand.isPending}>
+          Hand to the group
+        </Button>
+      </div>
+    </form>
   );
 }
 

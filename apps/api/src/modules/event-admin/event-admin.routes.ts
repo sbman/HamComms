@@ -5,7 +5,7 @@ import {
   type AgreementVersion,
   type EventAdminStatus,
 } from '@hamcomms/shared';
-import { count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -19,6 +19,7 @@ import {
   agreements,
   events,
   eventTransfers,
+  groupMembers,
   users,
   type Agreement,
   type User,
@@ -92,6 +93,11 @@ export async function orphanEvents(tx: DbOrTx, userId: string): Promise<number> 
     .where(eq(events.ownerId, user.id))
     .returning({ id: events.id });
   await tx.delete(eventTransfers).where(eq(eventTransfers.toUserId, user.id));
+  // FR-17.3: only those who run events manage groups; they stay members.
+  await tx
+    .update(groupMembers)
+    .set({ role: 'member' })
+    .where(and(eq(groupMembers.userId, user.id), eq(groupMembers.role, 'manager')));
   return orphaned.length;
 }
 

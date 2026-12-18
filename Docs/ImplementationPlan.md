@@ -26,8 +26,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 |---|---|---|
 | 14 | The rename: HamComms and events | Complete (`b57095a`) |
 | 15 | Event Administrators and the system Administrator | Complete (`7e69ffb`) |
-| 16 | Events of every kind: types, locations, drafts | In progress: built and tested; the owner reviews and commits |
-| 17 | Groups and verified clubs | Not started |
+| 16 | Events of every kind: types, locations, drafts | Complete (`fd96bab`) |
+| 17 | Groups and verified clubs | In progress: built and tested; the owner reviews and commits |
 | 18 | Invitation requests, vouching and the licence check | Not started |
 | 19 | Finding events and the public landing page | Not started |
 | 20 | Privacy, policies, retention and account data | Not started |
@@ -184,27 +184,39 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** members join groups; groups own events that all their Group Managers run; clubs are verified by an Administrator with the club's representative.
 
 **Tasks**
-- [ ] Groups: name, type (team or club), description, region, optional logo, website and contact email (FR-17.1)
-- [ ] Creating teams (Event Administrators), Group Managers, at least one manager always (FR-17.2–FR-17.4)
-- [ ] Joining: open or by approval; leaving; removing members; Group Managers inviting existing members (S) (FR-17.5–FR-17.7, FR-17.6)
-- [ ] Group directory and group page: search by name and region; upcoming events; member list for members (FR-17.8, FR-17.9)
-- [ ] Group-owned events, run by all Group Managers; transferring events to a group (FR-17.10, FR-4.16)
-- [ ] Group visibility: limit any event to one group or club its Event Administrator manages, not only the owning group; members see it in lists, search and on the group page; joining and leaving change access at once; a deleted group's events become Invite only, with their managers emailed (FR-4.18, FR-4.19, FR-4.22, FR-17.11)
-- [ ] Contact sharing split into two choices: event teams and groups (FR-7.8–FR-7.10, TR-5.11)
-- [ ] After-action report access: event managers, assigned operators and the owning group's members; "share with all members" for Event Administrators (FR-13.5, FR-13.6)
-- [ ] Club applications: form, pending list, Administrator email (FR-17.16, FR-17.21)
-- [ ] Club verification: Administrator records who, how and when; optional confirmation link to the representative (S); approve, decline with reason, remove club status later (FR-17.17–FR-17.19)
-- [ ] Club names and callsigns unique; teams can't use a verified club's; club renames need approval (FR-17.20)
-- [ ] "Verified club" shown on the group and its events (FR-17.15)
-- [ ] Group emails to all members (S); emails when a group's event opens for requests (S) (FR-17.12, FR-17.14)
-- [ ] Administrators edit, suspend and delete groups (FR-17.13)
-- [ ] Permission matrix: group roles and visibility (TR-5.12); audit log entries (FR-16.3)
-- [ ] Seed: a verified club, a team, a pending club application
+- [x] Groups: name, type (team or club), description, region, optional logo, website and contact email (FR-17.1)
+- [x] Creating teams (Event Administrators), Group Managers, at least one manager always (FR-17.2–FR-17.4)
+- [x] Joining: open or by approval; leaving; removing members; Group Managers inviting existing members (S) (FR-17.5–FR-17.7, FR-17.6)
+- [x] Group directory and group page: search by name and region; upcoming events; member list for members (FR-17.8, FR-17.9)
+- [x] Group-owned events, run by all Group Managers; transferring events to a group (FR-17.10, FR-4.16)
+- [x] Group visibility: limit any event to one group or club its Event Administrator manages, not only the owning group; members see it in lists, search and on the group page; joining and leaving change access at once; a deleted group's events become Invite only, with their managers emailed (FR-4.18, FR-4.19, FR-4.22, FR-17.11)
+- [x] Contact sharing split into two choices: event teams and groups (FR-7.8–FR-7.10, TR-5.11)
+- [x] After-action report access: event managers, assigned operators and the owning group's members; "share with all members" for Event Administrators (FR-13.5, FR-13.6)
+- [x] Club applications: form, pending list, Administrator email (FR-17.16, FR-17.21)
+- [x] Club verification: Administrator records who, how and when; optional confirmation link to the representative (S); approve, decline with reason, remove club status later (FR-17.17–FR-17.19)
+- [x] Club names and callsigns unique; teams can't use a verified club's; club renames need approval (FR-17.20)
+- [x] "Verified club" shown on the group and its events (FR-17.15)
+- [x] Group emails to all members (S); emails when a group's event opens for requests (S) (FR-17.12, FR-17.14)
+- [x] Administrators edit, suspend and delete groups (FR-17.13)
+- [x] Permission matrix: group roles and visibility (TR-5.12); audit log entries (FR-16.3)
+- [x] Seed: a verified club, a team, a pending club application
 
 **Exit criteria**
-- [ ] A team runs a group-only event with two Group Managers; an Event Administrator limits their own event to a group they manage; a member who isn't in the group can't see either; a club application is verified and approved by an Administrator, and a team can't take the club's name (API and browser tests)
+- [x] A team runs a group-only event with two Group Managers; an Event Administrator limits their own event to a group they manage; a member who isn't in the group can't see either; a club application is verified and approved by an Administrator, and a team can't take the club's name (API and browser tests)
 
 **Notes**
+- **Data:** migration `0007_groups_and_clubs`: `groups` (kind team or club, region, website, contact email, club callsign, join policy, logo, verification, suspension; club names and callsigns unique among clubs), `group_members` (role member or manager; status active, pending or invited; event emails), `club_applications` (new club or change; representative; verification record; confirmation link; decision). On events: `owner_group_id` (one owner, a person or a group, never both), `visible_group_id` (Group visibility) and `reports_shared`. On users: `group_contact_sharing`.
+- **Permissions:** the Actor has `groupIds` and `managedGroupIds` (only while Event Administrator rights apply, FR-17.3); `ownedEventIds` includes the events of groups the actor manages, so all Group Managers run a group's event. New checks `createGroups`, `manageGroup`, `superviseGroups`, `viewGroupMembers`; `viewEvent` and `visibleEventsWhere` include Group visibility; `seeContact` adds group sharing (FR-7.8 b); `readableReportsWhere` applies FR-13.5. "No owner" now means neither a person nor a group (`hasOwner()`); emails and lists of an event's Event Administrators use `eventAdministrators()`.
+- **Groups API:** `/api/v1/groups` (directory with search by name or region, your groups), a group's page, members (names and callsigns; contact details of those who share with groups), joining (open or by request, with an email to the managers), leaving, approving, removing, making Group Managers (Event Administrators only; never the last one), inviting members by callsign, emailing all members (replies to the sender), the logo, the group's upcoming events, suspension and deletion by Administrators.
+- **Events:** creating an event can make a group you manage its owner ("Run it as"); an owner can hand an event to a group they manage at once (`PUT /events/:id/owner-group`); Group visibility picks a group you manage; members who asked are emailed when a group's event opens for requests; the event's Event Administrator can share its reports with all members. Group-owned events show "Run by" the group, with "Verified club" for clubs.
+- **Clubs:** applying for a new club creates the group as a team with the applicant as Group Manager; teams apply from their page; clubs ask for name or callsign changes the same way. Administrators are emailed, see Administration › Club applications, can send the representative a confirmation link (answered on a public page, `/club-confirmation`), and approve with a record of how they verified it, or decline with a reason. Administrators can remove club status later. A verified club's name and callsign can't be used by another group, and its managers can't rename it without approval.
+- **Profile:** a second contact-sharing choice, with the members of my groups (also when accepting an invitation).
+- **Invite-only groups (owner's change after the first review):** a third joining setting (migration `0008_group_invite_only`): only people a Group Manager invites can join, and the group is hidden from the directory, searches and its page for anyone who isn't a member, invited or an Administrator (`directoryWhere()`, `loadGroup()`).
+- **Not done here:** inviting someone to HamComms and a group in one step (FR-3.13) moves to Phase 18 with the other member invitations.
+- **Seed:** the verified Ridgeline Amateur Radio Club (eventadmin1; operator1, operator2 and coordinator members) with its members-only Club Field Day; the open team Front Range Volunteers (eventadmin2; operator3, operator4); Canyon Valley ARC with a pending club application.
+- **Tests:** API tests for groups (starting, directory, joining, managers, invitations, member contacts, group-owned and group-limited events, handing an event to a group, event emails, messages, suspension and deletion) and clubs (application, confirmation link, approval with a verification record, protected names and callsigns, renames, declining, removing club status); report access rewritten for FR-13.5; the permission matrix gains group roles and Group visibility. Web tests for the directory, a group's page, a Group Manager's actions, a verified club, the Administrator's review, the confirmation page and Group options in the event form. Browser journeys for joining a club to see its members-only event, and an Administrator approving a club.
+- **Checks:** `pnpm check` passes (554 API, 166 web, 23 shared tests); browser tests 52 passed in development and 47 against the production build.
+- **For the owner:** after pulling, run `pnpm db:migrate` and `pnpm db:seed`.
 
 ---
 

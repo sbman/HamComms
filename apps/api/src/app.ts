@@ -30,6 +30,8 @@ import { eventFileRoutes } from './modules/events/files.routes.ts';
 import { createNominatimGeocoder, noGeocoder, type Geocoder } from './places/geocoder.ts';
 import { placeRoutes } from './modules/places/places.routes.ts';
 import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
+import { clubRoutes } from './modules/groups/clubs.routes.ts';
+import { groupRoutes } from './modules/groups/groups.routes.ts';
 import { eventInvitationRoutes } from './modules/events/event-invitations.routes.ts';
 import { eventAdminRoutes } from './modules/event-admin/event-admin.routes.ts';
 import { eventOwnershipRoutes } from './modules/events/ownership.routes.ts';
@@ -147,6 +149,8 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(eventAdminRoutes, routeDeps);
       await v1.register(placeRoutes, routeDeps);
       await v1.register(eventTypeRoutes, routeDeps);
+      await v1.register(groupRoutes, routeDeps);
+      await v1.register(clubRoutes, routeDeps);
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });

@@ -6,11 +6,24 @@ import {
   type EventDetail,
   type EventPerson,
   type EventSummary,
+  type GroupRef,
 } from '@hamcomms/shared';
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sum, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sum,
+  type SQL,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
-import type { Database } from '../../db/client.ts';
+import type { Database, DbOrTx } from '../../db/client.ts';
 import {
   assignments,
   eventContacts,
@@ -20,6 +33,8 @@ import {
   events,
   eventTransfers,
   eventTypes,
+  groupMembers,
+  groups,
   stations,
   users,
   type Event,
@@ -27,6 +42,8 @@ import {
 import { AppError, forbidden, notFound } from '../../lib/errors.ts';
 
 export const idParams = z.object({ id: z.uuid() });
+
+const groupRefSchema = z.object({ id: z.string(), name: z.string(), verifiedClub: z.boolean() });
 
 const eventPersonSchema = z.object({
   id: z.string(),
@@ -54,6 +71,8 @@ export const eventSummarySchema = z.object({
   county: z.string().nullable(),
   locality: z.string().nullable(),
   visibility: z.enum(EVENT_VISIBILITIES),
+  ownerGroup: groupRefSchema.nullable(),
+  visibleGroup: groupRefSchema.nullable(),
   invited: z.boolean(),
   myRequest: z
     .object({ status: z.enum(REQUEST_STATUSES), availability: z.enum(AVAILABILITIES) })
@@ -68,6 +87,7 @@ export const eventDetailSchema = eventSummarySchema.extend({
   regionCode: z.string().nullable(),
   geocoded: z.boolean(),
   publicListing: z.boolean(),
+  reportsShared: z.boolean(),
   earlierYears: z.array(z.object({ id: z.string(), name: z.string(), startDate: z.string() })),
   archived: z.boolean(),
   owner: eventPersonSchema.nullable(),
@@ -117,8 +137,38 @@ export async function loadEvent(
   if (event.archivedAt && !can.superviseEvents(actor) && !can.administerEvent(actor, event.id))
     throw notFound('Event not found.');
   if (event.archivedAt && options.write) throw archivedEvent();
-  if (event.ownerId === null && options.write) throw ownerlessEvent();
+  if (!hasOwner(event) && options.write) throw ownerlessEvent();
   return event;
+}
+
+/** TR-4.5: an event is owned by a person or a group (FR-17.10); with neither it is read-only. */
+export const hasOwner = (event: Pick<Event, 'ownerId' | 'ownerGroupId'>) =>
+  event.ownerId !== null || event.ownerGroupId !== null;
+
+/**
+ * The people who run an event as its Event Administrators (FR-1.18,
+ * FR-17.10): its owner, or the owning group's Group Managers.
+ */
+export async function eventAdministrators(
+  db: DbOrTx,
+  event: Pick<Event, 'ownerId' | 'ownerGroupId'>,
+): Promise<{ id: string; fullName: string; email: string }[]> {
+  const columns = { id: users.id, fullName: users.fullName, email: users.email };
+  if (event.ownerId) return db.select(columns).from(users).where(eq(users.id, event.ownerId));
+  if (!event.ownerGroupId) return [];
+  return db
+    .select(columns)
+    .from(groupMembers)
+    .innerJoin(users, eq(users.id, groupMembers.userId))
+    .where(
+      and(
+        eq(groupMembers.groupId, event.ownerGroupId),
+        eq(groupMembers.role, 'manager'),
+        eq(groupMembers.status, 'active'),
+        isNull(users.deactivatedAt),
+        isNull(users.archivedAt),
+      ),
+    );
 }
 
 /** FR-15.6: archived events are read-only until unarchived. */
@@ -165,12 +215,26 @@ interface Extras {
   totals: Map<string, { stations: number; slots: number }>;
   requests: Map<string, NonNullable<EventSummary['myRequest']>>;
   typeNames: Map<string, string>;
+  groups: Map<string, GroupRef>;
 }
 
 /** Station totals for each event, and the actor's own request for each (FR-9.3). */
 async function summaryExtras(db: Database, actor: Actor, eventIds: string[]): Promise<Extras> {
-  const extras: Extras = { totals: new Map(), requests: new Map(), typeNames: new Map() };
+  const extras: Extras = {
+    totals: new Map(),
+    requests: new Map(),
+    typeNames: new Map(),
+    groups: new Map(),
+  };
   if (eventIds.length === 0) return extras;
+  // The groups that own the events or limit who sees them (FR-17.10, FR-4.19).
+  const groupRows = await db
+    .selectDistinct({ id: groups.id, name: groups.name, kind: groups.kind })
+    .from(groups)
+    .innerJoin(events, or(eq(events.ownerGroupId, groups.id), eq(events.visibleGroupId, groups.id)))
+    .where(inArray(events.id, eventIds));
+  for (const g of groupRows)
+    extras.groups.set(g.id, { id: g.id, name: g.name, verifiedClub: g.kind === 'club' });
   // A short list (FR-4.13); fetched whole.
   for (const t of await db.select({ id: eventTypes.id, name: eventTypes.name }).from(eventTypes))
     extras.typeNames.set(t.id, t.name);
@@ -209,6 +273,8 @@ function toSummary(actor: Actor, event: Event, extras: Extras): EventSummary {
     myRequest: extras.requests.get(event.id) ?? null,
     suspended: event.suspendedAt !== null,
     eventTypeName: extras.typeNames.get(event.eventTypeId) ?? '',
+    ownerGroup: (event.ownerGroupId && extras.groups.get(event.ownerGroupId)) || null,
+    visibleGroup: (event.visibleGroupId && extras.groups.get(event.visibleGroupId)) || null,
     countryCode: event.countryCode,
     regionName: event.regionName,
     county: event.county,
@@ -237,13 +303,26 @@ export async function listEvents(
     // TR-5.21: the one visibility rule.
     visible = visibleEventsWhere(actor);
   }
+  return listEventSummaries(
+    db,
+    actor,
+    and(options.archived ? isNotNull(events.archivedAt) : isNull(events.archivedAt), visible),
+    options.archived ? 'newest' : 'soonest',
+  );
+}
+
+/** Events matching `where`, as list entries; the caller applies the visibility rule. */
+export async function listEventSummaries(
+  db: Database,
+  actor: Actor,
+  where: SQL | undefined,
+  order: 'soonest' | 'newest' = 'soonest',
+): Promise<EventSummary[]> {
   const rows = await db
     .select()
     .from(events)
-    .where(
-      and(options.archived ? isNotNull(events.archivedAt) : isNull(events.archivedAt), visible),
-    )
-    .orderBy(options.archived ? desc(events.startDate) : asc(events.startDate), asc(events.name));
+    .where(where)
+    .orderBy(order === 'newest' ? desc(events.startDate) : asc(events.startDate), asc(events.name));
   const extras = await summaryExtras(
     db,
     actor,
@@ -346,7 +425,7 @@ async function earlierYears(db: Database, actor: Actor, event: Event) {
 export async function eventDetail(db: Database, actor: Actor, event: Event): Promise<EventDetail> {
   const extras = await summaryExtras(db, actor, [event.id]);
   const archived = event.archivedAt !== null;
-  const writable = !archived && event.ownerId !== null;
+  const writable = !archived && hasOwner(event);
   const manage = can.manageEvent(actor, event.id) && writable;
   const contacts = await db
     .select({
@@ -382,6 +461,7 @@ export async function eventDetail(db: Database, actor: Actor, event: Event): Pro
     regionCode: event.regionCode,
     geocoded: event.geocoded,
     publicListing: event.publicListing,
+    reportsShared: event.reportsShared,
     earlierYears: await earlierYears(db, actor, event),
     trackingMethod: event.trackingMethod,
     archived,
@@ -398,7 +478,7 @@ export async function eventDetail(db: Database, actor: Actor, event: Event): Pro
       manage,
       administer: can.administerEvent(actor, event.id) && writable,
       linkOrganizers: can.linkOrganizers(actor, event.id) && writable,
-      archive: can.administerEvent(actor, event.id) && event.ownerId !== null,
+      archive: can.administerEvent(actor, event.id) && hasOwner(event),
       transfer: canTransfer,
       suspend: can.superviseEvents(actor) && !archived,
       viewStaffing: can.viewStaffing(actor, event.id) && !archived,

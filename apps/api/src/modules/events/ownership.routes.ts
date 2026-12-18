@@ -4,7 +4,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
-import { events, eventTransfers, users, type Event } from '../../db/schema/index.ts';
+import { events, eventTransfers, groups, users, type Event } from '../../db/schema/index.ts';
 import {
   eventSuspensionEmail,
   transferAnsweredEmail,
@@ -14,7 +14,7 @@ import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { getSettings } from '../settings/settings.repository.ts';
-import { archivedEvent, idParams, loadEvent } from './events.service.ts';
+import { archivedEvent, eventAdministrators, idParams, loadEvent } from './events.service.ts';
 
 const ok = z.object({ ok: z.literal(true) });
 const errors = {
@@ -95,6 +95,40 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           entityId: event.id,
           label: event.name,
         });
+      });
+      return { ok: true as const };
+    },
+  );
+
+  app.put(
+    '/:id/reports-shared',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['events'],
+        summary:
+          'Share the event’s after-action reports with all members, or only its team and group (FR-13.5)',
+        params: idParams,
+        body: z.object({ shared: z.boolean() }),
+        response: { 200: ok, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const event = await loadEvent(db, actor, request.params.id);
+      if (!can.administerEvent(actor, event.id))
+        throw forbidden('Only the event’s Event Administrator can share its reports.');
+      if (event.reportsShared === request.body.shared) return { ok: true as const };
+      await db
+        .update(events)
+        .set({ reportsShared: request.body.shared })
+        .where(eq(events.id, event.id));
+      await recordAudit(db, actor, {
+        action: 'update',
+        entityType: 'event',
+        entityId: event.id,
+        label: event.name,
+        changes: { reportsShared: [event.reportsShared, request.body.shared] },
       });
       return { ok: true as const };
     },
@@ -207,6 +241,49 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
   );
 
+  app.put(
+    '/:id/owner-group',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['events'],
+        summary:
+          'Hand the event to a group you manage; all its Group Managers then run it (FR-4.16, FR-17.10)',
+        params: idParams,
+        body: z.object({ groupId: z.uuid() }),
+        response: { 200: ok, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const event = await loadEvent(db, actor, request.params.id, { write: true });
+      if (!can.administerEvent(actor, event.id))
+        throw forbidden('Only the event’s Event Administrator can hand it to a group.');
+      const { groupId } = request.body;
+      const [group] = await db.select().from(groups).where(eq(groups.id, groupId));
+      if (!group || group.suspendedAt || !can.manageGroup(actor, groupId)) {
+        const message = 'Choose a group you manage.';
+        throw new AppError(400, 'VALIDATION_ERROR', message, { groupId: message });
+      }
+      if (event.ownerGroupId === groupId) return { ok: true as const };
+      await db.transaction(async (tx) => {
+        await tx
+          .update(events)
+          .set({ ownerId: null, ownerGroupId: groupId })
+          .where(eq(events.id, event.id));
+        await tx.delete(eventTransfers).where(eq(eventTransfers.eventId, event.id));
+        await recordAudit(tx, actor, {
+          action: 'transfer',
+          entityType: 'event',
+          entityId: event.id,
+          label: event.name,
+          changes: { ownerGroup: group.name },
+        });
+      });
+      return { ok: true as const };
+    },
+  );
+
   app.get(
     '/transfer-offers',
     {
@@ -261,20 +338,26 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         throw notFound('That offer was withdrawn or has already been answered.');
       if (event.archivedAt) throw archivedEvent();
       await tx.delete(eventTransfers).where(eq(eventTransfers.id, offer.id));
-      const [previous] = event.ownerId
+      const previous = await eventAdministrators(tx, event);
+      const [previousGroup] = event.ownerGroupId
         ? await tx
-            .select({ fullName: users.fullName, email: users.email })
-            .from(users)
-            .where(eq(users.id, event.ownerId))
+            .select({ name: groups.name })
+            .from(groups)
+            .where(eq(groups.id, event.ownerGroupId))
         : [];
       if (accept) {
-        await tx.update(events).set({ ownerId: actor.userId }).where(eq(events.id, event.id));
+        await tx
+          .update(events)
+          .set({ ownerId: actor.userId, ownerGroupId: null })
+          .where(eq(events.id, event.id));
         await recordAudit(tx, actor, {
           action: 'transfer',
           entityType: 'event',
           entityId: event.id,
           label: event.name,
-          changes: { owner: [previous?.fullName ?? null, actor.fullName] },
+          changes: {
+            owner: [previousGroup?.name ?? previous[0]?.fullName ?? null, actor.fullName],
+          },
         });
       } else {
         await recordAudit(tx, actor, {
@@ -288,7 +371,7 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const [offerer] = offer.offeredBy
         ? await tx.select({ email: users.email }).from(users).where(eq(users.id, offer.offeredBy))
         : [];
-      return { event, notify: [...new Set([offerer?.email, previous?.email])] };
+      return { event, notify: [...new Set([offerer?.email, ...previous.map((p) => p.email)])] };
     });
     for (const to of result.notify) {
       if (!to || to === actor.email) continue;
@@ -358,23 +441,18 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         ...(reason ? { changes: { reason } } : {}),
       });
     });
-    if (!event.ownerId) return;
-    const [owner] = await db
-      .select({ email: users.email })
-      .from(users)
-      .where(eq(users.id, event.ownerId));
-    if (!owner) return;
     const { organizationName } = await getSettings(db);
-    await sendEmail({
-      to: owner.email,
-      ...eventSuspensionEmail({
-        organizationName,
-        eventName: event.name,
-        suspended,
-        ...(reason ? { reason } : {}),
-        url: eventUrl(event.id),
-      }),
-    });
+    for (const administrator of await eventAdministrators(db, event))
+      await sendEmail({
+        to: administrator.email,
+        ...eventSuspensionEmail({
+          organizationName,
+          eventName: event.name,
+          suspended,
+          ...(reason ? { reason } : {}),
+          url: eventUrl(event.id),
+        }),
+      });
   }
 
   app.put(

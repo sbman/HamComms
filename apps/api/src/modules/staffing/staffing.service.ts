@@ -26,6 +26,7 @@ import {
   type StationRow,
 } from '../../db/schema/index.ts';
 import { stationHours } from '../../email/templates/staffing-emails.ts';
+import { eventAdministrators } from '../events/events.service.ts';
 import { knownIcon } from '../gear/gear.service.ts';
 import { listStations } from '../stations/stations.routes.ts';
 
@@ -57,10 +58,11 @@ async function managerIds(db: Db, eventId: string) {
     .from(eventRoles)
     .where(and(eq(eventRoles.eventId, eventId), eq(eventRoles.role, 'coordinator')));
   const [event] = await db
-    .select({ ownerId: events.ownerId })
+    .select({ ownerId: events.ownerId, ownerGroupId: events.ownerGroupId })
     .from(events)
     .where(eq(events.id, eventId));
-  return new Set([...rows.map((r) => r.userId), ...(event?.ownerId ? [event.ownerId] : [])]);
+  const administrators = event ? await eventAdministrators(db, event) : [];
+  return new Set([...rows.map((r) => r.userId), ...administrators.map((a) => a.id)]);
 }
 
 /**

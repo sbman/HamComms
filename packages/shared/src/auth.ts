@@ -156,6 +156,8 @@ export const acceptInvitationSchema = z.object({
   callsign: callsignSchema.optional(),
   mobilePhone: phoneSchema.optional(),
   contactSharing: z.boolean().optional(),
+  /** FR-7.8 (b): share phone and email with the members of my groups. */
+  groupContactSharing: z.boolean().optional(),
   /** Required for operators; one of the organization's sizes. */
   tshirtSize: z.string().trim().max(20).optional(),
 });

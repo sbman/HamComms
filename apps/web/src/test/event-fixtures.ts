@@ -33,6 +33,8 @@ export function eventSummary(overrides: Partial<EventSummary> = {}): EventSummar
     county: null,
     locality: null,
     visibility: 'public',
+    ownerGroup: null,
+    visibleGroup: null,
     invited: false,
     ...overrides,
   };
@@ -49,6 +51,7 @@ export function eventDetail(overrides: Partial<EventDetail> = {}): EventDetail {
     regionCode: 'US-CO',
     geocoded: false,
     publicListing: true,
+    reportsShared: false,
     earlierYears: [],
     trackingMethod: null,
     archived: false,

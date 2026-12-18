@@ -9,3 +9,4 @@ export * from './reports.ts';
 export * from './audit.ts';
 export * from './roles.ts';
 export * from './places.ts';
+export * from './groups.ts';

@@ -228,7 +228,9 @@ describe('accept invitation page (FR-3.7)', () => {
       await userEvent.selectOptions(screen.getByLabelText('T-shirt size'), 'L');
     };
     await fill();
-    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Share my phone and email with my event team' }),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     // The password contains the name: back to the first screen to choose another.
     expect(await screen.findByText(/Don’t include your name/)).toBeInTheDocument();
@@ -249,6 +251,7 @@ describe('accept invitation page (FR-3.7)', () => {
       callsign: 'N2OPA',
       mobilePhone: '(555) 010-0101',
       contactSharing: false,
+      groupContactSharing: false,
       tshirtSize: 'L',
     });
   });

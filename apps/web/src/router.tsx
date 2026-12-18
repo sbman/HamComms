@@ -10,6 +10,10 @@ import { ConfirmEmailPage } from './pages/auth/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordResetPages.tsx';
 import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
+import { ClubConfirmationPage } from './pages/groups/ClubConfirmationPage.tsx';
+import { ClubApplyPage, GroupCreatePage } from './pages/groups/GroupNewPages.tsx';
+import { GroupPage } from './pages/groups/GroupPage.tsx';
+import { GroupsPage } from './pages/groups/GroupsPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
@@ -63,6 +67,7 @@ export const routes: RouteObject[] = [
           { path: 'reset-password', element: <ResetPasswordPage /> },
           { path: 'accept-invitation', element: <AcceptInvitationPage /> },
           { path: 'confirm-email', element: <ConfirmEmailPage /> },
+          { path: 'club-confirmation', element: <ClubConfirmationPage /> },
         ],
       },
       // Everything else requires sign-in.
@@ -126,6 +131,24 @@ export const routes: RouteObject[] = [
                 ],
               },
               { path: 'manage', element: <ManagePage /> },
+              { path: 'groups', element: <GroupsPage /> },
+              {
+                path: 'groups/new',
+                element: (
+                  <RequireRole allow={(u) => u.isEventAdmin}>
+                    <GroupCreatePage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: 'groups/apply-club',
+                element: (
+                  <RequireRole allow={(u) => u.isEventAdmin}>
+                    <ClubApplyPage />
+                  </RequireRole>
+                ),
+              },
+              { path: 'groups/:id', element: <GroupPage /> },
               // Administration pages load on demand: most users never open them (TR-2.12).
               {
                 path: 'help',
@@ -255,6 +278,33 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <EventTypesPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/clubs',
+                lazy: async () => {
+                  const { ClubsPage } = await import('./pages/admin/ClubsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <ClubsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/clubs/:id',
+                lazy: async () => {
+                  const { ClubApplicationPage } =
+                    await import('./pages/admin/ClubApplicationPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <ClubApplicationPage />
                       </RequireRole>
                     ),
                   };

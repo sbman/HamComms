@@ -7,6 +7,7 @@ import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEvent } from '../../lib/events.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
+import { GroupLink } from '../groups/group-parts.tsx';
 import { EventNotices } from './event-ownership.tsx';
 import { EventStatusTag, Tag } from './event-parts.tsx';
 
@@ -59,6 +60,11 @@ export function EventLayout() {
         <span className="mt-1 block text-text-soft">
           {[r.eventTypeName, regionLabel(r)].filter(Boolean).join(' · ')}
         </span>
+        {r.ownerGroup && (
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-text-soft">
+            Run by <GroupLink group={r.ownerGroup} />
+          </span>
+        )}
       </PageHeader>
       {r.archived && (
         <p

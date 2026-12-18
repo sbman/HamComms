@@ -44,6 +44,8 @@ const summary: EventSummary = {
   county: null,
   locality: null,
   visibility: 'public',
+  ownerGroup: null,
+  visibleGroup: null,
   invited: false,
 };
 const past: EventSummary = {
@@ -67,6 +69,7 @@ const detail: EventDetail = {
   regionCode: 'US-CO',
   geocoded: false,
   publicListing: true,
+  reportsShared: false,
   earlierYears: [],
   suspension: null,
   transfer: null,

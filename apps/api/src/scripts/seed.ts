@@ -5,8 +5,8 @@ import { hashRecoveryCode, sealSecret } from '../auth/mfa.ts';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
-import { files, invitations, events, mfaRecoveryCodes, users } from '../db/schema/index.ts';
-import { insertSampleData, SAMPLE_EVENT_NAMES } from '../db/sample-data.ts';
+import { events, files, groups, invitations, mfaRecoveryCodes, users } from '../db/schema/index.ts';
+import { insertSampleData, SAMPLE_EVENT_NAMES, SAMPLE_GROUP_NAMES } from '../db/sample-data.ts';
 import { SEED_EMAIL_DOMAIN } from '../modules/dev/dev.routes.ts';
 import { createStorage } from '../storage/storage.ts';
 
@@ -47,6 +47,10 @@ try {
     .innerJoin(events, eq(events.id, files.eventId))
     .where(replaced);
   await db.delete(events).where(replaced);
+  // The sample groups, and groups the browser tests create (named "E2E …").
+  await db
+    .delete(groups)
+    .where(or(inArray(groups.name, SAMPLE_GROUP_NAMES), like(groups.name, 'E2E %')));
   const storage = createStorage(config);
   for (const { key } of stored) await storage.delete(key);
 

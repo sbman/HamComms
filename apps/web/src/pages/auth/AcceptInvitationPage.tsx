@@ -10,6 +10,7 @@ import {
   withArticle,
   type SessionUser,
 } from '@hamcomms/shared';
+import { GROUP_SHARING_HELP } from '../profile/ProfileForm.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -192,6 +193,7 @@ const profileStepSchema = (isOperator: boolean) =>
       callsign: z.string(),
       mobilePhone: z.string(),
       contactSharing: z.boolean(),
+      groupContactSharing: z.boolean(),
       tshirtSize: z.string(),
     })
     .superRefine((v, ctx) => {
@@ -242,6 +244,7 @@ function ProfileStep({
       callsign: '',
       mobilePhone: '',
       contactSharing: false,
+      groupContactSharing: false,
       tshirtSize: '',
     },
   });
@@ -316,6 +319,20 @@ function ProfileStep({
               can see your phone number and email address. Administrators and your event's
               Coordinators can always see them. You can change this later in your profile.
             </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Controller
+              control={form.control}
+              name="groupContactSharing"
+              render={({ field }) => (
+                <LedSwitch
+                  label="Share my phone and email with the members of my groups"
+                  checked={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+            <p className="text-sm text-text-soft">{GROUP_SHARING_HELP}</p>
           </div>
           <Select
             label="T-shirt size"

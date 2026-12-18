@@ -581,6 +581,65 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
+    id: 'groups',
+    title: 'Groups',
+    content: (
+      <>
+        <p>
+          <strong>Groups</strong> are teams and verified clubs. Members join any number of groups. A
+          group can own events, which all its Group Managers run, and an event can be limited to a
+          group’s members.
+        </p>
+        <h3>Starting and running a group</h3>
+        <ul>
+          <li>
+            Event Administrators choose <strong>New group</strong> on <strong>Groups</strong>, and
+            become its first <strong>Group Manager</strong>. Choose how people join:{' '}
+            <strong>anyone can join</strong>, a Group Manager <strong>approves each request</strong>
+            , or <strong>invite only</strong>. An invite-only group is hidden from the directory and
+            from everyone outside it; only people a Group Manager invites can join.
+          </li>
+          <li>
+            On the group’s page, Group Managers approve requests to join, remove members, make other
+            Event Administrators Group Managers (<strong>Make Group Manager</strong>), invite
+            members by callsign, and email every member. A group always has at least one Group
+            Manager.
+          </li>
+          <li>
+            Members see each other’s names and callsigns, and the phone and email of those who share
+            them with their groups (Profile).
+          </li>
+        </ul>
+        <h3>Group events</h3>
+        <ul>
+          <li>
+            When creating an event, <strong>Run it as</strong> picks a group you manage: all its
+            Group Managers then run it. An existing event can be handed to a group from its
+            Overview, under <strong>Transfer</strong>.
+          </li>
+          <li>
+            Under <strong>Who can see it</strong>, <strong>Group</strong> limits an event to the
+            members of a group you manage. Joining the group shows them the event; leaving hides it
+            again, unless they have already asked to work it.
+          </li>
+          <li>
+            Members can choose <strong>Email me when this group opens an event for requests</strong>{' '}
+            on the group’s page.
+          </li>
+        </ul>
+        <h3>Verified clubs</h3>
+        <p>
+          A group is shown as a <strong>Verified club</strong> only after an Administrator has
+          confirmed with the club’s representative that the club is involved. Apply with{' '}
+          <strong>Apply for a club</strong> on Groups, or{' '}
+          <strong>Apply to be a verified club</strong> on a team you manage; it works as a team
+          until approved. A verified club’s name and callsign are protected, and changing them needs
+          an Administrator’s approval.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'stations',
     title: 'Stations',
     content: (
@@ -1217,6 +1276,42 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <a href="#history">Participation history</a>).
           </li>
         </ul>
+      </>
+    ),
+  },
+  {
+    id: 'clubs',
+    title: 'Club applications',
+    content: (
+      <>
+        <p>
+          <strong>Administration › Club applications</strong> lists applications to become a
+          verified club, or to change a club’s name or callsign. Administrators are emailed when one
+          arrives.
+        </p>
+        <ol>
+          <li>
+            Open the application and find the club’s contact details from an{' '}
+            <strong>independent public source</strong>, such as the club’s own website or a national
+            association’s club listing, not only those in the application.
+          </li>
+          <li>
+            Contact the club’s representative. To help, enter the club’s address under{' '}
+            <strong>Ask the club</strong>: HamComms emails a link they use to confirm or deny, and
+            records the answer.
+          </li>
+          <li>
+            Under <strong>Approve</strong>, record how you confirmed it and where the contact
+            details came from, then approve. Or <strong>Decline</strong> with a reason, which is
+            emailed to the applicant.
+          </li>
+        </ol>
+        <p>
+          On a club’s page, Administrators can also <strong>Remove club status</strong> (for example
+          when the club withdraws its support), and <strong>Suspend</strong> or{' '}
+          <strong>Delete</strong> any group. A group that owns events can be deleted only after they
+          are transferred or archived; events limited to it become Invite only.
+        </p>
       </>
     ),
   },

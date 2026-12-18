@@ -14,7 +14,9 @@ export type AuditEntity =
   | 'report'
   | 'settings'
   | 'history'
-  | 'agreement';
+  | 'agreement'
+  | 'group'
+  | 'club-application';
 
 export interface AuditEntry {
   action: AuditAction;

@@ -34,6 +34,7 @@ export function EventCreatePage() {
           startDate: today,
           endDate: today,
         })}
+        chooseOwner
         canCancel={false}
         submitLabel="Create event"
         onSave={async (event) => {

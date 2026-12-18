@@ -27,6 +27,10 @@ export interface Actor {
   requestedEventIds?: readonly string[];
   /** Events the viewer has an open invitation to (FR-4.20, FR-4.21). */
   invitedEventIds?: readonly string[];
+  /** Groups the viewer is an active member of (FR-17.5). */
+  groupIds?: readonly string[];
+  /** Groups the viewer manages; only while their Event Administrator rights apply (FR-17.3). */
+  managedGroupIds?: readonly string[];
   /** Set while an Administrator previews a role (FR-1.13); the rest describes the previewed role. */
   preview?: PreviewInfo;
   /** FR-1.16: holds a role that needs two-step sign-in, and hasn't set it up. */
@@ -41,6 +45,7 @@ export interface EventVisibility {
   suspendedAt: Date | null;
   status: string;
   visibility: string;
+  visibleGroupId?: string | null;
 }
 
 /** Events the viewer is involved in: invited, requested or assigned (FR-4.21, FR-4.22). */
@@ -113,7 +118,13 @@ export const can = {
     if (actor.isAdmin || manages(actor, event.id)) return true;
     if (event.suspendedAt || event.status === 'draft') return false;
     if (actor.kind === 'organizer') return actor.organizerEventIds.has(event.id);
-    return event.visibility === 'public' || involvedEventIds(actor).includes(event.id);
+    if (event.visibility === 'public' || involvedEventIds(actor).includes(event.id)) return true;
+    // FR-4.19, FR-17.11: a Group event is seen by that group's members.
+    return (
+      event.visibility === 'group' &&
+      !!event.visibleGroupId &&
+      (actor.groupIds ?? []).includes(event.visibleGroupId)
+    );
   },
 
   /** FR-1.6, FR-4.2: event managers edit the event, its stations, staffing and documents. */
@@ -149,8 +160,24 @@ export const can = {
   viewTeam: (actor: Actor, eventId: string) =>
     can.viewStaffing(actor, eventId) || (actor.assignedEventIds ?? []).includes(eventId),
 
-  /** FR-13.5, FR-13.9: every operator reads after-action reports; Event Organizers don't. */
+  /**
+   * FR-13.9: operators have the Reports pages; Event Organizers don't. Which
+   * reports they read is `readableReportsWhere` (FR-13.5).
+   */
   readReports: (actor: Actor) => actor.kind === 'operator',
+
+  /** FR-17.2: Event Administrators (and Administrators, FR-1.20) start groups. */
+  createGroups: (actor: Actor) => actor.isEventAdmin,
+
+  /** FR-17.3: a group's Group Managers manage it, while their Event Administrator rights apply. */
+  manageGroup: (actor: Actor, groupId: string) => (actor.managedGroupIds ?? []).includes(groupId),
+
+  /** FR-17.13, FR-17.17: Administrators edit, suspend and delete any group, and verify clubs. */
+  superviseGroups: (actor: Actor) => actor.isAdmin,
+
+  /** FR-17.9: a group's members (and Administrators) see who else belongs. */
+  viewGroupMembers: (actor: Actor, groupId: string) =>
+    actor.isAdmin || (actor.groupIds ?? []).includes(groupId),
 
   /** FR-13.7: event managers write an event-level report. */
   writeEventReport: (actor: Actor, eventId: string) => manages(actor, eventId),
@@ -186,6 +213,13 @@ export const can = {
     if (shares(subject.workingEventIds, managedEventIds(viewer))) return 'full';
     // FR-1.11: Organizers always see their event's managers.
     if (shares(subject.managedEventIds, viewer.organizerEventIds)) return 'full';
+    // FR-7.8 (b), FR-17.9: members of the same group see those who share with their groups.
+    if (
+      subject.groupContactSharing &&
+      viewer.kind === 'operator' &&
+      shares(subject.groupIds ?? [], new Set(viewer.groupIds ?? []))
+    )
+      return 'shared';
     if (!subject.contactSharing) return 'none';
     // FR-12.2: Organizers see assigned operators who opted in.
     if (shares(subject.assignedEventIds, viewer.organizerEventIds)) return 'shared';
@@ -206,7 +240,12 @@ export type ContactAccess = 'full' | 'shared' | 'none';
 /** The facts about a person needed to decide who may see their contact details. */
 export interface ContactSubject {
   id: string;
+  /** FR-7.8 (a): shares with their event teams and those events' Organizers. */
   contactSharing: boolean;
+  /** FR-7.8 (b): shares with the members of their groups. */
+  groupContactSharing?: boolean;
+  /** Groups they are an active member of. */
+  groupIds?: readonly string[];
   /** Events they requested to work or are assigned to (Phase 6–7). */
   workingEventIds: readonly string[];
   /** Events they are assigned to (Phase 7). */
@@ -241,6 +280,7 @@ export function toSessionUser(actor: Omit<Actor, 'sessionId' | 'csrfToken'>): Se
  * can't see. Undefined means no limit (Administrators).
  */
 export function visibleEventsWhere(actor: Actor): SQL | undefined {
+  const groupIds = [...(actor.groupIds ?? [])];
   if (actor.isAdmin) return undefined;
   const managed = [...managedEventIds(actor)];
   const open = and(isNull(events.suspendedAt), ne(events.status, 'draft'));
@@ -252,13 +292,36 @@ export function visibleEventsWhere(actor: Actor): SQL | undefined {
     const involved = involvedEventIds(actor);
     seen = and(
       open,
-      involved.length
-        ? or(eq(events.visibility, 'public'), inArray(events.id, involved))
-        : eq(events.visibility, 'public'),
+      or(
+        eq(events.visibility, 'public'),
+        involved.length ? inArray(events.id, involved) : undefined,
+        groupIds.length
+          ? and(eq(events.visibility, 'group'), inArray(events.visibleGroupId, groupIds))
+          : undefined,
+      ),
     );
   }
   const parts = [seen, managed.length ? inArray(events.id, managed) : undefined].filter(
     (p): p is SQL => p !== undefined,
   );
   return parts.length === 0 ? sql`false` : parts.length === 1 ? parts[0] : or(...parts);
+}
+
+/**
+ * FR-13.5: the after-action reports a reader may see, as a filter on
+ * `reports` joined to `events`: those of events they manage, were assigned to,
+ * or whose owning group they belong to, and those the event shared with all
+ * members. Administrators read every report.
+ */
+export function readableReportsWhere(actor: Actor): SQL | undefined {
+  if (actor.isAdmin) return undefined;
+  const managed = [...managedEventIds(actor)];
+  const assigned = [...(actor.assignedEventIds ?? [])];
+  const groupIds = [...(actor.groupIds ?? [])];
+  return or(
+    eq(events.reportsShared, true),
+    managed.length ? inArray(events.id, managed) : undefined,
+    assigned.length ? inArray(events.id, assigned) : undefined,
+    groupIds.length ? inArray(events.ownerGroupId, groupIds) : undefined,
+  );
 }

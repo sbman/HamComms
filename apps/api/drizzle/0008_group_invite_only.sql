@@ -1,0 +1,2 @@
+ALTER TABLE "groups" DROP CONSTRAINT "groups_join_policy";--> statement-breakpoint
+ALTER TABLE "groups" ADD CONSTRAINT "groups_join_policy" CHECK ("groups"."join_policy" IN ('open', 'approval', 'invite'));

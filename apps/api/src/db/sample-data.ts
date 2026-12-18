@@ -13,9 +13,12 @@ import {
   eventRequests,
   reports,
   eventRoles,
+  clubApplications,
   eventInvitations,
   eventTypes,
   events,
+  groupMembers,
+  groups,
   requestStations,
   stationGear,
   stations,
@@ -31,13 +34,21 @@ export const PAST_EVENT = 'Desert Sky 50K';
 /** Events of other kinds and countries (Phase 16): a parade, and an invite-only exercise. */
 export const PARADE_EVENT = 'Harbour Lights Parade';
 export const EXERCISE_EVENT = 'Coastal Comms Exercise';
+/** A club members-only event (Phase 17). */
+export const CLUB_EVENT = 'Club Field Day';
 export const SAMPLE_EVENT_NAMES = [
   SAMPLE_EVENT,
   SECOND_EVENT,
   PAST_EVENT,
   PARADE_EVENT,
   EXERCISE_EVENT,
+  CLUB_EVENT,
 ];
+/** Sample groups (Phase 17): a verified club, an open team, and a team applying to be a club. */
+export const CLUB_GROUP = 'Ridgeline Amateur Radio Club';
+export const TEAM_GROUP = 'Front Range Volunteers';
+export const APPLYING_GROUP = 'Canyon Valley ARC';
+export const SAMPLE_GROUP_NAMES = [CLUB_GROUP, TEAM_GROUP, APPLYING_GROUP];
 
 export interface SampleDataOptions {
   /** Domain of the sample people's email addresses. */
@@ -283,6 +294,85 @@ export async function insertSampleData(
     userId: byEmail.get(email('operator1'))!,
     email: email('operator1'),
     invitedBy: eventAdmin1!.id,
+  });
+  // Groups (FR-17): a verified club run by Ellis, an open team run by Rowan, and a
+  // team waiting for an Administrator to verify it as a club.
+  const adminId = byEmail.get(email('admin'))!;
+  const [club, team, applying] = await db
+    .insert(groups)
+    .values([
+      {
+        name: CLUB_GROUP,
+        kind: 'club' as const,
+        description: 'Amateur radio club serving events along the Front Range.',
+        ...colorado,
+        county: 'Clear Creek County',
+        website: 'https://club.example.org',
+        clubCallsign: 'N0RRC',
+        verifiedAt: new Date(),
+        verifiedBy: adminId,
+      },
+      {
+        name: TEAM_GROUP,
+        description: 'Volunteers who help at rides and parades. Anyone can join.',
+        ...colorado,
+        county: 'Jefferson County',
+        joinPolicy: 'open' as const,
+      },
+      {
+        name: APPLYING_GROUP,
+        description: 'Waiting for its club application to be verified.',
+        ...colorado,
+        county: 'Mesa County',
+      },
+    ])
+    .returning();
+  const member = (groupId: string, who: string, role: 'member' | 'manager' = 'member') => ({
+    groupId,
+    userId: who.startsWith('eventadmin')
+      ? (who === 'eventadmin1' ? eventAdmin1! : eventAdmin2!).id
+      : byEmail.get(email(who))!,
+    role,
+  });
+  await db
+    .insert(groupMembers)
+    .values([
+      member(club!.id, 'eventadmin1', 'manager'),
+      member(club!.id, 'operator1'),
+      member(club!.id, 'operator2'),
+      member(club!.id, 'coordinator'),
+      member(team!.id, 'eventadmin2', 'manager'),
+      member(team!.id, 'operator3'),
+      member(team!.id, 'operator4'),
+      member(applying!.id, 'eventadmin2', 'manager'),
+    ]);
+  await db.insert(clubApplications).values({
+    groupId: applying!.id,
+    applicantId: eventAdmin2!.id,
+    clubName: APPLYING_GROUP,
+    clubCallsign: 'N0CVA',
+    website: 'https://cva.example.org',
+    ...colorado,
+    county: 'Mesa County',
+    representativeName: 'Sam Secretary',
+    representativeRole: 'Club secretary',
+    representativeEmail: 'secretary@cva.example.org',
+    representativePhone: '(555) 010-0199',
+    note: 'We run the Canyon Rim 50 communications every year.',
+  });
+  // FR-17.10, FR-4.19: the club's own field day, for its members only.
+  await db.insert(events).values({
+    name: CLUB_EVENT,
+    ownerGroupId: club!.id,
+    eventTypeId: typeId('Field day'),
+    startDate: addDays(eventDate, 14),
+    endDate: addDays(eventDate, 14),
+    timeZone,
+    status: 'open',
+    visibility: 'group',
+    visibleGroupId: club!.id,
+    venue: 'Club station',
+    ...clearCreek,
   });
   await db.insert(eventRoles).values([
     { userId: byEmail.get(email('coordinator'))!, eventId: event.id, role: 'coordinator' },

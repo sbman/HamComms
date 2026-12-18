@@ -13,6 +13,8 @@ import {
 } from '../../../test/helpers.ts';
 import {
   assignments,
+  groupMembers,
+  groups,
   organizationSettings,
   events,
   reports,
@@ -165,6 +167,8 @@ describe('after-action reports (FR-13)', () => {
       payload: body,
     });
     expect(upload.statusCode).toBe(201);
+    // Shared with all members (FR-13.5), so any operator can read it.
+    await t.db.update(events).set({ reportsShared: true }).where(eq(events.id, event.id));
     const reader = await signIn(t.app, (await createUser(t.db)).email);
     const report = (await call(reader, 'GET', `/reports/${id}`)).json();
     expect(report.files).toEqual([expect.objectContaining({ name: 'log.txt' })]);
@@ -174,9 +178,26 @@ describe('after-action reports (FR-13)', () => {
     expect((await call(reader, 'GET', `/events/${event.id}/files`)).json().files).toEqual([]);
   });
 
-  it('FR-13.5 FR-13.9 every operator reads reports; Event Organizers can’t', async () => {
+  it('FR-13.5 FR-13.9 the event’s team, managers and group read its reports, everyone once shared; Event Organizers can’t', async () => {
     const { id } = (await write(asParker, ridgeTop.id)).json();
     const other = await signIn(t.app, (await createUser(t.db)).email);
+    expect((await call(other, 'GET', `/reports/${id}`)).statusCode).toBe(404);
+    expect((await call(other, 'GET', '/reports')).json().total).toBe(0);
+    expect((await call(asCoordinator, 'GET', `/reports/${id}`)).statusCode).toBe(200);
+
+    // Members of the group that owns the event (FR-17.10).
+    const [group] = await t.db.insert(groups).values({ name: 'Desert Rats' }).returning();
+    const member = await createUser(t.db);
+    await t.db.insert(groupMembers).values({ groupId: group!.id, userId: member.id });
+    await t.db
+      .update(events)
+      .set({ ownerId: null, ownerGroupId: group!.id })
+      .where(eq(events.id, event.id));
+    const asMember = await signIn(t.app, member.email);
+    expect((await call(asMember, 'GET', `/reports/${id}`)).statusCode).toBe(200);
+
+    // Shared with all members.
+    await t.db.update(events).set({ reportsShared: true }).where(eq(events.id, event.id));
     expect((await call(other, 'GET', `/reports/${id}`)).statusCode).toBe(200);
     const org = await createUser(t.db, { kind: 'organizer' });
     await giveEventRole(t.db, org.id, event.id, 'organizer');

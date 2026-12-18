@@ -34,6 +34,8 @@ const summary: EventSummary = {
   county: null,
   locality: null,
   visibility: 'public',
+  ownerGroup: null,
+  visibleGroup: null,
   invited: false,
 };
 
@@ -50,6 +52,7 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
     regionCode: 'US-CO',
     geocoded: false,
     publicListing: true,
+    reportsShared: false,
     earlierYears: [],
     suspension: null,
     transfer: null,
@@ -323,6 +326,7 @@ describe('event page', () => {
           regionCode: 'US-CO',
           geocoded: false,
           publicListing: true,
+          reportsShared: false,
           earlierYears: [],
           suspension: null,
           transfer: null,

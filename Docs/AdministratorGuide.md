@@ -54,6 +54,8 @@ Someone can be a Coordinator of one event and an ordinary Operator in another.
 
 **Audit log.** A record of every change to events, stations, assignments, invitations, accounts, roles, reports and settings, including event transfers and suspensions and agreement acceptances: who made it, when, and what changed. Nobody can edit it.
 
+**Club applications.** Event Administrators can ask for a group to be shown as a verified club. Before approving, confirm with the club's representative, using contact details from an independent public source such as the club's own website; **Ask the club** emails them a link to confirm or deny. Record how you confirmed it, then approve, or decline with a reason. You can later remove a group's club status, and suspend or delete any group from its page.
+
 **Agreement.** The Event Administrator agreement members accept before they run events. Publishing a new version asks every Event Administrator to accept it before they use their rights again.
 
 **Exports.** Operators, events and assignments can be downloaded as CSV files, archived records included.

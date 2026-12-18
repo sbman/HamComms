@@ -26,6 +26,7 @@ const profile = {
       emergencyContactName: null,
       emergencyContactPhone: null,
       contactSharing: true,
+      groupContactSharing: false,
       themePreference: 'system',
     },
   }),

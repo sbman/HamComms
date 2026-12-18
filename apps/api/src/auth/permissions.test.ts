@@ -507,6 +507,96 @@ describe('event visibility for operators (FR-4.18, FR-4.21, FR-4.22)', () => {
   });
 });
 
+describe('groups and Group visibility (FR-17, FR-4.19, TR-5.12)', () => {
+  const GROUP = 'group-g';
+  const groupEventA = { ...eventA, visibility: 'group', visibleGroupId: GROUP };
+  const who = {
+    administrator: actor({ isAdmin: true, isEventAdmin: true }),
+    managerOfG: actor({ isEventAdmin: true, groupIds: [GROUP], managedGroupIds: [GROUP] }),
+    memberOfG: actor({ groupIds: [GROUP] }),
+    eventAdmin: actor({ isEventAdmin: true }),
+    operator: actor({}),
+  };
+  type GroupWho = keyof typeof who;
+  const rows: [string, (a: Actor) => boolean, Record<GroupWho, boolean>][] = [
+    [
+      'start groups (FR-17.2)',
+      (a) => can.createGroups(a),
+      {
+        administrator: true,
+        managerOfG: true,
+        memberOfG: false,
+        eventAdmin: true,
+        operator: false,
+      },
+    ],
+    [
+      'manage group G (FR-17.3)',
+      (a) => can.manageGroup(a, GROUP),
+      {
+        administrator: false,
+        managerOfG: true,
+        memberOfG: false,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+    [
+      'suspend and delete groups, verify clubs (FR-17.13, FR-17.17)',
+      (a) => can.superviseGroups(a),
+      {
+        administrator: true,
+        managerOfG: false,
+        memberOfG: false,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+    [
+      'see group G’s members (FR-17.9)',
+      (a) => can.viewGroupMembers(a, GROUP),
+      {
+        administrator: true,
+        managerOfG: true,
+        memberOfG: true,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+    [
+      'see an event limited to group G (FR-4.19)',
+      (a) => can.viewEvent(a, groupEventA),
+      {
+        administrator: true,
+        managerOfG: true,
+        memberOfG: true,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+  ];
+  for (const [name, check, expected] of rows)
+    for (const w of Object.keys(who) as GroupWho[])
+      it(`${w} ${expected[w] ? 'can' : 'cannot'} ${name}`, () => {
+        expect(check(who[w])).toBe(expected[w]);
+      });
+
+  it('FR-7.8 members of the same group see those who share with their groups', () => {
+    const subject = {
+      id: 's',
+      contactSharing: false,
+      groupContactSharing: true,
+      groupIds: [GROUP],
+      workingEventIds: [],
+      assignedEventIds: [],
+      managedEventIds: [],
+    };
+    expect(can.seeContact(who.memberOfG, subject)).toBe('shared');
+    expect(can.seeContact(who.operator, subject)).toBe('none');
+    expect(can.seeContact(who.memberOfG, { ...subject, groupContactSharing: false })).toBe('none');
+  });
+});
+
 describe('route access declarations (TR-5.10)', () => {
   it('FR-10.3 operators assigned to an event see its team', () => {
     expect(can.viewTeam(actor({ assignedEventIds: [EVENT_A] }), EVENT_A)).toBe(true);

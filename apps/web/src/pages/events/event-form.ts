@@ -9,11 +9,20 @@ const optionalNumber = (schema: typeof eventFieldsSchema.shape.latitude) =>
     .transform((v) => (v === '' ? null : Number(v)))
     .pipe(schema.unwrap());
 
-// The form keeps the map point as typed text.
+/** A group chosen from a list; empty means none. */
+const optionalGroup = z
+  .string()
+  .transform((v) => (v === '' ? null : v))
+  .pipe(z.uuid({ error: 'Choose the group.' }).nullable());
+
+// The form keeps the map point as typed text, and groups as chosen options.
 export const eventFormSchema = eventFieldsSchema
   .extend({
     latitude: optionalNumber(eventFieldsSchema.shape.latitude),
     longitude: optionalNumber(eventFieldsSchema.shape.longitude),
+    visibleGroupId: optionalGroup,
+    /** FR-17.10: only when creating: the group that will own it. */
+    ownerGroupId: optionalGroup,
   })
   .superRefine(eventRules);
 export type EventFormInput = z.input<typeof eventFormSchema>;
@@ -42,6 +51,8 @@ export function eventFormValues(
     trackingMethod: event.trackingMethod ?? '',
     status: event.status ?? 'draft',
     visibility: event.visibility ?? 'public',
+    visibleGroupId: event.visibleGroup?.id ?? '',
+    ownerGroupId: '',
     publicListing: event.publicListing ?? true,
   };
 }

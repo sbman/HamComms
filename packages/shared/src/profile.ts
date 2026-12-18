@@ -111,6 +111,8 @@ export const profileUpdateSchema = z.object({
   emergencyContactName: optionalText(100).optional(),
   emergencyContactPhone: optionalPhone.optional(),
   contactSharing: z.boolean().optional(),
+  /** FR-7.8 (b): share phone and email with the members of my groups. */
+  groupContactSharing: z.boolean().optional(),
   themePreference: z.enum(THEME_PREFERENCES).optional(),
 });
 
@@ -132,7 +134,10 @@ export interface Profile {
   licenseClass: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  /** FR-7.8 (a): share phone and email with my event teams and their Organizers. */
   contactSharing: boolean;
+  /** FR-7.8 (b): share them with the members of my groups. */
+  groupContactSharing: boolean;
   themePreference: ThemePreferenceValue;
 }
 

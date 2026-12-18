@@ -23,6 +23,9 @@ const isUsClass = (value: string | null | undefined) =>
   (US_LICENSE_CLASSES as readonly string[]).includes(value ?? '');
 
 /** Explains who sees contact details when sharing is on (FR-7.8). */
+export const GROUP_SHARING_HELP =
+  'If on, the other members of the groups you belong to can see your phone number and email address. Off, they see only your name and callsign.';
+
 export const CONTACT_SHARING_HELP =
   "If on, operators assigned to the same event as you, and that event's Event Organizers, can see your phone number and email address. Administrators and your event's Coordinators can always see them.";
 
@@ -64,6 +67,7 @@ export function ProfileForm({
       emergencyContactName: profile.emergencyContactName ?? '',
       emergencyContactPhone: profile.emergencyContactPhone ?? '',
       contactSharing: profile.contactSharing,
+      groupContactSharing: profile.groupContactSharing,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -148,6 +152,20 @@ export function ProfileForm({
                 )}
               />
               <p className="text-sm text-text-soft">{CONTACT_SHARING_HELP}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Controller
+                control={form.control}
+                name="groupContactSharing"
+                render={({ field }) => (
+                  <LedSwitch
+                    label="Share my phone and email with the members of my groups"
+                    checked={field.value ?? false}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+              <p className="text-sm text-text-soft">{GROUP_SHARING_HELP}</p>
             </div>
           </>
         )}

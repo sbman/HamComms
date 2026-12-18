@@ -6,7 +6,12 @@ import {
   type ReportSummary,
 } from '@hamcomms/shared';
 import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
-import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
+import {
+  can,
+  readableReportsWhere,
+  visibleEventsWhere,
+  type Actor,
+} from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   assignments,
@@ -161,9 +166,17 @@ async function attachmentCounts(db: Database, reportIds: string[]) {
 }
 
 /** Reports readers may see: not archived, in events that aren't archived. */
-/** Reports the reader may see: not archived, of events they can see (TR-5.21). */
+/**
+ * Reports the reader may see: not archived, of events they can see (TR-5.21),
+ * and readable to them (FR-13.5).
+ */
 export const visibleReports = (actor: Actor) =>
-  and(isNull(reports.archivedAt), isNull(events.archivedAt), visibleEventsWhere(actor));
+  and(
+    isNull(reports.archivedAt),
+    isNull(events.archivedAt),
+    visibleEventsWhere(actor),
+    readableReportsWhere(actor),
+  );
 
 export interface ReportFilters {
   eventId?: string;

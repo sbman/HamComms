@@ -119,6 +119,8 @@ describe('the event form: kind, place and visibility (FR-4.13, FR-4.14, FR-4.18)
       [`GET /api/v1/events/${TEST_EVENT_ID}`]: json({
         event: eventDetail({
           visibility: 'invite',
+          ownerGroup: null,
+          visibleGroup: null,
           invited: true,
           location: 'Waterfront Road',
           latitude: 49.29,
@@ -149,6 +151,8 @@ describe('event invitations (FR-4.20, FR-4.21)', () => {
         event: eventDetail({
           myRoles: ['owner'],
           visibility: 'invite',
+          ownerGroup: null,
+          visibleGroup: null,
           permissions: OWNER_PERMISSIONS,
         }),
       }),
@@ -229,6 +233,8 @@ describe('event lists (FR-4.20)', () => {
           eventSummary({
             invited: true,
             visibility: 'invite',
+            ownerGroup: null,
+            visibleGroup: null,
             name: 'Coastal Exercise',
             county: 'Larimer County',
           }),

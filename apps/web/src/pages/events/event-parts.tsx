@@ -11,6 +11,7 @@ import {
   type EventPerson,
   type EventStatus,
   type EventSummary,
+  type GroupRef,
   type PlaceMatch,
 } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ import { Button, DisplayField, FormMessage, Select } from '../../components/ui/i
 import { ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useEventTypes, usePlaceLookup } from '../../lib/events.ts';
+import { useManagedGroups } from '../../lib/groups.ts';
 import { formatEventDates, TIME_ZONES } from '../../lib/format.ts';
 import { eventFormSchema, type EventFormInput } from './event-form.ts';
 
@@ -83,7 +85,9 @@ export function EventCard({ event }: { event: EventSummary }) {
           {event.name}
         </Link>
         <span className="flex flex-wrap gap-2">
+          {event.ownerGroup?.verifiedClub && <Tag tone="accent">Verified club</Tag>}
           {event.invited && <Tag tone="accent">Invited</Tag>}
+          {event.visibility === 'group' && <Tag>Group</Tag>}
           {event.visibility === 'invite' && <Tag>Invite only</Tag>}
           {event.suspended && (
             <span className="inline-flex items-center rounded-[2px] border border-alert px-2.5 py-1 font-readout text-sm text-alert uppercase">
@@ -95,7 +99,9 @@ export function EventCard({ event }: { event: EventSummary }) {
       </div>
       <p className="font-readout text-text">{formatEventDates(event.startDate, event.endDate)}</p>
       <p className="text-text-soft">
-        {[event.eventTypeName, regionLabel(event), event.venue].filter(Boolean).join(' · ')}
+        {[event.eventTypeName, regionLabel(event), event.venue, event.ownerGroup?.name]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
       <p className="label-caps">
         {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'} · {event.slotCount}{' '}
@@ -168,6 +174,10 @@ export type EventInput = z.output<typeof eventSchema>;
 
 interface EventFormProps {
   initial: EventFormInput;
+  /** The group it is limited to now, kept as a choice even if the user doesn't manage it. */
+  currentVisibleGroup?: GroupRef | null;
+  /** Creating: offer to have a group the user manages own it (FR-17.10). */
+  chooseOwner?: boolean;
   /** The event's type when it has been retired, so it can stay chosen. */
   currentTypeName?: string;
   /** The event's Event Administrator may cancel it or bring it back (FR-4.1). */
@@ -323,12 +333,22 @@ function PlaceFields({ form }: { form: UseFormReturn<EventFormInput, unknown, Ev
 }
 
 /** Who can see the event (FR-4.18, FR-4.23). */
-function VisibilityFields({ form }: { form: UseFormReturn<EventFormInput, unknown, EventInput> }) {
+function VisibilityFields({
+  form,
+  groups,
+}: {
+  form: UseFormReturn<EventFormInput, unknown, EventInput>;
+  /** Groups the event can be limited to: those the user manages (FR-4.19). */
+  groups: GroupRef[];
+}) {
   const visibility = useWatch({ control: form.control, name: 'visibility' });
+  const { errors } = form.formState;
+  // The Group choice needs a group to choose.
+  const choices = EVENT_VISIBILITIES.filter((v) => v !== 'group' || groups.length > 0);
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="label-caps mb-1">Who can see it</legend>
-      {EVENT_VISIBILITIES.map((value) => (
+      {choices.map((value) => (
         <label key={value} className="flex min-h-11 items-start gap-3">
           <input
             type="radio"
@@ -342,6 +362,18 @@ function VisibilityFields({ form }: { form: UseFormReturn<EventFormInput, unknow
           </span>
         </label>
       ))}
+      {visibility === 'group' && (
+        <Select
+          label="Group"
+          hint="Only its members see the event. Choose from the groups you manage."
+          error={errors.visibleGroupId?.message}
+          options={[
+            { value: '', label: 'Choose a group' },
+            ...groups.map((g) => ({ value: g.id, label: g.name })),
+          ]}
+          {...form.register('visibleGroupId')}
+        />
+      )}
       {visibility === 'public' && (
         <label className="flex min-h-11 items-center gap-3">
           <input
@@ -359,6 +391,8 @@ function VisibilityFields({ form }: { form: UseFormReturn<EventFormInput, unknow
 /** Event details (FR-4.2–4.6, FR-4.13, FR-4.14, FR-4.18). */
 export function EventForm({
   initial,
+  currentVisibleGroup,
+  chooseOwner = false,
   currentTypeName,
   canCancel,
   submitLabel,
@@ -367,6 +401,13 @@ export function EventForm({
 }: EventFormProps) {
   const [message, setMessage] = useState<string | null>(null);
   const types = useEventTypes();
+  const managed = useManagedGroups();
+  const groupChoices: GroupRef[] = [
+    ...managed.data.map((g) => ({ id: g.id, name: g.name, verifiedClub: g.verifiedClub })),
+    ...(currentVisibleGroup && !managed.data.some((g) => g.id === currentVisibleGroup.id)
+      ? [currentVisibleGroup]
+      : []),
+  ];
   const form = useForm<EventFormInput, unknown, EventInput>({
     resolver: zodResolver(eventFormSchema),
     defaultValues: initial,
@@ -451,7 +492,18 @@ export function EventForm({
         options={statuses.map((s) => ({ value: s, label: EVENT_STATUS_LABELS[s] }))}
         {...form.register('status')}
       />
-      <VisibilityFields form={form} />
+      {chooseOwner && managed.data.length > 0 && (
+        <Select
+          label="Run it as"
+          hint="A group’s event is run by all its Group Managers."
+          options={[
+            { value: '', label: 'Myself' },
+            ...managed.data.map((g) => ({ value: g.id, label: g.name })),
+          ]}
+          {...form.register('ownerGroupId')}
+        />
+      )}
+      <VisibilityFields form={form} groups={groupChoices} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={isSubmitting}>
           {submitLabel}

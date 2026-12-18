@@ -15,6 +15,7 @@ import {
 import { EVENT_STATUSES, EVENT_VISIBILITIES } from '@hamcomms/shared';
 import { archivedAt, id, timestamps, timestamptz } from '../columns.ts';
 import { users } from './auth.ts';
+import { groups } from './groups.ts';
 
 /**
  * Kinds of event (FR-4.13): foot race, parade, emergency exercise and so on.
@@ -67,6 +68,10 @@ export const events = pgTable(
     geocoded: boolean().notNull().default(false),
     /** FR-4.18: who can see and request to work the event. */
     visibility: text({ enum: EVENT_VISIBILITIES }).notNull().default('public'),
+    /** FR-4.19: for Group visibility, the group whose members see it. */
+    visibleGroupId: uuid().references(() => groups.id, { onDelete: 'set null' }),
+    /** FR-13.5: its after-action reports are shared with all members. */
+    reportsShared: boolean().notNull().default(false),
     /** FR-4.23: a Public event's summary is on the public page unless this is false. */
     publicListing: boolean().notNull().default(true),
     /** FR-4.10: the event this one was copied from, for "earlier years". */
@@ -82,6 +87,8 @@ export const events = pgTable(
      * a group as the other kind of owner.
      */
     ownerId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** FR-17.10: a group owns it instead, run by all the group's Group Managers. */
+    ownerGroupId: uuid().references(() => groups.id, { onDelete: 'restrict' }),
     /** FR-4.17: hidden from everyone but its managers and Administrators while set. */
     suspendedAt: timestamptz(),
     suspensionReason: text(),
@@ -91,7 +98,15 @@ export const events = pgTable(
   (t) => [
     index('events_owner_id').on(t.ownerId),
     index('events_event_type_id').on(t.eventTypeId),
-    check('events_visibility', sql`${t.visibility} IN ('public', 'invite')`),
+    check('events_visibility', sql`${t.visibility} IN ('public', 'invite', 'group')`),
+    check(
+      'events_visible_group',
+      sql`(${t.visibility} = 'group') = (${t.visibleGroupId} IS NOT NULL)`,
+    ),
+    // TR-4.5: one owner, a person or a group, never both.
+    check('events_one_owner', sql`${t.ownerId} IS NULL OR ${t.ownerGroupId} IS NULL`),
+    index('events_owner_group_id').on(t.ownerGroupId),
+    index('events_visible_group_id').on(t.visibleGroupId),
     check(
       'events_coordinates',
       sql`(${t.latitude} IS NULL) = (${t.longitude} IS NULL)

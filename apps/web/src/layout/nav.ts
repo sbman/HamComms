@@ -10,7 +10,12 @@ export const MAIN_NAV = [
 
 /** Extra main sections in the side navigation; Event Organizers don't see reports (FR-13.9). */
 export function extraNav(user: SessionUser | null | undefined) {
-  return user?.kind === 'operator' ? [{ to: '/reports', label: 'Reports' }] : [];
+  return user?.kind === 'operator'
+    ? [
+        { to: '/groups', label: 'Groups' },
+        { to: '/reports', label: 'Reports' },
+      ]
+    : [];
 }
 
 /** Manages at least one event: owns it as Event Administrator or coordinates it (FR-1.6). */
@@ -54,6 +59,7 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
   return [
     { to: '/admin/invitations', label: 'Invitations' },
     { to: '/admin/users', label: 'Users' },
+    { to: '/admin/clubs', label: 'Club applications' },
     { to: '/admin/operators', label: 'Operators' },
     { to: '/admin/event-types', label: 'Event types' },
     { to: '/admin/gear-categories', label: 'Gear categories' },

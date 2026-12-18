@@ -33,6 +33,8 @@ const summary: EventSummary = {
   county: null,
   locality: null,
   visibility: 'public',
+  ownerGroup: null,
+  visibleGroup: null,
   invited: false,
 };
 
@@ -49,6 +51,7 @@ function event(overrides: Partial<EventDetail> = {}): EventDetail {
     regionCode: 'US-CO',
     geocoded: false,
     publicListing: true,
+    reportsShared: false,
     earlierYears: [],
     suspension: null,
     transfer: null,
@@ -259,6 +262,7 @@ describe('the event’s Event Administrator and Administrators (FR-4.16, FR-4.17
           regionCode: 'US-CO',
           geocoded: false,
           publicListing: true,
+          reportsShared: false,
           earlierYears: [],
           suspended: true,
           suspension: { at: '2026-12-17T00:00:00.000Z', reason: 'Duplicate listing.' },

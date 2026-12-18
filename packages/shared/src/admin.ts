@@ -53,6 +53,8 @@ export const AUDIT_ENTITY_LABELS = {
   settings: 'Settings',
   history: 'History entry',
   agreement: 'Agreement',
+  group: 'Group',
+  'club-application': 'Club application',
 } as const;
 export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
 

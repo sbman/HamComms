@@ -231,6 +231,7 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
           'emergencyContactName',
           'emergencyContactPhone',
           'contactSharing',
+          'groupContactSharing',
         ]),
       });
       return { profile: toProfile(updated) };

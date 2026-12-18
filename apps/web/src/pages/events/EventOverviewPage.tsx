@@ -11,6 +11,7 @@ import { ContactsSection, CoordinatorsSection, OrganizersSection } from './event
 import { eventFormValues } from './event-form.ts';
 import { EventForm, PersonLine, Section, type EventInput } from './event-parts.tsx';
 import { useCurrentEvent } from './event-context.ts';
+import { GroupLink } from '../groups/group-parts.tsx';
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -49,6 +50,7 @@ export function EventOverviewPage() {
             <EventForm
               initial={eventFormValues(event)}
               currentTypeName={event.eventTypeName}
+              currentVisibleGroup={event.visibleGroup}
               canCancel={event.permissions.administer}
               submitLabel="Save details"
               onSave={async (details) => {
@@ -87,13 +89,25 @@ export function EventOverviewPage() {
               <Detail term="Region">{regionLabel(event) ?? 'Not set'}</Detail>
               <Detail term="Who can see it">
                 {EVENT_VISIBILITY_LABELS[event.visibility]}
+                {event.visibleGroup && (
+                  <>
+                    {': '}
+                    <GroupLink group={event.visibleGroup} />
+                  </>
+                )}
                 {event.visibility === 'public' &&
                   !event.publicListing &&
                   ' (not on the public page)'}
               </Detail>
               <Detail term="Tracking method">{event.trackingMethod ?? 'Not set'}</Detail>
-              <Detail term="Event Administrator">
-                {event.owner ? <PersonLine person={event.owner} /> : 'None (read-only)'}
+              <Detail term={event.ownerGroup ? 'Run by' : 'Event Administrator'}>
+                {event.ownerGroup ? (
+                  <GroupLink group={event.ownerGroup} />
+                ) : event.owner ? (
+                  <PersonLine person={event.owner} />
+                ) : (
+                  'None (read-only)'
+                )}
               </Detail>
               {event.earlierYears.length > 0 && (
                 <Detail term="Earlier years">

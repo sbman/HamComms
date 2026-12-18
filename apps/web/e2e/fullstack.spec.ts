@@ -971,3 +971,57 @@ test('FR-4.18 FR-4.20 an Invite only event is seen only by the operators invited
   await page.reload();
   await expect(page.getByRole('list', { name: 'Events' })).toContainText('Coastal Comms Exercise');
 });
+
+test('FR-17.5 FR-17.11 a group-only event: members see it, and joining the club shows it', async ({
+  page,
+  browser,
+}) => {
+  // Club Field Day is limited to the Ridgeline Amateur Radio Club; Riley (operator3) isn't a member.
+  await signInWithForm(page, SEEDED.requester);
+  await page.goto('/events');
+  await expect(page.getByRole('list', { name: 'Events' })).not.toContainText('Club Field Day');
+  await page.goto('/groups');
+  await page
+    .getByRole('list', { name: 'All groups' })
+    .getByRole('link', { name: 'Ridgeline Amateur Radio Club' })
+    .click();
+  await expect(page.getByText('Verified club').first()).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Ask to join' }).click();
+  await expect(page.getByText('You asked to join')).toBeVisible();
+
+  // The club's Group Manager approves the request.
+  const manager = await (await browser.newContext()).newPage();
+  await signInWithForm(manager, SEEDED.eventAdmin);
+  await manager.goto('/groups');
+  await manager
+    .getByRole('list', { name: 'Your groups' })
+    .getByRole('link', { name: 'Ridgeline Amateur Radio Club' })
+    .click();
+  await manager.getByRole('button', { name: 'Approve Riley Operator' }).click();
+  await expect(manager.getByRole('button', { name: 'Approve Riley Operator' })).toHaveCount(0);
+  await expectAccessible(manager);
+  await manager.close();
+
+  await page.goto('/events');
+  await expect(page.getByRole('list', { name: 'Events' })).toContainText('Club Field Day');
+});
+
+test('FR-17.17 an Administrator verifies a club with its representative and approves it', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.admin);
+  await page.goto('/admin/clubs');
+  await page.getByRole('link', { name: 'Canyon Valley ARC' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Canyon Valley ARC' })).toBeVisible();
+  await expectAccessible(page);
+  const approve = page.getByRole('form', { name: 'Approve' });
+  await approve.getByLabel('How you confirmed it with the club').fill('Phoned the club secretary');
+  await approve
+    .getByLabel('Where the contact details came from, and notes')
+    .fill('Number listed on the club website.');
+  await approve.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('Approved; the applicant has been emailed.')).toBeVisible();
+  await page.getByRole('link', { name: 'Canyon Valley ARC' }).first().click();
+  await expect(page.getByText('Verified club').first()).toBeVisible();
+});

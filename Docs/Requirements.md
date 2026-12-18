@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.3 (Draft)
+**Version:** 2.4 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -17,6 +17,7 @@
 | 2.1 | 2026-12-16 | Open questions 4–8 answered: group-only events, member invitations, a 14-day wait before new members can vouch or invite, closed accounts' reports kept. Verified clubs approved by an Administrator (FR-17.15–FR-17.21). Data retention and removal by Administrators (FR-15.9–FR-15.16); FR-15.2 changed accordingly. Draft agreement and policy texts in [policies/](policies/). |
 | 2.2 | 2026-12-17 | Event visibility (FR-4.18–FR-4.23) replaces FR-17.11's three settings: Public, Group (any group or club the Event Administrator manages, not only the owning group) and Invite only, with event invitations to existing members and to new people (new people limited to 50 a week per event manager). Public events may stay off the public page. References to FR-17.11 now point to FR-4.18. |
 | 2.3 | 2026-12-17 | Administrators have every Event Administrator right as well (FR-1.2, FR-1.19, FR-1.20), without upgrading. Places record a county or district and a city or town as well as the first-level division (FR-4.14), and public summaries show the county (FR-20.2). |
+| 2.4 | 2026-12-17 | Groups can be invite only (FR-17.5): only invited people join, and the group is hidden from the directory and from everyone outside it. |
 
 ---
 
@@ -217,7 +218,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-17.2 | Any Event Administrator shall be able to create a group, becoming its first Group Manager. | M |
 | FR-17.3 | Group Managers shall be able to edit the group, manage its members, and appoint or remove other Group Managers. Only Event Administrators can be Group Managers. | M |
 | FR-17.4 | A group shall always have at least one Group Manager. The last Group Manager can't leave or be removed until another is appointed; an Administrator can appoint one for a group that has none (e.g. after an account is closed). | M |
-| FR-17.5 | Operators and Event Administrators shall be able to join any number of groups. Each group shall choose whether anyone can join at once (open) or joining needs a Group Manager's approval (the default). | M |
+| FR-17.5 | Operators and Event Administrators shall be able to join any number of groups. Each group shall choose how people join: anyone can join at once (open); joining needs a Group Manager's approval (the default); or invite only, where only people a Group Manager invites can join (FR-17.6). An invite-only group shall not appear in the group directory or searches, and its page shall not be shown, to anyone who isn't a member, invited, or an Administrator. | M |
 | FR-17.6 | Group Managers should be able to invite existing members to join the group. | S |
 | FR-17.7 | Members shall be able to leave a group at any time, and Group Managers shall be able to remove members. | M |
 | FR-17.8 | Signed-in members shall be able to browse and search groups by name and region, and see each group's description, region and upcoming events visible to them. | M |

@@ -51,6 +51,9 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
   const archive = useEventChange(event.id, (archived: boolean) =>
     api(`/api/v1/events/${event.id}/archived`, { method: 'PUT', body: { archived } }),
   );
+  const shareReports = useEventChange(event.id, (shared: boolean) =>
+    api(`/api/v1/events/${event.id}/reports-shared`, { method: 'PUT', body: { shared } }),
+  );
   const setArchived = (archived: boolean) => {
     // FR-15.8: archiving needs confirmation.
     const question = archived
@@ -145,6 +148,20 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
             </p>
           </>
         )}
+        <label className="flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5 accent-[var(--ro-accent-fill)]"
+            checked={event.reportsShared}
+            disabled={shareReports.isPending || event.archived}
+            onChange={(e) => shareReports.mutate(e.target.checked, { onError: fail })}
+          />
+          Share this event’s after-action reports with all members
+        </label>
+        <p className="text-sm text-text-soft">
+          Otherwise only its managers, the operators who worked it and its group’s members read
+          them.
+        </p>
         <Button variant="danger" disabled={busy} onClick={() => void remove()}>
           Delete event
         </Button>

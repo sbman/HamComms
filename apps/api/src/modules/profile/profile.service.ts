@@ -20,6 +20,7 @@ export const profileSchema = z.object({
   emergencyContactName: z.string().nullable(),
   emergencyContactPhone: z.string().nullable(),
   contactSharing: z.boolean(),
+  groupContactSharing: z.boolean(),
   themePreference: z.enum(['system', 'dark', 'light']),
 });
 
@@ -38,6 +39,7 @@ export function toProfile(user: User): Profile {
     emergencyContactName: user.emergencyContactName,
     emergencyContactPhone: user.emergencyContactPhone,
     contactSharing: user.contactSharing,
+    groupContactSharing: user.groupContactSharing,
     themePreference: user.themePreference,
   };
 }
@@ -52,6 +54,7 @@ const OPERATOR_ONLY = [
   'emergencyContactName',
   'emergencyContactPhone',
   'contactSharing',
+  'groupContactSharing',
 ] as const;
 
 type ProfileChanges = z.output<typeof adminProfileUpdateSchema>;

@@ -56,7 +56,9 @@ Run `pnpm db:seed` once (and again any time) to create test users for every role
 | organizer@hamcomms.test                           | Event Organizer linked to that event                                                         |
 | operator1@hamcomms.test – operator3@hamcomms.test | Operators with some sample gear (operator2 has contact sharing off)                          |
 
-The seed also creates sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact), **Canyon Rim 50** (another Event Administrator's, with no Coordinator or Organizer, to show how event roles limit access) **Desert Sky 50K** (eight weeks ago, with a report), **Harbour Lights Parade** (a parade in British Columbia, Canada) and **Coastal Comms Exercise** (an Invite only emergency exercise in England; only `operator1` is invited, so other operators don't see it).
+The seed also creates sample events: **Ridgeline 100K** (six stations with required gear, documentation, guidelines and an organizer contact), **Canyon Rim 50** (another Event Administrator's, with no Coordinator or Organizer, to show how event roles limit access) **Desert Sky 50K** (eight weeks ago, with a report), **Harbour Lights Parade** (a parade in British Columbia, Canada) and **Coastal Comms Exercise** (an Invite only emergency exercise in England; only `operator1` is invited, so other operators don't see it) and **Club Field Day** (for members of the club below only).
+
+It also creates three groups: the verified club **Ridgeline Amateur Radio Club** (run by `eventadmin1`; `operator1`, `operator2` and `coordinator` are members), the open team **Front Range Volunteers** (run by `eventadmin2`), and **Canyon Valley ARC**, a team whose club application is waiting for an Administrator.
 
 Administrators and Event Administrators must use two-step sign-in, so the seeded `admin` and `eventadmin` accounts have it. To sign in with the form, add the authenticator secret the seed prints to an authenticator app, or use a recovery code such as `admin-code-01` (`<name>-code-01` to `-40`; each works once until you seed again).
 

@@ -37,6 +37,8 @@ export const users = pgTable(
     mobilePhone: text(),
     /** Opt-in sharing of phone and email with the event team (FR-7.8). */
     contactSharing: boolean().notNull().default(false),
+    /** FR-7.8 (b): opt-in sharing of phone and email with the members of my groups. */
+    groupContactSharing: boolean().notNull().default(false),
     // Operator profile (FR-7.1, FR-7.3, FR-7.4). Free text, so it works in any country.
     secondaryPhone: text(),
     mailingAddress: text(),

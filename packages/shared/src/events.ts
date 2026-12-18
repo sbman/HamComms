@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.ts';
+import type { GroupRef } from './groups.ts';
 import { optionalPhone, optionalText, type GearIconName } from './profile.ts';
 import type { Availability, RequestStatus } from './requests.ts';
 import { isLocalDateTime, isValidTimeZone } from './time.ts';
@@ -27,17 +28,18 @@ export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
 };
 
 /**
- * Who can see and request to work an event (FR-4.18). Group comes with groups
- * in Phase 17.
+ * Who can see and request to work an event (FR-4.18, FR-4.19).
  */
-export const EVENT_VISIBILITIES = ['public', 'invite'] as const;
+export const EVENT_VISIBILITIES = ['public', 'group', 'invite'] as const;
 export type EventVisibility = (typeof EVENT_VISIBILITIES)[number];
 export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
   public: 'Public',
+  group: 'Group',
   invite: 'Invite only',
 };
 export const EVENT_VISIBILITY_HELP: Record<EventVisibility, string> = {
   public: 'Every operator can see this event, find it and ask to work it.',
+  group: 'Only the members of the group you choose can see it and ask to work it.',
   invite: 'Only the operators you invite can see this event and ask to work it.',
 };
 
@@ -110,6 +112,8 @@ export const eventFieldsSchema = z.object({
   trackingMethod: optionalText(100),
   status: z.enum(EVENT_STATUSES),
   visibility: z.enum(EVENT_VISIBILITIES).default('public'),
+  /** FR-4.19: the group whose members see it, for Group visibility. */
+  visibleGroupId: z.uuid({ error: 'Choose the group.' }).nullable().default(null),
   /** FR-4.23: Public events appear on the public page unless this is false. */
   publicListing: z.boolean().default(true),
 });
@@ -121,6 +125,8 @@ export const eventRules = (
     endDate: string;
     latitude: number | null;
     longitude: number | null;
+    visibility?: EventVisibility;
+    visibleGroupId?: string | null;
   },
   ctx: z.RefinementCtx,
 ) => {
@@ -131,9 +137,16 @@ export const eventRules = (
       message: 'The last day can’t be before the first day.',
     });
   pointPair(event, ctx);
+  if (event.visibility === 'group' && !event.visibleGroupId)
+    ctx.addIssue({ code: 'custom', path: ['visibleGroupId'], message: 'Choose the group.' });
 };
 
 export const eventSchema = eventFieldsSchema.superRefine(eventRules);
+
+/** Creating an event: the same, plus who owns it: you, or a group you manage (FR-4.1, FR-17.10). */
+export const eventCreateSchema = eventFieldsSchema
+  .extend({ ownerGroupId: z.uuid().nullable().default(null) })
+  .superRefine(eventRules);
 
 /** Copy an event as the start of a new one, e.g. next year's event (FR-4.10). */
 export const eventCopySchema = z
@@ -269,6 +282,10 @@ export interface EventSummary {
   locality: string | null;
   /** FR-4.18 */
   visibility: EventVisibility;
+  /** FR-17.10: the group that owns it, if a group does. */
+  ownerGroup: GroupRef | null;
+  /** FR-4.19: the group whose members see it, for Group visibility. */
+  visibleGroup: GroupRef | null;
   /** FR-4.20: the viewer has an open invitation to work it. */
   invited: boolean;
 }
@@ -284,6 +301,8 @@ export interface EventDetail extends EventSummary {
   /** The point and region came from Nominatim; show its attribution (TR-13.6). */
   geocoded: boolean;
   publicListing: boolean;
+  /** FR-13.5: its reports are shared with all members. */
+  reportsShared: boolean;
   /** FR-4.10: the same event in earlier years (copies of copies), newest first, that the viewer can see. */
   earlierYears: { id: string; name: string; startDate: string }[];
   /** Archived events are read-only, seen only by their Event Administrators and Administrators (FR-15.4, FR-15.6). */

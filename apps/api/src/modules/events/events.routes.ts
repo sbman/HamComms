@@ -3,6 +3,7 @@ import {
   EVENT_DOCUMENT_KINDS,
   eventContactSchema,
   eventCopySchema,
+  eventCreateSchema,
   eventDocumentSchema,
   eventSchema,
   utcToZoned,
@@ -21,6 +22,7 @@ import {
   eventRoles,
   events,
   eventTypes,
+  groups,
   stationGear,
   stations,
   users,
@@ -33,6 +35,7 @@ import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { sanitizeRichText } from '../../lib/sanitize.ts';
 import { getSettings } from '../settings/settings.repository.ts';
+import { notifyGroupsOfOpening } from '../groups/groups.service.ts';
 import { assignedPeople } from '../staffing/staffing.service.ts';
 import {
   idParams,
@@ -128,10 +131,33 @@ async function requireActiveUser(db: Database, userId: string, kind: 'operator' 
 }
 
 /** Events (FR-4), their contacts, documents and role holders (FR-1.5–1.12). */
-export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
-  app,
-  { db, config, storage, sendEmail },
-) => {
+export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) => {
+  const { db, config, storage, sendEmail } = deps;
+
+  /** FR-17.10, FR-4.19: a group the actor manages, and not suspended. */
+  async function checkManagedGroup(actor: Actor, groupId: string, field: string) {
+    const [group] = await db.select().from(groups).where(eq(groups.id, groupId));
+    if (!group || !can.manageGroup(actor, groupId) || group.suspendedAt) {
+      const message = 'Choose a group you manage.';
+      throw new AppError(400, 'VALIDATION_ERROR', message, { [field]: message });
+    }
+  }
+
+  /**
+   * FR-4.18, FR-4.19: the group for Group visibility, which must be one the
+   * actor manages unless it is unchanged; none for other visibilities.
+   */
+  async function checkVisibility(
+    actor: Actor,
+    input: { visibility: string; visibleGroupId: string | null },
+    current: string | null = null,
+  ): Promise<string | null> {
+    if (input.visibility !== 'group') return null;
+    if (input.visibleGroupId !== current)
+      await checkManagedGroup(actor, input.visibleGroupId!, 'visibleGroupId');
+    return input.visibleGroupId;
+  }
+
   app.get(
     '/',
     {
@@ -155,8 +181,9 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'authenticated' },
       schema: {
         tags: ['events'],
-        summary: 'Create an event, owned by its creator (FR-4.1, FR-1.18)',
-        body: eventSchema,
+        summary:
+          'Create an event, owned by its creator or a group they manage (FR-4.1, FR-1.18, FR-17.10)',
+        body: eventCreateSchema,
         response: { 201: created, ...errors },
       },
     },
@@ -164,9 +191,18 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const actor = requireActor(request);
       if (!can.createEvents(actor)) throw forbidden('Only Event Administrators can create events.');
       await checkEventType(db, request.body.eventTypeId);
+      const { ownerGroupId, ...fields } = request.body;
+      if (ownerGroupId) await checkManagedGroup(actor, ownerGroupId, 'ownerGroupId');
+      const visibleGroupId = await checkVisibility(actor, fields);
       const [event] = await db
         .insert(events)
-        .values({ ...request.body, ownerId: actor.userId })
+        .values({
+          ...fields,
+          visibleGroupId,
+          // TR-4.5: a person or a group owns it, never both.
+          ownerId: ownerGroupId ? null : actor.userId,
+          ownerGroupId,
+        })
         .returning({ id: events.id });
       await recordAudit(db, actor, {
         action: 'create',
@@ -220,7 +256,14 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         !can.administerEvent(actor, event.id)
       )
         throw onlyOwnerCancels();
-      await db.update(events).set(request.body).where(eq(events.id, event.id));
+      const visibleGroupId = await checkVisibility(actor, request.body, event.visibleGroupId);
+      await db
+        .update(events)
+        .set({ ...request.body, visibleGroupId })
+        .where(eq(events.id, event.id));
+      // FR-17.14: members who asked are told when their group's event opens for requests.
+      if (request.body.status === 'open' && event.status !== 'open')
+        await notifyGroupsOfOpening(deps, { ...event, ...request.body, visibleGroupId });
       await recordAudit(db, actor, {
         action: 'update',
         entityType: 'event',
@@ -240,6 +283,7 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           'locality',
           'status',
           'visibility',
+          'visibleGroupId',
           'publicListing',
           'trackingMethod',
         ]),

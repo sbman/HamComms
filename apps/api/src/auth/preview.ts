@@ -1,5 +1,5 @@
 import type { PreviewData, PreviewInfo, PreviewRole } from '@hamcomms/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { SAMPLE_PERSONAS, SAMPLE_EVENT } from '../db/sample-data.ts';
 import {
@@ -8,6 +8,7 @@ import {
   eventRequests,
   eventRoles,
   events,
+  groupMembers,
   sessions,
   users,
   type User,
@@ -24,9 +25,24 @@ export async function actorFor(
   user: User,
   standing: RoleStanding,
 ): Promise<ActorFields> {
-  // FR-1.18: an Event Administrator's own events, only while their rights apply (TR-5.20).
+  // FR-17.5, FR-17.3: their groups, and the ones they manage while their rights apply.
+  const memberships = await db
+    .select({ groupId: groupMembers.groupId, role: groupMembers.role })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.userId, user.id), eq(groupMembers.status, 'active')));
+  const managedGroupIds = standing.isEventAdmin
+    ? memberships.filter((m) => m.role === 'manager').map((m) => m.groupId)
+    : [];
+  // FR-1.18, FR-17.10: events they own, and their managed groups' events (TR-5.20).
   const owned = standing.isEventAdmin
-    ? await db.select({ id: events.id }).from(events).where(eq(events.ownerId, user.id))
+    ? await db
+        .select({ id: events.id })
+        .from(events)
+        .where(
+          managedGroupIds.length
+            ? or(eq(events.ownerId, user.id), inArray(events.ownerGroupId, managedGroupIds))
+            : eq(events.ownerId, user.id),
+        )
     : [];
   const roles = await db
     .select({ eventId: eventRoles.eventId, role: eventRoles.role })
@@ -69,6 +85,8 @@ export async function actorFor(
     assignedEventIds: assigned.map((a) => a.eventId),
     requestedEventIds: requested.map((r) => r.eventId),
     invitedEventIds: invited.map((i) => i.eventId),
+    groupIds: memberships.map((m) => m.groupId),
+    managedGroupIds,
     ...(standing.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
     ...(standing.agreementNeeded ? { agreementNeeded: true } : {}),
   };
@@ -136,6 +154,7 @@ export async function previewActor(
     ...own,
     isAdmin: false,
     isEventAdmin: false,
+    managedGroupIds: [],
     ownedEventIds: none,
     coordinatorEventIds: none,
     organizerEventIds: none,
@@ -145,6 +164,7 @@ export async function previewActor(
     return {
       ...operator,
       isEventAdmin: true,
+      managedGroupIds: own.managedGroupIds ?? [],
       ownedEventIds: own.ownedEventIds,
       preview: info(null, null),
     };

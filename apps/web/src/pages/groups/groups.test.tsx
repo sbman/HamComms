@@ -1,0 +1,306 @@
+import type { ClubApplicationView, GroupDetail, GroupSummary } from '@hamcomms/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectNoAxeViolations } from '../../test/axe.ts';
+import { EVENT_TYPES } from '../../test/event-fixtures.ts';
+import { fakeApi, json, signedInAs, testUser } from '../../test/fake-api.ts';
+import { renderApp } from '../../test/render-app.tsx';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const GROUP_ID = '0198a000-0000-7000-8000-0000000000b1';
+const bodyOf = (api: ReturnType<typeof fakeApi>, method: string, path: string) =>
+  JSON.parse(
+    String(
+      api.mock.calls.find(
+        ([url, init]) => String(url).endsWith(path) && init?.method === method,
+      )?.[1]?.body,
+    ),
+  );
+
+function summary(overrides: Partial<GroupSummary> = {}): GroupSummary {
+  return {
+    id: GROUP_ID,
+    name: 'Front Range Volunteers',
+    verifiedClub: false,
+    kind: 'team',
+    description: 'Rides and parades.',
+    countryCode: 'US',
+    regionName: 'Colorado',
+    county: 'Jefferson County',
+    joinPolicy: 'approval',
+    memberCount: 3,
+    hasLogo: false,
+    suspended: false,
+    myMembership: null,
+    ...overrides,
+  };
+}
+
+function detail(overrides: Partial<GroupDetail> = {}): GroupDetail {
+  return {
+    ...summary(),
+    website: null,
+    contactEmail: null,
+    clubCallsign: null,
+    suspensionReason: null,
+    pendingApplication: null,
+    permissions: { manage: false, administer: false, viewMembers: false },
+    ...overrides,
+  };
+}
+
+describe('the group directory (FR-17.8)', () => {
+  it('lists your groups and all groups, verified clubs marked', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      // The fake ignores the query, so "your groups" gets the same list.
+      'GET /api/v1/groups': json({
+        groups: [
+          summary(),
+          summary({ id: 'club', name: 'Ridgeline ARC', kind: 'club', verifiedClub: true }),
+        ],
+      }),
+    });
+    const { container } = renderApp('/groups');
+    const list = await screen.findByRole('list', { name: 'All groups' });
+    expect(within(list).getByText('Ridgeline ARC')).toBeInTheDocument();
+    expect(list).toHaveTextContent('Verified club');
+    expect(list).toHaveTextContent('Jefferson County, Colorado, US · 3 members');
+    expect(screen.getByRole('link', { name: 'New group' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apply for a club' })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe('a group’s page (FR-17.5–FR-17.12)', () => {
+  it('FR-17.5 an operator asks to join', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser()),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({ group: detail() }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+      [`POST /api/v1/groups/${GROUP_ID}/membership`]: json({ status: 'pending' }),
+    });
+    const { container } = renderApp(`/groups/${GROUP_ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask to join' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(
+          ([url, init]) => String(url).endsWith('/membership') && init?.method === 'POST',
+        ),
+      ).toBe(true),
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it('FR-17.3 FR-17.6 a Group Manager approves a request and invites by callsign', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser({ id: 'me', isEventAdmin: true })),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({
+        group: detail({
+          myMembership: { role: 'manager', status: 'active', notifyEvents: false },
+          permissions: { manage: true, administer: false, viewMembers: true },
+        }),
+      }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+      [`GET /api/v1/groups/${GROUP_ID}/members`]: json({
+        members: [
+          {
+            id: 'me',
+            fullName: 'Ellis Eventadmin',
+            callsign: 'N1EVA',
+            role: 'manager',
+            status: 'active',
+          },
+          {
+            id: 'p',
+            fullName: 'Parker Operator',
+            callsign: 'N2OPA',
+            role: 'member',
+            status: 'pending',
+          },
+        ],
+      }),
+      [`POST /api/v1/groups/${GROUP_ID}/members/p/approve`]: json({ ok: true }),
+      [`POST /api/v1/groups/${GROUP_ID}/invitations`]: json({ invited: 1 }, 201),
+    });
+    const { container } = renderApp(`/groups/${GROUP_ID}`);
+    const members = await screen.findByRole('list', { name: 'Members' });
+    expect(members).toHaveTextContent('Asked to join');
+    await expectNoAxeViolations(container);
+    await userEvent.click(within(members).getByRole('button', { name: 'Approve Parker Operator' }));
+    await userEvent.type(screen.getByLabelText('Invite members by callsign'), 'n3opb');
+    await userEvent.click(
+      within(screen.getByRole('form', { name: 'Invite members' })).getByRole('button', {
+        name: 'Send invitations',
+      }),
+    );
+    expect(await screen.findByText('Invited 1; we emailed them.')).toBeInTheDocument();
+    expect(bodyOf(api, 'POST', `/groups/${GROUP_ID}/invitations`)).toEqual({
+      callsigns: ['N3OPB'],
+    });
+  });
+
+  it('FR-17.5 offers the invite-only setting, and no join button to people not invited', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ isAdmin: true, isEventAdmin: true })),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({
+        group: detail({
+          joinPolicy: 'invite',
+          permissions: { manage: true, administer: true, viewMembers: true },
+        }),
+      }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+      [`GET /api/v1/groups/${GROUP_ID}/members`]: json({ members: [] }),
+    });
+    renderApp(`/groups/${GROUP_ID}`);
+    const box = await screen.findByRole('region', { name: 'Your membership' });
+    expect(box).toHaveTextContent('invite only');
+    expect(within(box).queryByRole('button')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    expect(screen.getByRole('radio', { name: /Invite only/ })).toBeChecked();
+  });
+
+  it('FR-17.15 shows a verified club, with its callsign', async () => {
+    fakeApi({
+      ...signedInAs(testUser()),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({
+        group: detail({
+          name: 'Ridgeline ARC',
+          kind: 'club',
+          verifiedClub: true,
+          clubCallsign: 'N0RRC',
+        }),
+      }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+    });
+    renderApp(`/groups/${GROUP_ID}`);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ridgeline ARC' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Verified club')).toBeInTheDocument();
+    expect(screen.getByText('N0RRC')).toBeInTheDocument();
+  });
+});
+
+const application: ClubApplicationView = {
+  id: 'app-1',
+  kind: 'new',
+  status: 'pending',
+  group: { id: GROUP_ID, name: 'Canyon Valley ARC', kind: 'team' },
+  applicant: 'Rowan Eventadmin',
+  clubName: 'Canyon Valley ARC',
+  clubCallsign: 'N0CVA',
+  website: 'https://cva.example.org',
+  countryCode: 'US',
+  regionName: 'Colorado',
+  county: 'Mesa County',
+  representativeName: 'Sam Secretary',
+  representativeRole: 'Club secretary',
+  representativeEmail: 'secretary@cva.example.org',
+  representativePhone: null,
+  note: null,
+  verificationMethod: null,
+  verificationNotes: null,
+  confirmation: null,
+  decidedBy: null,
+  decidedAt: null,
+  declineReason: null,
+  createdAt: '2026-12-17T00:00:00.000Z',
+};
+
+describe('club applications (FR-17.16–FR-17.21)', () => {
+  it('FR-17.17 an Administrator asks the club, then approves with a record of how it was verified', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser({ isAdmin: true, isEventAdmin: true })),
+      'GET /api/v1/admin/club-applications/app-1': json({ application }),
+      'POST /api/v1/admin/club-applications/app-1/confirmation': json({ ok: true }),
+      'POST /api/v1/admin/club-applications/app-1/decision': json({ ok: true }),
+    });
+    const { container } = renderApp('/admin/clubs/app-1');
+    await screen.findByRole('heading', { level: 1, name: 'Canyon Valley ARC' });
+    await expectNoAxeViolations(container);
+    const ask = screen.getByRole('form', { name: 'Ask the club' });
+    await userEvent.type(
+      within(ask).getByLabelText('Club’s email address'),
+      'president@cva.example.org',
+    );
+    await userEvent.click(within(ask).getByRole('button', { name: 'Send confirmation request' }));
+    expect(await screen.findByText('Confirmation request sent.')).toBeInTheDocument();
+    const approve = screen.getByRole('form', { name: 'Approve' });
+    expect(within(approve).getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await userEvent.type(
+      within(approve).getByLabelText('How you confirmed it with the club'),
+      'Phoned the president',
+    );
+    await userEvent.type(
+      within(approve).getByLabelText('Where the contact details came from, and notes'),
+      'Club website',
+    );
+    await userEvent.click(within(approve).getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'POST', '/club-applications/app-1/decision')).toEqual({
+        decision: 'approve',
+        verificationMethod: 'Phoned the president',
+        verificationNotes: 'Club website',
+      }),
+    );
+  });
+
+  it('FR-17.18 the representative confirms from the emailed link, without an account', async () => {
+    const api = fakeApi({
+      ...signedInAs(null),
+      'GET /api/v1/club-confirmations': json({
+        clubName: 'Canyon Valley ARC',
+        applicant: 'Rowan Eventadmin',
+        answered: null,
+        open: true,
+      }),
+      'POST /api/v1/club-confirmations': json({ ok: true }),
+    });
+    const { container } = renderApp('/club-confirmation?token=abc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes, the club is involved' }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'POST', '/api/v1/club-confirmations')).toEqual({
+        token: 'abc',
+        answer: 'confirmed',
+      }),
+    );
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe('Group visibility in the event form (FR-4.19, FR-17.10)', () => {
+  it('offers the groups you manage, to own the event and to limit who sees it', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      'GET /api/v1/settings': json({ defaultTimeZone: 'UTC', tshirtSizes: [] }),
+      'GET /api/v1/event-types': json(EVENT_TYPES),
+      'GET /api/v1/groups': json({
+        groups: [
+          summary({ myMembership: { role: 'manager', status: 'active', notifyEvents: false } }),
+        ],
+      }),
+      'POST /api/v1/events': json({ id: 'new-event' }, 201),
+    });
+    renderApp('/events/new');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Event name'), 'Team Field Day');
+    await user.selectOptions(screen.getByLabelText('Kind of event'), 'Foot race');
+    await user.selectOptions(await screen.findByLabelText('Run it as'), 'Front Range Volunteers');
+    await user.click(screen.getByRole('radio', { name: /^Group/ }));
+    await user.selectOptions(screen.getByLabelText('Group'), 'Front Range Volunteers');
+    await user.click(screen.getByRole('button', { name: 'Create event' }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'POST', '/api/v1/events')).toMatchObject({
+        ownerGroupId: GROUP_ID,
+        visibility: 'group',
+        visibleGroupId: GROUP_ID,
+      }),
+    );
+  });
+});

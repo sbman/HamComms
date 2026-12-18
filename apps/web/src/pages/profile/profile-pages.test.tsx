@@ -33,6 +33,7 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     emergencyContactName: null,
     emergencyContactPhone: null,
     contactSharing: false,
+    groupContactSharing: false,
     themePreference: 'system',
     ...overrides,
   };

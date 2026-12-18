@@ -336,8 +336,16 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       },
     },
     async (request, reply) => {
-      const { token, password, fullName, callsign, mobilePhone, contactSharing, tshirtSize } =
-        request.body;
+      const {
+        token,
+        password,
+        fullName,
+        callsign,
+        mobilePhone,
+        contactSharing,
+        groupContactSharing,
+        tshirtSize,
+      } = request.body;
       const invitation = await findOpenInvitation(db, token);
       if (!invitation) throw invalidLink();
 
@@ -399,6 +407,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             callsign: isOperator ? callsign : null,
             mobilePhone: isOperator ? mobilePhone : null,
             contactSharing: isOperator ? (contactSharing ?? false) : false,
+            groupContactSharing: isOperator ? (groupContactSharing ?? false) : false,
             tshirtSize: isOperator ? (tshirtSize ?? null) : null,
           })
           .returning();

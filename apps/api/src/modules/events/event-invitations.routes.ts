@@ -25,7 +25,7 @@ import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { createInvitation, sendInvitationEmail } from '../invitations/invitations.service.ts';
 import { getSettings } from '../settings/settings.repository.ts';
-import { idParams, loadEvent, loadManagedEvent } from './events.service.ts';
+import { eventAdministrators, idParams, loadEvent, loadManagedEvent } from './events.service.ts';
 
 const errors = {
   400: errorResponseSchema,
@@ -134,7 +134,7 @@ export const eventInvitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
     const fields: Record<string, string> = {};
     const targets: Target[] = [];
     const managers = new Set([
-      ...(event.ownerId ? [event.ownerId] : []),
+      ...(await eventAdministrators(db, event)).map((a) => a.id),
       ...(
         await db
           .select({ userId: eventRoles.userId })
