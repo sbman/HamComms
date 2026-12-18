@@ -303,11 +303,12 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Tasks**
 - [x] Terms of use and privacy policy as public pages, from versioned texts kept by Administrators; acceptance of a changed version at next sign-in (FR-21.1, FR-21.2)
 - [ ] Owner's review of the three policy drafts (Docs/policies), still to do (to-dos below); then the reviewed texts are loaded and published from Administration
-  - [ ] To-do: who runs HamComms, the person or organization named in the policies
-  - [ ] To-do: a contact email for privacy questions
-  - [ ] To-do: the service providers: hosting, file storage and backups, email, error tracking (e.g. Render, Cloudflare R2, the email provider), and PayPal for donations (FR-20.7)
-  - [ ] To-do: the minimum age for members
-  - [ ] To-do: a check of all three texts by someone qualified, including GDPR if EU or UK members are expected
+  - [x] Who runs HamComms: Scott Winn (W9ACW) and Jason Parr (KB3ERS)
+  - [x] Contact email for privacy questions: the owner's address
+  - [x] Service providers named: Render, Cloudflare R2, the email delivery service (unnamed), callook.info, Nominatim, Have I Been Pwned; PayPal for donations (no data sent). Namecheap (DNS only) left out
+  - [x] Minimum age 13; members under 18 need a parent's or guardian's permission (the draft's wording, kept)
+  - [x] Governing law: the State of California, USA
+  - [ ] Possible to-do (owner, 2026-12-18): a check of all three texts by someone qualified, including GDPR if EU or UK members are expected
 - [x] Download my data (S) (FR-21.3)
 - [x] Close my account: profile, contacts, home location and gear removed; history and reports kept as "Former member"; sessions ended (S) (FR-21.4, TR-5.2)
 - [x] Report an event, group or member to the Administrators (S) (FR-21.5)

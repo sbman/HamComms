@@ -1,8 +1,8 @@
 # HamComms Privacy Policy
 
-**Draft for review.** Version 0.1, 2026-12-16.
+Version 2, 2026-12-18.
 
-This policy explains what HamComms (hamcomms.org) keeps about you, who can see it, how long it is kept, and your choices. HamComms is run by **[name of the person or organization running HamComms]** ("we"). Contact: **[contact email]**.
+This policy explains what HamComms (hamcomms.org) keeps about you, who can see it, how long it is kept, and your choices. HamComms is run by Scott Winn (W9ACW) and Jason Parr (KB3ERS) ("we"). Contact: [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com).
 
 The short version: we keep what's needed to organize volunteer communications at events, show your contact details only to the people who need them or whom you choose, never sell or advertise with your data, and don't use tracking or analytics.
 
@@ -49,11 +49,11 @@ We send the minimum needed to these services, from our server; your browser neve
 | callook.info, which republishes the U.S. FCC's public licence data | The callsign in an invitation request | To check a U.S. licence and approve the request automatically |
 | OpenStreetMap's Nominatim geocoder | Place names and postal codes you enter | To turn them into a location and region |
 | Have I Been Pwned | The first 5 characters of a hash of a new password, never the password | To refuse passwords known from data breaches |
-| **[email provider]** | Email addresses and message content | To send invitations, notices and messages |
-| **[hosting and storage providers]** | Everything, stored on our behalf | To run HamComms and keep backups |
-| **[error tracking service, if used]** | Technical details of errors | To find and fix problems |
+| Render (render.com) | Everything, stored on our behalf in the United States | To run HamComms and its database |
+| Cloudflare R2 (cloudflare.com) | Uploaded files and the daily backups, stored on our behalf | To keep files and backups |
+| Our email delivery service | Email addresses and message content | To send invitations, notices and messages |
 
-> **Owner:** fill in the providers you use (e.g. Render, Cloudflare R2, your SMTP provider), and where they store data.
+If you choose to donate through the link on the About page, you deal with PayPal directly, under PayPal's own privacy policy; HamComms sends PayPal nothing.
 
 ## 4. How long we keep it
 
@@ -73,11 +73,9 @@ We send the minimum needed to these services, from our server; your browser neve
 - **Contact sharing and operator search** are off unless you turn them on, and you can change them at any time.
 - **Download** your information from your profile.
 - **Close** your account from your profile (see section 4 for what's kept).
-- **Ask us** about anything else, including a copy of what we hold or a correction you can't make yourself: **[contact email]**.
+- **Ask us** about anything else, including a copy of what we hold or a correction you can't make yourself: [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com).
 
 Depending on where you live, you may have further rights under data-protection law, including complaining to your data-protection authority.
-
-> **Owner:** if members in the EU or UK are expected, this policy needs a GDPR review: the lawful basis for each use (mainly contract and legitimate interests), international transfers to your hosting providers, and a named controller.
 
 ## 6. Security
 

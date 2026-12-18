@@ -1,6 +1,6 @@
 # HamComms Event Administrator Agreement
 
-**Draft for review.** Version 0.1, 2026-12-16.
+Version 2, 2026-12-18.
 
 As an Event Administrator you can create events and groups, and you will see volunteers' names, callsigns, phone numbers and email addresses. Those volunteers trust you with their details because they want to help at your events. By upgrading your account you agree to the following, in addition to the Terms of Use.
 
@@ -30,7 +30,7 @@ As an Event Administrator you can create events and groups, and you will see vol
 
 - Two-step sign-in is required for Event Administrators. Keep your second factor and recovery codes safe.
 - Never share your account. Add co-managers through groups or Event Coordinators instead.
-- If you think your account or exported data has been misused or exposed, tell the Administrators straight away at **[contact email]**.
+- If you think your account or exported data has been misused or exposed, tell the Administrators straight away at [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com).
 
 ## 6. Hand over responsibly
 

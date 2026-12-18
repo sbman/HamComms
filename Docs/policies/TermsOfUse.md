@@ -1,23 +1,21 @@
 # HamComms Terms of Use
 
-**Draft for review.** Version 0.1, 2026-12-16.
+Version 2, 2026-12-18.
 
-HamComms (hamcomms.org) helps amateur radio operators find and staff communications at public events, and helps the people who organize those events. It is run by **[name of the person or organization running HamComms]** ("we"). By accepting an invitation and using HamComms, you agree to these terms.
+HamComms (hamcomms.org) helps amateur radio operators find and staff communications at public events, and helps the people who organize those events. It is run by Scott Winn (W9ACW) and Jason Parr (KB3ERS) ("we"). By accepting an invitation and using HamComms, you agree to these terms.
 
 ## 1. Who can be a member
 
 - HamComms is invitation-only. You can join by accepting an invitation sent to you, or by requesting one.
 - Operators must hold a current amateur radio licence. Event Organizer accounts, for people from the organization putting on an event, don't need a licence.
-- You must be at least **[13]** years old. If you are under **[18, or the age of majority where you live]**, you need a parent or guardian's permission to join.
-
-> **Owner:** many amateur radio operators are young. Decide the minimum age, and whether you need a parent's or guardian's consent below 18. Under 13, U.S. law (COPPA) requires verified parental consent, which HamComms doesn't support, hence 13 as the suggested minimum.
+- You must be at least 13 years old. If you are under 18 (or the age of majority where you live), you need a parent's or guardian's permission to join.
 
 ## 2. Your account
 
 - One account per person. Don't share your sign-in details or let anyone else use your account.
 - Keep your profile accurate: your name, callsign and contact details are how event teams reach you.
 - Event Administrators and Administrators must use two-step sign-in. We recommend it for everyone.
-- Tell us at **[contact email]** if you think someone else has used your account.
+- Tell us at [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com) if you think someone else has used your account.
 
 ## 3. Using HamComms
 
@@ -31,7 +29,7 @@ You may use HamComms only to organize, find and take part in volunteer communica
 - upload anything unlawful, or files you don't have the right to share;
 - try to get around HamComms' security, access data you aren't allowed to see, or overload the service.
 
-You can report misuse with the **Report** link on an event, group or member, or by emailing **[contact email]**.
+You can report misuse with the **Report** link on an event, group or member, or by emailing [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com).
 
 ## 4. Volunteering at events
 
@@ -50,13 +48,11 @@ You keep ownership of what you add to HamComms: reports, documents, photos and o
 
 ## 7. The software
 
-HamComms is free software, licensed under the GNU Affero General Public License, version 3 or later. Its source code is available at **[source code address]**. These terms cover the hamcomms.org service; the licence covers the software.
+HamComms is free software, licensed under the GNU Affero General Public License, version 3 or later. Its source code is available at [github.com/sbman/HamComms](https://github.com/sbman/HamComms). These terms cover the hamcomms.org service; the licence covers the software.
 
 ## 8. No warranty
 
 HamComms is provided free of charge, by volunteers, "as is". We do our best to keep it working, secure and backed up, but we can't promise it will always be available or free of errors. To the extent the law allows, we aren't liable for losses that come from using it, including missed or cancelled assignments.
-
-> **Owner:** liability wording depends on where you and your members are. Have this section, and section 10, checked.
 
 ## 9. Changes
 
@@ -64,4 +60,4 @@ We may change these terms. We'll tell members by email and in HamComms before ch
 
 ## 10. Contact and governing law
 
-Questions: **[contact email]**. These terms are governed by the laws of **[jurisdiction]**.
+Questions: [sbwinn@w9acw.com](mailto:sbwinn@w9acw.com). These terms are governed by the laws of the State of California, USA.

@@ -11,3 +11,6 @@ Drafts of the texts HamComms shows its members (FR-1.14, FR-21.1, FR-21.2). They
 Text in square brackets, like **[contact email]**, is for the owner to fill in. Notes for the owner are in block quotes starting **Owner:** and are removed before publishing.
 
 When published, the texts live in the database (site settings, NFR-3.5) with a version number, so acceptances can record the version accepted (FR-1.15, FR-21.2). These files are the starting point and the record of changes.
+
+To publish a version: finish the draft here, run `python3 tools/policy_html.py`, open the page it writes in `Docs/policies/publish/` in a browser, copy the text and paste it into the matching Administration page (**Terms of use**, **Privacy policy** or **Agreement**), then choose **Publish new version**. The script refuses a draft that still has fill-ins or owner notes.
+
