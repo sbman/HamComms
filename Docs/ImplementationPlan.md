@@ -393,11 +393,11 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] The app shows its version (for Administrators) and a link to the public source code on About and in the footer (AGPL §13)
 - [x] Third-party licence notices: a list generated at build time of every package shipped in the API and the web app, with its licence and copyright notice, served by the app (for example `/licenses`, linked from About) and included in the image; the fonts' SIL Open Font License text served with the font files
 - [x] Before the repository goes public: check the code and the whole git history for secrets, credentials, real people's data other than the About page, and anything else that shouldn't be published; add a README section on contributing (contributions under AGPL-3.0-or-later, and a contributor agreement if the owner wants to keep the right to relicense)
-- [ ] Owner's decision on the author email in the git history (see Notes)
-- [ ] Merge `next` into `main`; tag `v2.0.0` (the owner)
+- [x] Owner's decision on the author email in the git history: **left as it is** (owner, 2026-12-18; option a)
+- [x] Merge `next` into `main`; tag `v2.0.0` (done by Claude at the owner's request, 2026-12-18)
 
 **Tasks — the owner's set-up** (accounts, money, DNS and secrets)
-- [ ] Render account and payment method; connect Render to the GitHub repository (it's private), limited to this repository
+- [ ] Render account and payment method; Render deploys the repository once it's public (simplest), or through Render's GitHub app before then
 - [ ] Connect Claude Code to Render's MCP server (`/plugin install render@claude-plugins-official`, or `claude mcp add --transport http render https://mcp.render.com/mcp` with browser sign-in), and choose the one workspace it may use
 - [ ] Domain hamcomms.net: Cloudflare DNS, the custom domain and HTTPS in Render's dashboard, `APP_URL` (security keys are tied to it, so members of the test server re-add theirs)
 - [ ] Email from hamcomms.net with SPF, DKIM and DMARC (TR-6.5)
@@ -407,7 +407,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Backups and restore tested: the restore runs `hamcomms backup-restore` in the service's shell, which Render's MCP doesn't offer (NFR-3.3, TR-11.10)
 - [ ] First Administrator; policies published (after Phase 20's policy to-dos); event types and gear categories checked
 - [ ] Version 1 retired (its data isn't moved; members are re-invited)
-- [ ] Make the GitHub repository and its published image public at go-live (owner decision, 2026-12-18): the image's package in GitHub Container Registry starts private and is made public in its settings. Then turn on branch protection for `main` and **private vulnerability reporting** (Settings › Security), which the README points people to; a downloads area on the site can link to GitHub Releases
+- [x] Make the GitHub repository and its published image public (2026-12-18); branch protection on `main` (CI's `check` and `image` must pass, no force-push or deletion, administrators exempt) and private vulnerability reporting turned on. A downloads area on the site can link to GitHub Releases later
 
 **Tasks — Claude, through Render's MCP server, with the owner's approval at each step**
 - [ ] Create the PostgreSQL database and the web service from `render.yaml` (or tool by tool, since Render's Blueprint tools are early access), building from the repository at `main`
@@ -420,6 +420,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] hamcomms.net serves `main` at the `v2.0.0` tag, built by Render from the repository's Dockerfile, and the release workflow has published the same version's image; a new member can request an invitation, be approved, find an event and request it
 
 **Notes**
+- **v2.0.0 released (2026-12-18):** `main` fast-forwarded to `next`, tagged `v2.0.0`. The Release workflow's first two attempts failed at checkout (github.com refused connections for a few minutes while the repository was being made public); the third succeeded: image `ghcr.io/sbman/hamcomms:2.0.0` (also `2.0`, `2`) for linux/amd64 and linux/arm64, public (it inherited the repository's visibility), and the GitHub Release with `hamcomms-2.0.0.tar.gz`, `.zip` and `SHA256SUMS`.
 - **Release workflow:** `.github/workflows/release.yml` on a `v*.*.*` tag: CI first (`ci.yml` is now also a reusable workflow), then a check that the tag matches the root `package.json` version, the image for `linux/amd64` and `linux/arm64` pushed to `ghcr.io/sbman/hamcomms` (tags `X.Y.Z`, `X.Y`, `X`; OCI labels with the AGPL licence), a smoke test (`pg_dump --version` in the image), and a GitHub Release with `hamcomms-X.Y.Z.tar.gz`/`.zip` (`compose.yml` rewritten to use the published image instead of building, `env.example`, Caddyfile, `render.yaml`, `LICENSE`, `docs/` with Deployment, Administrator Guide and Hosting) and `SHA256SUMS`. The Compose rewrite was tested locally (`docker compose config` is valid); the workflow itself first runs on the `v2.0.0` tag. Deployment.md §8a describes cutting a release.
 - **Version and source:** the root `package.json` is now `2.0.0`, read by the API as `APP_VERSION` (bundled by esbuild) and shown to Administrators in the Settings page's heading. `SOURCE_CODE_URL` (default `https://github.com/sbman/HamComms`) is public in `/branding` and linked from About, the public and sign-in footers, and the bottom of the side menu; a modified copy sets its own (AGPL §13).
 - **Licence notices:** `tools/third-party-notices.mjs` runs after the web build and writes `apps/web/dist/third-party-licenses.txt`: every production package of the API and the web app (351), with its licence, author, home page and its own licence files, including the fonts' SIL Open Font License. 30 packages ship no licence file; for those the file states the licence and author from the package. Served by the app (so in the image too) and linked from About; a production browser test checks it.
