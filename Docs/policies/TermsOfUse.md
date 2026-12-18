@@ -2,7 +2,7 @@
 
 **Draft for review.** Version 0.1, 2026-12-16.
 
-HamComms (hamcomms.net) helps amateur radio operators find and staff communications at public events, and helps the people who organize those events. It is run by **[name of the person or organization running HamComms]** ("we"). By accepting an invitation and using HamComms, you agree to these terms.
+HamComms (hamcomms.org) helps amateur radio operators find and staff communications at public events, and helps the people who organize those events. It is run by **[name of the person or organization running HamComms]** ("we"). By accepting an invitation and using HamComms, you agree to these terms.
 
 ## 1. Who can be a member
 
@@ -50,7 +50,7 @@ You keep ownership of what you add to HamComms: reports, documents, photos and o
 
 ## 7. The software
 
-HamComms is free software, licensed under the GNU Affero General Public License, version 3 or later. Its source code is available at **[source code address]**. These terms cover the hamcomms.net service; the licence covers the software.
+HamComms is free software, licensed under the GNU Affero General Public License, version 3 or later. Its source code is available at **[source code address]**. These terms cover the hamcomms.org service; the licence covers the software.
 
 ## 8. No warranty
 

@@ -178,7 +178,7 @@ HamComms is a **modular monolith**: one backend application, one database, and o
 | TR-6.2 | Emails shall be sent through the background job queue and retried on failure. | TR-3.7 |
 | TR-6.3 | Email templates shall be plain TypeScript functions that return an HTML version (inline styles, shared layout, all inserted values escaped) and a plain-text version. | |
 | TR-6.4 | In development, email shall be captured by a local test mail server (e.g. Mailpit) instead of being sent. | |
-| TR-6.5 | The sending domain (hamcomms.net for the public deployment) shall be configured with SPF, DKIM and DMARC records so that invitations are not marked as spam. | FR-3.3 |
+| TR-6.5 | The sending domain (hamcomms.org for the public deployment) shall be configured with SPF, DKIM and DMARC records so that invitations are not marked as spam. | FR-3.3 |
 
 ---
 
@@ -300,7 +300,7 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 | ID | Requirement | Traces to |
 |---|---|---|
 | TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (each call reserves the next one-second slot in the database, so the limit holds across processes); no lookup while typing (TR-2.14); no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
-| TR-13.7 | Requests to outside services shall send a `User-Agent` naming the application, its version and the deployment's address (e.g. `HamComms/2.0 (+https://hamcomms.net)`). | TR-13.1, TR-13.6 |
+| TR-13.7 | Requests to outside services shall send a `User-Agent` naming the application, its version and the deployment's address (e.g. `HamComms/2.0 (+https://hamcomms.org)`). | TR-13.1, TR-13.6 |
 | TR-13.8 | A looked-up event location shall record its point and place: country code, first-level division (name and ISO 3166-2 code), county or district (Nominatim's `county`, or `state_district` where there is no county), and city or town (`city`, `town`, `village` or `municipality`). Event managers can correct them; a manual entry is allowed when the lookup fails. | FR-4.14, NFR-3.7 |
 
 ---

@@ -1,6 +1,6 @@
 # Release (Phase 22): on a version tag such as v2.0.0, run CI, publish the
 # image for Intel/AMD and ARM to GitHub Container Registry, and create a GitHub
-# Release with the self-hosting package and checksums. hamcomms.net itself is
+# Release with the self-hosting package and checksums. hamcomms.org itself is
 # built by Render from the repository (Docs/Deployment.md §3); this image is
 # for self-hosting (§4).
 name: Release

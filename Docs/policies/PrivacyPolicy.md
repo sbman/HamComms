@@ -2,7 +2,7 @@
 
 **Draft for review.** Version 0.1, 2026-12-16.
 
-This policy explains what HamComms (hamcomms.net) keeps about you, who can see it, how long it is kept, and your choices. HamComms is run by **[name of the person or organization running HamComms]** ("we"). Contact: **[contact email]**.
+This policy explains what HamComms (hamcomms.org) keeps about you, who can see it, how long it is kept, and your choices. HamComms is run by **[name of the person or organization running HamComms]** ("we"). Contact: **[contact email]**.
 
 The short version: we keep what's needed to organize volunteer communications at events, show your contact details only to the people who need them or whom you choose, never sell or advertise with your data, and don't use tracking or analytics.
 

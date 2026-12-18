@@ -32,7 +32,7 @@
 HamComms is a secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events: foot races, bicycle rides, parades, triathlons, equestrian endurance rides, public-service events, emergency exercises and similar. Operators use it to find events they can volunteer at and to request to work them. Event Administrators and the groups they belong to use it to organize those events: the stations within each event, operator availability and assignments, the radio equipment operators can bring, schedules, after-action reports and participation history.
 
 ### 1.2 Scope
-One public deployment (hamcomms.net) serves many Event Administrators and groups, anywhere. The system shall not contain anything specific to one country or region: addresses, phone numbers, licence classes, units and dates shall work anywhere. Where a feature can only be offered in some countries (such as the automatic licence check in FR-18.4), the rest of the system shall work without it.
+One public deployment (hamcomms.org) serves many Event Administrators and groups, anywhere. The system shall not contain anything specific to one country or region: addresses, phone numbers, licence classes, units and dates shall work anywhere. Where a feature can only be offered in some countries (such as the automatic licence check in FR-18.4), the rest of the system shall work without it.
 
 Anyone may also run their own independent copy of the software (it is licensed under the AGPL). Copies do not share data.
 
@@ -474,7 +474,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 
 ## 17. Assumptions
 
-1. One public deployment (hamcomms.net) serves many Event Administrators and groups. Anyone may run an independent copy; copies don't share data with each other.
+1. One public deployment (hamcomms.org) serves many Event Administrators and groups. Anyone may run an independent copy; copies don't share data with each other.
 2. Event managers assign operators to stations; operators request but do not assign themselves.
 3. Live event-day tracking of participants is out of scope. The system only records which tracking method an event will use.
 4. The system sends email; SMS notifications are out of scope.

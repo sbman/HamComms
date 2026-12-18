@@ -117,7 +117,7 @@ When either is down, slow or answers with nonsense, HamComms carries on without 
 | Situation | Recommendation | Approx. monthly cost |
 |---|---|---|
 | **Lowest cost**, with a volunteer comfortable with Linux | **Hetzner CX23** (or DigitalOcean/Vultr 2 GB) running Docker Compose, nightly `pg_dump` to Backblaze B2 or Cloudflare R2 | **$6–13** |
-| **Least maintenance** (recommended, and planned for hamcomms.net) | **Render**: Starter web service + Basic PostgreSQL, Cloudflare R2 for uploads and backups | **~$13–26** |
+| **Least maintenance** (recommended, and planned for hamcomms.org) | **Render**: Starter web service + Basic PostgreSQL, Cloudflare R2 for uploads and backups | **~$13–26** |
 | **Balance** of control and safe data | **DigitalOcean**: Droplet + Managed PostgreSQL | **~$21** |
 
 Add roughly **$1–2/month** for the domain name (paid yearly), with free tiers covering email, monitoring and off-site backups.

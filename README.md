@@ -1,6 +1,6 @@
 # HamComms
 
-A secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events of every kind: foot races, bicycle rides, parades, emergency exercises and more. Operators find events and ask to work them; Event Administrators, teams and verified clubs organize them: stations, requests, staffing, printable schedules, after-action reports and participation history. It runs at [hamcomms.net](https://hamcomms.net), and anyone can host their own copy.
+A secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events of every kind: foot races, bicycle rides, parades, emergency exercises and more. Operators find events and ask to work them; Event Administrators, teams and verified clubs organize them: stations, requests, staffing, printable schedules, after-action reports and participation history. It runs at [hamcomms.org](https://hamcomms.org), and anyone can host their own copy.
 
 HamComms is a collaboration between Jason Parr (KB3ERS), whose idea it is, and Scott Winn (W9ACW), who built it.
 
