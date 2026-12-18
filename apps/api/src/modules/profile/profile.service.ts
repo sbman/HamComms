@@ -22,10 +22,13 @@ export const profileSchema = z.object({
   contactSharing: z.boolean(),
   groupContactSharing: z.boolean(),
   themePreference: z.enum(['system', 'dark', 'light']),
+  /** FR-7.15: earlier callsigns, newest first. */
+  previousCallsigns: z.array(z.string()),
 });
 
-export function toProfile(user: User): Profile {
+export function toProfile(user: User, previous: string[] = []): Profile {
   return {
+    previousCallsigns: previous,
     id: user.id,
     email: user.email,
     kind: user.kind,

@@ -11,7 +11,13 @@ import {
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { invitations, eventRoles, users } from '../../db/schema/index.ts';
+import {
+  agreementAcceptances,
+  agreements,
+  invitations,
+  eventRoles,
+  users,
+} from '../../db/schema/index.ts';
 
 describe('invitations (FR-3)', () => {
   let t: TestContext;
@@ -39,8 +45,13 @@ describe('invitations (FR-3)', () => {
     t.app.inject({ method: 'POST', url: '/api/v1/invitations', headers: as.headers, payload });
   const lookup = (token: string) =>
     t.app.inject({ method: 'GET', url: `/api/v1/invitations/lookup?token=${token}` });
+  // FR-21.2: the terms of use the migrations install are version 1.
   const accept = (payload: object) =>
-    t.app.inject({ method: 'POST', url: '/api/v1/invitations/accept', payload });
+    t.app.inject({
+      method: 'POST',
+      url: '/api/v1/invitations/accept',
+      payload: { termsVersion: 1, ...payload },
+    });
 
   const operatorDetails = {
     password: 'a-good-long-password',
@@ -287,7 +298,7 @@ describe('invitations (FR-3)', () => {
     const res = await strict.app.inject({
       method: 'POST',
       url: '/api/v1/invitations/accept',
-      payload: { token: tokenFromEmail(strict.emails[0]), ...operatorDetails },
+      payload: { token: tokenFromEmail(strict.emails[0]), ...operatorDetails, termsVersion: 1 },
     });
 
     expect(res.statusCode).toBe(400);
@@ -342,15 +353,22 @@ describe('invitations (FR-3)', () => {
     });
   });
 
-  it('operators without a coordinator role cannot invite or list invitations', async () => {
+  it('FR-3.12 a new Operator can’t invite yet and sees only their own invitations; Event Organizers can’t invite Operators', async () => {
     const operator = await signIn(t.app, (await createUser(t.db)).email);
+    const res = await invite(operator, { emails: ['z@example.org'], role: 'operator' });
+    expect(res.json().error.code).toBe('ACCOUNT_TOO_NEW');
+    await invite(admin, { emails: ['someone@example.org'], role: 'operator' });
+    const list = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/invitations',
+      headers: operator.headers,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().invitations).toEqual([]);
 
+    const organizer = await signIn(t.app, (await createUser(t.db, { kind: 'organizer' })).email);
     expect(
-      (await invite(operator, { emails: ['z@example.org'], role: 'operator' })).statusCode,
-    ).toBe(403);
-    expect(
-      (await t.app.inject({ method: 'GET', url: '/api/v1/invitations', headers: operator.headers }))
-        .statusCode,
+      (await invite(organizer, { emails: ['z@example.org'], role: 'operator' })).statusCode,
     ).toBe(403);
   });
 
@@ -368,5 +386,91 @@ describe('invitations (FR-3)', () => {
     const roles = await t.db.select().from(eventRoles).where(eq(eventRoles.userId, user!.id));
     expect(res.statusCode).toBe(201);
     expect(roles).toMatchObject([{ eventId: event.id, role: 'organizer' }]);
+  });
+
+  describe('member invitations (FR-3.12) and the terms of use (FR-21.2)', () => {
+    const LONG_AGO = new Date(Date.now() - 60 * 86_400_000);
+
+    it('FR-3.12 any Operator whose account is 14 days old invites up to 10 people a week', async () => {
+      const fresh = await signIn(t.app, (await createUser(t.db)).email);
+      const tooNew = await invite(fresh, { emails: ['a@example.org'], role: 'operator' });
+      expect(tooNew.statusCode).toBe(403);
+      expect(tooNew.json().error.code).toBe('ACCOUNT_TOO_NEW');
+
+      const memberUser = await createUser(t.db, { createdAt: LONG_AGO, fullName: 'Morgan Member' });
+      const member = await signIn(t.app, memberUser.email);
+      const emails = Array.from({ length: 10 }, (_, i) => `friend${i}@example.org`);
+      const res = await invite(member, { emails, role: 'operator' });
+      expect(res.statusCode).toBe(201);
+      const [first] = await t.db
+        .select()
+        .from(invitations)
+        .where(eq(invitations.email, 'friend0@example.org'));
+      // FR-18.9: a member's invitation counts as vouching for them.
+      expect(first).toMatchObject({ approvalMethod: 'invitation', approvedBy: memberUser.id });
+
+      const over = await invite(member, { emails: ['one.more@example.org'], role: 'operator' });
+      expect(over.statusCode).toBe(429);
+      expect(over.json().error.code).toBe('INVITATION_LIMIT');
+      // Members invite Operators only.
+      const asAdmin = await invite(member, { emails: ['boss@example.org'], role: 'administrator' });
+      expect(asAdmin.statusCode).toBe(403);
+    });
+
+    it('FR-3.12 Administrators aren’t limited, and their invitations are recorded as theirs', async () => {
+      const emails = Array.from({ length: 12 }, (_, i) => `crew${i}@example.org`);
+      expect((await invite(admin, { emails, role: 'operator' })).statusCode).toBe(201);
+      const [row] = await t.db
+        .select()
+        .from(invitations)
+        .where(eq(invitations.email, 'crew0@example.org'));
+      expect(row).toMatchObject({ approvalMethod: 'admin', approvedBy: adminId });
+    });
+
+    it('FR-21.2 accepting records the terms version, and refuses a version that is no longer current', async () => {
+      await invite(admin, { emails: ['new.op@example.org'], role: 'operator' });
+      const token = tokenFromEmail(t.emails[0]);
+      const missing = await t.app.inject({
+        method: 'POST',
+        url: '/api/v1/invitations/accept',
+        payload: { token, ...operatorDetails },
+      });
+      expect(missing.statusCode).toBe(400);
+      const stale = await accept({ token, ...operatorDetails, termsVersion: 2 });
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json().error.code).toBe('TERMS_CHANGED');
+
+      const terms = await t.app.inject({ method: 'GET', url: '/api/v1/terms' });
+      expect(terms.json()).toMatchObject({ version: 1 });
+      expect(terms.json().body).toContain('<h');
+
+      const res = await accept({ token, ...operatorDetails });
+      expect(res.statusCode).toBe(201);
+      const accepted = await t.db
+        .select({ kind: agreements.kind, version: agreements.version })
+        .from(agreementAcceptances)
+        .innerJoin(agreements, eq(agreements.id, agreementAcceptances.agreementId))
+        .where(eq(agreementAcceptances.userId, res.json().user.id));
+      expect(accepted).toEqual([{ kind: 'terms', version: 1 }]);
+    });
+
+    it('FR-21.2 an Administrator publishes a new version of the terms', async () => {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/agreements',
+        headers: admin.headers,
+        payload: { kind: 'terms', body: '<h2>Terms</h2><p>Version two.</p>' },
+      });
+      expect(res.statusCode).toBe(201);
+      const terms = await t.app.inject({ method: 'GET', url: '/api/v1/terms' });
+      expect(terms.json()).toMatchObject({ version: 2 });
+      // The Event Administrator agreement is untouched.
+      const list = await t.app.inject({
+        method: 'GET',
+        url: '/api/v1/admin/agreements?kind=event_admin',
+        headers: admin.headers,
+      });
+      expect(list.json().versions).toHaveLength(1);
+    });
   });
 });

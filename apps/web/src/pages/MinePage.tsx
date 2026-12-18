@@ -12,6 +12,7 @@ import { fetchHealth } from '../lib/api.ts';
 import { useSession } from '../lib/auth.ts';
 import { todayIso } from '../lib/calendar.ts';
 import { formatOpenHours, formatEventDates } from '../lib/format.ts';
+import { useVouchRequests } from '../lib/invitation-requests.ts';
 import { useMyRequests } from '../lib/requests.ts';
 import { useMyAssignments } from '../lib/staffing.ts';
 import { AssignmentDisplay } from './assignments/AssignmentDisplay.tsx';
@@ -167,12 +168,30 @@ function MyRequests() {
 const moreLink =
   'focus-ring key-face inline-flex h-11 items-center px-4 font-display text-xs font-semibold tracking-[0.08em] uppercase';
 
+/** FR-18.6: someone named this member to vouch for them. */
+function VouchNotice() {
+  const requests = useVouchRequests();
+  const n = requests.data?.length ?? 0;
+  if (n === 0) return null;
+  return (
+    <p className="lcd p-4">
+      {n === 1
+        ? `${requests.data![0]!.fullName} asked you to vouch for them.`
+        : `${n} people asked you to vouch for them.`}{' '}
+      <Link to="/vouch" className="focus-ring text-accent-text underline">
+        Vouch or decline
+      </Link>
+    </p>
+  );
+}
+
 export function MinePage() {
   const { data: user } = useSession();
   return (
     <>
       <PageHeader title="Mine" />
       <div className="flex max-w-3xl flex-col gap-6">
+        {user?.kind === 'operator' && <VouchNotice />}
         {user?.kind === 'operator' && (
           <nav aria-label="More of mine" className="flex flex-wrap gap-2">
             <Link to="/mine/history" className={moreLink}>
@@ -180,6 +199,9 @@ export function MinePage() {
             </Link>
             <Link to="/reports" className={moreLink}>
               After-action reports
+            </Link>
+            <Link to="/admin/invitations" className={moreLink}>
+              Invite people
             </Link>
           </nav>
         )}

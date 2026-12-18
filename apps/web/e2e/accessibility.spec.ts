@@ -27,12 +27,14 @@ const PAGES = [
   '/profile',
   '/profile/gear',
   '/admin/invitations',
+  '/admin/requests',
   '/admin/users',
   '/admin/operators',
   '/admin/gear-categories',
   '/admin/archive',
   '/admin/audit',
   '/admin/settings',
+  '/admin/terms',
   '/admin/preview',
 ];
 

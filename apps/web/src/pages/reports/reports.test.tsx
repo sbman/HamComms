@@ -365,6 +365,7 @@ describe('participation history (FR-14)', () => {
           emergencyContactName: null,
           emergencyContactPhone: null,
           themePreference: 'system',
+          previousCallsigns: [],
         },
         gear: [],
       }),

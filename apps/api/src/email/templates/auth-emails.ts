@@ -21,15 +21,19 @@ interface InvitationEmailData {
   expiresAt: Date;
   /** FR-4.20: the event they're also invited to work, if any. */
   eventName?: string;
+  /** FR-3.13: the group they join on accepting, if any. */
+  groupName?: string;
 }
 
 /** FR-3.3: the invitation, with a single-use link. */
 export function invitationEmail(data: InvitationEmailData): RenderedEmail {
   const who = data.inviterName ? `${data.inviterName} has invited you` : 'You have been invited';
   const subject = `You're invited to ${data.organizationName} on HamComms`;
-  const intro = data.eventName
-    ? `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}, to help with communications at ${data.eventName}. Once you've joined, you'll find the event under Events and can ask to work it.`
-    : `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}.`;
+  const intro = data.groupName
+    ? `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}, and the group ${data.groupName}. You'll be a member of the group as soon as you accept.`
+    : data.eventName
+      ? `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}, to help with communications at ${data.eventName}. Once you've joined, you'll find the event under Events and can ask to work it.`
+      : `${who} to join ${data.organizationName} on HamComms as ${withArticle(data.roleLabel)}.`;
   const expiry = `This link works once and expires on ${formatDate(data.expiresAt)}.`;
   return {
     subject,

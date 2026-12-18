@@ -114,6 +114,15 @@ export function ProfileForm({
         {isOperator && (
           <CallsignInput
             label="Callsign"
+            hint={
+              <>
+                {profile.previousCallsigns.length > 0 && (
+                  <>Formerly {profile.previousCallsigns.join(', ')}. </>
+                )}
+                A change is recorded and emailed to the account’s address; U.S. callsigns are
+                checked against the FCC’s licence data.
+              </>
+            }
             error={errors.callsign?.message}
             {...form.register('callsign')}
           />

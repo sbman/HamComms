@@ -31,6 +31,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/groups/, 'groups'],
   [/^\/admin\/clubs/, 'clubs'],
   [/^\/admin\/invitations/, 'invitations'],
+  [/^\/admin\/requests/, 'requests-to-join'],
+  [/^\/vouch/, 'requests-to-join'],
   [/^\/admin\/users/, 'users'],
   [/^\/admin\/operators/, 'operators'],
   [/^\/admin\/event-types/, 'event-types'],
@@ -38,6 +40,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/admin\/archive/, 'archive'],
   [/^\/admin\/audit/, 'audit-log'],
   [/^\/admin\/agreement/, 'agreement'],
+  [/^\/admin\/terms/, 'agreement'],
   [/^\/admin\/settings/, 'settings'],
   [/^\/admin\/preview/, 'role-preview'],
 ];

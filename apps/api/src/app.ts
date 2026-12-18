@@ -15,7 +15,8 @@ import { resolveFromRoot, type Config } from './config.ts';
 import { switchableDb, type Database } from './db/client.ts';
 import { enqueueEmail } from './email/email.jobs.ts';
 import type { EmailMessage } from './email/mailer.ts';
-import type { Queue } from './jobs/queue.ts';
+import { checkCallsignChange } from './modules/profile/callsign-changes.ts';
+import { QUEUES, type Queue } from './jobs/queue.ts';
 import type { RouteDeps } from './lib/deps.ts';
 import { clientErrorRoutes } from './modules/client-errors/client-errors.routes.ts';
 import { createErrorReporter, type ErrorReporter } from './lib/error-tracking.ts';
@@ -31,6 +32,13 @@ import { createNominatimGeocoder, noGeocoder, type Geocoder } from './places/geo
 import { placeRoutes } from './modules/places/places.routes.ts';
 import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
 import { clubRoutes } from './modules/groups/clubs.routes.ts';
+import { createLicenceSources } from './modules/invitation-requests/requests.jobs.ts';
+import { invitationRequestRoutes } from './modules/invitation-requests/requests.routes.ts';
+import {
+  processRequest,
+  type RequestDeps,
+} from './modules/invitation-requests/requests.service.ts';
+import type { LicenceSource } from './licences/licences.ts';
 import { groupRoutes } from './modules/groups/groups.routes.ts';
 import { eventInvitationRoutes } from './modules/events/event-invitations.routes.ts';
 import { eventAdminRoutes } from './modules/event-admin/event-admin.routes.ts';
@@ -73,6 +81,8 @@ export interface AppDeps {
   breachCheck?: BreachCheck;
   /** Place lookups; defaults to Nominatim at `GEOCODER_URL` (TR-13.6). */
   geocoder?: Geocoder;
+  /** The licence check's sources; default callook.info then the FCC copy (TR-13.4). */
+  licenceSources?: LicenceSource[];
 }
 
 /** True when the development role switcher should be available (TR-12.7). */
@@ -132,6 +142,17 @@ export async function buildApp(deps: AppDeps) {
       (config.GEOCODER_URL === 'off'
         ? noGeocoder
         : createNominatimGeocoder(config.GEOCODER_URL, config.APP_URL)),
+    // Without a queue (tests), the request is decided at once.
+    processInvitationRequest: (id) =>
+      queue ? queue.send(QUEUES.invitationRequest, { id }) : processRequest(requestDeps, id),
+    checkCallsign: (id) =>
+      queue ? queue.send(QUEUES.callsignCheck, { id }) : checkCallsignChange(requestDeps, id),
+  };
+  const requestDeps: RequestDeps = {
+    db,
+    config,
+    sendEmail: routeDeps.sendEmail,
+    licenceSources: deps.licenceSources ?? createLicenceSources(config, db),
   };
 
   await app.register(healthRoutes, { db });
@@ -151,6 +172,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(eventTypeRoutes, routeDeps);
       await v1.register(groupRoutes, routeDeps);
       await v1.register(clubRoutes, routeDeps);
+      await v1.register(invitationRequestRoutes, { ...routeDeps, requestDeps });
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });

@@ -4,7 +4,11 @@ import { createBackupStore } from './backups/store.ts';
 import { ConfigError, loadConfig, loadDotEnv, type Config } from './config.ts';
 import { closeDb, createDb } from './db/client.ts';
 import { SAMPLE_SCHEMA } from './db/sample-data.ts';
-import { startEmailWorker } from './email/email.jobs.ts';
+import { enqueueEmail, startEmailWorker } from './email/email.jobs.ts';
+import {
+  createLicenceSources,
+  startRequestJobs,
+} from './modules/invitation-requests/requests.jobs.ts';
 import { createSmtpMailer } from './email/mailer.ts';
 import { startQueue, stopQueue } from './jobs/queue.ts';
 import { createErrorReporter } from './lib/error-tracking.ts';
@@ -56,6 +60,16 @@ const app = await buildApp({
   errorReporter: reporter,
 });
 await startEmailWorker(queue, createSmtpMailer(config), logger);
+await startRequestJobs(
+  queue,
+  {
+    db,
+    config,
+    sendEmail: (message) => enqueueEmail(queue, message),
+    licenceSources: createLicenceSources(config, db),
+  },
+  logger,
+);
 
 // Daily backups (TR-11.7), when a backup store is configured.
 const backupStore = createBackupStore(config);

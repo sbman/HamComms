@@ -30,6 +30,12 @@ import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, useSetSignedInUser } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
+/** The current terms of use (FR-21.2). */
+interface Terms {
+  version: number;
+  body: string;
+}
+
 interface InvitationDetails {
   email: string;
   role: InvitationRole;
@@ -48,14 +54,24 @@ interface InvitationDetails {
  * email is typed (and must match the invitation), beside the password.
  */
 function AcceptForm({ token, invitation }: { token: string; invitation: InvitationDetails }) {
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: ({ signal }) => api<Terms>('/api/v1/terms', { signal }),
+  });
   const [password, setPassword] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   // Kept if the person comes back to the first screen, so they needn't type it again.
   const [typedEmail, setTypedEmail] = useState('');
+  if (terms.isError)
+    return (
+      <ErrorState title="Couldn’t load the terms of use" message="Reload the page to try again." />
+    );
+  if (terms.isPending) return <LoadingState label="Loading the terms of use" />;
   return password === null ? (
     <PasswordStep
       token={token}
       email={invitation.email}
+      terms={terms.data}
       typedEmail={typedEmail}
       serverError={passwordError}
       onDone={(chosen, emailTyped) => {
@@ -69,6 +85,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
       token={token}
       invitation={invitation}
       password={password}
+      termsVersion={terms.data.version}
       onBack={(error) => {
         setPasswordError(error ?? null);
         setPassword(null);
@@ -90,7 +107,12 @@ function StepHeading({ children }: { children: ReactNode }) {
 
 const passwordStepSchema = (invitedEmail: string) =>
   z
-    .object({ email: emailSchema, password: passwordSchema, confirm: z.string() })
+    .object({
+      email: emailSchema,
+      password: passwordSchema,
+      confirm: z.string(),
+      acceptTerms: z.boolean(),
+    })
     .refine((v) => v.email === invitedEmail.toLowerCase(), {
       path: ['email'],
       error: INVITATION_EMAIL_MISMATCH,
@@ -98,11 +120,16 @@ const passwordStepSchema = (invitedEmail: string) =>
     .refine((v) => v.password === v.confirm, {
       path: ['confirm'],
       error: 'The passwords don’t match.',
+    })
+    .refine((v) => v.acceptTerms, {
+      path: ['acceptTerms'],
+      error: 'Accept the terms of use to join.',
     });
 
 function PasswordStep({
   token,
   email,
+  terms,
   typedEmail,
   serverError,
   onDone,
@@ -110,6 +137,7 @@ function PasswordStep({
   token: string;
   /** The invited address, which the person types again. */
   email: string;
+  terms: Terms;
   typedEmail: string;
   serverError: string | null;
   onDone: (password: string, typedEmail: string) => void;
@@ -121,7 +149,8 @@ function PasswordStep({
     z.output<ReturnType<typeof passwordStepSchema>>
   >({
     resolver: zodResolver(passwordStepSchema(email)),
-    defaultValues: { email: typedEmail, password: '', confirm: '' },
+    // Coming back from the second step, the terms were already accepted.
+    defaultValues: { email: typedEmail, password: '', confirm: '', acceptTerms: typedEmail !== '' },
   });
   // A password refused at the end (e.g. it contains the name given later) comes back here.
   const { setError } = form;
@@ -175,6 +204,30 @@ function PasswordStep({
         error={errors.confirm?.message}
         {...form.register('confirm')}
       />
+      <div className="flex flex-col gap-2">
+        <h3 className="label-caps">Terms of use</h3>
+        <article
+          aria-label={`Terms of use, version ${terms.version}`}
+          className="lcd rich-text max-h-72 overflow-y-auto p-4"
+          tabIndex={0}
+          dangerouslySetInnerHTML={{ __html: terms.body }}
+        />
+        <label className="flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="focus-ring size-5 accent-[var(--ro-accent-fill)]"
+            aria-invalid={errors.acceptTerms ? true : undefined}
+            aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
+            {...form.register('acceptTerms')}
+          />
+          I have read and accept the terms of use (version {terms.version}).
+        </label>
+        {errors.acceptTerms && (
+          <p id="accept-terms-error" role="alert" className="text-sm text-alert">
+            {errors.acceptTerms.message}
+          </p>
+        )}
+      </div>
       <Button type="submit" disabled={check.isPending}>
         {check.isPending ? 'Checking…' : 'Continue'}
       </Button>
@@ -226,11 +279,13 @@ function ProfileStep({
   token,
   invitation,
   password,
+  termsVersion,
   onBack,
 }: {
   token: string;
   invitation: InvitationDetails;
   password: string;
+  termsVersion: number;
   onBack: (passwordError?: string) => void;
 }) {
   const isOperator = invitation.role !== 'organizer';
@@ -253,8 +308,8 @@ function ProfileStep({
       api<{ user: SessionUser }>('/api/v1/invitations/accept', {
         method: 'POST',
         body: isOperator
-          ? { token, password, ...values }
-          : { token, password, fullName: values.fullName },
+          ? { token, password, termsVersion, ...values }
+          : { token, password, termsVersion, fullName: values.fullName },
       }),
     onSuccess: ({ user }) => {
       setUser(user);

@@ -10,9 +10,11 @@ import {
   text,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { archivedAt, id, timestamps, timestamptz } from '../columns.ts';
 import { events } from './events.ts';
+import { groups } from './groups.ts';
 
 /**
  * Accounts. Operators (including Event Administrators and Administrators,
@@ -32,6 +34,9 @@ export const users = pgTable(
      * two-step sign-in and the current agreement accepted (TR-5.20).
      */
     isEventAdmin: boolean().notNull().default(false),
+    /** FR-18.9: how the account was approved, and by whom (a voucher, inviter or Administrator). */
+    approvalMethod: text({ enum: ['licence', 'voucher', 'invitation', 'admin'] }),
+    approvedBy: uuid().references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
     fullName: text().notNull(),
     callsign: text(),
     mobilePhone: text(),
@@ -148,6 +153,11 @@ export const invitations = pgTable(
     acceptedAt: timestamptz(),
     acceptedUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
     revokedAt: timestamptz(),
+    /** FR-18.9: how the person was approved, copied to their account when they accept. */
+    approvalMethod: text({ enum: ['licence', 'voucher', 'invitation', 'admin'] }),
+    approvedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** FR-3.13: a group the new member joins on accepting. */
+    groupId: uuid().references((): AnyPgColumn => groups.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (t) => [

@@ -85,19 +85,25 @@ export const can = {
   /** FR-1.3, FR-1.19, FR-2.4: manage accounts and roles. */
   manageUsers: (actor: Actor) => actor.isAdmin,
 
-  /** FR-3.6, FR-3.10: see invitations (Administrators: all; event managers: their own). */
-  viewInvitations: (actor: Actor) => actor.isAdmin || managedEventIds(actor).size > 0,
+  /**
+   * FR-3.6, FR-3.10, FR-3.12: see invitations: Administrators all of them;
+   * every operator (members invite people too) the ones they sent.
+   */
+  viewInvitations: (actor: Actor) => actor.isAdmin || actor.kind === 'operator',
 
   /**
-   * FR-3.1, FR-3.2, FR-3.10: Administrators invite Operators and
-   * Administrators. Event Organizers are invited by event managers, linked
-   * only to events they manage (Administrators included: they don't manage
-   * other people's events, FR-1.19).
+   * FR-3.1, FR-3.2, FR-3.10, FR-3.12: Administrators invite Administrators;
+   * any operator invites Operators (within the limits checked by the route).
+   * Event Organizers are invited by event managers, linked only to events they
+   * manage (Administrators included: they don't manage other people's events,
+   * FR-1.19).
    */
   invite: (actor: Actor, role: InvitationRole, eventIds: readonly string[]) =>
     role === 'organizer'
       ? eventIds.length > 0 && eventIds.every((eventId) => manages(actor, eventId))
-      : actor.isAdmin,
+      : role === 'operator'
+        ? actor.isAdmin || actor.kind === 'operator'
+        : actor.isAdmin,
 
   /** FR-3.6, FR-3.10: resend or revoke an invitation. */
   manageInvitation: (actor: Actor, invitation: { invitedBy: string | null }) =>

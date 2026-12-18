@@ -97,7 +97,11 @@ export function LoginPage() {
         </Link>
       </p>
       <p className="mt-2 text-sm text-text-soft">
-        New here? Accounts are by invitation only; ask your group's Administrator.
+        New here? Accounts are by invitation only. Ask a member to invite you, or{' '}
+        <Link to="/request-invitation" className="focus-ring text-accent-text underline">
+          request an invitation
+        </Link>
+        .
       </p>
     </>
   );

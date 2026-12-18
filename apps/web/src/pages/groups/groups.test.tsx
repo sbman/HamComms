@@ -126,22 +126,29 @@ describe('a group’s page (FR-17.5–FR-17.12)', () => {
         ],
       }),
       [`POST /api/v1/groups/${GROUP_ID}/members/p/approve`]: json({ ok: true }),
-      [`POST /api/v1/groups/${GROUP_ID}/invitations`]: json({ invited: 1 }, 201),
+      [`POST /api/v1/groups/${GROUP_ID}/invitations`]: json({ invited: 1, newPeople: 1 }, 201),
     });
     const { container } = renderApp(`/groups/${GROUP_ID}`);
     const members = await screen.findByRole('list', { name: 'Members' });
     expect(members).toHaveTextContent('Asked to join');
     await expectNoAxeViolations(container);
     await userEvent.click(within(members).getByRole('button', { name: 'Approve Parker Operator' }));
-    await userEvent.type(screen.getByLabelText('Invite members by callsign'), 'n3opb');
+    await userEvent.type(
+      screen.getByLabelText('Invite people by callsign or email'),
+      'n3opb new@example.org',
+    );
     await userEvent.click(
       within(screen.getByRole('form', { name: 'Invite members' })).getByRole('button', {
         name: 'Send invitations',
       }),
     );
-    expect(await screen.findByText('Invited 1; we emailed them.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Invited 1 member and invited 1 new person to HamComms; we emailed them.',
+      ),
+    ).toBeInTheDocument();
     expect(bodyOf(api, 'POST', `/groups/${GROUP_ID}/invitations`)).toEqual({
-      callsigns: ['N3OPB'],
+      people: ['n3opb', 'new@example.org'],
     });
   });
 

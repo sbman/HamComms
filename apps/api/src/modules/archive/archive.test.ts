@@ -348,6 +348,11 @@ describe('organization settings (NFR-3.5)', () => {
     reportEditDays: 21,
     eventInvitationsPerWeek: 60,
     inviteMinAccountDays: 7,
+    memberInvitationsPerWeek: 5,
+    licenceCheckEnabled: true,
+    voucherResponseDays: 10,
+    requestRetryDays: 30,
+    requestRetentionDays: 90,
   };
 
   it('an Administrator changes the settings, and the change is audited', async () => {

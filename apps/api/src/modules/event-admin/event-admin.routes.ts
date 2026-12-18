@@ -1,4 +1,5 @@
 import {
+  AGREEMENT_KINDS,
   agreementPublishSchema,
   eventAdminAcceptSchema,
   reasonSchema,
@@ -275,16 +276,18 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       config: { access: 'admin' },
       schema: {
         tags: ['event-admin'],
-        summary: 'Every version of the Event Administrator agreement, newest first (FR-1.19)',
+        summary:
+          'Every version of the Event Administrator agreement, or the terms of use, newest first (FR-1.19)',
+        querystring: z.object({ kind: z.enum(AGREEMENT_KINDS).default('event_admin') }),
         response: { 200: z.object({ versions: z.array(versionSchema) }) },
       },
     },
-    async (): Promise<{ versions: AgreementVersion[] }> => {
+    async (request): Promise<{ versions: AgreementVersion[] }> => {
       const rows = await db
         .select({ agreement: agreements, publishedBy: users.fullName })
         .from(agreements)
         .leftJoin(users, eq(users.id, agreements.publishedBy))
-        .where(eq(agreements.kind, 'event_admin'))
+        .where(eq(agreements.kind, request.query.kind))
         .orderBy(desc(agreements.version));
       const counts = await db
         .select({ agreementId: agreementAcceptances.agreementId, n: count() })
@@ -321,18 +324,20 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         const message = 'Enter the agreement text.';
         throw new AppError(400, 'VALIDATION_ERROR', message, { body: message });
       }
+      const { kind } = request.body;
+      const title = kind === 'terms' ? 'Terms of use' : 'Event Administrator agreement';
       const version = await db.transaction(async (tx) => {
-        const current = await currentAgreement(tx);
+        const current = await currentAgreement(tx, kind);
         const next = (current?.version ?? 0) + 1;
         const [row] = await tx
           .insert(agreements)
-          .values({ kind: 'event_admin', version: next, body, publishedBy: actor.userId })
+          .values({ kind, version: next, body, publishedBy: actor.userId })
           .returning();
         await recordAudit(tx, actor, {
           action: 'create',
           entityType: 'agreement',
           entityId: row!.id,
-          label: `Event Administrator agreement, version ${next}`,
+          label: `${title}, version ${next}`,
         });
         return next;
       });

@@ -162,8 +162,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Everyone signs in with their email address and password. Accounts are by invitation only;
-          there is no way to sign up.
+          Everyone signs in with their email address and password. Accounts are by invitation only:
+          a member invites someone, or they ask for an invitation from the sign-in page (see{' '}
+          <a href="#requests-to-join">Requests to join</a>).
         </p>
         <h3>Forgotten passwords</h3>
         <p>
@@ -243,6 +244,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             phone, Other phone and Mailing address, and the{' '}
             <strong>Share my phone and email with my event team</strong> switch (see{' '}
             <a href="#roles">Roles and what they can do</a>).
+          </li>
+          <li>
+            <strong>Changing your callsign</strong>: type the new one and save. Your events, history
+            and groups move with it, and your earlier callsigns are kept (“Formerly …”). The change
+            is emailed to your address and recorded in the audit log, and if your license class is a
+            U.S. one, the new callsign is checked against the FCC’s licence data for Administrators
+            to see. The old callsign is free for someone else straight away.
           </li>
           <li>
             <strong>Operator details</strong>: T-shirt size (from the sizes in Settings), License
@@ -601,9 +609,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             On the group’s page, Group Managers approve requests to join, remove members, make other
-            Event Administrators Group Managers (<strong>Make Group Manager</strong>), invite
-            members by callsign, and email every member. A group always has at least one Group
-            Manager.
+            Event Administrators Group Managers (<strong>Make Group Manager</strong>), invite people
+            by callsign or email, and email every member. A group always has at least one Group
+            Manager. People who aren’t members of HamComms yet, invited by email, get an invitation
+            to HamComms that also joins them to the group; these count towards the weekly limit for
+            event invitations, and need the Group Manager’s account to be 14 days old.
           </li>
           <li>
             Members see each other’s names and callsigns, and the phone and email of those who share
@@ -1116,8 +1126,30 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       <>
         <p>
           Nobody can sign up on their own; everyone joins by invitation from the{' '}
-          <strong>Invitations</strong> page.
+          <strong>Invitations</strong> page, or by asking for one (see{' '}
+          <a href="#requests-to-join">Requests to join</a>).
         </p>
+        <h3>Who can invite</h3>
+        <ul>
+          <li>
+            <strong>Any Operator</strong> can invite Operators once their account is 14 days old, up
+            to 10 people a week (both set in <a href="#settings">Settings</a>). Operators who don’t
+            run events find the page as <strong>Invite people</strong> in the side navigation, or on{' '}
+            <strong>Mine</strong>. An invitation counts as vouching: the inviter is recorded as who
+            approved the new member.
+          </li>
+          <li>
+            <strong>Administrators</strong> invite Operators and Administrators, without a limit.
+          </li>
+          <li>
+            <strong>Event managers</strong> invite Event Organizers for their events.
+          </li>
+          <li>
+            <strong>Group Managers</strong> can invite people who aren’t members yet from the
+            group’s page, by email; accepting also joins them to the group (see{' '}
+            <a href="#groups">Groups</a>).
+          </li>
+        </ul>
         <h3>Sending invitations</h3>
         <ol>
           <li>
@@ -1171,7 +1203,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Step 1 of 2: Choose a password</strong>: type the email address the invitation
             was sent to (the screen shows it), then choose and confirm a password of at least 12
             characters. Typing the email lets password managers save it as the sign-in name; a
-            different address is refused.
+            different address is refused. The terms of use are shown below, and must be accepted;
+            the version accepted is recorded.
           </li>
           <li>
             <strong>Step 2 of 2: Your details</strong>: full name. Operators and Administrators also
@@ -1186,6 +1219,58 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           accounts that can see the event. <strong>Link an existing login</strong> and{' '}
           <strong>Link login</strong> add an existing Event Organizer;{' '}
           <strong>Invite a new Event Organizer</strong> opens the Invitations page.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'requests-to-join',
+    title: 'Requests to join',
+    content: (
+      <>
+        <p>
+          People without an account choose <strong>request an invitation</strong> on the sign-in
+          page and give their name, callsign, email, the country of their licence, and optionally
+          the callsign of a member who knows them. They confirm their email address from a link
+          (valid 7 days) before anything else happens. The page never says whether an address
+          already has an account; the email tells them what to do instead.
+        </p>
+        <h3>How a request is decided</h3>
+        <ol>
+          <li>
+            <strong>Licence check</strong>: for U.S. licences, HamComms looks the callsign up at
+            callook.info, or in its weekly copy of the FCC’s licence data when callook.info can’t
+            answer. An active licence whose name matches (family name, and the given name or its
+            initial) is approved at once, and the invitation sent. This can be turned off in{' '}
+            <a href="#settings">Settings</a>.
+          </li>
+          <li>
+            <strong>Vouching</strong>: otherwise, if they named a member, that member is emailed and
+            answers on the <strong>Vouch</strong> page (a notice appears on Mine). Vouching sends
+            the invitation; declining, not answering in time (7 days), or an account under 14 days
+            old sends the request to review.
+          </li>
+          <li>
+            <strong>Review</strong>: everything else, including a callsign that already belongs to a
+            member, goes to <strong>Administration › Requests to join</strong>, and Administrators
+            are emailed.
+          </li>
+        </ol>
+        <h3>Reviewing requests</h3>
+        <p>
+          Each request shows what the licence check found (and the name on the licence), the named
+          voucher’s answer, and any note. <strong>Approve and invite</strong> sends the invitation.{' '}
+          <strong>Decline…</strong> asks for an optional reason, which is emailed to them; they can
+          ask again after the waiting period in Settings (30 days to start with). A request whose
+          callsign a member already has can’t be approved until that’s sorted out. Tick{' '}
+          <strong>Include requests still being checked, and decided ones</strong> to see the rest.
+        </p>
+        <p>
+          Each account records how it was approved: licence check, vouched for, invited, or by an
+          Administrator. Request details are deleted 90 days after the decision. The{' '}
+          <a href="#audit-log">audit log</a> keeps every step: each licence lookup (the callook.info
+          address called and its answer, or the date of the FCC copy used), the voucher’s answer,
+          and why a request went to review.
         </p>
       </>
     ),
@@ -1251,7 +1336,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Search</strong> finds people by name, callsign or email.
+            <strong>Search</strong> finds people by name, callsign (including earlier callsigns) or
+            email.
           </li>
           <li>
             <strong>Has gear</strong> shows only people who listed gear in a chosen category, for
@@ -1271,6 +1357,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             address. Make sure the new address is right.
           </li>
           <li>See their gear.</li>
+          <li>
+            See their <strong>Callsign history</strong> (Administrators): each change, who made it,
+            and the licence check of the new callsign (match, name doesn’t match, no licence found,
+            or not checked when their license class isn’t a U.S. one). The check never undoes a
+            change; follow up with the member if something looks wrong. A change you make here is
+            emailed to them too.
+          </li>
           <li>
             See their <strong>History</strong>, and add or remove events worked before HamComms (see{' '}
             <a href="#history">Participation history</a>).
@@ -1450,6 +1543,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           must then accept the new version before using their rights again, so publish only real
           changes.
         </p>
+        <h3>Terms of use</h3>
+        <p>
+          <strong>Administration › Terms of use</strong> works the same way for the terms everyone
+          accepts when they accept their invitation. New members accept the current version; asking
+          existing members to accept a changed version comes in a later release.
+        </p>
       </>
     ),
   },
@@ -1490,7 +1589,28 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Account age before inviting new people (days)</strong>: 14 to start with, so a
-            brand-new account can’t invite strangers.
+            brand-new account can’t invite strangers. It also applies to vouching.
+          </li>
+        </ul>
+        <h3>Requests to join</h3>
+        <ul>
+          <li>
+            <strong>Approve U.S. licensees by the licence check</strong>: on to start with.
+          </li>
+          <li>
+            <strong>Member invitations (per week)</strong>: how many people each Operator can invite
+            to HamComms in a week; 10 to start with.
+          </li>
+          <li>
+            <strong>Days a voucher has to answer</strong>: 7 to start with; then the request goes to
+            review.
+          </li>
+          <li>
+            <strong>Wait before asking again after a decline (days)</strong>: 30 to start with.
+          </li>
+          <li>
+            <strong>Keep decided requests for (days)</strong>: 90 to start with; then their details
+            are deleted.
           </li>
         </ul>
         <h3>Logo</h3>

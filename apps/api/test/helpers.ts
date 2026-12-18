@@ -1,3 +1,4 @@
+import type { LicenceSource } from '../src/licences/licences.ts';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -80,6 +81,8 @@ export async function createTestApp(
     errorReporter?: ErrorReporter;
     /** Place lookups; by default turned off, so tests never call Nominatim. */
     geocoder?: Geocoder;
+    /** U.S. licence lookups; by default none, so requests never reach callook.info. */
+    licenceSources?: LicenceSource[];
   } = {},
 ): Promise<TestContext> {
   const config = testConfig(options.config);
@@ -93,6 +96,7 @@ export async function createTestApp(
     sendEmail: async (message) => void emails.push(message),
     breachCheck: options.breachCheck ?? noBreachCheck,
     geocoder: options.geocoder ?? noGeocoder,
+    licenceSources: options.licenceSources ?? [],
     ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
   });
   await app.ready();
@@ -114,7 +118,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications, invitation_requests, fcc_licences, callsign_changes CASCADE`,
   );
   // Restore the gear categories, agreement and event types the migrations install.
   for (const file of MIGRATION_SEEDS) {
@@ -129,6 +133,7 @@ const MIGRATION_SEEDS = [
   '0001_seed_gear_categories.sql',
   '0003_seed_event_admin_agreement.sql',
   '0005_seed_event_types.sql',
+  '0010_seed_terms_of_use.sql',
 ].map((name) => path.resolve(import.meta.dirname, '../drizzle', name));
 
 export const TEST_PASSWORD = 'correct-horse-battery';

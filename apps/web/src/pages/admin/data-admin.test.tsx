@@ -221,6 +221,11 @@ describe('organization settings (NFR-3.5)', () => {
     eventInvitationsPerWeek: 50,
     inviteMinAccountDays: 14,
     reportEditDays: 14,
+    memberInvitationsPerWeek: 10,
+    licenceCheckEnabled: true,
+    voucherResponseDays: 7,
+    requestRetryDays: 30,
+    requestRetentionDays: 90,
     hasLogo: false,
   };
 
@@ -244,12 +249,18 @@ describe('organization settings (NFR-3.5)', () => {
     await user.type(form.getByLabelText('T-shirt sizes'), 'S, M, L, XL');
     await user.clear(form.getByLabelText('Reports can be edited for (days)'));
     await user.type(form.getByLabelText('Reports can be edited for (days)'), '21');
+    // FR-18.10: the licence check and the request settings.
+    await user.click(form.getByRole('switch', { name: /Approve U.S. licensees/ }));
+    await user.clear(form.getByLabelText('Member invitations (per week)'));
+    await user.type(form.getByLabelText('Member invitations (per week)'), '5');
     await user.click(form.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
     expect(sent).toMatchObject({
       organizationName: 'County ARES',
       tshirtSizes: ['S', 'M', 'L', 'XL'],
       reportEditDays: 21,
+      licenceCheckEnabled: false,
+      memberInvitationsPerWeek: 5,
     });
     expect(screen.getByRole('link', { name: 'Assignments CSV' })).toHaveAttribute(
       'href',

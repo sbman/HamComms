@@ -8,21 +8,32 @@ export const MAIN_NAV = [
   { to: '/profile', label: 'Profile' },
 ];
 
-/** Extra main sections in the side navigation; Event Organizers don't see reports (FR-13.9). */
+/**
+ * Extra main sections in the side navigation; Event Organizers don't see
+ * reports (FR-13.9). Operators who don't run events invite people from here
+ * (FR-3.12); the others have Invitations under Manage or Administration.
+ */
 export function extraNav(user: SessionUser | null | undefined) {
-  return user?.kind === 'operator'
-    ? [
-        { to: '/groups', label: 'Groups' },
-        { to: '/reports', label: 'Reports' },
-      ]
-    : [];
+  if (user?.kind !== 'operator') return [];
+  return [
+    { to: '/groups', label: 'Groups' },
+    { to: '/reports', label: 'Reports' },
+    ...(!user.isAdmin && !runsEvents(user)
+      ? [{ to: '/admin/invitations', label: 'Invite people' }]
+      : []),
+  ];
 }
 
 /** Manages at least one event: owns it as Event Administrator or coordinates it (FR-1.6). */
 export const managesEvents = (user: SessionUser) =>
   user.ownedEventIds.length > 0 || user.coordinatorEventIds.length > 0;
 
-export const canSeeInvitations = (user: SessionUser) => user.isAdmin || managesEvents(user);
+/** Has the Manage section: an Event Administrator or an event manager. */
+const runsEvents = (user: SessionUser) => user.isEventAdmin || managesEvents(user);
+
+/** FR-3.12: any Operator invites people; Event Organizers don't. */
+export const canSeeInvitations = (user: SessionUser) =>
+  user.isAdmin || user.kind === 'operator' || managesEvents(user);
 
 /** The operator directory: everyone for Administrators, their events' operators for event managers (FR-7.7). */
 export const canSeeOperators = (user: SessionUser) => user.isAdmin || managesEvents(user);
@@ -40,10 +51,8 @@ type NavItem = { to: string; label: string };
 export function manageNav(user: SessionUser | null | undefined): NavItem[] {
   if (!user) return [];
   return [
-    ...(user.isEventAdmin || managesEvents(user)
-      ? [{ to: '/manage', label: 'Events I manage' }]
-      : []),
-    ...(!user.isAdmin && canSeeInvitations(user)
+    ...(runsEvents(user) ? [{ to: '/manage', label: 'Events I manage' }] : []),
+    ...(!user.isAdmin && runsEvents(user)
       ? [{ to: '/admin/invitations', label: 'Invitations' }]
       : []),
     ...(!user.isAdmin && canSeeOperators(user)
@@ -58,6 +67,7 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
   if (!user?.isAdmin) return [];
   return [
     { to: '/admin/invitations', label: 'Invitations' },
+    { to: '/admin/requests', label: 'Requests to join' },
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/clubs', label: 'Club applications' },
     { to: '/admin/operators', label: 'Operators' },
@@ -66,6 +76,7 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
     { to: '/admin/archive', label: 'Archive' },
     { to: '/admin/audit', label: 'Audit log' },
     { to: '/admin/agreement', label: 'Agreement' },
+    { to: '/admin/terms', label: 'Terms of use' },
     { to: '/admin/settings', label: 'Settings' },
     { to: '/admin/preview', label: 'Role preview' },
     // The user guide; also opened per page from the top bar's Help button.

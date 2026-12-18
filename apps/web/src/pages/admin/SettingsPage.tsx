@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { settingsSchema, type OrganizationSettingsView } from '@hamcomms/shared';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import {
   Button,
   DisplayField,
   ErrorState,
   FormMessage,
+  LedSwitch,
   LoadingState,
   Select,
 } from '../../components/ui/index.ts';
@@ -86,6 +87,11 @@ function SettingsForm({
       reportEditDays: initial.reportEditDays,
       eventInvitationsPerWeek: initial.eventInvitationsPerWeek,
       inviteMinAccountDays: initial.inviteMinAccountDays,
+      memberInvitationsPerWeek: initial.memberInvitationsPerWeek,
+      licenceCheckEnabled: initial.licenceCheckEnabled,
+      voucherResponseDays: initial.voucherResponseDays,
+      requestRetryDays: initial.requestRetryDays,
+      requestRetentionDays: initial.requestRetentionDays,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -166,10 +172,64 @@ function SettingsForm({
           label="Account age before inviting new people (days)"
           type="number"
           inputMode="numeric"
+          hint="Also before vouching for someone (FR-18.6)."
           error={errors.inviteMinAccountDays?.message}
           {...form.register('inviteMinAccountDays')}
         />
       </div>
+      <fieldset className="flex flex-col gap-5">
+        <legend className="label-caps mb-3">Requests to join (FR-18)</legend>
+        <div className="flex flex-col gap-2">
+          <Controller
+            control={form.control}
+            name="licenceCheckEnabled"
+            render={({ field }) => (
+              <LedSwitch
+                label="Approve U.S. licensees by the licence check"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+          <p className="text-sm text-text-soft">
+            Requests with an active U.S. licence in the requester’s name are approved without
+            review. When off, they are vouched for or reviewed like any other.
+          </p>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DisplayField
+            label="Member invitations (per week)"
+            type="number"
+            inputMode="numeric"
+            hint="For each Operator inviting people to HamComms."
+            error={errors.memberInvitationsPerWeek?.message}
+            {...form.register('memberInvitationsPerWeek')}
+          />
+          <DisplayField
+            label="Days a voucher has to answer"
+            type="number"
+            inputMode="numeric"
+            hint="Then the request goes to review."
+            error={errors.voucherResponseDays?.message}
+            {...form.register('voucherResponseDays')}
+          />
+          <DisplayField
+            label="Wait before asking again after a decline (days)"
+            type="number"
+            inputMode="numeric"
+            error={errors.requestRetryDays?.message}
+            {...form.register('requestRetryDays')}
+          />
+          <DisplayField
+            label="Keep decided requests for (days)"
+            type="number"
+            inputMode="numeric"
+            hint="Then their details are deleted (FR-18.9)."
+            error={errors.requestRetentionDays?.message}
+            {...form.register('requestRetentionDays')}
+          />
+        </div>
+      </fieldset>
       <div>
         <Button type="submit" disabled={isSubmitting}>
           Save settings

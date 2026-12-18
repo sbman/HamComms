@@ -10,6 +10,11 @@ import { ConfirmEmailPage } from './pages/auth/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordResetPages.tsx';
 import { ErrorPage } from './pages/ErrorPage.tsx';
 import { MinePage } from './pages/MinePage.tsx';
+import {
+  ConfirmInvitationRequestPage,
+  RequestInvitationPage,
+} from './pages/join/RequestInvitationPages.tsx';
+import { VouchPage } from './pages/join/VouchPage.tsx';
 import { ClubConfirmationPage } from './pages/groups/ClubConfirmationPage.tsx';
 import { ClubApplyPage, GroupCreatePage } from './pages/groups/GroupNewPages.tsx';
 import { GroupPage } from './pages/groups/GroupPage.tsx';
@@ -68,6 +73,8 @@ export const routes: RouteObject[] = [
           { path: 'accept-invitation', element: <AcceptInvitationPage /> },
           { path: 'confirm-email', element: <ConfirmEmailPage /> },
           { path: 'club-confirmation', element: <ClubConfirmationPage /> },
+          { path: 'request-invitation', element: <RequestInvitationPage /> },
+          { path: 'request-invitation/confirm', element: <ConfirmInvitationRequestPage /> },
         ],
       },
       // Everything else requires sign-in.
@@ -81,6 +88,7 @@ export const routes: RouteObject[] = [
               { path: 'mine', element: <MinePage /> },
               { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
               { path: 'mine/history', element: <HistoryPage /> },
+              { path: 'vouch', element: <VouchPage /> },
               { path: 'reports', element: <ReportsPage /> },
               { path: 'reports/:reportId', element: <ReportPage /> },
               { path: 'reports/:reportId/edit', element: <EditReportPage /> },
@@ -305,6 +313,33 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <ClubApplicationPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/requests',
+                lazy: async () => {
+                  const { InvitationRequestsPage } =
+                    await import('./pages/admin/InvitationRequestsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <InvitationRequestsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/terms',
+                lazy: async () => {
+                  const { AgreementPage } = await import('./pages/admin/AgreementPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <AgreementPage kind="terms" />
                       </RequireRole>
                     ),
                   };

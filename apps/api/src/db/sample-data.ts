@@ -14,6 +14,7 @@ import {
   reports,
   eventRoles,
   clubApplications,
+  invitationRequests,
   eventInvitations,
   eventTypes,
   events,
@@ -360,6 +361,35 @@ export async function insertSampleData(
     representativePhone: '(555) 010-0199',
     note: 'We run the Canyon Rim 50 communications every year.',
   });
+  // FR-18.6, FR-18.7: one request to join waiting for operator1 to vouch, and
+  // one an Administrator needs to review.
+  await db.insert(invitationRequests).values([
+    {
+      fullName: 'Quinn Newcomer',
+      callsign: 'VE7NEW',
+      email: email('requester1'),
+      countryCode: 'CA',
+      voucherCallsign: 'N2OPA',
+      note: 'We worked the Harbour Lights Parade together.',
+      status: 'vouching',
+      confirmedAt: new Date(),
+      licenceResult: 'not_checked',
+      voucherId: byEmail.get(email('operator1'))!,
+      voucherAskedAt: new Date(),
+    },
+    {
+      fullName: 'Pat Volunteer',
+      callsign: 'N0REQ',
+      email: email('requester2'),
+      countryCode: 'US',
+      note: 'I help with our county’s parades.',
+      status: 'review',
+      confirmedAt: new Date(),
+      licenceSource: 'callook',
+      licenceResult: 'name_mismatch',
+      licenceName: 'PATRICIA Q VOLUNTEER-SMITH',
+    },
+  ]);
   // FR-17.10, FR-4.19: the club's own field day, for its members only.
   await db.insert(events).values({
     name: CLUB_EVENT,

@@ -96,6 +96,17 @@ const configSchema = z.object({
    * lookups off, and event managers enter regions by hand (NFR-3.7).
    */
   GEOCODER_URL: z.union([z.literal('off'), z.url()]).default('https://nominatim.openstreetmap.org'),
+  /**
+   * The live licence check for U.S. callsigns in invitation requests
+   * (TR-13.1): callook.info, or `off` to rely on the FCC copy alone.
+   */
+  LICENCE_LOOKUP_URL: z.union([z.literal('off'), z.url()]).default('https://callook.info'),
+  /**
+   * The weekly import of the FCC's amateur licence file, the licence check's
+   * backup (TR-13.3). On in production and off elsewhere unless set.
+   */
+  FCC_IMPORT: z.stringbool().optional(),
+  FCC_IMPORT_URL: z.url().default('https://data.fcc.gov/download/pub/uls/complete/l_amat.zip'),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });

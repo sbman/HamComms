@@ -35,6 +35,7 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     contactSharing: false,
     groupContactSharing: false,
     themePreference: 'system',
+    previousCallsigns: [],
     ...overrides,
   };
 }

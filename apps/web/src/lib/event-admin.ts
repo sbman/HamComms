@@ -1,4 +1,5 @@
 import type {
+  AgreementKind,
   AgreementVersion,
   EventAdminCandidate,
   EventAdminStatus,
@@ -112,21 +113,27 @@ export function useTransferCandidates(eventId: string, enabled: boolean) {
   });
 }
 
-/** Every version of the agreement, for Administrators (FR-1.19). */
-export function useAgreementVersions() {
+/** Every version of the agreement or the terms of use, for Administrators (FR-1.19, FR-21.2). */
+export function useAgreementVersions(kind: AgreementKind = 'event_admin') {
   return useQuery({
-    queryKey: AGREEMENTS_KEY,
+    queryKey: [...AGREEMENTS_KEY, kind],
     queryFn: async ({ signal }) =>
-      (await api<{ versions: AgreementVersion[] }>('/api/v1/admin/agreements', { signal }))
-        .versions,
+      (
+        await api<{ versions: AgreementVersion[] }>(`/api/v1/admin/agreements?kind=${kind}`, {
+          signal,
+        })
+      ).versions,
   });
 }
 
-export function usePublishAgreement() {
+export function usePublishAgreement(kind: AgreementKind = 'event_admin') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: string) =>
-      api<{ version: number }>('/api/v1/admin/agreements', { method: 'POST', body: { body } }),
+      api<{ version: number }>('/api/v1/admin/agreements', {
+        method: 'POST',
+        body: { kind, body },
+      }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: AGREEMENTS_KEY }),

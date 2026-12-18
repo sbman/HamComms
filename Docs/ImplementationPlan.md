@@ -27,8 +27,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 14 | The rename: HamComms and events | Complete (`b57095a`) |
 | 15 | Event Administrators and the system Administrator | Complete (`7e69ffb`) |
 | 16 | Events of every kind: types, locations, drafts | Complete (`fd96bab`) |
-| 17 | Groups and verified clubs | In progress: built and tested; the owner reviews and commits |
-| 18 | Invitation requests, vouching and the licence check | Not started |
+| 17 | Groups and verified clubs | Complete (`06e098f`) |
+| 18 | Invitation requests, vouching and the licence check | In progress: built and tested; the owner reviews and commits |
 | 19 | Finding events and the public landing page | Not started |
 | 20 | Privacy, policies, retention and account data | Not started |
 | 21 | Hardening, guides and moving version 1's data | Not started |
@@ -225,25 +225,38 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** people without accounts can ask to join; requests are approved by the FCC licence check, by a member vouching, or by an Administrator; members can invite people directly.
 
 **Tasks**
-- [ ] Public request form: name, callsign, email, country, optional voucher and note; email confirmation link; unconfirmed requests deleted after 7 days (FR-18.1, FR-18.2)
-- [ ] Responses that never reveal an existing account or request; the email says what to do instead (FR-18.3, NFR-2.9)
-- [ ] Protection: rate limits per address and email, a bot trap field, no CAPTCHA (FR-18.11, TR-5.7)
-- [ ] Licence check module: callook.info live lookup through the job queue, identifying User-Agent, 10-second timeout (TR-13.1, TR-13.7)
-- [ ] FCC backup: weekly scheduled import of `l_amat.zip` into its own table (active licences: callsign, status, expiry, name), replaced in one transaction, left out of backups, can be switched off (TR-13.3, TR-11.7)
-- [ ] Choosing the source and the outcome: active, unexpired, name matched; backup when callook.info fails or is updating; otherwise on to vouching or review (FR-18.4, FR-18.5, TR-13.2, TR-13.4, TR-13.5)
-- [ ] Vouching: email to the named member, vouch or decline in the app, 14-day account age, response period (FR-18.6)
-- [ ] Administrator review queue: approve or decline with reason; outcome emails; waiting period before a new request (FR-18.7, FR-18.8)
-- [ ] Approval record on each account; request details deleted 90 days after the decision (FR-18.9)
-- [ ] Settings: FCC check on or off, voucher period, invitation limits, account age for vouching (FR-18.10, NFR-3.5)
-- [ ] Member invitations: any Operator 14 days or older, 10 a week, counted as vouching (FR-3.12)
-- [ ] Group Manager invitations that also join the group (S) (FR-3.13)
-- [ ] Terms of use accepted on the invitation's first screen, with the version recorded (FR-3.7, FR-21.2)
-- [ ] Audit log: requests, decisions, vouches (FR-16.3)
+- [x] Public request form: name, callsign, email, country, optional voucher and note; email confirmation link; unconfirmed requests deleted after 7 days (FR-18.1, FR-18.2)
+- [x] Responses that never reveal an existing account or request; the email says what to do instead (FR-18.3, NFR-2.9)
+- [x] Protection: rate limits per address and email, a bot trap field, no CAPTCHA (FR-18.11, TR-5.7)
+- [x] Licence check module: callook.info live lookup through the job queue, identifying User-Agent, 10-second timeout (TR-13.1, TR-13.7)
+- [x] FCC backup: weekly scheduled import of `l_amat.zip` into its own table (active licences: callsign, status, expiry, name), replaced in one transaction, left out of backups, can be switched off (TR-13.3, TR-11.7)
+- [x] Choosing the source and the outcome: active, unexpired, name matched; backup when callook.info fails or is updating; otherwise on to vouching or review (FR-18.4, FR-18.5, TR-13.2, TR-13.4, TR-13.5)
+- [x] Vouching: email to the named member, vouch or decline in the app, 14-day account age, response period (FR-18.6)
+- [x] Administrator review queue: approve or decline with reason; outcome emails; waiting period before a new request (FR-18.7, FR-18.8)
+- [x] Approval record on each account; request details deleted 90 days after the decision (FR-18.9)
+- [x] Settings: FCC check on or off, voucher period, invitation limits, account age for vouching (FR-18.10, NFR-3.5)
+- [x] Member invitations: any Operator 14 days or older, 10 a week, counted as vouching (FR-3.12)
+- [x] Group Manager invitations that also join the group (S) (FR-3.13)
+- [x] Terms of use accepted on the invitation's first screen, with the version recorded (FR-3.7, FR-21.2)
+- [x] Audit log: requests, decisions, vouches (FR-16.3)
 
 **Exit criteria**
-- [ ] A U.S. request with a matching active licence becomes an invitation without anyone acting; a request vouched for by a member does too; anything else reaches the review queue; with callook.info down the backup decides; with both down the request goes to review (tests with fake sources, and one browser journey)
+- [x] A U.S. request with a matching active licence becomes an invitation without anyone acting; a request vouched for by a member does too; anything else reaches the review queue; with callook.info down the backup decides; with both down the request goes to review (tests with fake sources, and one browser journey)
 
 **Notes**
+- **Data:** migration `0009_invitation_requests`: `invitation_requests` (the request; status unconfirmed, checking, vouching, review, approved or declined; confirmation link; licence source, result and name; voucher and answer; decision and the invitation sent), `fcc_licences` (callsign, status, expiry, names; left out of backups' data). Users and invitations record `approval_method` (licence, voucher, invitation, admin) and `approved_by`; invitations can carry a `group_id` to join on acceptance. New settings: member invitations a week (10), licence check on, voucher response days (7), retry days (30), request retention days (90). Agreements gain a kind, `terms`; migration `0010_seed_terms_of_use` installs version 1 from the draft in `Docs/policies/`.
+- **Licence check** (`src/licences/`): `createCallookSource` (VALID, INVALID or UPDATING; 10-second timeout; `HamComms/2.0 (+APP_URL)` User-Agent), `createFccSource` (unavailable when empty or over 7 days old), `checkLicence` falls through sources that can't answer, `namesMatch` (family name, and given name or initial; accents, punctuation and suffixes ignored; a double family name matches its last word). `loadFccZip` reads HD.dat (active licences) and EN.dat (licensee names) from `l_amat.zip` and replaces the table in one transaction. Settings `LICENCE_LOOKUP_URL` and `FCC_IMPORT` (on in production only, unless set).
+- **Requests** (`modules/invitation-requests/`): the public form (`POST /invitation-requests`, always 202; the trap field and 3 a day per address quietly drop requests; asking again replaces an unconfirmed request, whose link stops working), the confirmation link, then a job: U.S. licence check → named voucher (emailed; answers on `/vouch`; an account under 14 days old, declining or not answering in 7 days sends it to review) → the review queue (`/admin/requests`, Administrators emailed). A callsign a member already has always goes to review and can't be approved. Existing members, open invitations (re-sent with a fresh link), pending and recently declined requests get the right email instead. Hourly maintenance expires late vouchers and deletes old requests; the FCC import runs Sundays.
+- **Member invitations (FR-3.12):** any Operator 14 days old can invite Operators, 10 a week (Administrators unlimited); recorded as vouching (`approval_method = invitation`). The Invitations page is open to Operators ("Invite people" in the navigation and on Mine). Event Organizers can no longer list invitations.
+- **Group invitations (FR-3.13):** a group's invite form takes callsigns or emails; emails without an account get a HamComms invitation that joins the group on acceptance, counted against the weekly event-invitation limit and needing a 14-day-old account.
+- **Terms of use (FR-21.2):** shown on the invitation's first screen with an accept box; the version is sent with the account and recorded (`TERMS_CHANGED` if it changed meanwhile). Administrators publish new versions at Administration › Terms of use (the Agreement page with `kind="terms"`). Asking existing members to accept a changed version is Phase 20.
+- **Audit:** requests (created), approvals (how), vouches and declines, and every step of deciding a request (owner's request after the first review): the licence check's outcome with each lookup (the callook.info address called and its answer, or the FCC copy's import date and what it found, or why a source couldn't answer), why a check was skipped, the voucher asked, too new, not a member or not answering, and why it went to review.
+- **Seed:** Quinn Newcomer (VE7NEW) waiting for operator1 to vouch, and Pat Volunteer (N0REQ, a licence name mismatch) in the review queue.
+- **Tests:** API tests for the licence sources (callook.info replies, the fallback, the FCC zip loader with a built zip and its 7-day limit, name matching), the request flow with fake sources (licence approval, mismatch, backup, both down, outside the U.S., check turned off, vouching, declining, late and too-new vouchers, Administrator approval and decline, waiting period, taken callsigns, same answers for members, invitations and pending requests, the trap and daily limit, single-use links, access), member invitation limits, terms acceptance and publishing, group invitations of new people. Web tests for the request form, confirmation, vouching (and the Mine notice), the review queue, operator invitations, terms on the invitation and the new settings. Browser journeys: a request (a Canadian licence, so nothing is looked up) confirmed by email, reviewed and approved; a member vouching.
+- **Callsign changes (owner's request after the first review; FR-7.14–FR-7.16, Requirements 2.5):** migration `0011_callsign_changes`. Every change, by the member or an Administrator, is recorded (`callsign_changes`), audited and emailed to the account's address (`recordCallsignChange`, `modules/profile/callsign-changes.ts`). Earlier callsigns show as "formerly …" on the profile and the operator page, the operator search finds them, and a voucher named by an earlier callsign is asked when nobody holds it now (`formerHolder`). A member with a U.S. licence class has the new callsign checked from the job queue (`callsign.check`) like requests, with each lookup in the audit log and the result in the Administrators' Callsign history; it never undoes the change. A callsign given up is free at once (not held back: authorities reissue callsigns); the current holder always wins over an earlier one.
+- **Found by the browser tests:** approving a request for an address that someone had invited meanwhile hit the one-open-invitation rule and failed; approval now re-sends that invitation. `pnpm db:seed` also clears invitations to seeded addresses. Jobs are shared by every server on the same database, so a running `pnpm dev` can take a browser test's request job; the journey uses a Canadian licence so nothing is looked up whichever server takes it.
+- **Checks:** `pnpm check` passes (584 API, 177 web, 23 shared tests); browser tests 54 passed in development and 49 against the production build.
+- **For the owner:** after pulling, run `pnpm db:migrate` and `pnpm db:seed`. In development the weekly FCC import stays off unless `FCC_IMPORT=true`; the live callook.info lookup is on unless `LICENCE_LOOKUP_URL=off`.
 
 ---
 

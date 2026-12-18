@@ -133,9 +133,9 @@ function MembersSection({ group }: { group: GroupDetail }) {
             }),
   );
   const invite = useGroupChange(group.id, (list: string[]) =>
-    api<{ invited: number }>(`/api/v1/groups/${group.id}/invitations`, {
+    api<{ invited: number; newPeople: number }>(`/api/v1/groups/${group.id}/invitations`, {
       method: 'POST',
-      body: { callsigns: list },
+      body: { people: list },
     }),
   );
   const run = (userId: string, action: 'approve' | 'remove' | 'manager' | 'member') => {
@@ -234,24 +234,26 @@ function MembersSection({ group }: { group: GroupDetail }) {
             invite.mutate(list, {
               onSuccess: (r) => {
                 setCallsigns('');
-                setMessage({ tone: 'success', text: `Invited ${r.invited}; we emailed them.` });
+                setMessage({ tone: 'success', text: invitedText(r) });
               },
               onError: (err) => setMessage({ tone: 'error', text: errorText(err) }),
             });
           }}
         >
           <label htmlFor={inviteId} className="label-caps">
-            Invite members by callsign
+            Invite people by callsign or email
           </label>
           <input
             id={inviteId}
             value={callsigns}
-            onChange={(e) => setCallsigns(e.target.value.toUpperCase())}
+            onChange={(e) => setCallsigns(e.target.value)}
             className="focus-ring lcd h-11 px-3 font-readout"
             aria-describedby={`${inviteId}-hint`}
           />
           <p id={`${inviteId}-hint`} className="text-sm text-text-soft">
-            Separate callsigns with spaces or commas. They must already be members of HamComms.
+            Separate them with spaces or commas. Members are invited by callsign or email; people
+            who aren’t members yet, by email, get an invitation to HamComms that also joins them to
+            the group.
           </p>
           <div>
             <Button
@@ -642,4 +644,16 @@ export function GroupPage() {
       </div>
     </>
   );
+}
+
+/** What a group invitation did: members invited, and new people invited to HamComms (FR-3.13). */
+function invitedText({ invited, newPeople }: { invited: number; newPeople: number }) {
+  const parts = [
+    invited > 0 && `Invited ${invited} ${invited === 1 ? 'member' : 'members'}`,
+    newPeople > 0 &&
+      `invited ${newPeople} new ${newPeople === 1 ? 'person' : 'people'} to HamComms`,
+  ].filter(Boolean) as string[];
+  if (parts.length === 0) return 'Everyone listed is already a member or invited.';
+  const text = parts.join(' and ');
+  return `${text[0]!.toUpperCase()}${text.slice(1)}; we emailed them.`;
 }

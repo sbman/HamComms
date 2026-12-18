@@ -6,6 +6,7 @@ import { requireActor } from '../../auth/auth.hooks.ts';
 import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import {
   assignments,
+  callsignChanges,
   eventRequests,
   gearCategories,
   gearItems,
@@ -15,7 +16,27 @@ import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { gearItemResponseSchema, knownIcon, listGear } from '../gear/gear.service.ts';
+import {
+  callsignHistory,
+  previousCallsigns,
+  recordCallsignChange,
+} from '../profile/callsign-changes.ts';
 import { profileSchema, toProfile, updateProfile } from '../profile/profile.service.ts';
+
+const callsignHistorySchema = z.object({
+  oldCallsign: z.string(),
+  newCallsign: z.string(),
+  changedAt: z.string(),
+  changedBy: z.string(),
+  licence: z.object({
+    result: z
+      .enum(['match', 'name_mismatch', 'not_found', 'inactive', 'unavailable', 'not_checked'])
+      .nullable(),
+    source: z.enum(['callook', 'fcc']).nullable(),
+    name: z.string().nullable(),
+    checkedAt: z.string().nullable(),
+  }),
+});
 
 const operatorSummarySchema = z.object({
   id: z.string(),
@@ -67,7 +88,8 @@ function involvedIn(db: RouteDeps['db'], actor: Actor): SQL | undefined {
  * profiles; event managers see, read-only, the operators involved in their
  * events (FR-7.7). Searching all operators comes with Phase 19.
  */
-export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) => {
+  const { db } = deps;
   const requireDirectory = (actor: Actor) => {
     if (!can.viewOperators(actor)) throw forbidden();
   };
@@ -107,6 +129,18 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
                   ilike(users.fullName, pattern),
                   ilike(users.callsign, pattern),
                   ilike(users.email, pattern),
+                  // FR-7.15: found by an earlier callsign too.
+                  exists(
+                    db
+                      .select({ one: sql`1` })
+                      .from(callsignChanges)
+                      .where(
+                        and(
+                          eq(callsignChanges.userId, users.id),
+                          ilike(callsignChanges.oldCallsign, pattern),
+                        ),
+                      ),
+                  ),
                 )
               : undefined,
             categoryId
@@ -171,7 +205,12 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         summary: "Someone's full profile and gear (FR-7.6, FR-8.5)",
         params: idParams,
         response: {
-          200: z.object({ profile: profileSchema, gear: z.array(gearItemResponseSchema) }),
+          200: z.object({
+            profile: profileSchema,
+            gear: z.array(gearItemResponseSchema),
+            /** FR-7.16: callsign changes with their licence checks; Administrators only. */
+            callsignHistory: z.array(callsignHistorySchema).optional(),
+          }),
           403: errorResponseSchema,
           404: errorResponseSchema,
         },
@@ -185,10 +224,14 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         .from(users)
         .where(and(eq(users.id, request.params.id), involvedIn(db, actor)));
       if (!user) throw notFound('Person not found.');
-      const profile = toProfile(user);
+      const profile = toProfile(user, await previousCallsigns(db, user));
       // An event manager needs to reach them, not to know where they live.
       if (!can.manageProfiles(actor)) profile.mailingAddress = null;
-      return { profile, gear: await listGear(db, user.id) };
+      return {
+        profile,
+        gear: await listGear(db, user.id),
+        ...(actor.isAdmin ? { callsignHistory: await callsignHistory(db, user.id) } : {}),
+      };
     },
   );
 
@@ -213,6 +256,8 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
       if (!user) throw notFound('Person not found.');
       const updated = await updateProfile(db, user, request.body);
+      // FR-7.14: the callsign has its own audit entry, notice and licence check.
+      await recordCallsignChange(deps, user, updated, requireActor(request));
       await recordAudit(db, requireActor(request), {
         action: 'update',
         entityType: 'user',
@@ -222,7 +267,6 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         changes: diff(user, updated, [
           'email',
           'fullName',
-          'callsign',
           'mobilePhone',
           'secondaryPhone',
           'mailingAddress',
@@ -234,7 +278,7 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
           'groupContactSharing',
         ]),
       });
-      return { profile: toProfile(updated) };
+      return { profile: toProfile(updated, await previousCallsigns(db, updated)) };
     },
   );
 };

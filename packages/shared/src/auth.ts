@@ -160,6 +160,8 @@ export const acceptInvitationSchema = z.object({
   groupContactSharing: z.boolean().optional(),
   /** Required for operators; one of the organization's sizes. */
   tshirtSize: z.string().trim().max(20).optional(),
+  /** FR-3.7, FR-21.2: the version of the terms of use accepted. */
+  termsVersion: z.number().int().min(1, { error: 'Accept the terms of use.' }),
 });
 
 /**
@@ -175,6 +177,8 @@ export const invitationPasswordSchema = z.object({
   token: z.string().min(1),
   email: emailSchema,
   password: passwordSchema,
+  /** FR-3.7, FR-21.2: the version of the terms of use shown, accepted on this screen. */
+  termsVersion: z.number().int().min(1).optional(),
 });
 
 export const INVITATION_EMAIL_MISMATCH = 'This isn’t the address your invitation was sent to.';

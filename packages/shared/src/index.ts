@@ -18,3 +18,4 @@ export * from './preview.ts';
 export * from './client-errors.ts';
 export * from './roles.ts';
 export * from './groups.ts';
+export * from './requests-to-join.ts';

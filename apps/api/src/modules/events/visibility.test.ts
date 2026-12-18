@@ -120,6 +120,7 @@ describe('who sees an event: Draft, Public, Invite only and invitations (FR-4.3,
       url: '/api/v1/invitations/accept',
       payload: {
         token,
+        termsVersion: 1,
         password: 'a-good-long-password',
         fullName: 'Nova Newcomer',
         callsign: 'N9NEW',

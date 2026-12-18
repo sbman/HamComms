@@ -1,4 +1,9 @@
-import type { GearItem, Profile } from '@hamcomms/shared';
+import {
+  LICENCE_RESULT_LABELS,
+  type CallsignChangeView,
+  type GearItem,
+  type Profile,
+} from '@hamcomms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
@@ -46,18 +51,19 @@ export function OperatorDetailPage() {
   const detail = useQuery({
     queryKey: ['operator', id],
     queryFn: ({ signal }) =>
-      api<{ profile: Profile; gear: GearItem[] }>(`/api/v1/operators/${id}`, { signal }),
+      api<{ profile: Profile; gear: GearItem[]; callsignHistory?: CallsignChangeView[] }>(
+        `/api/v1/operators/${id}`,
+        { signal },
+      ),
   });
 
   const save = async (changes: ProfileChanges) => {
-    const { profile } = await api<{ profile: Profile }>(`/api/v1/operators/${id}`, {
+    await api<{ profile: Profile }>(`/api/v1/operators/${id}`, {
       method: 'PATCH',
       body: changes,
     });
-    queryClient.setQueryData(['operator', id], (old: { gear: GearItem[] } | undefined) => ({
-      gear: old?.gear ?? [],
-      profile,
-    }));
+    // Refetched, so a callsign change appears in the history.
+    await queryClient.invalidateQueries({ queryKey: ['operator', id] });
     await queryClient.invalidateQueries({ queryKey: ['operators'] });
   };
 
@@ -67,7 +73,7 @@ export function OperatorDetailPage() {
       <ErrorState message="Couldn't load this person." onRetry={() => void detail.refetch()} />
     );
   }
-  const { profile, gear } = detail.data;
+  const { profile, gear, callsignHistory } = detail.data;
 
   return (
     <>
@@ -78,6 +84,9 @@ export function OperatorDetailPage() {
       </p>
       <PageHeader title={profile.callsign ?? profile.fullName}>
         {profile.callsign ? profile.fullName : null}
+        {profile.previousCallsigns.length > 0 && (
+          <> · formerly {profile.previousCallsigns.join(', ')}</>
+        )}
       </PageHeader>
       <div className="grid gap-10 xl:grid-cols-2">
         <div className="max-w-xl">
@@ -93,6 +102,9 @@ export function OperatorDetailPage() {
             <ProfileSummary profile={profile} />
           )}
         </div>
+        {callsignHistory && callsignHistory.length > 0 && (
+          <CallsignHistory changes={callsignHistory} />
+        )}
         {profile.kind === 'operator' && (
           <section aria-labelledby="gear-heading" className="flex max-w-xl flex-col gap-3">
             <h2 id="gear-heading" className="label-caps">
@@ -114,5 +126,37 @@ export function OperatorDetailPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** FR-7.14, FR-7.16: callsign changes and their licence checks, for Administrators. */
+function CallsignHistory({ changes }: { changes: CallsignChangeView[] }) {
+  return (
+    <section aria-labelledby="callsign-history-heading" className="flex max-w-xl flex-col gap-3">
+      <h2 id="callsign-history-heading" className="label-caps">
+        Callsign history
+      </h2>
+      <ol className="flex flex-col gap-3">
+        {changes.map((c) => (
+          <li key={c.changedAt} className="lcd flex flex-col gap-1 p-4 text-sm">
+            <p>
+              <span className="font-readout">{c.oldCallsign}</span> →{' '}
+              <span className="font-readout text-accent-text">{c.newCallsign}</span>
+            </p>
+            <p className="text-text-soft">
+              {new Date(c.changedAt).toLocaleString()} · changed by {c.changedBy}
+            </p>
+            <p>
+              Licence check:{' '}
+              {c.licence.result ? LICENCE_RESULT_LABELS[c.licence.result] : 'waiting to run'}
+              {c.licence.name && <> (licence name: {c.licence.name})</>}
+              {c.licence.source && (
+                <> · from {c.licence.source === 'callook' ? 'callook.info' : 'the FCC copy'}</>
+              )}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

@@ -139,6 +139,24 @@ export interface Profile {
   /** FR-7.8 (b): share them with the members of my groups. */
   groupContactSharing: boolean;
   themePreference: ThemePreferenceValue;
+  /** FR-7.15: earlier callsigns, newest first. */
+  previousCallsigns: string[];
+}
+
+/** A callsign change with its licence check, as Administrators see it (FR-7.14, FR-7.16). */
+export interface CallsignChangeView {
+  oldCallsign: string;
+  newCallsign: string;
+  changedAt: string;
+  /** "themselves", or the Administrator's name. */
+  changedBy: string;
+  licence: {
+    result:
+      'match' | 'name_mismatch' | 'not_found' | 'inactive' | 'unavailable' | 'not_checked' | null;
+    source: 'callook' | 'fcc' | null;
+    name: string | null;
+    checkedAt: string | null;
+  };
 }
 
 export const gearItemSchema = z.object({

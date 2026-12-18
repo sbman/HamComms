@@ -55,6 +55,7 @@ export const AUDIT_ENTITY_LABELS = {
   agreement: 'Agreement',
   group: 'Group',
   'club-application': 'Club application',
+  'invitation-request': 'Invitation request',
 } as const;
 export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
 
@@ -137,6 +138,32 @@ export const settingsSchema = z.object({
     .int()
     .min(0, { error: 'At least 0.' })
     .max(365, { error: 'At most 365 days.' }),
+  /** FR-3.12: invitations each member may send a week. */
+  memberInvitationsPerWeek: z.coerce
+    .number({ error: 'Enter a number.' })
+    .int()
+    .min(0, { error: 'At least 0.' })
+    .max(1000, { error: 'At most 1,000.' }),
+  /** FR-18.10: approve U.S. requests whose licence matches, without anyone acting. */
+  licenceCheckEnabled: z.boolean(),
+  /** FR-18.7: days a voucher has to answer. */
+  voucherResponseDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(1, { error: 'At least 1 day.' })
+    .max(60, { error: 'At most 60 days.' }),
+  /** FR-18.8: days before a declined requester may ask again. */
+  requestRetryDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(0, { error: 'At least 0.' })
+    .max(365, { error: 'At most 365 days.' }),
+  /** FR-18.9: days a decided request's details are kept. */
+  requestRetentionDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(7, { error: 'At least 7 days.' })
+    .max(3650, { error: 'At most 3,650 days.' }),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {

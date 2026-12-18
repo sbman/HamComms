@@ -40,6 +40,8 @@ export async function sendInvitationEmail(
   token: string,
   /** FR-4.20: the event the invitation also invites them to. */
   eventName?: string,
+  /** FR-3.13: the group they join on accepting. */
+  groupName?: string,
 ): Promise<void> {
   const { db, config, sendEmail } = deps;
   const { organizationName } = await getSettings(db);
@@ -58,6 +60,7 @@ export async function sendInvitationEmail(
       acceptUrl: acceptUrl(config, token),
       expiresAt: invitation.expiresAt,
       ...(eventName ? { eventName } : {}),
+      ...(groupName ? { groupName } : {}),
     }),
   });
 }
@@ -70,6 +73,11 @@ export async function createInvitation(
     role: InvitationRole;
     eventIds: readonly string[];
     invitedBy: string | null;
+    /** FR-18.9: how they were approved; an invitation by a member counts as vouching. */
+    approvalMethod?: 'licence' | 'voucher' | 'invitation' | 'admin';
+    approvedBy?: string | null;
+    /** FR-3.13: a group they join on accepting. */
+    groupId?: string | null;
   },
 ): Promise<{ invitation: Invitation; token: string }> {
   const token = randomToken();
@@ -83,6 +91,9 @@ export async function createInvitation(
         tokenHash: hashToken(token),
         invitedBy: input.invitedBy,
         expiresAt,
+        approvalMethod: input.approvalMethod ?? 'invitation',
+        approvedBy: input.approvedBy === undefined ? input.invitedBy : input.approvedBy,
+        groupId: input.groupId ?? null,
       })
       .returning();
     if (!created) throw new Error('Invitation was not created.');

@@ -16,6 +16,10 @@ export interface RouteDeps {
   storage: FileStorage;
   /** Place lookups (TR-13.6); tests substitute a fake. */
   geocoder: Geocoder;
+  /** FR-18.4: decide a confirmed invitation request, from the job queue (inline in tests). */
+  processInvitationRequest: (requestId: string) => Promise<unknown>;
+  /** FR-7.16: check a changed callsign's licence, from the job queue (inline in tests). */
+  checkCallsign: (changeId: string) => Promise<unknown>;
 }
 
 /** Rate limit for login, reset and invitation endpoints (TR-5.7). */

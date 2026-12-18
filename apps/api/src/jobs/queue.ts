@@ -6,6 +6,13 @@ export const QUEUE_SCHEMA = 'pgboss';
 export const QUEUES = {
   email: 'email.send',
   backup: 'backup.daily',
+  /** FR-18.4–FR-18.6: deciding a confirmed invitation request. */
+  invitationRequest: 'invitation-request.check',
+  callsignCheck: 'callsign.check',
+  /** FR-18.2, FR-18.7, FR-18.9: expiring and removing requests, hourly. */
+  requestMaintenance: 'invitation-request.maintenance',
+  /** TR-13.3: the weekly FCC licence import. */
+  fccImport: 'fcc.import',
 } as const;
 
 type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -14,6 +21,11 @@ const QUEUE_OPTIONS: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   [QUEUES.email]: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
   // A failed backup is tried twice more, 15 minutes apart; one run can take a while.
   [QUEUES.backup]: { retryLimit: 2, retryDelay: 900, expireInSeconds: 3600 },
+  [QUEUES.invitationRequest]: { retryLimit: 3, retryDelay: 60, expireInSeconds: 120 },
+  [QUEUES.callsignCheck]: { retryLimit: 3, retryDelay: 60, expireInSeconds: 120 },
+  [QUEUES.requestMaintenance]: { retryLimit: 1, expireInSeconds: 600 },
+  // The download is large; a failed import is tried again an hour later.
+  [QUEUES.fccImport]: { retryLimit: 2, retryDelay: 3600, expireInSeconds: 3600 },
 };
 
 export type Queue = PgBoss;

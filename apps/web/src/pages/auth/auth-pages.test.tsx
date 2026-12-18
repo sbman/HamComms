@@ -80,6 +80,15 @@ describe('accept invitation page (FR-3.7)', () => {
       tshirtSizes: ['S', 'M', 'L'],
     });
   const passwordOk = { 'POST /api/v1/invitations/check-password': json({ ok: true }) };
+  // FR-21.2: the terms of use shown on the first screen.
+  const termsOk = {
+    'GET /api/v1/terms': json({
+      version: 3,
+      body: '<h2>Terms of use</h2><p>Volunteer responsibly.</p>',
+      publishedAt: '2026-12-01T00:00:00Z',
+    }),
+  };
+  const termsBox = () => screen.getByRole('checkbox', { name: /accept the terms of use/ });
 
   /** Fills in the first screen and continues to the profile screen. */
   async function choosePassword(password = 'a-good-long-password') {
@@ -87,12 +96,17 @@ describe('accept invitation page (FR-3.7)', () => {
     if (!(email as HTMLInputElement).value) await userEvent.type(email, 'new@example.org');
     await userEvent.type(screen.getByLabelText('Password'), password);
     await userEvent.type(screen.getByLabelText('Confirm password'), password);
+    if (!(termsBox() as HTMLInputElement).checked) await userEvent.click(termsBox());
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: 'Step 2 of 2: Your details' });
   }
 
   it('the first screen is only the email and password, so password managers save the email as the username', async () => {
-    fakeApi({ ...signedInAs(null), 'GET /api/v1/invitations/lookup': lookup('operator') });
+    fakeApi({
+      ...signedInAs(null),
+      ...termsOk,
+      'GET /api/v1/invitations/lookup': lookup('operator'),
+    });
     const { container } = renderApp('/accept-invitation?token=abc');
     expect(
       await screen.findByRole('heading', { name: 'Step 1 of 2: Choose a password' }),
@@ -110,6 +124,7 @@ describe('accept invitation page (FR-3.7)', () => {
       email,
       screen.getByLabelText('Password'),
       screen.getByLabelText('Confirm password'),
+      termsBox(),
     ]);
     for (const field of [
       screen.getByLabelText('Password'),
@@ -120,9 +135,34 @@ describe('accept invitation page (FR-3.7)', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('FR-3.7 FR-21.2 shows the terms of use on the first screen, and they must be accepted', async () => {
+    const api = fakeApi({
+      ...signedInAs(null),
+      ...termsOk,
+      'GET /api/v1/invitations/lookup': lookup('operator'),
+      ...passwordOk,
+    });
+    renderApp('/accept-invitation?token=abc');
+    expect(
+      await screen.findByRole('article', { name: 'Terms of use, version 3' }),
+    ).toHaveTextContent('Volunteer responsibly.');
+    await userEvent.type(screen.getByLabelText('Email'), 'new@example.org');
+    await userEvent.type(screen.getByLabelText('Password'), 'a-good-long-password');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'a-good-long-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Accept the terms of use to join.')).toBeInTheDocument();
+    expect(api.mock.calls.some(([url]) => String(url).includes('check-password'))).toBe(false);
+    await userEvent.click(termsBox());
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Step 2 of 2: Your details' }),
+    ).toBeInTheDocument();
+  });
+
   it('checks the email and password before the profile screen, and stays on the first screen if either is wrong', async () => {
     const api = fakeApi({
       ...signedInAs(null),
+      ...termsOk,
       'GET /api/v1/invitations/lookup': lookup('operator'),
       'POST /api/v1/invitations/check-password': json(
         {
@@ -138,6 +178,7 @@ describe('accept invitation page (FR-3.7)', () => {
     renderApp('/accept-invitation?token=abc');
     // The typed email must be the invited address.
     await userEvent.type(await screen.findByLabelText('Email'), 'someone.else@example.org');
+    await userEvent.click(termsBox());
     await userEvent.type(screen.getByLabelText('Password'), 'a-good-long-password');
     await userEvent.type(screen.getByLabelText('Confirm password'), 'a-good-long-password');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -163,6 +204,7 @@ describe('accept invitation page (FR-3.7)', () => {
   it('FR-3.7 FR-7.3 asks operators for callsign, phone, contact sharing (off by default) and a required T-shirt size', async () => {
     fakeApi({
       ...signedInAs(null),
+      ...termsOk,
       'GET /api/v1/invitations/lookup': lookup('operator'),
       ...passwordOk,
     });
@@ -188,6 +230,7 @@ describe('accept invitation page (FR-3.7)', () => {
   it('does not ask Event Organizers for operator details', async () => {
     fakeApi({
       ...signedInAs(null),
+      ...termsOk,
       'GET /api/v1/invitations/lookup': lookup('organizer'),
       ...passwordOk,
     });
@@ -204,6 +247,7 @@ describe('accept invitation page (FR-3.7)', () => {
     let refuse = true;
     const api = fakeApi({
       ...signedInAs(null),
+      ...termsOk,
       'GET /api/v1/invitations/lookup': lookup('operator'),
       ...passwordOk,
       'POST /api/v1/invitations/accept': () => {
@@ -247,6 +291,7 @@ describe('accept invitation page (FR-3.7)', () => {
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({
       token: 'abc',
       password: 'a-good-long-password',
+      termsVersion: 3,
       fullName: 'Parker Operator',
       callsign: 'N2OPA',
       mobilePhone: '(555) 010-0101',
@@ -259,6 +304,7 @@ describe('accept invitation page (FR-3.7)', () => {
   it('explains an invalid or expired link', async () => {
     fakeApi({
       ...signedInAs(null),
+      ...termsOk,
       'GET /api/v1/invitations/lookup': json(
         {
           error: {

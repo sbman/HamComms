@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.4 (Draft)
+**Version:** 2.5 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -18,6 +18,7 @@
 | 2.2 | 2026-12-17 | Event visibility (FR-4.18–FR-4.23) replaces FR-17.11's three settings: Public, Group (any group or club the Event Administrator manages, not only the owning group) and Invite only, with event invitations to existing members and to new people (new people limited to 50 a week per event manager). Public events may stay off the public page. References to FR-17.11 now point to FR-4.18. |
 | 2.3 | 2026-12-17 | Administrators have every Event Administrator right as well (FR-1.2, FR-1.19, FR-1.20), without upgrading. Places record a county or district and a city or town as well as the first-level division (FR-4.14), and public summaries show the county (FR-20.2). |
 | 2.4 | 2026-12-17 | Groups can be invite only (FR-17.5): only invited people join, and the group is hidden from the directory and from everyone outside it. |
+| 2.5 | 2026-12-17 | Callsign changes (FR-7.14–FR-7.16): every change is recorded, audited and emailed to the member; earlier callsigns are kept and found; a U.S. licensee's new callsign is checked against the licence data and the result shown to Administrators, without blocking the change. FR-7.2 updated. |
 
 ---
 
@@ -243,7 +244,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-7.1 | Each operator profile shall record: amateur radio callsign, full name, and contact information (email, mobile phone, optional secondary phone, mailing address). | M |
-| FR-7.2 | Callsigns shall be unique across the system and stored in upper case. Apart from the automatic approval check (FR-18.4), callsigns shall not be validated against a licence database. | M |
+| FR-7.2 | Callsigns shall be unique across the system and stored in upper case. Apart from the automatic approval check (FR-18.4) and the check of a changed callsign (FR-7.16), callsigns shall not be validated against a licence database. A callsign given up is free for another account to use at once; it is not held back, since licensing authorities reissue callsigns. | M |
 | FR-7.3 | Each operator profile shall record T-shirt size from a configurable list (e.g. XS, S, M, L, XL, 2XL, 3XL). | M |
 | FR-7.4 | Each operator profile should record licence class and emergency contact (name and phone). | S |
 | FR-7.5 | Operators shall be able to view and edit their own profile information. Every user shall be able to change their own sign-in email after confirming their password; the change shall take effect only when a one-time link sent to the new address is used, and the current address shall be told of the request. | M |
@@ -255,6 +256,9 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-7.11 | Each operator shall give a home location (a town, or a postal code with its country), used only to measure distances to events. The system shall store it approximately (NFR-2.12) and never show it to other users, except as a region where FR-8.5 allows. | M |
 | FR-7.12 | Each member should be able to choose whether distances are shown in miles or kilometres. | S |
 | FR-7.13 | Operators shall choose whether Event Administrators can find them in the operator search (FR-8.5). The choice shall be off unless the operator turns it on. | M |
+| FR-7.14 | Every change of a member's callsign, by the member or an Administrator, shall be recorded with who made it and when, entered in the audit log, and emailed to the account's address. | M |
+| FR-7.15 | A member's earlier callsigns shall be kept and shown with their profile ("formerly …"). The operator search shall find members by an earlier callsign, and a request to join that names a voucher by an earlier callsign shall reach that member, unless another member holds that callsign now. | S |
+| FR-7.16 | When a member whose licence class is a U.S. class changes their callsign, the system shall check the new callsign against the U.S. licence data as FR-18.4 does, record the outcome and each lookup in the audit log, and show it to Administrators with the member's callsign history. The check shall never block or undo the change. | S |
 
 ### 6.1 Gear Inventory
 

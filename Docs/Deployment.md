@@ -72,6 +72,8 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render, Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
 | `GEOCODER_URL` | `https://nominatim.openstreetmap.org` | Place lookups for event locations (Nominatim, under its usage policy: one request a second for the whole app, results cached). Point it at your own Nominatim, or `off` to have regions typed by hand |
+| `LICENCE_LOOKUP_URL` | `https://callook.info` | Live licence check for U.S. callsigns in requests to join (TR-13.1). `off` relies on the FCC copy alone |
+| `FCC_IMPORT` | `true` in production | Weekly import (Sundays) of the FCC's amateur licence file, about 150 MB to download, as the licence check's backup (TR-13.3). It isn't backed up; `false` turns it off, and requests the live check can't answer go to vouching or review |
 | `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
 | `UPLOAD_MAX_MB` | `20` | Largest upload |
 | `SESSION_MAX_AGE_DAYS` | `7` | Sessions end after this long, active or not |

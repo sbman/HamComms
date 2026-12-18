@@ -1,6 +1,7 @@
 import multipart from '@fastify/multipart';
 import {
   callsignSchema,
+  emailSchema,
   groupMessageSchema,
   groupSchema,
   reasonSchema,
@@ -11,7 +12,15 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
-import { events, groupMembers, groups, users, type Group } from '../../db/schema/index.ts';
+import {
+  eventInvitations,
+  events,
+  groupMembers,
+  groups,
+  invitations,
+  users,
+  type Group,
+} from '../../db/schema/index.ts';
 import {
   groupInvitedEmail,
   groupMessageEmail,
@@ -23,6 +32,12 @@ import { recordAudit, diff } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { readUpload } from '../../lib/uploads.ts';
+import {
+  conflictingEmails,
+  createInvitation,
+  sendInvitationEmail,
+} from '../invitations/invitations.service.ts';
+import { getSettings } from '../settings/settings.repository.ts';
 import {
   eventAdministrators,
   eventSummarySchema,
@@ -521,49 +536,72 @@ export const groupRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
       config: { access: 'authenticated' },
       schema: {
         tags: ['groups'],
-        summary: 'Invite existing members to join the group, by callsign (FR-17.6)',
+        summary:
+          'Invite people to the group: members by callsign or email; people who aren’t members yet by email, to HamComms and the group at once (FR-17.6, FR-3.13)',
         params: idParams,
-        body: z.object({ callsigns: z.array(callsignSchema).min(1).max(100) }),
-        response: { 201: z.object({ invited: z.number() }), ...errors },
+        body: z.object({ people: z.array(z.string().trim().min(1).max(254)).min(1).max(100) }),
+        response: {
+          201: z.object({ invited: z.number(), newPeople: z.number() }),
+          ...errors,
+          429: errorResponseSchema,
+        },
       },
     },
     async (request, reply) => {
       const actor = requireActor(request);
       const group = await loadManagedGroup(db, actor, request.params.id);
-      const callsigns = [...new Set(request.body.callsigns)];
-      const found = await db
-        .select()
-        .from(users)
-        .where(
-          and(
-            inArray(users.callsign, callsigns),
-            eq(users.kind, 'operator'),
-            isNull(users.archivedAt),
-            isNull(users.deactivatedAt),
-          ),
-        );
-      const missing = callsigns.filter((c) => !found.some((u) => u.callsign === c));
-      if (missing.length > 0) {
-        const message = `No active member has the callsign ${missing.join(', ')}.`;
-        throw new AppError(400, 'VALIDATION_ERROR', message, { callsigns: message });
+      const fields: Record<string, string> = {};
+      const members: (typeof users.$inferSelect)[] = [];
+      const newPeople: string[] = [];
+      for (const [i, raw] of request.body.people.entries()) {
+        const line = raw.trim();
+        const asEmail = emailSchema.safeParse(line);
+        const asCallsign = callsignSchema.safeParse(line);
+        const [user] = line.includes('@')
+          ? asEmail.success
+            ? await db
+                .select()
+                .from(users)
+                .where(sql`lower(${users.email}) = ${asEmail.data}`)
+            : []
+          : asCallsign.success
+            ? await db.select().from(users).where(eq(users.callsign, asCallsign.data))
+            : [];
+        if (user) {
+          if (user.kind !== 'operator' || user.deactivatedAt || user.archivedAt)
+            fields[`people.${i}`] = `${line} can’t join groups.`;
+          else members.push(user);
+        } else if (line.includes('@') && asEmail.success) newPeople.push(asEmail.data);
+        else
+          fields[`people.${i}`] = line.includes('@')
+            ? `${line} isn’t a valid email address.`
+            : `No member has the callsign ${line.toUpperCase()}. Invite them by email instead.`;
       }
+      if (Object.keys(fields).length > 0)
+        throw new AppError(400, 'VALIDATION_ERROR', 'Some people can’t be invited.', fields);
+      if (newPeople.length > 0) await checkNewPeople(actor, newPeople.length);
+
       const existing = new Set(
-        (
-          await db
-            .select({ userId: groupMembers.userId })
-            .from(groupMembers)
-            .where(
-              and(
-                eq(groupMembers.groupId, group.id),
-                inArray(
-                  groupMembers.userId,
-                  found.map((u) => u.id),
-                ),
-              ),
-            )
-        ).map((r) => r.userId),
+        members.length
+          ? (
+              await db
+                .select({ userId: groupMembers.userId })
+                .from(groupMembers)
+                .where(
+                  and(
+                    eq(groupMembers.groupId, group.id),
+                    inArray(
+                      groupMembers.userId,
+                      members.map((u) => u.id),
+                    ),
+                  ),
+                )
+            ).map((r) => r.userId)
+          : [],
       );
-      const fresh = found.filter((u) => !existing.has(u.id));
+      const fresh = [...new Map(members.map((u) => [u.id, u])).values()].filter(
+        (u) => !existing.has(u.id),
+      );
       for (const user of fresh) {
         await db
           .insert(groupMembers)
@@ -577,10 +615,63 @@ export const groupRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
           }),
         });
       }
-      if (fresh.length > 0) await audit(actor, group, { invited: fresh.map((u) => u.callsign) });
-      return reply.status(201).send({ invited: fresh.length });
+      // FR-3.13: a HamComms invitation that joins them to the group when they accept.
+      const { withAccount, alreadyInvited } = await conflictingEmails(db, newPeople);
+      let sentNew = 0;
+      for (const email of [...new Set(newPeople)]) {
+        if (withAccount.has(email) || alreadyInvited.has(email)) continue;
+        const { invitation, token } = await createInvitation(db, {
+          email,
+          role: 'operator',
+          eventIds: [],
+          invitedBy: actor.userId,
+          groupId: group.id,
+        });
+        await sendInvitationEmail(deps, invitation, token, undefined, group.name);
+        sentNew += 1;
+      }
+      if (fresh.length + sentNew > 0)
+        await audit(actor, group, {
+          invited: [...fresh.map((u) => u.callsign ?? u.email), ...newPeople],
+        });
+      return reply.status(201).send({ invited: fresh.length, newPeople: sentNew });
     },
   );
+
+  /**
+   * FR-3.13, FR-3.12: inviting people who aren't members yet needs an account
+   * old enough to vouch, within the managers' weekly limit (shared with event
+   * invitations).
+   */
+  async function checkNewPeople(actor: Actor, wanted: number) {
+    const { eventInvitationsPerWeek, inviteMinAccountDays } = await getSettings(db);
+    const [me] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+    if (!me || (Date.now() - me.createdAt.getTime()) / 86_400_000 < inviteMinAccountDays)
+      throw new AppError(
+        403,
+        'ACCOUNT_TOO_NEW',
+        `Your account must be ${inviteMinAccountDays} days old before you can invite people who aren’t members yet.`,
+      );
+    const [{ n } = { n: 0 }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.invitedBy, actor.userId),
+          sql`${invitations.createdAt} > now() - interval '7 days'`,
+          sql`(${invitations.groupId} IS NOT NULL OR EXISTS (SELECT 1 FROM ${eventInvitations} WHERE ${eventInvitations.invitationId} = ${invitations.id}))`,
+        ),
+      );
+    if (n + wanted > eventInvitationsPerWeek)
+      throw new AppError(
+        429,
+        'INVITATION_LIMIT',
+        `You can invite up to ${eventInvitationsPerWeek} people who aren’t members yet each week; you have ${Math.max(0, eventInvitationsPerWeek - n)} left.`,
+      );
+  }
 
   app.post(
     '/groups/:id/messages',

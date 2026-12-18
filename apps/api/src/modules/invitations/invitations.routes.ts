@@ -15,13 +15,16 @@ import { signIn } from '../../auth/auth.service.ts';
 import { hashPassword, passwordProblem } from '../../auth/passwords.ts';
 import { can, type Actor } from '../../auth/permissions.ts';
 import {
+  agreementAcceptances,
   eventInvitations,
   eventRoles,
+  groupMembers,
   events,
   invitationEvents,
   invitations,
   users,
 } from '../../db/schema/index.ts';
+import { currentAgreement } from '../../auth/standing.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
@@ -112,6 +115,41 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
     },
   );
 
+  /** FR-3.12: a member's account age and weekly limit for inviting Operators. */
+  async function checkMemberInvitations(actor: Actor, wanted: number) {
+    const { memberInvitationsPerWeek, inviteMinAccountDays } = await getSettings(db);
+    const [me] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+    const ageDays = me ? (Date.now() - me.createdAt.getTime()) / 86_400_000 : 0;
+    if (ageDays < inviteMinAccountDays)
+      throw new AppError(
+        403,
+        'ACCOUNT_TOO_NEW',
+        `Your account must be ${inviteMinAccountDays} days old before you can invite people.`,
+      );
+    // Member invitations only: not event or group invitations, which have their own limit.
+    const [{ n } = { n: 0 }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.invitedBy, actor.userId),
+          eq(invitations.role, 'operator'),
+          isNull(invitations.groupId),
+          sql`${invitations.createdAt} > now() - interval '7 days'`,
+          sql`NOT EXISTS (SELECT 1 FROM ${eventInvitations} WHERE ${eventInvitations.invitationId} = ${invitations.id})`,
+        ),
+      );
+    if (n + wanted > memberInvitationsPerWeek)
+      throw new AppError(
+        429,
+        'INVITATION_LIMIT',
+        `You can invite up to ${memberInvitationsPerWeek} people a week; you have ${Math.max(0, memberInvitationsPerWeek - n)} left this week.`,
+      );
+  }
+
   app.post(
     '/',
     {
@@ -125,6 +163,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           400: errorResponseSchema,
           403: errorResponseSchema,
           409: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
@@ -143,9 +182,11 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         throw forbidden(
           role === 'organizer'
             ? 'You can invite Event Organizers only to events you manage.'
-            : 'Only Administrators can invite Operators and Administrators.',
+            : 'Only Administrators can invite Administrators.',
         );
       }
+      // FR-3.12: members invite Operators once their account is old enough, within a weekly limit.
+      if (role === 'operator' && !actor.isAdmin) await checkMemberInvitations(actor, emails.length);
       if (role === 'organizer') {
         const found = await db
           .select({ id: events.id })
@@ -173,6 +214,8 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
           role,
           eventIds,
           invitedBy: actor.userId,
+          // FR-18.9: an Administrator's invitation approves; a member's vouches.
+          approvalMethod: actor.isAdmin ? 'admin' : 'invitation',
         });
         await sendInvitationEmail(deps, invitation, token);
         await recordAudit(db, actor, {
@@ -345,6 +388,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         contactSharing,
         groupContactSharing,
         tshirtSize,
+        termsVersion,
       } = request.body;
       const invitation = await findOpenInvitation(db, token);
       if (!invitation) throw invalidLink();
@@ -395,6 +439,15 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
       if (problem) throw new AppError(400, 'WEAK_PASSWORD', problem, { password: problem });
 
       const passwordHash = await hashPassword(password);
+      // FR-21.2: the version of the terms of use they saw must still be the current one.
+      const terms = await currentAgreement(db, 'terms');
+      if (!terms) throw new Error('No terms of use are installed.');
+      if (termsVersion !== terms.version)
+        throw new AppError(
+          409,
+          'TERMS_CHANGED',
+          'The terms of use have changed since you opened this page. Reload it and read them again.',
+        );
       const user = await db.transaction(async (tx) => {
         const [created] = await tx
           .insert(users)
@@ -409,9 +462,20 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             contactSharing: isOperator ? (contactSharing ?? false) : false,
             groupContactSharing: isOperator ? (groupContactSharing ?? false) : false,
             tshirtSize: isOperator ? (tshirtSize ?? null) : null,
+            // FR-18.9: how they were approved.
+            approvalMethod: invitation.approvalMethod,
+            approvedBy: invitation.approvedBy,
           })
           .returning();
         if (!created) throw new Error('Account was not created.');
+        // FR-3.7, FR-21.2: the terms of use they accepted.
+        await tx.insert(agreementAcceptances).values({ userId: created.id, agreementId: terms.id });
+        // FR-3.13: joining the group that invited them.
+        if (invitation.groupId && isOperator)
+          await tx
+            .insert(groupMembers)
+            .values({ groupId: invitation.groupId, userId: created.id })
+            .onConflictDoNothing();
 
         if (invitation.role === 'organizer') {
           const linked = await tx

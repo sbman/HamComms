@@ -13,6 +13,11 @@ export type SettingsUpdate = Partial<
     | 'reportEditDays'
     | 'eventInvitationsPerWeek'
     | 'inviteMinAccountDays'
+    | 'memberInvitationsPerWeek'
+    | 'licenceCheckEnabled'
+    | 'voucherResponseDays'
+    | 'requestRetryDays'
+    | 'requestRetentionDays'
     | 'logoKey'
     | 'logoContentType'
   >

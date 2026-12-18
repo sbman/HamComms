@@ -1,3 +1,4 @@
+import type { AgreementKind } from '@hamcomms/shared';
 import { lazy, Suspense, useState } from 'react';
 import { Button, ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
 import { useAgreementVersions, usePublishAgreement } from '../../lib/event-admin.ts';
@@ -7,23 +8,42 @@ const RichTextEditor = lazy(async () => ({
   default: (await import('../events/RichTextEditor.tsx')).RichTextEditor,
 }));
 
+const TEXTS: Record<
+  AgreementKind,
+  { title: string; intro: string; confirm: string; name: string }
+> = {
+  event_admin: {
+    title: 'Event Administrator agreement',
+    name: 'the agreement',
+    intro:
+      'Members accept this before they become Event Administrators. Publishing a new version asks every Event Administrator to accept it before they can run their events again.',
+    confirm:
+      'Publish this as a new version? Every Event Administrator will have to accept it before running their events again.',
+  },
+  terms: {
+    title: 'Terms of use',
+    name: 'the terms of use',
+    intro:
+      'Everyone accepts these when they accept their invitation, and the version they accepted is recorded. Have changes checked by someone qualified before publishing them.',
+    confirm: 'Publish this as a new version of the terms of use? New members will accept it.',
+  },
+};
+
 /**
- * The Event Administrator agreement (FR-1.15, FR-1.19): the current text, and
- * publishing a new version, which every Event Administrator must accept before
- * using their rights again. Earlier versions are kept.
+ * The Event Administrator agreement (FR-1.15, FR-1.19) or the terms of use
+ * (FR-21.2): the current text, and publishing a new version. Earlier versions
+ * are kept.
  */
-export function AgreementPage() {
-  const versions = useAgreementVersions();
-  const publish = usePublishAgreement();
+export function AgreementPage({ kind = 'event_admin' }: { kind?: AgreementKind }) {
+  const text = TEXTS[kind];
+  const versions = useAgreementVersions(kind);
+  const publish = usePublishAgreement(kind);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   return (
     <>
-      <PageHeader title="Event Administrator agreement">
-        Members accept this before they become Event Administrators. Publishing a new version asks
-        every Event Administrator to accept it before they can run their events again.
-      </PageHeader>
+      <PageHeader title={text.title}>{text.intro}</PageHeader>
       {message && (
         <div className="mb-4 max-w-3xl">
           <FormMessage tone="success">{message}</FormMessage>
@@ -33,7 +53,7 @@ export function AgreementPage() {
         <LoadingState />
       ) : versions.isError ? (
         <ErrorState
-          message="Couldn't load the agreement."
+          message={`Couldn't load ${text.name}.`}
           onRetry={() => void versions.refetch()}
         />
       ) : (
@@ -45,12 +65,7 @@ export function AgreementPage() {
                 initialHtml={versions.data[0]?.body ?? ''}
                 saveLabel="Publish new version"
                 onSave={async (body) => {
-                  if (
-                    !window.confirm(
-                      'Publish this as a new version? Every Event Administrator will have to accept it before running their events again.',
-                    )
-                  )
-                    return;
+                  if (!window.confirm(text.confirm)) return;
                   const { version } = await publish.mutateAsync(body);
                   setEditing(false);
                   setMessage(`Version ${version} published.`);

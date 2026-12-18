@@ -64,6 +64,27 @@
       "when": 1797551753049,
       "tag": "0008_group_invite_only",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797552317046,
+      "tag": "0009_invitation_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797552342811,
+      "tag": "0010_seed_terms_of_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797556302230,
+      "tag": "0011_callsign_changes",
+      "breakpoints": true
     }
   ]
 }

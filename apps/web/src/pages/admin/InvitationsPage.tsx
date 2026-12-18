@@ -42,13 +42,26 @@ function parseEmails(text: string) {
     .filter(Boolean);
 }
 
-function InviteForm({ isAdmin, events }: { isAdmin: boolean; events: EventSummary[] }) {
+function InviteForm({
+  isAdmin,
+  isOperator,
+  events,
+}: {
+  isAdmin: boolean;
+  isOperator: boolean;
+  events: EventSummary[];
+}) {
   const queryClient = useQueryClient();
   const emailsId = useId();
-  // FR-3.1, FR-3.10: Administrators invite Operators and Administrators; Event
-  // Organizers are invited by the managers of the events they'll see.
+  // FR-3.1, FR-3.10, FR-3.12: Administrators invite Operators and
+  // Administrators; any Operator invites Operators; Event Organizers are
+  // invited by the managers of the events they'll see.
   const roles: InvitationRole[] = [
-    ...(isAdmin ? (['operator', 'administrator'] as const) : []),
+    ...(isAdmin
+      ? (['operator', 'administrator'] as const)
+      : isOperator
+        ? (['operator'] as const)
+        : []),
     ...(events.length > 0 ? (['organizer'] as const) : []),
   ];
   const [role, setRole] = useState<InvitationRole>(roles[0]!);
@@ -192,11 +205,17 @@ export function InvitationsPage() {
       <PageHeader title="Invitations">
         {isAdmin
           ? 'Invite people to join. Each person gets a link that works once.'
-          : 'Invite Event Organizers for the events you manage.'}
+          : me.kind === 'operator'
+            ? 'Invite operators you know and trust to volunteer responsibly: your invitation counts as vouching for them. You can invite a few people a week once your account is two weeks old. Event Organizers are invited for the events you manage.'
+            : 'Invite Event Organizers for the events you manage.'}
       </PageHeader>
       <div className="flex flex-col gap-8">
         <div className="max-w-2xl">
-          <InviteForm isAdmin={isAdmin} events={invitableEvents} />
+          <InviteForm
+            isAdmin={isAdmin}
+            isOperator={me.kind === 'operator'}
+            events={invitableEvents}
+          />
         </div>
 
         <section aria-labelledby="sent-heading" className="flex flex-col gap-3">

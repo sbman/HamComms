@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createEvent,
@@ -8,10 +8,11 @@ import {
   OTHER_EVENT_TYPE,
   resetDatabase,
   signIn,
+  tokenFromEmail,
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { auditLog, events, groups, type User } from '../../db/schema/index.ts';
+import { auditLog, events, groupMembers, groups, users, type User } from '../../db/schema/index.ts';
 
 describe('groups (FR-17.1–FR-17.14)', () => {
   let t: TestContext;
@@ -120,7 +121,7 @@ describe('groups (FR-17.1–FR-17.14)', () => {
     expect(await names(asEllis)).toEqual(['Quiet Team']);
     expect(await names(asAdmin)).toEqual(['Quiet Team']);
 
-    await call(asEllis, 'POST', `/groups/${id}/invitations`, { callsigns: ['N2OPA'] });
+    await call(asEllis, 'POST', `/groups/${id}/invitations`, { people: ['N2OPA'] });
     expect(await names(asParker)).toEqual(['Quiet Team']);
     expect((await call(asParker, 'POST', `/groups/${id}/membership`)).json().status).toBe('active');
     // Still hidden from everyone else.
@@ -151,17 +152,56 @@ describe('groups (FR-17.1–FR-17.14)', () => {
 
   it('FR-17.6 Group Managers invite members by callsign, who join by accepting', async () => {
     const id = await startTeam();
-    const res = await call(asEllis, 'POST', `/groups/${id}/invitations`, { callsigns: ['n2opa'] });
-    expect(res.json()).toEqual({ invited: 1 });
+    const res = await call(asEllis, 'POST', `/groups/${id}/invitations`, { people: ['n2opa'] });
+    expect(res.json()).toEqual({ invited: 1, newPeople: 0 });
     expect(t.emails.at(-1)).toMatchObject({ to: parker.email });
     expect((await call(asParker, 'GET', `/groups/${id}`)).json().group.myMembership).toMatchObject({
       status: 'invited',
     });
     expect((await call(asParker, 'POST', `/groups/${id}/membership`)).json().status).toBe('active');
     expect(
-      (await call(asEllis, 'POST', `/groups/${id}/invitations`, { callsigns: ['N0NONE'] }))
-        .statusCode,
+      (await call(asEllis, 'POST', `/groups/${id}/invitations`, { people: ['N0NONE'] })).statusCode,
     ).toBe(400);
+  });
+
+  it('FR-3.13 Group Managers invite new people by email, who join the group when they accept', async () => {
+    const id = await startTeam();
+    // Ellis's account is new: the 14-day rule applies to inviting new people too.
+    const tooNew = await call(asEllis, 'POST', `/groups/${id}/invitations`, {
+      people: ['newcomer@example.org'],
+    });
+    expect(tooNew.json().error.code).toBe('ACCOUNT_TOO_NEW');
+    await t.db
+      .update(users)
+      .set({ createdAt: new Date(Date.now() - 60 * 86_400_000) })
+      .where(eq(users.id, ellis.id));
+    t.emails.length = 0;
+    const res = await call(asEllis, 'POST', `/groups/${id}/invitations`, {
+      people: ['newcomer@example.org', parker.email],
+    });
+    expect(res.json()).toEqual({ invited: 1, newPeople: 1 });
+    const invitation = t.emails.find((e) => e.to === 'newcomer@example.org')!;
+    expect(invitation.text).toContain('Front Range Volunteers');
+    const accepted = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/invitations/accept',
+      payload: {
+        token: tokenFromEmail(invitation),
+        termsVersion: 1,
+        password: 'a-good-long-password',
+        fullName: 'Nico Newcomer',
+        callsign: 'N0NEW',
+        mobilePhone: '(555) 010-0199',
+        contactSharing: false,
+        tshirtSize: 'M',
+      },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const members = await t.db
+      .select({ status: groupMembers.status })
+      .from(groupMembers)
+      .where(and(eq(groupMembers.groupId, id), eq(groupMembers.userId, accepted.json().user.id)));
+    expect(members).toEqual([{ status: 'active' }]);
   });
 
   it('FR-17.9 FR-7.8 members see each other’s names, and contact details of those who share with groups', async () => {

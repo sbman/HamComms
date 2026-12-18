@@ -76,6 +76,9 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('a-long-radio-phrase');
   await page.getByLabel('Confirm password').fill('a-long-radio-phrase');
+  // FR-21.2: the terms of use, accepted on the first screen.
+  await expect(page.getByRole('article', { name: /Terms of use, version/ })).toBeVisible();
+  await page.getByRole('checkbox', { name: /accept the terms of use/ }).check();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Step 2 of 2: Your details' })).toBeFocused();
@@ -89,6 +92,67 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
   await page.goto('/profile');
   await expect(page.getByRole('main').getByText(callsign, { exact: true })).toBeVisible();
+});
+
+test('FR-18.1 FR-18.2 FR-18.7 a visitor asks to join, confirms by email, and an Administrator approves the request', async ({
+  page,
+  request,
+}) => {
+  // A Canadian licence is never looked up (TR-13.5), so no outside service is
+  // asked, whichever process (this test server or a running `pnpm dev`, which
+  // share the job queue) takes the job; with no voucher it goes to review.
+  const email = `asker.${Date.now()}@e2e.hamcomms.test`;
+  const callsign = `VE3${Date.now().toString(36).slice(-3).toUpperCase()}`;
+
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'request an invitation' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Request an invitation' }),
+  ).toBeVisible();
+  await page.getByLabel('Full name').fill('Riley Asker');
+  await page.getByLabel('Callsign', { exact: true }).fill(callsign);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Country of your licence').selectOption('CA');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+  const confirmation = await waitForEmail(request, email, 'Confirm your request');
+  const link = confirmation.match(/https?:\/\/\S*request-invitation\/confirm\?token=[\w-]+/)?.[0];
+  expect(link).toBeTruthy();
+  const { pathname, search } = new URL(link!);
+  await page.goto(pathname + search);
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+
+  await signInWithForm(page, SEEDED.admin);
+  await page.getByRole('link', { name: 'Requests to join' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Requests to join' })).toBeVisible();
+  const card = page.getByRole('listitem', { name: new RegExp(`Riley Asker ${callsign}`) });
+  // The request is decided by a queued job, which may not have run yet.
+  await expect(async () => {
+    await page.goto('/admin/requests');
+    await expect(card).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(card.getByText(/Not checked/)).toBeVisible();
+  await expectAccessible(page);
+  await card.getByRole('button', { name: 'Approve and invite Riley Asker' }).click();
+  await expect(card).toBeHidden();
+
+  const invitation = await waitForEmail(request, email, 'invited');
+  expect(invitation).toMatch(/accept-invitation\?token=/);
+});
+
+test('FR-18.6 a member vouches for someone who named them', async ({ page, request }) => {
+  // The seed has Quinn Newcomer waiting for operator1 to vouch.
+  const since = Date.now();
+  await signInWithForm(page, SEEDED.operator);
+  await page.getByRole('link', { name: 'Vouch or decline' }).click();
+  await expect(page.getByText('We worked the Harbour Lights Parade together.')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Vouch for Quinn Newcomer' }).click();
+  await expect(page.getByText('Nobody is waiting for you to vouch for them')).toBeVisible();
+  const invitation = await waitForEmail(request, 'requester1@hamcomms.test', 'invited', since);
+  expect(invitation).toMatch(/Parker Operator|accept-invitation/);
 });
 
 test('TR-12.5 the development role switcher signs in as each role', async ({ page }) => {

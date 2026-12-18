@@ -5,7 +5,15 @@ import { hashRecoveryCode, sealSecret } from '../auth/mfa.ts';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
-import { events, files, groups, invitations, mfaRecoveryCodes, users } from '../db/schema/index.ts';
+import {
+  events,
+  files,
+  groups,
+  invitationRequests,
+  invitations,
+  mfaRecoveryCodes,
+  users,
+} from '../db/schema/index.ts';
 import { insertSampleData, SAMPLE_EVENT_NAMES, SAMPLE_GROUP_NAMES } from '../db/sample-data.ts';
 import { SEED_EMAIL_DOMAIN } from '../modules/dev/dev.routes.ts';
 import { createStorage } from '../storage/storage.ts';
@@ -38,7 +46,23 @@ try {
   // Remove seeded users, and accounts and invitations left by the browser tests (E2E_EMAIL_DOMAIN).
   await db.delete(users).where(like(users.email, `%@${SEED_EMAIL_DOMAIN}`));
   await db.delete(users).where(like(users.email, `%@${E2E_EMAIL_DOMAIN}`));
-  await db.delete(invitations).where(like(invitations.email, `%@${E2E_EMAIL_DOMAIN}`));
+  await db
+    .delete(invitations)
+    .where(
+      or(
+        like(invitations.email, `%@${E2E_EMAIL_DOMAIN}`),
+        like(invitations.email, `%@${SEED_EMAIL_DOMAIN}`),
+      ),
+    );
+  // Seeded requests to join, and those the browser tests send.
+  await db
+    .delete(invitationRequests)
+    .where(
+      or(
+        like(invitationRequests.email, `%@${SEED_EMAIL_DOMAIN}`),
+        like(invitationRequests.email, `%@${E2E_EMAIL_DOMAIN}`),
+      ),
+    );
   // The sample events, and events the browser tests create (named "E2E …"), with their files.
   const replaced = or(inArray(events.name, SAMPLE_EVENT_NAMES), like(events.name, 'E2E %'));
   const stored = await db

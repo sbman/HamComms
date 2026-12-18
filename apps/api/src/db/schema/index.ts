@@ -10,3 +10,5 @@ export * from './audit.ts';
 export * from './roles.ts';
 export * from './places.ts';
 export * from './groups.ts';
+export * from './requests-to-join.ts';
+export * from './callsigns.ts';

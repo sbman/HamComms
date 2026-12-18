@@ -3,12 +3,19 @@ import type { DbOrTx } from '../db/client.ts';
 import { agreementAcceptances, agreements, type Agreement, type User } from '../db/schema/index.ts';
 import { hasSecondFactor } from './mfa.service.ts';
 
-/** The newest Event Administrator agreement (FR-1.15), or undefined if none is installed. */
-export async function currentAgreement(db: DbOrTx): Promise<Agreement | undefined> {
+/**
+ * The newest version of an agreement: the Event Administrator agreement
+ * (FR-1.15) unless the terms of use (FR-21.2) are asked for; undefined if
+ * none is installed.
+ */
+export async function currentAgreement(
+  db: DbOrTx,
+  kind: 'event_admin' | 'terms' = 'event_admin',
+): Promise<Agreement | undefined> {
   const [row] = await db
     .select()
     .from(agreements)
-    .where(eq(agreements.kind, 'event_admin'))
+    .where(eq(agreements.kind, kind))
     .orderBy(desc(agreements.version))
     .limit(1);
   return row;
