@@ -47,6 +47,9 @@ const summary: EventSummary = {
   ownerGroup: null,
   visibleGroup: null,
   invited: false,
+  distanceKm: null,
+  openPositions: 0,
+  gearNeeded: [],
 };
 const past: EventSummary = {
   ...summary,

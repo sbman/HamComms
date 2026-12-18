@@ -36,7 +36,7 @@ const errors = {
 
 const summarySchema = z.object({
   id: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   person: z
     .object({ id: z.string(), fullName: z.string(), callsign: z.string().nullable() })
     .nullable(),
@@ -115,7 +115,8 @@ export const eventInvitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
                 : 'invited';
           return {
             id: invitation.id,
-            email: invitation.email,
+            // FR-7.10, FR-8.5: a member's address isn't shown, only a new person's.
+            email: person ? null : invitation.email,
             person: person
               ? { id: person.id, fullName: person.fullName, callsign: person.callsign }
               : null,

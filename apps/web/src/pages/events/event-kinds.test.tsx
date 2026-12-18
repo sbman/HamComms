@@ -122,6 +122,9 @@ describe('the event form: kind, place and visibility (FR-4.13, FR-4.14, FR-4.18)
           ownerGroup: null,
           visibleGroup: null,
           invited: true,
+          distanceKm: null,
+          openPositions: 0,
+          gearNeeded: [],
           location: 'Waterfront Road',
           latitude: 49.29,
           longitude: -123.11,
@@ -232,6 +235,9 @@ describe('event lists (FR-4.20)', () => {
         events: [
           eventSummary({
             invited: true,
+            distanceKm: null,
+            openPositions: 0,
+            gearNeeded: [],
             visibility: 'invite',
             ownerGroup: null,
             visibleGroup: null,

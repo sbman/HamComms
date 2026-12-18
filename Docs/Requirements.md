@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.5 (Draft)
+**Version:** 2.6 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -19,6 +19,7 @@
 | 2.3 | 2026-12-17 | Administrators have every Event Administrator right as well (FR-1.2, FR-1.19, FR-1.20), without upgrading. Places record a county or district and a city or town as well as the first-level division (FR-4.14), and public summaries show the county (FR-20.2). |
 | 2.4 | 2026-12-17 | Groups can be invite only (FR-17.5): only invited people join, and the group is hidden from the directory and from everyone outside it. |
 | 2.5 | 2026-12-17 | Callsign changes (FR-7.14–FR-7.16): every change is recorded, audited and emailed to the member; earlier callsigns are kept and found; a U.S. licensee's new callsign is checked against the licence data and the result shown to Administrators, without blocking the change. FR-7.2 updated. |
+| 2.6 | 2026-12-17 | A home location is optional (FR-7.11, FR-3.7): offered when accepting an invitation and in the profile; without one, distances aren't shown and the member isn't found in the operator search. |
 
 ---
 
@@ -126,7 +127,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-3.4 | Invitation links shall expire after a configurable period (default 7 days). | M |
 | FR-3.5 | The system shall reject an invitation to an email address that already belongs to an account. | M |
 | FR-3.6 | An Administrator shall be able to view all invitations with their status (Pending, Accepted, Expired, Revoked), and resend or revoke pending invitations. Every other member shall be able to view, resend and revoke the invitations they sent. Resending shall make the previous link invalid. | M |
-| FR-3.7 | On accepting an invitation, the recipient shall set a password, accept the terms of use (FR-21.2), and complete the required profile fields for their role. For Operators, this includes callsign, name, contact information, T-shirt size, home location (FR-7.11) and the contact-sharing choices (FR-7.8). The password shall be set on its own screen, before the profile, together with the email address typed by the recipient and checked against the invitation, so password managers save the email address as the username. | M |
+| FR-3.7 | On accepting an invitation, the recipient shall set a password, accept the terms of use (FR-21.2), and complete the required profile fields for their role. For Operators, this includes callsign, name, contact information, T-shirt size and the contact-sharing choices (FR-7.8); a home location (FR-7.11) is offered but optional. The password shall be set on its own screen, before the profile, together with the email address typed by the recipient and checked against the invitation, so password managers save the email address as the username. | M |
 | FR-3.8 | The account shall become active as soon as the invitation is accepted, with no further approval step. | M |
 | FR-3.9 | An Administrator should be able to invite several people at once by entering a list of email addresses with the same role. | S |
 | FR-3.10 | An event manager shall be able to invite Event Organizers, linked only to events they manage. | M |
@@ -253,7 +254,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-7.8 | Operators shall choose, separately, whether to share their mobile phone number and email address with (a) the other operators assigned to the same events and those events' Event Organizers, and (b) the other members of their groups. Both choices shall be off unless the operator turns them on, and the screen shall explain who will see the details. | M |
 | FR-7.9 | Operators shall be able to change their contact-sharing choices in their profile at any time. The change shall take effect immediately. | M |
 | FR-7.10 | Except as allowed by FR-1.11, FR-7.6, FR-7.7, FR-7.8, FR-10.3 and FR-12.2, an operator's contact information shall not be visible to other users. | M |
-| FR-7.11 | Each operator shall give a home location (a town, or a postal code with its country), used only to measure distances to events. The system shall store it approximately (NFR-2.12) and never show it to other users, except as a region where FR-8.5 allows. | M |
+| FR-7.11 | Each operator may give a home location (a town, or a postal code with its country), used only to measure distances to events. It is optional: without one, distances aren't shown and the operator can't be found in the operator search (FR-8.5). The system shall store it approximately (NFR-2.11) and never show it to other users, except as a region where FR-8.5 allows. | M |
 | FR-7.12 | Each member should be able to choose whether distances are shown in miles or kilometres. | S |
 | FR-7.13 | Operators shall choose whether Event Administrators can find them in the operator search (FR-8.5). The choice shall be off unless the operator turns it on. | M |
 | FR-7.14 | Every change of a member's callsign, by the member or an Administrator, shall be recorded with who made it and when, entered in the audit log, and emailed to the account's address. | M |

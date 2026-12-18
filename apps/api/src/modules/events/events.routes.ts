@@ -6,6 +6,7 @@ import {
   eventCreateSchema,
   eventDocumentSchema,
   eventSchema,
+  eventSearchSchema,
   utcToZoned,
   zonedToUtc,
 } from '@hamcomms/shared';
@@ -40,6 +41,7 @@ import { assignedPeople } from '../staffing/staffing.service.ts';
 import {
   idParams,
   listEvents,
+  type Origin,
   loadAdministeredEvent,
   loadManagedEvent,
   loadEvent,
@@ -165,14 +167,37 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
       schema: {
         tags: ['events'],
         summary:
-          'Events the signed-in user can see (FR-4.9); with archived=true, the archived events they may open (FR-15.4)',
-        querystring: z.object({ archived: z.stringbool().default(false) }),
-        response: { 200: z.object({ events: z.array(eventSummarySchema) }) },
+          'Events the signed-in user can see (FR-4.9), searched and sorted (FR-19.1, FR-19.2); with archived=true, the archived events they may open (FR-15.4)',
+        querystring: eventSearchSchema,
+        response: {
+          200: z.object({
+            events: z.array(eventSummarySchema),
+            /** Whether distances were measured: from home, a chosen place, or not at all. */
+            origin: z.enum(['home', 'place']).nullable(),
+          }),
+        },
       },
     },
-    async (request) => ({
-      events: await listEvents(db, requireActor(request), { archived: request.query.archived }),
-    }),
+    async (request) => {
+      const actor = requireActor(request);
+      const { near } = request.query;
+      let origin: Origin | null = null;
+      if (near === 'home') {
+        const [me] = await db
+          .select({ latitude: users.homeLatitude, longitude: users.homeLongitude })
+          .from(users)
+          .where(eq(users.id, actor.userId));
+        if (me?.latitude != null && me.longitude != null)
+          origin = { latitude: me.latitude, longitude: me.longitude };
+      } else if (near) {
+        const [latitude, longitude] = near.split(',').map(Number) as [number, number];
+        origin = { latitude, longitude };
+      }
+      return {
+        events: await listEvents(db, actor, request.query, origin),
+        origin: origin ? (near === 'home' ? ('home' as const) : ('place' as const)) : null,
+      };
+    },
   );
 
   app.post(

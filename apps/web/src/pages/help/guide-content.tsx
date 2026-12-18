@@ -262,6 +262,24 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           Choose <strong>Save profile</strong> to keep changes. Event Organizers have a shorter
           profile: name and mobile phone.
         </p>
+        <h3>Location and search</h3>
+        <ul>
+          <li>
+            <strong>Home location</strong>: look up a town, or a postal code with its country, and
+            choose the match. It’s used only to measure distances to events, stored to about 1 km,
+            and never shown to anyone else.
+          </li>
+          <li>
+            <strong>Show distances in</strong> miles or kilometres (automatic follows your browser’s
+            language).
+          </li>
+          <li>
+            <strong>Let Event Administrators find me in the operator search</strong>: off unless you
+            turn it on. Event Administrators then see your name, callsign, county or region and
+            kinds of gear when looking for operators near their events, and can have HamComms invite
+            you.
+          </li>
+        </ul>
         <h3>Gear</h3>
         <p>
           On <strong>Gear</strong>, operators list what they could bring to an event. Each item has
@@ -363,10 +381,40 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          <strong>Events</strong> lists every event (Event Organizers see only theirs), soonest
-          first, with its dates, status, number of stations and slots, and whether you run or
-          coordinate it. <strong>Calendar</strong> shows the same events three ways, chosen with the
-          keys at the top:
+          <strong>Events</strong> lists every event you can see (Event Organizers see only theirs),
+          with its dates, status, region, number of stations and slots, how many operators it still
+          needs, the gear it needs, how far away it is, and whether you run or coordinate it.
+        </p>
+        <h3>Finding events</h3>
+        <p>
+          Operators start with every event, their groups’ events first, then those open for
+          requests, nearest first (with a home location set in your profile). The{' '}
+          <strong>Filters</strong> narrow it down:
+        </p>
+        <ul>
+          <li>
+            <strong>Near</strong> your home location, or <strong>a place</strong> you look up, and{' '}
+            <strong>Within</strong> a distance (in miles or kilometres, as chosen in your profile).
+          </li>
+          <li>
+            <strong>Type</strong>, <strong>Run by</strong> (one of your groups),{' '}
+            <strong>Region</strong> (county, state or country code), <strong>From</strong> and{' '}
+            <strong>To</strong> dates, and <strong>Gear needed</strong>.
+          </li>
+          <li>
+            <strong>Open for requests</strong>, <strong>Still needs operators</strong> (a station is
+            short at some time of its day, counted from the shifts) and{' '}
+            <strong>Needs gear I have</strong> (a kind of gear listed in your profile).
+          </li>
+          <li>
+            <strong>Sort by</strong> date, distance or your groups first.{' '}
+            <strong>Show all events</strong> clears the filters. The filters are part of the page’s
+            address, so a search can be bookmarked.
+          </li>
+        </ul>
+        <p>
+          <strong>Calendar</strong> shows the events you can see three ways, chosen with the keys at
+          the top:
         </p>
         <ul>
           <li>
@@ -436,6 +484,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <h3>The Overview</h3>
         <ul>
+          <li>
+            <strong>Public summary</strong> (event managers): opens the summary visitors see on the
+            public page, and says why if the event isn’t listed. It shows only the kind of event,
+            county, state and country, the month and number of days, stations and positions (and how
+            many are open), the gear needed and whether requests are open; never the name, exact
+            dates, place, stations or people. Only Public events, not kept off the public page,
+            appear there, and not drafts, cancelled, completed, suspended or past events.
+          </li>
           <li>
             <strong>Details</strong>: <strong>Edit details</strong> changes the name, dates, time
             zone, venue, tracking method and status. The details also show the event’s{' '}
@@ -581,6 +637,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             Declined or Withdrawn. <strong>Withdraw</strong> cancels one that hasn’t been answered.
           </li>
         </ul>
+        <h3>Finding operators</h3>
+        <p>
+          The event’s Event Administrators also see <strong>Find operators</strong>: operators who
+          chose to be found (in their profile), within a distance of the event, optionally with a
+          kind of gear. It shows their name, callsign, county or region, distance and gear, never
+          their contact details or home. <strong>Invite</strong> sends them an event invitation from
+          HamComms, as above; the invitation list shows members by name and callsign, not by email
+          address. The event needs a looked-up place first.
+        </p>
         <p>
           If an event becomes Invite only after operators have already asked to work it, they keep
           seeing it.

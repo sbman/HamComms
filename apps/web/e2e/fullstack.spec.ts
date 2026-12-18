@@ -155,6 +155,68 @@ test('FR-18.6 a member vouches for someone who named them', async ({ page, reque
   expect(invitation).toMatch(/Parker Operator|accept-invitation/);
 });
 
+test('FR-19.1 an operator finds open events within 50 miles that need gear they have', async ({
+  page,
+}) => {
+  // operator1 lives in Golden (seeded) and has a battery and a mobile radio.
+  await signInWithForm(page, SEEDED.operator);
+  await page.getByRole('link', { name: 'Events', exact: true }).first().click();
+  const filters = page.getByRole('form', { name: 'Event filters' });
+  await filters.getByLabel('Within (miles)').selectOption('50');
+  const myGear = filters.getByRole('checkbox', { name: 'Needs gear I have' });
+  await myGear.click();
+  await expect(myGear).toBeChecked();
+  const results = page.getByRole('list', { name: 'Events' });
+  const ridgeline = results.getByRole('listitem').filter({ hasText: 'Ridgeline 100K' });
+  await expect(ridgeline).toBeVisible();
+  await expect(ridgeline.getByText(/mi away/)).toBeVisible();
+  // Canyon Rim is about 200 miles away, and the Invite only exercise isn't theirs to find.
+  await expect(results.getByText('Canyon Rim 50')).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test('FR-20.2 FR-20.3 a visitor sees public summaries with no names, places or people', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Radio volunteers for public events' }),
+  ).toBeVisible();
+  const list = page.getByRole('list', { name: 'Upcoming events' });
+  await expect(list.getByRole('listitem').first()).toBeVisible();
+  await expect(list.getByText(/Clear Creek County, Colorado/).first()).toBeVisible();
+  const text = (await page.locator('main').textContent()) ?? '';
+  for (const secret of [
+    'Ridgeline',
+    'Canyon Rim',
+    'Coastal Comms',
+    'Club Field Day',
+    'Georgetown',
+    'Trailhead',
+    'Ellis',
+    'N2OPA',
+  ])
+    expect(text).not.toContain(secret);
+  await expectAccessible(page);
+});
+
+test('FR-8.5 an Event Administrator finds only operators who opted in', async ({ page }) => {
+  await signInWithForm(page, SEEDED.eventAdmin);
+  await page.goto('/events');
+  await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  await page.goto(`${new URL(page.url()).pathname}/invitations`);
+  const form = page.getByRole('form', { name: 'Find operators' });
+  await form.getByLabel(/Within/).selectOption('50');
+  await form.getByRole('button', { name: 'Search' }).click();
+  const found = page.getByRole('table', { name: 'Operators found' });
+  // operator2 (Idaho Springs) opted in; operator3 (Denver) didn't.
+  await expect(found.getByText('Quinn Operator')).toBeVisible();
+  await expect(found.getByText(/@hamcomms\.test/)).toHaveCount(0);
+  await expect(found.getByRole('row').filter({ hasText: 'N4OPC' })).toHaveCount(0);
+  await expectAccessible(page);
+});
+
 test('TR-12.5 the development role switcher signs in as each role', async ({ page }) => {
   test.skip(PRODUCTION_BUILD, 'The switcher exists only in development builds (TR-12.7).');
   const switcher = page.locator('header details > summary');

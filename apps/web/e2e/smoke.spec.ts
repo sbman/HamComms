@@ -62,6 +62,36 @@ for (const theme of ['dark', 'light'] as const) {
     await expectAccessible(page);
   });
 
+  test(`FR-20.1 the public landing page is accessible in ${theme} mode`, async ({ page }) => {
+    await fakeSession(page, null);
+    await page.route('**/api/v1/public/events*', (route) =>
+      route.fulfill({
+        json: {
+          events: [
+            {
+              key: 'e1',
+              eventTypeName: 'Foot race',
+              countryCode: 'US',
+              regionName: 'Colorado',
+              county: 'Clear Creek County',
+              month: '2027-06',
+              days: 1,
+              stationCount: 7,
+              positions: 14,
+              openPositions: 5,
+              gearNeeded: ['Generator'],
+              requestsOpen: true,
+            },
+          ],
+        },
+      }),
+    );
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/');
+    await expect(page.getByRole('list', { name: 'Upcoming events' })).toBeVisible();
+    await expectAccessible(page);
+  });
+
   test(`sign-in page is accessible in ${theme} mode`, async ({ page }) => {
     await fakeSession(page, null);
     await page.emulateMedia({ colorScheme: theme });

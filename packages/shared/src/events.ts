@@ -288,6 +288,12 @@ export interface EventSummary {
   visibleGroup: GroupRef | null;
   /** FR-4.20: the viewer has an open invitation to work it. */
   invited: boolean;
+  /** FR-19.2: from the search's starting point, when there is one and the event has a point. */
+  distanceKm: number | null;
+  /** FR-19.2: the most operators any station is still short at once, added up over stations. */
+  openPositions: number;
+  /** FR-19.2: gear categories its stations need, by name. */
+  gearNeeded: string[];
 }
 
 export type EventRole = 'owner' | 'coordinator' | 'organizer';
@@ -477,7 +483,8 @@ export const EVENT_INVITATION_STATUS_LABELS: Record<EventInvitationStatus, strin
 /** An invitation to work an event, as its managers see it (FR-4.21). */
 export interface EventInvitationSummary {
   id: string;
-  email: string;
+  /** Only for people who aren't members yet: a member's address is never shown (FR-7.10, FR-8.5). */
+  email: string | null;
   /** The member, once they have an account. */
   person: { id: string; fullName: string; callsign: string | null } | null;
   /** True while they haven't yet accepted their HamComms invitation. */

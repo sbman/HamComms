@@ -3,7 +3,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
-import { AppError, errorResponseSchema } from '../../lib/errors.ts';
+import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
+import { findOpenInvitation } from '../invitations/invitations.service.ts';
 import { GeocoderUnavailable } from '../../places/geocoder.ts';
 import { lookupPlaces } from '../../places/places.service.ts';
 
@@ -51,6 +52,40 @@ export const placeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, g
           503,
           'LOOKUP_UNAVAILABLE',
           'Place lookup isn’t available right now. Enter the country and region yourself.',
+        );
+      }
+    },
+  );
+
+  app.post(
+    '/places/lookup-for-invitation',
+    {
+      config: { access: 'public', rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['places'],
+        summary:
+          'Look up a home location while accepting an invitation (FR-3.7, FR-7.11); needs a valid invitation link',
+        body: placeLookupSchema.extend({ token: z.string().min(1) }),
+        response: {
+          200: z.object({ places: z.array(placeSchema) }),
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (!(await findOpenInvitation(db, request.body.token)))
+        throw notFound('This invitation link isn’t valid any more.');
+      try {
+        return { places: await lookupPlaces(db, geocoder, request.body.query) };
+      } catch (err) {
+        if (!(err instanceof GeocoderUnavailable)) throw err;
+        request.log.warn({ err }, 'Place lookup unavailable');
+        throw new AppError(
+          503,
+          'LOOKUP_UNAVAILABLE',
+          'Place lookup isn’t available right now. You can add your home location later in your profile.',
         );
       }
     },

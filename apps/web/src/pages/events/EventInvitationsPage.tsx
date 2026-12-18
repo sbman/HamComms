@@ -12,6 +12,7 @@ import { api, ApiError } from '../../lib/api.ts';
 import { useEventChange, useEventInvitations } from '../../lib/events.ts';
 import { useCurrentEvent } from './event-context.ts';
 import { Section } from './event-parts.tsx';
+import { FindOperators } from './FindOperators.tsx';
 
 const th = 'label-caps border-b border-line px-3 py-2.5 text-left font-semibold';
 const td = 'border-b border-line-subtle px-3 py-3 align-middle';
@@ -130,6 +131,7 @@ export function EventInvitationsPage() {
         </p>
         {writable && <InviteForm event={event} />}
       </Section>
+      {event.permissions.administer && <FindOperators event={event} />}
       <Section title="Invited">
         {error && <FormMessage tone="error">{error}</FormMessage>}
         {invitations.isPending ? (
@@ -200,7 +202,7 @@ export function EventInvitationsPage() {
                           }}
                         >
                           Withdraw{' '}
-                          <span className="sr-only">{inv.person?.fullName ?? inv.email}</span>
+                          <span className="sr-only">{inv.person?.fullName ?? inv.email ?? ''}</span>
                         </button>
                       )}
                     </td>

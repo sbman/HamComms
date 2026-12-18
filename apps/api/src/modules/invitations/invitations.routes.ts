@@ -25,6 +25,7 @@ import {
   users,
 } from '../../db/schema/index.ts';
 import { currentAgreement } from '../../auth/standing.ts';
+import { roundCoordinate } from '../profile/profile.service.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
@@ -465,6 +466,17 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             // FR-18.9: how they were approved.
             approvalMethod: invitation.approvalMethod,
             approvedBy: invitation.approvedBy,
+            // FR-7.11, TR-4.13: rounded to about 1 km.
+            ...(isOperator && request.body.homeLocation
+              ? {
+                  homeLabel: request.body.homeLocation.label,
+                  homeLatitude: roundCoordinate(request.body.homeLocation.latitude),
+                  homeLongitude: roundCoordinate(request.body.homeLocation.longitude),
+                  homeCountryCode: request.body.homeLocation.countryCode,
+                  homeRegionName: request.body.homeLocation.regionName,
+                  homeCounty: request.body.homeLocation.county,
+                }
+              : {}),
           })
           .returning();
         if (!created) throw new Error('Account was not created.');

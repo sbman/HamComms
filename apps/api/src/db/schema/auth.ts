@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -51,6 +52,22 @@ export const users = pgTable(
     licenseClass: text(),
     emergencyContactName: text(),
     emergencyContactPhone: text(),
+    /**
+     * FR-7.11, NFR-2.11: home location, used only to measure distances. The
+     * point is rounded to two decimal places (about 1 km, TR-4.13) and never
+     * shown to others; the region (county, first-level division, country) may
+     * appear in the operator search (FR-8.5). The label is the member's own.
+     */
+    homeLabel: text(),
+    homeLatitude: doublePrecision(),
+    homeLongitude: doublePrecision(),
+    homeCountryCode: text(),
+    homeRegionName: text(),
+    homeCounty: text(),
+    /** FR-7.12: miles or kilometres; null until chosen (the browser's locale decides). */
+    distanceUnit: text({ enum: ['mi', 'km'] }),
+    /** FR-7.13: Event Administrators can find them in the operator search. Off by default. */
+    operatorSearchOptIn: boolean().notNull().default(false),
     /** Theme choice, applied on every device the user signs in on (Style Guide §2.5). */
     themePreference: text({ enum: ['system', 'dark', 'light'] })
       .notNull()
@@ -76,6 +93,17 @@ export const users = pgTable(
     check('users_kind', sql`${t.kind} IN ('operator', 'organizer')`),
     check('users_operator_callsign', sql`${t.kind} = 'organizer' OR ${t.callsign} IS NOT NULL`),
     check('users_callsign_upper', sql`${t.callsign} = upper(${t.callsign})`),
+    check(
+      'users_home_point',
+      sql`(${t.homeLatitude} IS NULL) = (${t.homeLongitude} IS NULL)
+        AND (${t.homeLatitude} IS NULL OR ${t.homeLatitude} BETWEEN -90 AND 90)
+        AND (${t.homeLongitude} IS NULL OR ${t.homeLongitude} BETWEEN -180 AND 180)`,
+    ),
+    check('users_distance_unit', sql`${t.distanceUnit} IN ('mi', 'km')`),
+    // TR-4.12: "within N km" of an event.
+    index('users_home_earth')
+      .using('gist', sql`ll_to_earth(${t.homeLatitude}, ${t.homeLongitude})`)
+      .where(sql`${t.homeLatitude} IS NOT NULL`),
     check('users_admin_is_operator', sql`NOT ${t.isAdmin} OR ${t.kind} = 'operator'`),
     check('users_event_admin_is_operator', sql`NOT ${t.isEventAdmin} OR ${t.kind} = 'operator'`),
     check('users_theme', sql`${t.themePreference} IN ('system', 'dark', 'light')`),

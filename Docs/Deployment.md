@@ -35,6 +35,8 @@ Around the image you need:
 
 The app needs no other services: the job queue (email and backups) lives in PostgreSQL.
 
+The migrations create two of PostgreSQL's standard contrib extensions, `cube` and `earthdistance`, for distance search (TR-4.12). Both are "trusted" extensions, so the database owner role can create them without superuser rights; Render PostgreSQL and the official `postgres` image include them. PostGIS isn't needed.
+
 ---
 
 ## 2. Settings

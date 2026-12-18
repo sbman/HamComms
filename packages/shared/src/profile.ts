@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { callsignSchema, emailSchema, fullNameSchema, phoneSchema } from './auth.ts';
+import {
+  DISTANCE_UNITS,
+  homeLocationSchema,
+  type DistanceUnit,
+  type HomeLocationView,
+} from './search.ts';
 
 /** The gear icon set (Style Guide §5.2); the files live in Docs/ui-assets/icons/. */
 export const GEAR_ICONS = [
@@ -114,6 +120,12 @@ export const profileUpdateSchema = z.object({
   /** FR-7.8 (b): share phone and email with the members of my groups. */
   groupContactSharing: z.boolean().optional(),
   themePreference: z.enum(THEME_PREFERENCES).optional(),
+  /** FR-7.11: from a place lookup; null removes it. */
+  homeLocation: homeLocationSchema.nullable().optional(),
+  /** FR-7.12 */
+  distanceUnit: z.enum(DISTANCE_UNITS).nullable().optional(),
+  /** FR-7.13 */
+  operatorSearchOptIn: z.boolean().optional(),
 });
 
 /** What an Administrator may also change on someone else's profile (FR-7.6). */
@@ -141,6 +153,10 @@ export interface Profile {
   themePreference: ThemePreferenceValue;
   /** FR-7.15: earlier callsigns, newest first. */
   previousCallsigns: string[];
+  /** FR-7.11: the member's own home location, without its point. */
+  homeLocation: HomeLocationView | null;
+  distanceUnit: DistanceUnit | null;
+  operatorSearchOptIn: boolean;
 }
 
 /** A callsign change with its licence check, as Administrators see it (FR-7.14, FR-7.16). */

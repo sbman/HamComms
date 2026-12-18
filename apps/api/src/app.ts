@@ -34,6 +34,7 @@ import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
 import { clubRoutes } from './modules/groups/clubs.routes.ts';
 import { createLicenceSources } from './modules/invitation-requests/requests.jobs.ts';
 import { invitationRequestRoutes } from './modules/invitation-requests/requests.routes.ts';
+import { publicRoutes } from './modules/public/public.routes.ts';
 import {
   processRequest,
   type RequestDeps,
@@ -173,6 +174,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(groupRoutes, routeDeps);
       await v1.register(clubRoutes, routeDeps);
       await v1.register(invitationRequestRoutes, { ...routeDeps, requestDeps });
+      await v1.register(publicRoutes, routeDeps);
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });

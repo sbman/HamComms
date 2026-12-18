@@ -37,6 +37,9 @@ const summary: EventSummary = {
   ownerGroup: null,
   visibleGroup: null,
   invited: false,
+  distanceKm: null,
+  openPositions: 0,
+  gearNeeded: [],
 };
 
 function event(overrides: Partial<EventDetail> = {}): EventDetail {

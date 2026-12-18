@@ -97,6 +97,11 @@ export const events = pgTable(
   },
   (t) => [
     index('events_owner_id').on(t.ownerId),
+    // TR-4.12: distance search ("within N km").
+    index('events_earth')
+      .using('gist', sql`ll_to_earth(${t.latitude}, ${t.longitude})`)
+      .where(sql`${t.latitude} IS NOT NULL`),
+    index('events_start_date').on(t.startDate),
     index('events_event_type_id').on(t.eventTypeId),
     check('events_visibility', sql`${t.visibility} IN ('public', 'invite', 'group')`),
     check(

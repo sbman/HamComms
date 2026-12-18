@@ -6,8 +6,10 @@ import {
   EVENT_VISIBILITY_HELP,
   EVENT_VISIBILITY_LABELS,
   eventSchema,
+  formatDistance,
   OSM_ATTRIBUTION,
   regionLabel,
+  type DistanceUnit,
   type EventPerson,
   type EventStatus,
   type EventSummary,
@@ -73,7 +75,7 @@ function roleText(event: EventSummary): string | null {
 }
 
 /** One event in a list: name, status, dates, venue, size and the viewer's role. */
-export function EventCard({ event }: { event: EventSummary }) {
+export function EventCard({ event, unit }: { event: EventSummary; unit?: DistanceUnit }) {
   const role = roleText(event);
   return (
     <li className="lcd flex flex-col gap-2 p-4">
@@ -106,8 +108,22 @@ export function EventCard({ event }: { event: EventSummary }) {
       <p className="label-caps">
         {event.stationCount} {event.stationCount === 1 ? 'station' : 'stations'} · {event.slotCount}{' '}
         {event.slotCount === 1 ? 'slot' : 'slots'}
+        {event.openPositions > 0 &&
+          ` · ${event.openPositions} ${event.openPositions === 1 ? 'operator' : 'operators'} still needed`}
         {role && ` · ${role}`}
       </p>
+      {(event.distanceKm !== null || event.gearNeeded.length > 0) && (
+        <p className="text-sm text-text-soft">
+          {[
+            unit && event.distanceKm !== null
+              ? `${formatDistance(event.distanceKm, unit)} away`
+              : null,
+            event.gearNeeded.length > 0 ? `Gear needed: ${event.gearNeeded.join(', ')}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
     </li>
   );
 }

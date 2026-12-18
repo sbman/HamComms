@@ -1,5 +1,23 @@
-import { adminProfileUpdateSchema, GEAR_ICON_NAMES, type OperatorSummary } from '@hamcomms/shared';
-import { and, asc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  adminProfileUpdateSchema,
+  GEAR_ICON_NAMES,
+  type OperatorSearchResult,
+  type OperatorSummary,
+} from '@hamcomms/shared';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -7,6 +25,7 @@ import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import {
   assignments,
   callsignChanges,
+  eventInvitations,
   eventRequests,
   gearCategories,
   gearItems,
@@ -14,7 +33,8 @@ import {
 } from '../../db/schema/index.ts';
 import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
-import { errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
+import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
+import { loadEvent } from '../events/events.service.ts';
 import { gearItemResponseSchema, knownIcon, listGear } from '../gear/gear.service.ts';
 import {
   callsignHistory,
@@ -22,6 +42,18 @@ import {
   recordCallsignChange,
 } from '../profile/callsign-changes.ts';
 import { profileSchema, toProfile, updateProfile } from '../profile/profile.service.ts';
+
+const operatorSearchResultSchema = z.object({
+  userId: z.string(),
+  fullName: z.string(),
+  callsign: z.string().nullable(),
+  countryCode: z.string().nullable(),
+  regionName: z.string().nullable(),
+  county: z.string().nullable(),
+  distanceKm: z.number(),
+  gear: z.array(z.string()),
+  involved: z.boolean(),
+}) satisfies z.ZodType<OperatorSearchResult>;
 
 const callsignHistorySchema = z.object({
   oldCallsign: z.string(),
@@ -193,6 +225,128 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps
           })),
       }));
       return { operators };
+    },
+  );
+
+  app.get(
+    '/search',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['operators'],
+        summary:
+          'Operators who opted in, near one of your events, with their gear; no contact details or home (FR-8.5, FR-7.13)',
+        querystring: z.object({
+          eventId: z.uuid(),
+          within: z.coerce.number().positive().max(2000).default(80),
+          categoryId: z.uuid().optional(),
+        }),
+        response: {
+          200: z.object({ operators: z.array(operatorSearchResultSchema) }),
+          403: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const { eventId, within, categoryId } = request.query;
+      const event = await loadEvent(db, actor, eventId);
+      if (!can.administerEvent(actor, event.id))
+        throw forbidden('Only the event’s Event Administrators can search for operators.');
+      if (event.latitude === null || event.longitude === null)
+        throw new AppError(
+          409,
+          'EVENT_NO_POINT',
+          'Look up the event’s location first, so distances can be measured.',
+        );
+      const metres = within * 1000;
+      const here = sql`ll_to_earth(${event.latitude}, ${event.longitude})`;
+      const home = sql`ll_to_earth(${users.homeLatitude}, ${users.homeLongitude})`;
+      const distance = sql<number>`earth_distance(${here}, ${home})`;
+      const rows = await db
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          callsign: users.callsign,
+          countryCode: users.homeCountryCode,
+          regionName: users.homeRegionName,
+          county: users.homeCounty,
+          metres: distance,
+        })
+        .from(users)
+        .where(
+          and(
+            // FR-7.13: only those who chose to be found.
+            eq(users.operatorSearchOptIn, true),
+            eq(users.kind, 'operator'),
+            isNull(users.deactivatedAt),
+            isNull(users.archivedAt),
+            ne(users.id, actor.userId),
+            isNotNull(users.homeLatitude),
+            sql`earth_box(${here}, ${metres}) @> ${home}`,
+            sql`${distance} <= ${metres}`,
+            categoryId
+              ? exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(gearItems)
+                    .where(
+                      and(eq(gearItems.userId, users.id), eq(gearItems.categoryId, categoryId)),
+                    ),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(distance)
+        .limit(100);
+      const ids = rows.map((r) => r.id);
+      const gear = new Map<string, string[]>();
+      const involved = new Set<string>();
+      if (ids.length) {
+        for (const g of await db
+          .selectDistinct({ userId: gearItems.userId, name: gearCategories.name })
+          .from(gearItems)
+          .innerJoin(gearCategories, eq(gearCategories.id, gearItems.categoryId))
+          .where(inArray(gearItems.userId, ids))
+          .orderBy(asc(gearCategories.name)))
+          gear.set(g.userId, [...(gear.get(g.userId) ?? []), g.name]);
+        const linked = await Promise.all([
+          db
+            .select({ userId: eventRequests.userId })
+            .from(eventRequests)
+            .where(and(eq(eventRequests.eventId, event.id), inArray(eventRequests.userId, ids))),
+          db
+            .select({ userId: assignments.userId })
+            .from(assignments)
+            .where(and(eq(assignments.eventId, event.id), inArray(assignments.userId, ids))),
+          db
+            .select({ userId: eventInvitations.userId })
+            .from(eventInvitations)
+            .where(
+              and(
+                eq(eventInvitations.eventId, event.id),
+                inArray(eventInvitations.userId, ids),
+                isNull(eventInvitations.withdrawnAt),
+              ),
+            ),
+        ]);
+        for (const r of linked.flat()) if (r.userId) involved.add(r.userId);
+      }
+      return {
+        operators: rows.map((r) => ({
+          userId: r.id,
+          fullName: r.fullName,
+          callsign: r.callsign,
+          countryCode: r.countryCode,
+          regionName: r.regionName,
+          county: r.county,
+          distanceKm: Number(r.metres) / 1000,
+          gear: gear.get(r.id) ?? [],
+          involved: involved.has(r.id),
+        })),
+      };
     },
   );
 

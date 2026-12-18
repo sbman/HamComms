@@ -1,3 +1,4 @@
+import { homeLocationSchema } from './search.ts';
 import type { PreviewInfo } from './preview.ts';
 import { z } from 'zod';
 
@@ -162,6 +163,8 @@ export const acceptInvitationSchema = z.object({
   tshirtSize: z.string().trim().max(20).optional(),
   /** FR-3.7, FR-21.2: the version of the terms of use accepted. */
   termsVersion: z.number().int().min(1, { error: 'Accept the terms of use.' }),
+  /** FR-3.7, FR-7.11: operators' home location, from a lookup; can be added later. */
+  homeLocation: homeLocationSchema.optional(),
 });
 
 /**

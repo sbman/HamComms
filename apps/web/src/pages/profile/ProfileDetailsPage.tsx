@@ -16,6 +16,7 @@ import { roleNavSections } from '../../layout/nav.ts';
 import { api } from '../../lib/api.ts';
 import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../../lib/auth.ts';
 import { useProfile, useSettings, useUpdateProfile } from '../../lib/profile.ts';
+import { HomeLocationSection } from './HomeLocationSection.tsx';
 import { ProfileForm } from './ProfileForm.tsx';
 import { ChangeEmail } from './ChangeEmail.tsx';
 import { EventAdminSummary } from './EventAdminPage.tsx';
@@ -157,6 +158,8 @@ export function ProfileDetailsPage() {
           onSave={(changes) => update.mutateAsync(changes)}
         />
       )}
+
+      {user.kind === 'operator' && profile.data && <HomeLocationSection profile={profile.data} />}
 
       <ChangeEmail email={user.email} />
       <ChangePassword />

@@ -8,6 +8,7 @@ import {
   phoneSchema,
   type InvitationRole,
   withArticle,
+  type PlaceMatch,
   type SessionUser,
 } from '@hamcomms/shared';
 import { GROUP_SHARING_HELP } from '../profile/ProfileForm.tsx';
@@ -28,7 +29,9 @@ import {
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, useSetSignedInUser } from '../../lib/auth.ts';
+import { toHomeLocation, useInvitationPlaceLookup } from '../../lib/search.ts';
 import { PageHeader } from '../PageHeader.tsx';
+import { PlacePicker } from '../places/PlacePicker.tsx';
 
 /** The current terms of use (FR-21.2). */
 interface Terms {
@@ -290,6 +293,9 @@ function ProfileStep({
 }) {
   const isOperator = invitation.role !== 'organizer';
   const navigate = useNavigate();
+  // FR-3.7, FR-7.11: looked up with the invitation's link, since they aren't signed in yet.
+  const placeLookup = useInvitationPlaceLookup(token);
+  const [home, setHome] = useState<PlaceMatch | null>(null);
   const setUser = useSetSignedInUser();
   const [message, setMessage] = useState<string | null>(null);
   const form = useForm<ProfileValues>({
@@ -308,7 +314,13 @@ function ProfileStep({
       api<{ user: SessionUser }>('/api/v1/invitations/accept', {
         method: 'POST',
         body: isOperator
-          ? { token, password, termsVersion, ...values }
+          ? {
+              token,
+              password,
+              termsVersion,
+              ...values,
+              ...(home ? { homeLocation: toHomeLocation(home) } : {}),
+            }
           : { token, password, termsVersion, fullName: values.fullName },
       }),
     onSuccess: ({ user }) => {
@@ -388,6 +400,27 @@ function ProfileStep({
               )}
             />
             <p className="text-sm text-text-soft">{GROUP_SHARING_HELP}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="label-caps">Home location</p>
+            {home ? (
+              <p className="flex flex-wrap items-center gap-3">
+                <span>{home.label}</span>
+                <Button variant="secondary" onClick={() => setHome(null)}>
+                  Change
+                </Button>
+              </p>
+            ) : (
+              <PlacePicker
+                label="Town, or postal code with country"
+                lookup={placeLookup}
+                onChoose={setHome}
+              />
+            )}
+            <p className="text-sm text-text-soft">
+              Used only to show how far away events are; stored to about 1 km and never shown to
+              anyone. You can add or change it later in your profile.
+            </p>
           </div>
           <Select
             label="T-shirt size"

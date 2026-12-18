@@ -163,6 +163,8 @@ export async function insertSampleData(
     ownerId: eventAdmin2!.id,
     eventTypeId: typeId('Bicycle ride'),
     location: 'Canyon Rim State Park visitor centre',
+    latitude: 39.07,
+    longitude: -108.55,
     ...colorado,
     county: 'Mesa County',
     startDate: secondEventDate,
@@ -289,6 +291,32 @@ export async function insertSampleData(
     .returning();
 
   const byEmail = new Map(created.map((u) => [u.email, u.id]));
+  // FR-7.11, FR-7.13: home locations (rounded, TR-4.13) for distance search;
+  // some operators let Event Administrators find them.
+  const homes: [string, string, number, number, string, boolean][] = [
+    ['operator1', 'Golden, Colorado', 39.76, -105.22, 'Jefferson County', true],
+    ['operator2', 'Idaho Springs, Colorado', 39.74, -105.51, 'Clear Creek County', true],
+    ['operator3', 'Denver, Colorado', 39.74, -104.99, 'Denver County', false],
+    ['operator4', 'Boulder, Colorado', 40.01, -105.27, 'Boulder County', true],
+    ['operator5', 'Grand Junction, Colorado', 39.06, -108.55, 'Mesa County', true],
+    ['coordinator', 'Evergreen, Colorado', 39.63, -105.32, 'Jefferson County', false],
+  ];
+  for (const [who, label, lat, lng, county, optIn] of homes) {
+    const userId = byEmail.get(email(who));
+    if (!userId) continue;
+    await db
+      .update(users)
+      .set({
+        homeLabel: label,
+        homeLatitude: lat,
+        homeLongitude: lng,
+        homeCountryCode: 'US',
+        homeRegionName: 'Colorado',
+        homeCounty: county,
+        operatorSearchOptIn: optIn,
+      })
+      .where(eq(users.id, userId));
+  }
   // Parker is invited to the invite-only exercise (FR-4.20).
   await db.insert(eventInvitations).values({
     eventId: exercise!.id,

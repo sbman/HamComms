@@ -12,6 +12,7 @@ import { eventFormValues } from './event-form.ts';
 import { EventForm, PersonLine, Section, type EventInput } from './event-parts.tsx';
 import { useCurrentEvent } from './event-context.ts';
 import { GroupLink } from '../groups/group-parts.tsx';
+import { PublicSummaryPreview } from './PublicSummaryPreview.tsx';
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -134,6 +135,7 @@ export function EventOverviewPage() {
           )}
         </Section>
         <ContactsSection event={event} />
+        {event.permissions.manage && <PublicSummaryPreview eventId={event.id} />}
       </div>
       <div className="flex flex-col gap-10">
         <CoordinatorsSection event={event} />

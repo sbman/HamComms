@@ -24,7 +24,21 @@ export const profileSchema = z.object({
   themePreference: z.enum(['system', 'dark', 'light']),
   /** FR-7.15: earlier callsigns, newest first. */
   previousCallsigns: z.array(z.string()),
+  /** FR-7.11: the member's own home location, never its point. */
+  homeLocation: z
+    .object({
+      label: z.string(),
+      countryCode: z.string().nullable(),
+      regionName: z.string().nullable(),
+      county: z.string().nullable(),
+    })
+    .nullable(),
+  distanceUnit: z.enum(['mi', 'km']).nullable(),
+  operatorSearchOptIn: z.boolean(),
 });
+
+/** TR-4.13: about 1 km. */
+export const roundCoordinate = (value: number) => Math.round(value * 100) / 100;
 
 export function toProfile(user: User, previous: string[] = []): Profile {
   return {
@@ -44,6 +58,16 @@ export function toProfile(user: User, previous: string[] = []): Profile {
     contactSharing: user.contactSharing,
     groupContactSharing: user.groupContactSharing,
     themePreference: user.themePreference,
+    homeLocation: user.homeLabel
+      ? {
+          label: user.homeLabel,
+          countryCode: user.homeCountryCode,
+          regionName: user.homeRegionName,
+          county: user.homeCounty,
+        }
+      : null,
+    distanceUnit: user.distanceUnit,
+    operatorSearchOptIn: user.operatorSearchOptIn,
   };
 }
 
@@ -58,6 +82,8 @@ const OPERATOR_ONLY = [
   'emergencyContactPhone',
   'contactSharing',
   'groupContactSharing',
+  'homeLocation',
+  'operatorSearchOptIn',
 ] as const;
 
 type ProfileChanges = z.output<typeof adminProfileUpdateSchema>;
@@ -75,7 +101,20 @@ export async function updateProfile(
   for (const [key, value] of Object.entries(changes) as [keyof ProfileChanges, unknown][]) {
     if (value === undefined) continue;
     if (user.kind === 'organizer' && (OPERATOR_ONLY as readonly string[]).includes(key)) continue;
+    if (key === 'homeLocation') continue;
     (updates as Record<string, unknown>)[key] = value;
+  }
+  // FR-7.11, TR-4.13: stored rounded to about 1 km; null removes it.
+  if (changes.homeLocation !== undefined && user.kind === 'operator') {
+    const home = changes.homeLocation;
+    Object.assign(updates, {
+      homeLabel: home?.label ?? null,
+      homeLatitude: home ? roundCoordinate(home.latitude) : null,
+      homeLongitude: home ? roundCoordinate(home.longitude) : null,
+      homeCountryCode: home?.countryCode ?? null,
+      homeRegionName: home?.regionName ?? null,
+      homeCounty: home?.county ?? null,
+    });
   }
 
   // FR-7.3: sizes come from the organization's list.

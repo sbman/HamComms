@@ -85,6 +85,13 @@
       "when": 1797556302230,
       "tag": "0011_callsign_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797557121066,
+      "tag": "0012_event_search",
+      "breakpoints": true
     }
   ]
 }

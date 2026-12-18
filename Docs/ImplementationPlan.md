@@ -28,8 +28,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 15 | Event Administrators and the system Administrator | Complete (`7e69ffb`) |
 | 16 | Events of every kind: types, locations, drafts | Complete (`fd96bab`) |
 | 17 | Groups and verified clubs | Complete (`06e098f`) |
-| 18 | Invitation requests, vouching and the licence check | In progress: built and tested; the owner reviews and commits |
-| 19 | Finding events and the public landing page | Not started |
+| 18 | Invitation requests, vouching and the licence check | Complete (`68975a7`) |
+| 19 | Finding events and the public landing page | In progress: built and tested; the design review with the owner is open |
 | 20 | Privacy, policies, retention and account data | Not started |
 | 21 | Hardening, guides and moving version 1's data | Not started |
 | 22 | Release process and go-live at hamcomms.net | Not started |
@@ -265,23 +265,34 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** operators find events by distance, region, type, gear and group; Event Administrators find operators who opt in; visitors see what they could join without seeing any event's details.
 
 **Tasks**
-- [ ] Home location on the profile and at invitation acceptance: looked up with Nominatim, rounded to about 1 km, never shown to others (FR-7.11, FR-3.7, TR-4.13, NFR-2.11)
-- [ ] Miles or kilometres preference (S) (FR-7.12)
-- [ ] Distance search: `cube` and `earthdistance` extensions, GiST index, "within N" queries (TR-4.12)
-- [ ] Event search and filters: distance from home or a chosen place, region, dates, type, group, gear needed and "matches my gear", open for requests, positions still needed; results sortable by date. Results and counts go through the visibility filter, so Group and Invite only events reach only the people they include (TR-5.21, FR-4.23) or distance (FR-19.1, FR-19.2)
-- [ ] Starting view: open events near me, my groups' first (S) (FR-19.3)
-- [ ] Calendar shows only events visible to the member (FR-9.1)
-- [ ] Operator search for Event Administrators: opt-in only, by gear and distance from an event, no contact details; "invite to request" email sent by the system, which also makes them invited to the event (FR-4.20) (S) (FR-7.13, FR-8.5)
-- [ ] Public summaries: one function builds them, only for Public events not kept off the public page; public endpoints with their own response schemas; a test proves forbidden fields, and Group and Invite only events, never appear (FR-20.2, FR-20.3, FR-4.23, TR-3.10)
-- [ ] Landing page: what HamComms is, how to join, upcoming public summaries with filters (S), links to request an invitation and sign in (FR-20.1, FR-20.4, FR-20.5, TR-2.15)
-- [ ] Event managers preview their event's public summary (S) (FR-4.15)
+- [x] Home location on the profile and at invitation acceptance: looked up with Nominatim, rounded to about 1 km, never shown to others (FR-7.11, FR-3.7, TR-4.13, NFR-2.11)
+- [x] Miles or kilometres preference (S) (FR-7.12)
+- [x] Distance search: `cube` and `earthdistance` extensions, GiST index, "within N" queries (TR-4.12)
+- [x] Event search and filters: distance from home or a chosen place, region, dates, type, group, gear needed and "matches my gear", open for requests, positions still needed; results sortable by date. Results and counts go through the visibility filter, so Group and Invite only events reach only the people they include (TR-5.21, FR-4.23) or distance (FR-19.1, FR-19.2)
+- [x] Starting view: open events near me, my groups' first (S) (FR-19.3)
+- [x] Calendar shows only events visible to the member (FR-9.1)
+- [x] Operator search for Event Administrators: opt-in only, by gear and distance from an event, no contact details; "invite to request" email sent by the system, which also makes them invited to the event (FR-4.20) (S) (FR-7.13, FR-8.5)
+- [x] Public summaries: one function builds them, only for Public events not kept off the public page; public endpoints with their own response schemas; a test proves forbidden fields, and Group and Invite only events, never appear (FR-20.2, FR-20.3, FR-4.23, TR-3.10)
+- [x] Landing page: what HamComms is, how to join, upcoming public summaries with filters (S), links to request an invitation and sign in (FR-20.1, FR-20.4, FR-20.5, TR-2.15)
+- [x] Event managers preview their event's public summary (S) (FR-4.15)
 - [ ] Design review with the owner: the landing page's look in the Amber Hybrid style, and how search results read on a phone
-- [ ] Performance: search returns within 1 second with 1,000 upcoming events and 5,000 members (NFR-3.2)
+- [x] Performance: search returns within 1 second with 1,000 upcoming events and 5,000 members (NFR-3.2)
 
 **Exit criteria**
-- [ ] An operator finds open events within 50 miles that need gear they have; a visitor sees public summaries with no names, places or people; an Event Administrator finds only operators who opted in (API, browser and accessibility tests)
+- [x] An operator finds open events within 50 miles that need gear they have; a visitor sees public summaries with no names, places or people; an Event Administrator finds only operators who opted in (API, browser and accessibility tests)
 
 **Notes**
+- **Data:** migration `0012_event_search` creates the `cube` and `earthdistance` extensions (as the owner role) and GiST indexes on `ll_to_earth()` of events' points and members' home locations (partial, where set), plus an index on `events.start_date`. Users gain the home location (label, point rounded to two decimals, country, region, county), `distance_unit` (null until chosen: the browser's locale decides) and `operator_search_opt_in` (off). A dump and restore of the development database was checked by hand with the new indexes (PostgreSQL 18).
+- **Search** (`GET /events`, `listEvents` in `events.service.ts`): every filter of FR-19.1 (near home or a looked-up `lat,lng`, within km, region text over region, county, ISO code or country code, dates, types, owning group, gear needed, my gear, open, still needs operators), after the one visibility rule (TR-5.21). Summaries add `distanceKm`, `openPositions` and `gearNeeded`. Open positions are counted over time with `stationGaps()`: each station's largest shortfall at any moment, added up. Sorts: date, distance (unknown places last), and the starting view (FR-19.3): my groups' events, then open ones, then nearest. **Changed during testing:** the starting view first filtered to open events, which hid planned events from the people working or coordinating them; it now sorts instead of hiding. The calendar already used the filtered list (FR-9.1).
+- **Profile:** Location and search section (look up, change or remove the home location; miles, kilometres or automatic; the opt-in). Accepting an invitation offers the same lookup, through `POST /places/lookup-for-invitation` (needs a valid invitation link, 10 a minute); it is optional there and everywhere (owner's decision; Requirements 2.6 rewords FR-7.11 and FR-3.7), since lookups can be unavailable and are off in browser tests.
+- **Operator search** (`GET /operators/search`, FR-8.5): the event's Event Administrators only; opted-in, active operators with a home location within the distance (default 80 km), optionally with a gear category; name, callsign, county, region, distance, gear kinds and whether they're already involved. "Invite" uses the event invitations of FR-4.20. **Privacy fix found here:** the event invitation list showed the email address stored for members invited by callsign; it now shows an address only for people who aren't members yet.
+- **Public summaries** (`buildPublicSummaries()`, the only builder; `GET /public/events` with its own response schema; `publicListingWhere()`): upcoming Public events kept on the public page, with an owner, not draft, cancelled, completed, suspended or archived. Fields: type, county, state, country (no town), month, days, stations, positions and open ones, gear names, requests open, and an opaque per-response key (not the event's id). Filters by region, type name and gear name. Managers preview it on the Overview with the reason it isn't listed (FR-4.15).
+- **Landing page:** `/` shows the landing page to visitors (its own chunk, TR-2.15) and goes to Mine for members (`layout/HomeRoute.tsx`): what HamComms is, how to join, upcoming summaries with filters built from what's listed, each linking to Request an invitation.
+- **Performance (NFR-3.2):** a test with 1,000 upcoming events (three stations each, gear, shifts) and 5,000 members: the slowest search took 58 ms on the development machine (all events, every summary computed), distance searches 12–41 ms, the public list 16 ms.
+- **Seed:** home locations for operator1–5 and the coordinator around Colorado (operator1, 2, 4, 5 opted in); Canyon Rim 50 has a point.
+- **Tests:** API tests for each filter, distance and sorting, open positions over shifts, visibility in search, the starting view, home rounding and removal, the home at acceptance, public summary fields and forbidden fields (by key and by value), what's listed, public filters, the managers' preview, operator search (opt-in, distance, gear, no contact details, access, a place needed) and the invitation list hiding members' addresses, and the performance test. Web tests for the events page (starting view, filters, distances, the home prompt), the profile's location section, the preview, finding and inviting operators, and the landing page. Browser journeys: an operator finds open events within 50 miles needing gear they have; a visitor sees summaries with no names, places or people; an Event Administrator finds only opted-in operators; the landing page in both themes.
+- **Checks:** `pnpm check` passes (602 API, 186 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build.
+- **Design review (open):** the landing page in the Amber Hybrid style and how search results read on a phone need the owner's look.
 
 ---
 

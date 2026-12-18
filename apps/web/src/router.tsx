@@ -1,7 +1,8 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { createBrowserRouter, type RouteObject } from 'react-router';
 import { LoadingState } from './components/ui/index.ts';
 import { AppShell } from './layout/AppShell.tsx';
 import { AuthLayout } from './layout/AuthLayout.tsx';
+import { HomeRoute } from './layout/HomeRoute.tsx';
 import { canSeeHelp, canSeeInvitations, canSeeOperators } from './layout/nav.ts';
 import { RequireAuth, RequireRole } from './layout/RequireAuth.tsx';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.tsx';
@@ -63,6 +64,8 @@ export const routes: RouteObject[] = [
     // Shown while a lazily loaded page (e.g. the dev gallery) loads on first visit.
     hydrateFallbackElement: <LoadingState />,
     children: [
+      // `/`: the public landing page for visitors (FR-20.1), Mine for members.
+      { index: true, element: <HomeRoute /> },
       // Public pages (FR-2.1): sign-in, password reset, accepting an invitation, confirming a new email.
       {
         element: <AuthLayout />,
@@ -84,7 +87,6 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { index: true, element: <Navigate to="/mine" replace /> },
               { path: 'mine', element: <MinePage /> },
               { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
               { path: 'mine/history', element: <HistoryPage /> },
