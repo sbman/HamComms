@@ -33,6 +33,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 20 | Privacy, policies, retention and account data | Complete (`17394f2`) except the owner's review of the policy drafts (to-dos in Phase 20) |
 | 21 | Hardening and guides | In progress: built and tested; the owner's screen-reader check is open |
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
+| 23 | Usage and plan limits | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -48,7 +49,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -405,7 +406,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Cloudflare R2: the uploads and backups buckets and their access keys
 - [x] Secret values entered in Render's dashboard (SMTP, R2 keys, error-tracking DSN), never through Claude
 - [ ] Uptime monitoring and error tracking accounts (TR-11.12, TR-11.13)
-- [ ] Backups and restore tested: the restore runs `hamcomms backup-restore` in the service's shell, which Render's MCP doesn't offer (NFR-3.3, TR-11.10)
+- [ ] Backups (done: `hamcomms backup-now` wrote to the R2 backups bucket, 2026-12-18) and restore tested: the restore runs `hamcomms backup-restore` in the service's shell, which Render's MCP doesn't offer (NFR-3.3, TR-11.10)
 - [ ] First Administrator (done) and policies published (done); event types and gear categories checked
 - [ ] Version 1 retired (its data isn't moved; members are re-invited)
 - [x] Make the GitHub repository and its published image public (2026-12-18); branch protection on `main` (CI's `check` and `image` must pass, no force-push or deletion, administrators exempt) and private vulnerability reporting turned on. A downloads area on the site can link to GitHub Releases later
@@ -434,6 +435,24 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **hamcomms.org builds from the repository:** Render builds the image from the Dockerfile at `main` (as `render.yaml` already says), because the MCP tools can't create image-backed services. The release workflow's image in GitHub Container Registry is for self-hosting; both come from the same Dockerfile and tag.
 - **Licensing (2026-12-18):** as copyright holder the owner isn't bound by the AGPL for his own code, and every production dependency has a permissive licence (MIT, Apache, BSD, ISC and similar; the fonts are under the SIL Open Font License), so nothing forces the repository public. The owner decided to make it public at go-live anyway, so that About's "free software" statement can be taken up and outside contributions can be accepted under the AGPL. The permissive licences still ask for their notices to travel with the code, and the web app sends code and fonts to every browser, hence the licence-notices task.
 - **No FCC copy (2026-12-18):** dropping the local FCC licence copy (see Phase 21 notes) keeps the database small, so `render.yaml`'s `basic-256mb` plan is enough to start; move to `basic-1gb` as it grows.
+
+## Phase 23 — Usage and Plan Limits
+
+**Goal:** Administrators can see how much of the hosting plans HamComms uses, and are warned before a limit is reached, without HamComms holding any credential that can change the hosting.
+
+**Tasks**
+- [ ] Limit settings with defaults for the planned services: database disk 15 GB (Render Basic-256mb), file storage 10 GB (R2's free tier, uploads and backups together), emails per month (empty until the owner enters the provider's limit), R2 Class A and Class B operations per month (1 million and 10 million, the free tier), and the warning level (80%) (FR-16.6, NFR-3.5)
+- [ ] Usage figures measured by the app: database size, uploads (from the `files` table), backups (a listing of the backup store), emails sent this month (a new monthly counter incremented by the email worker), and counts of members, events and groups; storage listings cached for an hour (FR-16.5, TR-13.9)
+- [ ] Optional Cloudflare R2 analytics: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN` (read-only account analytics), the month's storage and Class A/B operations from the GraphQL Analytics API, cached, failing safe; a route dependency with a fake in tests, never called by tests (FR-16.7, TR-13.10)
+- [ ] Administration › Usage: each figure against its limit, with a meter, the warning level marked, when it was measured, and a note where a figure isn't available; Render's CPU, memory and bandwidth left to Render's dashboard, with a link (FR-16.5, TR-13.11)
+- [ ] Warnings: a daily job emails Administrators once a month per figure when it first passes the warning level; the monthly summary includes the usage (FR-16.6, FR-15.10)
+- [ ] User guide section and Help mapping; Deployment.md (the token: how to create it with only "Account Analytics: Read", and the two settings); Hosting.md (the limits to watch)
+- [ ] Tests: the figures and the counter, the limits and warning level, the once-a-month warning, the R2 client with good, failing and nonsense answers, the page (including accessibility), and Administrators only
+
+**Exit criteria**
+- [ ] On hamcomms.org, Administration › Usage shows the database, storage and email figures against their limits; a figure past the warning level shows the warning and sends one email; without a Cloudflare token the page still works and says R2 analytics aren't configured
+
+**Notes**
 
 ---
 

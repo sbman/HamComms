@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.3 (Draft)
+**Version:** 2.4 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -13,6 +13,7 @@
 | 2.1 | 2026-12-17 | TR-5.21: one server-side visibility rule for events (Public, Group, Invite only) used by every list, search, count and page. TR-13.6: the one-request-a-second limit is kept by a slot reserved in the database rather than a job-queue worker. TR-13.8: county or district, and city or town. |
 | 2.2 | 2026-12-18 | TR-4.14: version 1's data isn't moved; no migration script. |
 | 2.3 | 2026-12-18 | TR-13.3 withdrawn and TR-13.4, TR-11.7 updated: no local FCC licence copy. |
+| 2.4 | 2026-12-18 | TR-13.9–TR-13.11: usage figures (Section 14.3). |
 
 ---
 
@@ -302,6 +303,14 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 | TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (each call reserves the next one-second slot in the database, so the limit holds across processes); no lookup while typing (TR-2.14); no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
 | TR-13.7 | Requests to outside services shall send a `User-Agent` naming the application, its version and the deployment's address (e.g. `HamComms/2.0 (+https://hamcomms.org)`). | TR-13.1, TR-13.6 |
 | TR-13.8 | A looked-up event location shall record its point and place: country code, first-level division (name and ISO 3166-2 code), county or district (Nominatim's `county`, or `state_district` where there is no county), and city or town (`city`, `town`, `village` or `municipality`). Event managers can correct them; a manual entry is allowed when the lookup fails. | FR-4.14, NFR-3.7 |
+
+### 14.3 Usage figures
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| TR-13.9 | The app shall measure its own usage without outside credentials: the database size (`pg_database_size`), stored uploads (the sum of the `files` table's sizes), stored backups (a listing of the backup store, total size and count), emails sent per calendar month (a counter the email worker increments, since the job queue deletes finished jobs after a few days), and record counts. Listings of storage shall be cached for at least an hour. | FR-16.5 |
+| TR-13.10 | R2 figures, when configured, shall come from Cloudflare's GraphQL Analytics API (`r2StorageAdaptiveGroups`, `r2OperationsAdaptiveGroups`) with an account ID and an API token limited to reading account analytics, cached for at least an hour, with a 10-second timeout; anything unexpected counts as unavailable and the page says so (NFR-3.7). | FR-16.7 |
+| TR-13.11 | No credential that can change the hosting (for example a Render API key, which can delete services) shall be stored in the app's configuration. CPU, memory and bandwidth stay in the hosting provider's dashboard. | FR-16.7, NFR-2.4 |
 
 ---
 

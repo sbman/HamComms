@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.9 (Draft)
+**Version:** 2.10 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -23,6 +23,7 @@
 | 2.7 | 2026-12-18 | Assumption 8: version 1's data isn't moved; version 2 starts empty and members are re-invited. From the Phase 21 security review: FR-1.17, a revoked Event Administrator can't upgrade again until an Administrator allows it; NFR-2.5, wrong two-step codes count towards the lockout; FR-11.2, managers assign only people who asked to work the event or members of their own groups. |
 | 2.8 | 2026-12-18 | FR-20.6 About page; FR-20.7 PayPal donation link (owner request). |
 | 2.9 | 2026-12-18 | FR-18.5: no local copy of the FCC's licence data; the live check (callook.info) is the only source, and when it can't answer the request moves on to vouching or review. |
+| 2.10 | 2026-12-18 | FR-16.5–FR-16.7: a Usage page for Administrators, with limits, warnings and optional Cloudflare R2 analytics (owner request). |
 
 ---
 
@@ -414,6 +415,9 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-16.2 | Administrators could import historical operator data from a CSV file. Imported operators shall receive invitations to activate their accounts. | C |
 | FR-16.3 | The system shall keep an audit log of create, update, delete, archive, unarchive, remove, transfer and suspend actions on events, stations, assignments, groups and their memberships, club applications and decisions, invitations, invitation requests, user accounts, roles and settings, and of agreement acceptances, recording the user and time. Entries older than the retention period (FR-15.9) shall be removed by a maintenance command run by whoever operates the server, since the application can't delete audit entries (TR-4.10). | M |
 | FR-16.4 | Event Administrators shall be able to view the audit log entries for the events and groups they administer. Administrators shall be able to view the whole audit log. | M |
+| FR-16.5 | Administrators should have a Usage page showing how much of the hosting plans HamComms uses: database size, stored uploads, stored backups, emails sent this month, and the numbers of members, events and groups, each against its limit where there is one. | S |
+| FR-16.6 | Each limit should be an organization setting, with defaults matching the planned services. The Usage page should warn when a figure passes the warning level (80% of its limit unless changed); Administrators should be emailed once when a figure first passes it in a month, and the monthly summary (FR-15.10) should include the usage. | S |
+| FR-16.7 | When a read-only Cloudflare analytics token is configured, the Usage page could also show the month's R2 storage and operations as Cloudflare counts them. HamComms shall not hold any credential that can change its hosting (NFR-2.4). | C |
 
 ---
 

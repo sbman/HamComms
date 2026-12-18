@@ -364,6 +364,7 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-18 | The owner's email address stays in the git history's commit metadata when the repository goes public; no history rewrite | Owner decision (Phase 22 pre-publication check, option a) |
 | 2026-12-18 | The public deployment's domain is **hamcomms.org** (not hamcomms.net): `APP_URL=https://hamcomms.org`, email from hamcomms.org | Owner decision during the Render set-up. References updated, including the version 1 terms of use and privacy policy loaded by migrations 0010 and 0014 (not yet run in production) |
 | 2026-12-18 | `TRUST_PROXY_HOPS=2` on Render (in `render.yaml`) | Render's edge runs on Cloudflare in front of its load balancer, so there are two proxies; with 1 every visitor appeared as a Cloudflare address and shared the rate limits. Verified live, including that a forged `X-Forwarded-For` is ignored |
+| 2026-12-18 | A Usage page for Administrators (Phase 23): what the app can measure itself (database, uploads, backups, emails per month, counts) against limits kept as settings, warnings by email, and optionally R2 figures from Cloudflare with a read-only analytics token. No Render API key in the app | Owner request. A Render API key can delete services, so CPU, memory and bandwidth stay in Render's dashboard; the database disk and R2 storage are the limits that matter on fixed-price plans, and the app can measure those itself (FR-16.5–FR-16.7, TR-13.9–TR-13.11) |
 
 ## Open Items
 
