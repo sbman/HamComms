@@ -235,6 +235,7 @@ describe('organization settings (NFR-3.5)', () => {
     auditKeepYears: 3,
     retentionNoticeDays: 30,
     donationUrl: null,
+    version: '2.0.0',
     hasLogo: false,
   };
 

@@ -220,6 +220,8 @@ export const settingsSchema = z.object({
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {
   hasLogo: boolean;
+  /** The running version of HamComms. */
+  version: string;
 }
 
 /** What anyone, signed in or not, may know about the organization. */
@@ -228,4 +230,6 @@ export interface Branding {
   hasLogo: boolean;
   /** FR-20.7: where to donate, if set. */
   donationUrl: string | null;
+  /** AGPL-3.0 §13: where the running version's source code is published. */
+  sourceUrl: string;
 }

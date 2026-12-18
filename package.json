@@ -1,6 +1,6 @@
 {
   "name": "hamcomms",
-  "version": "0.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Coordination platform for volunteer amateur radio operators supporting ultra-marathons",
   "license": "AGPL-3.0-or-later",

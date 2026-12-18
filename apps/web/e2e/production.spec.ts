@@ -86,3 +86,20 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
 
   expect(problems).toEqual([]);
 });
+
+test('the production build serves the third-party licence notices and links the source code', async ({
+  page,
+  request,
+}) => {
+  const notices = await request.get('/third-party-licenses.txt');
+  expect(notices.ok()).toBe(true);
+  expect(notices.headers()['content-type']).toContain('text/plain');
+  const text = await notices.text();
+  expect(text).toContain('HamComms: third-party software notices');
+  // The fonts' SIL Open Font License travels with the font files.
+  expect(text).toContain('SIL Open Font License');
+  await page.goto('/about');
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Source code (opens in a new tab)' }),
+  ).toHaveAttribute('href', /^https:\/\//);
+});

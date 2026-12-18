@@ -102,6 +102,11 @@ const configSchema = z.object({
    * to vouching or Administrator review).
    */
   LICENCE_LOOKUP_URL: z.union([z.literal('off'), z.url()]).default('https://callook.info'),
+  /**
+   * Where this deployment's source code is published (AGPL-3.0 §13), linked
+   * from About and the footer. A modified copy must point at its own source.
+   */
+  SOURCE_CODE_URL: z.url().default('https://github.com/sbman/HamComms'),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });

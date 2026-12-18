@@ -7,12 +7,15 @@ import { diff, recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { readUpload } from '../../lib/uploads.ts';
+import { APP_VERSION } from '../../version.ts';
 import { getSettings, updateSettings } from './settings.repository.ts';
 
 // Responses carry plain values: the input schema's transforms don't serialize.
 const viewSchema = settingsSchema.extend({
   hasLogo: z.boolean(),
   donationUrl: z.string().nullable(),
+  /** The running version, for Administrators. */
+  version: z.string(),
 });
 const LOGO_MAX_MB = 1;
 const errors = {
@@ -22,7 +25,10 @@ const errors = {
 };
 
 /** Organization settings (NFR-3.5): editable by Administrators; the name and logo are public. */
-export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, storage }) => {
+export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
+  app,
+  { db, storage, config },
+) => {
   await app.register(multipart, {
     limits: { files: 1, fields: 0, fileSize: LOGO_MAX_MB * 1024 * 1024 },
   });
@@ -50,6 +56,7 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       retentionNoticeDays: s.retentionNoticeDays,
       donationUrl: s.donationUrl,
       hasLogo: s.logoKey !== null,
+      version: APP_VERSION,
     };
   };
 
@@ -66,13 +73,15 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
             organizationName: z.string(),
             hasLogo: z.boolean(),
             donationUrl: z.string().nullable(),
+            sourceUrl: z.string(),
           }),
         },
       },
     },
     async () => {
       const { organizationName, hasLogo, donationUrl } = await view();
-      return { organizationName, hasLogo, donationUrl };
+      // AGPL-3.0 §13: everyone using the site can find its source.
+      return { organizationName, hasLogo, donationUrl, sourceUrl: config.SOURCE_CODE_URL };
     },
   );
 

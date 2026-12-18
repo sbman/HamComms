@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ../../tools/third-party-notices.mjs dist/third-party-licenses.txt",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",

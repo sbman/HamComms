@@ -23,6 +23,7 @@ import {
   type Event,
   type User,
 } from '../../db/schema/index.ts';
+import { APP_VERSION } from '../../version.ts';
 
 describe('archiving and the audit log (FR-15, FR-16)', () => {
   let t: TestContext;
@@ -371,13 +372,21 @@ describe('organization settings (NFR-3.5)', () => {
       headers: asAdmin.headers,
       payload: settings,
     });
-    expect(res.json()).toEqual({ ...settings, donationUrl: null, hasLogo: false });
+    expect(res.json()).toEqual({
+      ...settings,
+      donationUrl: null,
+      hasLogo: false,
+      version: APP_VERSION,
+    });
+    // AGPL-3.0 §13: everyone can find the source code.
     const branding = await t.app.inject({ method: 'GET', url: '/api/v1/branding' });
     expect(branding.json()).toEqual({
       organizationName: 'County ARES',
       hasLogo: false,
       donationUrl: null,
+      sourceUrl: 'https://github.com/sbman/HamComms',
     });
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
     const log = (
       await t.app.inject({ method: 'GET', url: '/api/v1/admin/audit', headers: asAdmin.headers })
     ).json();

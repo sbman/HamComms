@@ -33,7 +33,8 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings">
         Settings for the whole organization. Email (SMTP) settings are set in the server’s
-        environment.
+        environment. This server runs HamComms{' '}
+        <span className="font-readout text-accent-text">{settings.data.version}</span>.
       </PageHeader>
       <div className="flex max-w-3xl flex-col gap-10">
         <SettingsForm initial={settings.data} onSave={(v) => save.mutateAsync(v)} />

@@ -81,6 +81,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `AUTH_RATE_LIMIT_PER_MINUTE` | `10` | Sign-in, reset and invitation requests per minute per address |
 | `PASSWORD_BREACH_CHECK` | `true` | Checks new passwords against Have I Been Pwned. Only a 5-character hash prefix is sent |
 | `LOG_LEVEL` | `info` | JSON logs to standard output (TR-11.11) |
+| `SOURCE_CODE_URL` | `https://github.com/sbman/HamComms` | Where this copy's source code is published, linked from About and every page's footer. The AGPL requires a modified copy run for others to link to its own source |
 
 Organization settings (name, logo, time zone, T-shirt sizes, timeouts, invitation limits, retention periods) are not environment variables. Administrators change them on the **Settings** page.
 
@@ -436,6 +437,18 @@ The app writes JSON logs to standard output (TR-11.11):
 - **Self-hosted:** `docker compose logs app`.
 
 Passwords, tokens and session cookies are never logged.
+
+---
+
+## 8a. Releasing a New Version
+
+Releases are made from `main` by its owner:
+
+1. Set the new version in the root `package.json` (`"version": "2.1.0"`), merged into `main` with the changes it covers.
+2. Tag that commit and push the tag: `git tag v2.1.0 && git push origin v2.1.0`.
+3. The **Release** workflow (`.github/workflows/release.yml`) runs CI, checks that the tag matches `package.json`, builds the image for Intel/AMD and ARM, pushes it to `ghcr.io/sbman/hamcomms` (tags `2.1.0`, `2.1` and `2`), and creates a GitHub Release with the self-hosting package (`compose.yml` using that image, `env.example`, the Caddyfile, `render.yaml`, these documents, `LICENSE`) and `SHA256SUMS`.
+
+Render deploys `main` itself (§3.7); the release's image is for self-hosting (§4). Administrators see the running version on **Administration › Settings**.
 
 ---
 

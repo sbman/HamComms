@@ -79,9 +79,28 @@ export function AboutPage() {
           <AppIcon name="info" size={20} className="mt-0.5 shrink-0 text-accent-text" />
           <span>
             HamComms is free software, licensed under the GNU Affero General Public License, version
-            3 or later.
+            3 or later. Anyone may read, run, change and share it under that licence.
           </span>
         </p>
+        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+          {branding.data?.sourceUrl && (
+            <li>
+              <a
+                href={branding.data.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="focus-ring text-accent-text underline"
+              >
+                Source code <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </li>
+          )}
+          <li>
+            <a href="/third-party-licenses.txt" className="focus-ring text-accent-text underline">
+              Third-party licences
+            </a>
+          </li>
+        </ul>
       </section>
 
       <section aria-labelledby="about-thanks" className="flex flex-col gap-3">

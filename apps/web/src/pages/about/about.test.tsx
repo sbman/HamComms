@@ -11,7 +11,12 @@ afterEach(() => {
 });
 
 const branding = (donationUrl: string | null) =>
-  json({ organizationName: 'HamComms', hasLogo: false, donationUrl });
+  json({
+    organizationName: 'HamComms',
+    hasLogo: false,
+    donationUrl,
+    sourceUrl: 'https://github.com/example/hamcomms',
+  });
 
 describe('About HamComms (FR-20.6, FR-20.7)', () => {
   it('FR-20.6 visitors reach About from the public pages and see who makes HamComms', async () => {
@@ -30,6 +35,16 @@ describe('About HamComms (FR-20.6, FR-20.7)', () => {
     expect(screen.getByText(/HamComms was Jason’s idea/)).toBeInTheDocument();
     expect(screen.getByText('KB3ERS')).toBeInTheDocument();
     expect(screen.getByText('W9ACW')).toBeInTheDocument();
+    // AGPL-3.0 §13: the source code and the third-party licences.
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Source code (opens in a new tab)' })).toHaveAttribute(
+      'href',
+      'https://github.com/example/hamcomms',
+    );
+    expect(main.getByRole('link', { name: 'Third-party licences' })).toHaveAttribute(
+      'href',
+      '/third-party-licenses.txt',
+    );
     // The free services HamComms relies on are thanked.
     expect(screen.getByRole('link', { name: 'callook.info (opens in a new tab)' })).toHaveAttribute(
       'href',

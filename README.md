@@ -1,8 +1,10 @@
 # HamComms
 
-A secure, web-based platform for coordinating the volunteer amateur (ham) radio operators who provide communications support at ultra-marathons and similar events. It tracks events and their stations, operator profiles and gear, requests to work, staffing, printable schedules, after-action reports and participation history.
+A secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events of every kind: foot races, bicycle rides, parades, emergency exercises and more. Operators find events and ask to work them; Event Administrators, teams and verified clubs organize them: stations, requests, staffing, printable schedules, after-action reports and participation history. It runs at [hamcomms.net](https://hamcomms.net), and anyone can host their own copy.
 
-> **Status:** version 1 (HamComms) is complete and tagged `v1.0.0`. Version 2, renamed HamComms, is being built on the `next` branch; see the [implementation plan](Docs/ImplementationPlan.md) for progress.
+HamComms is a collaboration between Jason Parr (KB3ERS), whose idea it is, and Scott Winn (W9ACW), who built it.
+
+> **Status:** version 1 (RaceOrg, one organization's races) is tagged `v1.0.0`. Version 2, HamComms, is built on the `next` branch and released as `v2.0.0`; see the [implementation plan](Docs/ImplementationPlan.md).
 
 ## Documentation
 
@@ -127,6 +129,18 @@ Docs/              Requirements, plans and the UI style guide
 tools/             Project scripts
 ```
 
+## Contributing
+
+Issues and pull requests are welcome. Before you start on something large, open an issue to talk it over.
+
+- Read [CLAUDE.md](CLAUDE.md) (the project's conventions and decision log) and the [requirements](Docs/Requirements.md); changes that alter a requirement need agreement first.
+- `pnpm check` must pass, and new behaviour needs tests (cite the requirement ID in the test name where there is one).
+- By contributing, you agree that your contribution is licensed under the project's licence, AGPL-3.0-or-later.
+
+## Reporting Security Problems
+
+Please don't open a public issue for a security problem. Report it privately through the repository's **Security** tab (**Report a vulnerability**), and you'll get an answer there.
+
 ## License
 
-HamComms is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version on a server that others use, you must make your modified source code available to those users.
+HamComms is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). If you run a modified version on a server that others use, you must make your modified source code available to those users: set `SOURCE_CODE_URL` to where your version's source is published, and HamComms links to it from every page. The third-party packages it ships, and their licences, are listed at `/third-party-licenses.txt` on any running copy.

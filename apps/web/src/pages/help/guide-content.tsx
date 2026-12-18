@@ -1739,7 +1739,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          The <strong>Settings</strong> page holds settings for the whole organization. Choose{' '}
+          The <strong>Settings</strong> page holds settings for the whole organization, and its
+          heading shows the version of HamComms the server runs. Choose{' '}
           <strong>Save settings</strong> after changing any of these:
         </p>
         <ul>

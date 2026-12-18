@@ -7,6 +7,7 @@ import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
 import { PreviewBanner, RoleSetupBanner } from './PreviewBanner.tsx';
+import { SourceLink } from './PublicLayout.tsx';
 import { AboutLink, HelpLink, ProfileMenu } from './TopBarMenus.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
@@ -88,6 +89,13 @@ export function AppShell() {
               </ul>
             </div>
           ))}
+
+          <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4 text-sm">
+            <NavLink to="/about" className="focus-ring text-accent-text underline">
+              About HamComms
+            </NavLink>
+            <SourceLink />
+          </div>
 
           {import.meta.env.DEV && (
             <div className="border-t border-line pt-4">
