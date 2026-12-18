@@ -14,9 +14,12 @@ services:
     envVars:
       - key: APP_URL
         sync: false
-      # Render's load balancer is the one proxy in front of the app.
+      # Two proxies sit in front of the app on Render: Render's edge (run on
+      # Cloudflare, whatever DNS provider you use) and its load balancer.
+      # Checked on hamcomms.org: with 1, every visitor appeared as a
+      # Cloudflare address.
       - key: TRUST_PROXY_HOPS
-        value: '1'
+        value: '2'
       # Migrations run as the database owner; the app signs in as a restricted
       # role that the migrations create with this generated password (TR-4.11).
       - key: MIGRATION_DATABASE_URL

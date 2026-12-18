@@ -71,7 +71,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 
 | Setting | Default | Notes |
 |---|---|---|
-| `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `1` behind Render, Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs |
+| `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `2` on Render (its Cloudflare-based edge and its load balancer; `render.yaml` sets it), `1` behind Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs: check that the log's `remoteAddress` for your own request is your address |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
 | `GEOCODER_URL` | `https://nominatim.openstreetmap.org` | Place lookups for event locations (Nominatim, under its usage policy: one request a second for the whole app, results cached). Point it at your own Nominatim, or `off` to have regions typed by hand |
 | `LICENCE_LOOKUP_URL` | `https://callook.info` | Live licence check for U.S. callsigns in requests to join (TR-13.1). `off` turns it off; requests then go to vouching or review |
@@ -95,8 +95,8 @@ This is the "least maintenance" option in [Hosting.md](Hosting.md): about $13–
 
 ### 3.1 Domain and Cloudflare
 
-1. Create a Cloudflare account, and add the organization's domain (or register one through Cloudflare).
-2. Keep the Cloudflare login with the organization, not one person. For example, use a shared mailbox and give a second Administrator access.
+1. Register the domain with any registrar, and use its DNS or Cloudflare's (hamcomms.org uses Namecheap's DNS). Cloudflare is still needed for R2 storage (§3.2).
+2. Keep the registrar, DNS and Cloudflare logins with the organization, not one person. For example, use a shared mailbox and give a second Administrator access.
 
 ### 3.2 Cloudflare R2 buckets
 
@@ -147,8 +147,8 @@ See §5. You need the provider's SMTP host, port, user and password, and the sen
 ### 3.5 Custom domain and HTTPS
 
 1. In Render, open the web service: **Settings › Custom Domains › Add**, and enter your domain, e.g. `hamcomms.example.org`.
-2. In Cloudflare DNS, add the record Render shows: a `CNAME` to `hamcomms-xxxx.onrender.com`.
-   - Set it to **DNS only** (grey cloud). Render provides the certificate and CDN itself, and a second proxy would change `TRUST_PROXY_HOPS`.
+2. At your DNS provider, add the records Render shows: for the bare domain an `A` record to Render's address (or a `CNAME` where the provider flattens it, as Cloudflare does), and for `www` a `CNAME` to `hamcomms-xxxx.onrender.com`.
+   - On Cloudflare DNS, set them to **DNS only** (grey cloud). Render provides the certificate and its own Cloudflare-based edge, and another proxy would change `TRUST_PROXY_HOPS`.
 3. Wait for Render to show the domain as verified, with a certificate.
    - Render renews the certificate automatically and redirects HTTP to HTTPS (TR-11.4).
    - The app adds HSTS, which tells browsers to use HTTPS only (NFR-2.1).

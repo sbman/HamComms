@@ -363,6 +363,7 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-18 | The repository and its image become public at go-live, with a link to the source on About and in the footer; the app serves generated third-party licence notices (and the fonts' OFL text) | Owner decision. Not required by the AGPL for the owner's own code, nor by any dependency (all permissive), but About calls HamComms free software, and it lets outside contributions come in under the AGPL. Permissive licences ask for their notices to go with code the app sends to browsers |
 | 2026-12-18 | The owner's email address stays in the git history's commit metadata when the repository goes public; no history rewrite | Owner decision (Phase 22 pre-publication check, option a) |
 | 2026-12-18 | The public deployment's domain is **hamcomms.org** (not hamcomms.net): `APP_URL=https://hamcomms.org`, email from hamcomms.org | Owner decision during the Render set-up. References updated, including the version 1 terms of use and privacy policy loaded by migrations 0010 and 0014 (not yet run in production) |
+| 2026-12-18 | `TRUST_PROXY_HOPS=2` on Render (in `render.yaml`) | Render's edge runs on Cloudflare in front of its load balancer, so there are two proxies; with 1 every visitor appeared as a Cloudflare address and shared the rate limits. Verified live, including that a forged `X-Forwarded-For` is ignored |
 
 ## Open Items
 
