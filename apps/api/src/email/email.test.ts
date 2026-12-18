@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import { QUEUES, startQueue, stopQueue, type Queue } from '../jobs/queue.ts';
 import { enqueueEmail, startEmailWorker } from './email.jobs.ts';
-import type { EmailMessage, Mailer } from './mailer.ts';
+import { describeSendError, type EmailMessage, type Mailer } from './mailer.ts';
 import { escapeHtml, layout } from './templates/layout.ts';
 import { testEmail } from './templates/test-email.ts';
 
@@ -42,7 +42,7 @@ describe('email queue (TR-6.2)', () => {
   it('delivers queued email through the mailer', async () => {
     const sent: EmailMessage[] = [];
     const mailer: Mailer = { send: async (message) => void sent.push(message) };
-    await startEmailWorker(queue, mailer, { info: () => {} });
+    await startEmailWorker(queue, mailer, { info: () => {}, error: () => {} });
 
     const message = { to: 'n0call@example.org', subject: 'Hello', html: '<p>Hi</p>', text: 'Hi' };
     const id = await enqueueEmail(queue, message);
@@ -54,5 +54,22 @@ describe('email queue (TR-6.2)', () => {
       })
       .toBe('completed');
     expect(sent).toEqual([message]);
+  });
+
+  it("describes a refused send with the server's reply, never the message or password", () => {
+    const refused = Object.assign(new Error('Invalid login: 535 Authentication failed'), {
+      code: 'EAUTH',
+      command: 'AUTH PLAIN',
+      responseCode: 535,
+      response: '535 Authentication failed',
+    });
+    expect(describeSendError(refused)).toEqual({
+      message: 'Invalid login: 535 Authentication failed',
+      code: 'EAUTH',
+      command: 'AUTH PLAIN',
+      responseCode: 535,
+      response: '535 Authentication failed',
+    });
+    expect(describeSendError('down')).toEqual({ message: 'down' });
   });
 });

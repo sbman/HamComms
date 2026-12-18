@@ -1,35 +1,29 @@
-// `pnpm email:test [address]`: queue a test email and wait until it is delivered.
+// `pnpm email:test [address]` (`hamcomms send-test-email` in the image): send a
+// test email straight through the configured SMTP server and print what the
+// server said, so a wrong host, port, sender or token shows up at once.
 // In development it arrives in Mailpit: http://localhost:8025
 import { loadConfig, loadDotEnv } from '../config.ts';
-import { enqueueEmail, startEmailWorker } from '../email/email.jobs.ts';
-import { createSmtpMailer } from '../email/mailer.ts';
+import { createSmtpMailer, describeSendError } from '../email/mailer.ts';
 import { testEmail } from '../email/templates/test-email.ts';
-import { QUEUES, startQueue, stopQueue } from '../jobs/queue.ts';
 
 loadDotEnv();
 const config = loadConfig();
 const to = process.argv[2] ?? 'test@hamcomms.local';
 
-const queue = await startQueue(config.DATABASE_URL, { supervise: false });
-const id = await enqueueEmail(queue, {
-  to,
-  ...testEmail({ appUrl: config.APP_URL, sentAt: new Date() }),
-});
-console.log(`Queued test email to ${to} (job ${id}).`);
-
-// Deliver it from here too, in case the API server isn't running.
-await startEmailWorker(queue, createSmtpMailer(config), { info: () => {} });
-
-let state = 'created';
-for (let i = 0; i < 60 && !['completed', 'failed'].includes(state); i++) {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  const [job] = await queue.findJobs(QUEUES.email, { id });
-  state = job?.state ?? state;
-}
-await stopQueue(queue);
-
-if (state !== 'completed') {
-  console.error(`Test email was not delivered (job state: ${state}).`);
+console.log(
+  `Sending a test email to ${to} through ${config.SMTP_HOST}:${config.SMTP_PORT}` +
+    ` (${config.SMTP_SECURE ? 'TLS from the start' : 'STARTTLS'}), from ${config.SMTP_FROM}…`,
+);
+try {
+  await createSmtpMailer(config).send({
+    to,
+    ...testEmail({ appUrl: config.APP_URL, sentAt: new Date() }),
+  });
+  console.log(
+    "The mail server accepted it. If it doesn't arrive, check spam, and the provider's log.",
+  );
+} catch (error) {
+  console.error('The mail server refused it:');
+  console.error(describeSendError(error));
   process.exit(1);
 }
-console.log('Test email delivered.');

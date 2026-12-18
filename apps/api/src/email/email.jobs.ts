@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { QUEUES, type Queue } from '../jobs/queue.ts';
-import type { EmailMessage, Mailer } from './mailer.ts';
+import { describeSendError, type EmailMessage, type Mailer } from './mailer.ts';
 
 /**
  * Queues an email to be sent in the background (TR-6.2). Returns the job id.
@@ -20,12 +20,21 @@ export async function enqueueEmail(boss: Queue, message: EmailMessage): Promise<
 export async function startEmailWorker(
   boss: Queue,
   mailer: Mailer,
-  log: Pick<FastifyBaseLogger, 'info'>,
+  log: Pick<FastifyBaseLogger, 'info' | 'error'>,
 ): Promise<void> {
   const options = { batchSize: 1, localConcurrency: 3, pollingIntervalSeconds: 0.5 };
   await boss.work<EmailMessage>(QUEUES.email, options, async (jobs) => {
     for (const job of jobs) {
-      await mailer.send(job.data);
+      try {
+        await mailer.send(job.data);
+      } catch (error) {
+        // The queue retries; the log says why it failed (no recipient or password).
+        log.error(
+          { jobId: job.id, subject: job.data.subject, smtp: describeSendError(error) },
+          'Email could not be sent',
+        );
+        throw error;
+      }
       log.info({ jobId: job.id, subject: job.data.subject }, 'Email sent');
     }
   });
