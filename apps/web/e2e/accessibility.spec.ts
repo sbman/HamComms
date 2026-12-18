@@ -40,6 +40,7 @@ const PAGES = [
   '/admin/member-reports',
   '/terms',
   '/privacy',
+  '/about',
   '/admin/preview',
 ];
 

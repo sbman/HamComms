@@ -1,6 +1,7 @@
 import { primaryRoleLabel } from '@hamcomms/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { AppIcon } from '../components/ui/index.ts';
 import { useSession, useSignOut } from '../lib/auth.ts';
 import { helpSectionFor } from '../pages/help/help-sections.ts';
 import { canSeeHelp } from './nav.ts';
@@ -26,6 +27,22 @@ export function HelpLink() {
       <span aria-hidden="true">?</span>
       Help <span className="sr-only">(opens in a new tab)</span>
     </a>
+  );
+}
+
+/**
+ * About HamComms (FR-20.6), for every member. On narrow screens only the icon
+ * shows; its name stays available to screen readers.
+ */
+export function AboutLink() {
+  const { data: user } = useSession();
+  const { pathname } = useLocation();
+  if (!user || pathname === '/about') return null;
+  return (
+    <Link to="/about" className={TOP_BAR_KEY}>
+      <AppIcon name="info" size={20} />
+      <span className="sr-only sm:not-sr-only">About</span>
+    </Link>
   );
 }
 

@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link, Outlet } from 'react-router';
 import { DevTools } from '../dev/DevTools.tsx';
+import { useSession } from '../lib/auth.ts';
 import { Brand } from './Brand.tsx';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
-/** Links to the published policies (FR-21.1), on every public page. */
+/** About (FR-20.6) and the published policies (FR-21.1), on every public page. */
 export function PolicyLinks() {
   return (
-    <nav aria-label="Policies" className="flex flex-wrap gap-4 text-sm">
+    <nav aria-label="About and policies" className="flex flex-wrap gap-4 text-sm">
+      <Link to="/about" className="focus-ring text-accent-text underline">
+        About
+      </Link>
       <Link to="/terms" className="focus-ring text-accent-text underline">
         Terms of use
       </Link>
@@ -20,6 +24,7 @@ export function PolicyLinks() {
 
 /** The frame of wide public pages: the landing page and the policies. */
 export function PublicFrame({ children }: { children: ReactNode }) {
+  const { data: user } = useSession();
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6">
@@ -29,9 +34,15 @@ export function PublicFrame({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-3">
           <DevTools />
           <ThemeSwitch />
-          <Link to="/login" className="focus-ring text-sm text-accent-text underline">
-            Sign in
-          </Link>
+          {user ? (
+            <Link to="/" className="focus-ring text-sm text-accent-text underline">
+              Back to HamComms
+            </Link>
+          ) : (
+            <Link to="/login" className="focus-ring text-sm text-accent-text underline">
+              Sign in
+            </Link>
+          )}
         </div>
       </header>
       <main id="main" className="flex flex-1 justify-center px-4 py-10">

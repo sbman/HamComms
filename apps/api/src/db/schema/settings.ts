@@ -45,6 +45,8 @@ export const organizationSettings = pgTable(
     auditKeepYears: integer().notNull().default(3),
     /** FR-15.13, FR-15.15: days between the notice and removal or closing. */
     retentionNoticeDays: integer().notNull().default(30),
+    /** FR-20.7: the PayPal page where people donate to the site's running costs; null hides the button. */
+    donationUrl: text(),
     /** The organization's logo (NFR-3.5), in file storage; null for none. */
     logoKey: text(),
     logoContentType: text(),

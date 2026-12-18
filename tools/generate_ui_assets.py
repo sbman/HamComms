@@ -145,6 +145,19 @@ for slug, name, body in ICONS:
                 f'aria-hidden="true">{body}</svg>\n')
 
 
+# ---------- general app icons (not gear), in their own folder ----------
+APP_ICONS = [
+    # About HamComms: an "i" in a circle (Style Guide §5.4).
+    ('info', 'About', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.6v.01"/>'),
+]
+os.makedirs(f'{OUT}/icons/app', exist_ok=True)
+for slug, name, body in APP_ICONS:
+    with open(f'{OUT}/icons/app/{slug}.svg', 'w') as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" '
+                f'stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" '
+                f'aria-hidden="true">{body}</svg>\n')
+
+
 # ---------- palette ----------
 def palette(t):
     if t['mode'] == 'dark':

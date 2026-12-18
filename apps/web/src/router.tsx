@@ -69,7 +69,7 @@ export const routes: RouteObject[] = [
     children: [
       // `/`: the public landing page for visitors (FR-20.1), Mine for members.
       { index: true, element: <HomeRoute /> },
-      // The policies, readable by anyone (FR-21.1), in the wide public frame.
+      // The policies (FR-21.1) and About (FR-20.6), readable by anyone, in the wide public frame.
       {
         element: <PublicLayout />,
         children: [
@@ -85,6 +85,14 @@ export const routes: RouteObject[] = [
             lazy: async () => {
               const { PolicyPage } = await import('./pages/policies/PolicyPage.tsx');
               return { Component: () => <PolicyPage kind="privacy" /> };
+            },
+          },
+          {
+            // FR-20.6: who makes HamComms; FR-20.7: donations.
+            path: 'about',
+            lazy: async () => {
+              const { AboutPage } = await import('./pages/about/AboutPage.tsx');
+              return { Component: AboutPage };
             },
           },
         ],

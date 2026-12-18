@@ -1,4 +1,6 @@
 // Shared UI components (Style Guide §11.1). Build screens from these.
+export { AppIcon } from './AppIcon.tsx';
+export { APP_ICONS, type AppIconName } from './app-icons.ts';
 export { Button, type ButtonVariant } from './Button.tsx';
 export { CallsignInput, DisplayField, Select, TextAreaField } from './fields.tsx';
 export { GearIcon } from './GearIcon.tsx';

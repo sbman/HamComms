@@ -120,6 +120,13 @@
       "when": 1797612966262,
       "tag": "0016_event_admin_revoked",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797618788308,
+      "tag": "0017_donation_url",
+      "breakpoints": true
     }
   ]
 }

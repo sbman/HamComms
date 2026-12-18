@@ -97,6 +97,7 @@ function SettingsForm({
       dormantAfterYears: initial.dormantAfterYears,
       auditKeepYears: initial.auditKeepYears,
       retentionNoticeDays: initial.retentionNoticeDays,
+      donationUrl: initial.donationUrl ?? '',
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -282,6 +283,18 @@ function SettingsForm({
             {...form.register('retentionNoticeDays')}
           />
         </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-5">
+        <legend className="label-caps mb-3">Donations (FR-20.7)</legend>
+        <DisplayField
+          label="PayPal donation link"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          hint="The address of your PayPal donation page (paypal.com or paypal.me). The About page shows a Donate button when it’s set; leave it empty for none."
+          error={errors.donationUrl?.message}
+          {...form.register('donationUrl')}
+        />
       </fieldset>
       <div>
         <Button type="submit" disabled={isSubmitting}>

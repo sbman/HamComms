@@ -105,6 +105,9 @@ export interface AuditEntryView {
 
 // ---- Organization settings (NFR-3.5) ----
 
+/** Where donations may go (FR-20.7): PayPal's own pages only. */
+const PAYPAL_HOSTS = new Set(['paypal.com', 'www.paypal.com', 'paypal.me', 'www.paypal.me']);
+
 export const settingsSchema = z.object({
   organizationName: z
     .string()
@@ -197,6 +200,22 @@ export const settingsSchema = z.object({
     .int()
     .min(7, { error: 'At least 7.' })
     .max(365, { error: 'At most 365 days.' }),
+  /** FR-20.7: a PayPal donation page (paypal.com or paypal.me), or none. */
+  donationUrl: z
+    .string()
+    .trim()
+    .max(300, { error: 'Use at most 300 characters.' })
+    .transform((v) => (v === '' ? null : v))
+    .pipe(
+      z
+        .url({ protocol: /^https$/, error: 'Enter the PayPal address, starting with https://' })
+        .refine((v) => PAYPAL_HOSTS.has(new URL(v).hostname), {
+          error: 'Use a PayPal address (paypal.com or paypal.me).',
+        })
+        .nullable(),
+    )
+    .nullable()
+    .default(null),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {
@@ -207,4 +226,6 @@ export interface OrganizationSettingsView extends z.output<typeof settingsSchema
 export interface Branding {
   organizationName: string;
   hasLogo: boolean;
+  /** FR-20.7: where to donate, if set. */
+  donationUrl: string | null;
 }

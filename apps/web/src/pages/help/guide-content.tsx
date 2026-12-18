@@ -1802,6 +1802,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           to for 3 years, keep audit entries 3 years, and give 30 days’ notice before removing or
           closing. These only decide what the <a href="#retention">Retention</a> page lists.
         </p>
+        <h3>Donations</h3>
+        <p>
+          <strong>PayPal donation link</strong>: the address of your PayPal donation page (it must
+          be on paypal.com or paypal.me). When it’s set, the public <strong>About</strong> page
+          shows a <strong>Donate with PayPal</strong> button that opens PayPal in a new tab;
+          HamComms never handles the payment. Leave it empty for no button.
+        </p>
         <h3>Logo</h3>
         <p>
           Upload a PNG, JPEG or WebP image, up to 1 MB. It’s shown in the page header and on the

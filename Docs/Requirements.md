@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.7 (Draft)
+**Version:** 2.8 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -21,6 +21,7 @@
 | 2.5 | 2026-12-17 | Callsign changes (FR-7.14–FR-7.16): every change is recorded, audited and emailed to the member; earlier callsigns are kept and found; a U.S. licensee's new callsign is checked against the licence data and the result shown to Administrators, without blocking the change. FR-7.2 updated. |
 | 2.6 | 2026-12-17 | A home location is optional (FR-7.11, FR-3.7): offered when accepting an invitation and in the profile; without one, distances aren't shown and the member isn't found in the operator search. |
 | 2.7 | 2026-12-18 | Assumption 8: version 1's data isn't moved; version 2 starts empty and members are re-invited. From the Phase 21 security review: FR-1.17, a revoked Event Administrator can't upgrade again until an Administrator allows it; NFR-2.5, wrong two-step codes count towards the lockout; FR-11.2, managers assign only people who asked to work the event or members of their own groups. |
+| 2.8 | 2026-12-18 | FR-20.6 About page; FR-20.7 PayPal donation link (owner request). |
 
 ---
 
@@ -299,6 +300,8 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-20.3 | Public summaries shall never show an event's name, exact dates, venue, addresses, coordinates, station names or locations, frequencies, documentation, contacts, owner, or any member's name or callsign. The server shall send public pages only the fields in FR-20.2. | M |
 | FR-20.4 | Visitors should be able to filter the public list by region, event type and gear category. | S |
 | FR-20.5 | Each public summary shall invite the visitor to request an invitation to volunteer. | M |
+| FR-20.6 | An About page, public and reachable from every page, shall say what HamComms is and who makes it. | S |
+| FR-20.7 | Administrators shall be able to set a PayPal donation link; when set, the About page shall offer it so people can help with the site's running costs. Payment happens on PayPal's site; HamComms loads nothing from PayPal and never handles payment details. | C |
 
 ---
 

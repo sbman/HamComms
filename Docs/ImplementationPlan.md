@@ -305,7 +305,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Owner's review of the three policy drafts (Docs/policies), still to do (to-dos below); then the reviewed texts are loaded and published from Administration
   - [ ] To-do: who runs HamComms, the person or organization named in the policies
   - [ ] To-do: a contact email for privacy questions
-  - [ ] To-do: the service providers: hosting, file storage and backups, email, error tracking (e.g. Render, Cloudflare R2, the email provider)
+  - [ ] To-do: the service providers: hosting, file storage and backups, email, error tracking (e.g. Render, Cloudflare R2, the email provider), and PayPal for donations (FR-20.7)
   - [ ] To-do: the minimum age for members
   - [ ] To-do: a check of all three texts by someone qualified, including GDPR if EU or UK members are expected
 - [x] Download my data (S) (FR-21.3)
@@ -378,6 +378,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Sample data:** already covered groups, a verified club, a club application, two Event Administrators and five event types (shared with `pnpm db:seed`); a preview test now checks it.
 - **Guides:** the in-app guide's opening sections (roles, first steps) are updated for groups, requests to join, policies and retention, and the security changes; `/report` and `/accept-terms` map to Help sections. The Administrator Guide is rewritten; Deployment.md covers the outside services and the policies in the go-live checklist; Hosting.md is updated for hub scale (the FCC copy rules out the smallest database plans; email volume; Nominatim and callook.info).
 - **Version 1's data** isn't moved (owner decision): TR-4.14 and Assumption 8 updated, and the migration script dropped.
+- **About page and donations (owner request, before Phase 22; FR-20.6, FR-20.7):** a public `/about` page (what HamComms is; who makes it: Jason Parr, KB3ERS, whose idea it was, who wrote the requirements and tests; Scott Winn, W9ACW, who built it), reached from an About key with a new info icon in the top bar for members and an About link in the public and sign-in footers. A **PayPal donation link** setting (Administration › Settings, paypal.com or paypal.me only; migration `0017_donation_url`) shows a **Donate with PayPal** button on About, a plain link that opens PayPal in a new tab: no PayPal script, so the page CSP and members' privacy are unchanged. The info icon starts a set of general app icons (`Docs/ui-assets/icons/app/`, `AppIcon`, Style Guide §5.4). Public pages show **Back to HamComms** instead of **Sign in** to members. A **Thanks** section credits callook.info (U.S. licence lookups) and OpenStreetMap contributors (place data).
 - **Checks:** `pnpm check` passes (630 API, 195 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build. The browser tests found that the profile had two fields labelled "Your password"; the security key's is now "Password to add a key".
 
 ---
@@ -421,3 +422,8 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] Translation of the interface (Assumption 7)
 - [ ] Additional icons: GPS/APRS tracker, lantern, general app icons, event types (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
+- [ ] Show password icon to toggle visibility of password on all password fields
+- [ ] Add staffing positions for operators that aren't on the site. Need to be able to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.
+- [ ] Change 'Mine' tab to 'Home' Tab, and add additional info there to make the home tab represent current information related to the logged in user. The current 'assignents' section stays, as well as a list of invites that are in progress that are sent by the logged in user, a list of groups the user belongs to.  Each of these elements should be clickable to open the full details in the appropriate screen
+- [ ] The UI needs a bit more definition of related data. I'd like panels to be applied to blocks of related information to make it clear what goes together. For instance in the 'Mine' tab, each assignment should be placed in a panel to make it clear that each piece is related, and the 'My requests' section should be placed in a panel. I'd like this to be applied throughout the application for visual clarity.
+- [ ] Eliminate 'System Status' in the 'Mine' tab from all user levels except Administrator 

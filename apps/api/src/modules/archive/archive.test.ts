@@ -371,9 +371,13 @@ describe('organization settings (NFR-3.5)', () => {
       headers: asAdmin.headers,
       payload: settings,
     });
-    expect(res.json()).toEqual({ ...settings, hasLogo: false });
+    expect(res.json()).toEqual({ ...settings, donationUrl: null, hasLogo: false });
     const branding = await t.app.inject({ method: 'GET', url: '/api/v1/branding' });
-    expect(branding.json()).toEqual({ organizationName: 'County ARES', hasLogo: false });
+    expect(branding.json()).toEqual({
+      organizationName: 'County ARES',
+      hasLogo: false,
+      donationUrl: null,
+    });
     const log = (
       await t.app.inject({ method: 'GET', url: '/api/v1/admin/audit', headers: asAdmin.headers })
     ).json();
@@ -381,6 +385,32 @@ describe('organization settings (NFR-3.5)', () => {
       entityType: 'settings',
       changes: expect.objectContaining({ reportEditDays: [14, 21] }),
     });
+  });
+
+  it('FR-20.7 a PayPal donation link is public once set; other addresses are refused', async () => {
+    const put = (donationUrl: string) =>
+      t.app.inject({
+        method: 'PUT',
+        url: '/api/v1/admin/settings',
+        headers: asAdmin.headers,
+        payload: { ...settings, donationUrl },
+      });
+    for (const bad of [
+      'https://paypal.example.com/donate',
+      'http://www.paypal.com/donate',
+      'https://www.paypal.com.example.org/donate',
+    ]) {
+      const res = await put(bad);
+      expect(res.statusCode, bad).toBe(400);
+      expect(res.json().error.fields).toHaveProperty('donationUrl');
+    }
+    const url = 'https://www.paypal.com/donate/?hosted_button_id=EXAMPLE';
+    const saved = await put(url);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const branding = await t.app.inject({ method: 'GET', url: '/api/v1/branding' });
+    expect(branding.json().donationUrl).toBe(url);
+    // Emptying it hides the button again.
+    expect((await put('')).json().donationUrl).toBeNull();
   });
 
   it('validates the settings', async () => {

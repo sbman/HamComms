@@ -9,7 +9,11 @@ import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { readUpload } from '../../lib/uploads.ts';
 import { getSettings, updateSettings } from './settings.repository.ts';
 
-const viewSchema = settingsSchema.extend({ hasLogo: z.boolean() });
+// Responses carry plain values: the input schema's transforms don't serialize.
+const viewSchema = settingsSchema.extend({
+  hasLogo: z.boolean(),
+  donationUrl: z.string().nullable(),
+});
 const LOGO_MAX_MB = 1;
 const errors = {
   400: errorResponseSchema,
@@ -44,6 +48,7 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       dormantAfterYears: s.dormantAfterYears,
       auditKeepYears: s.auditKeepYears,
       retentionNoticeDays: s.retentionNoticeDays,
+      donationUrl: s.donationUrl,
       hasLogo: s.logoKey !== null,
     };
   };
@@ -54,13 +59,20 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       config: { access: 'public' },
       schema: {
         tags: ['settings'],
-        summary: 'The organization’s name and whether it has a logo, for every page',
-        response: { 200: z.object({ organizationName: z.string(), hasLogo: z.boolean() }) },
+        summary:
+          'The organization’s name, whether it has a logo, and where to donate, for every page (FR-20.7)',
+        response: {
+          200: z.object({
+            organizationName: z.string(),
+            hasLogo: z.boolean(),
+            donationUrl: z.string().nullable(),
+          }),
+        },
       },
     },
     async () => {
-      const { organizationName, hasLogo } = await view();
-      return { organizationName, hasLogo };
+      const { organizationName, hasLogo, donationUrl } = await view();
+      return { organizationName, hasLogo, donationUrl };
     },
   );
 
@@ -127,6 +139,7 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         'dormantAfterYears',
         'auditKeepYears',
         'retentionNoticeDays',
+        'donationUrl',
       ]);
       if (Object.keys(changes).length > 0)
         await recordAudit(db, actor, {

@@ -7,7 +7,7 @@ import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
 import { PreviewBanner, RoleSetupBanner } from './PreviewBanner.tsx';
-import { HelpLink, ProfileMenu } from './TopBarMenus.tsx';
+import { AboutLink, HelpLink, ProfileMenu } from './TopBarMenus.tsx';
 
 function SideLink({ to, label }: { to: string; label: string }) {
   return (
@@ -57,6 +57,7 @@ export function AppShell() {
         <div className="flex flex-wrap items-center gap-2">
           <DevTools />
           <HelpLink />
+          <AboutLink />
           <ThemeSwitch />
           <ProfileMenu />
         </div>

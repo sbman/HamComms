@@ -234,6 +234,7 @@ describe('organization settings (NFR-3.5)', () => {
     dormantAfterYears: 3,
     auditKeepYears: 3,
     retentionNoticeDays: 30,
+    donationUrl: null,
     hasLogo: false,
   };
 

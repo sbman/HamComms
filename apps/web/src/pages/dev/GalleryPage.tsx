@@ -6,6 +6,8 @@ import {
   EmptyState,
   ErrorState,
   GEAR_ICONS,
+  AppIcon,
+  APP_ICONS,
   GearIcon,
   LedSwitch,
   LoadingState,
@@ -186,6 +188,22 @@ function Specimens({ themeName }: { themeName: string }) {
               className="lcd flex flex-col items-center gap-2 px-1 py-3 text-accent-text"
             >
               <GearIcon name={icon.name} size={36} />
+              <span className="text-center font-display text-[10px] font-semibold tracking-[0.04em] text-text uppercase">
+                {icon.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="App icons">
+        <div className="grid w-full grid-cols-4 gap-2 sm:grid-cols-8">
+          {APP_ICONS.map((icon) => (
+            <div
+              key={icon.name}
+              className="lcd flex flex-col items-center gap-2 px-1 py-3 text-accent-text"
+            >
+              <AppIcon name={icon.name} size={36} />
               <span className="text-center font-display text-[10px] font-semibold tracking-[0.04em] text-text uppercase">
                 {icon.label}
               </span>
