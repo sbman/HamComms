@@ -18,6 +18,11 @@ export type SettingsUpdate = Partial<
     | 'voucherResponseDays'
     | 'requestRetryDays'
     | 'requestRetentionDays'
+    | 'archiveAfterMonths'
+    | 'removeAfterYears'
+    | 'dormantAfterYears'
+    | 'auditKeepYears'
+    | 'retentionNoticeDays'
     | 'logoKey'
     | 'logoContentType'
   >

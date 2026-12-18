@@ -73,6 +73,13 @@ export const users = pgTable(
       .notNull()
       .default('system'),
     deactivatedAt: timestamptz(),
+    /**
+     * FR-21.4, FR-15.15: closed. The row stays, emptied, so history and
+     * reports read "Former member".
+     */
+    closedAt: timestamptz(),
+    /** FR-15.15: when the dormant-account notice was sent; cleared on sign-in. */
+    closureNoticeSentAt: timestamptz(),
     archivedAt: archivedAt(),
     failedLoginCount: integer().notNull().default(0),
     lockedUntil: timestamptz(),
@@ -91,7 +98,11 @@ export const users = pgTable(
     uniqueIndex('users_email_unique').on(sql`lower(${t.email})`),
     uniqueIndex('users_callsign_unique').on(t.callsign),
     check('users_kind', sql`${t.kind} IN ('operator', 'organizer')`),
-    check('users_operator_callsign', sql`${t.kind} = 'organizer' OR ${t.callsign} IS NOT NULL`),
+    // A closed account (FR-21.4) keeps its row, without a callsign.
+    check(
+      'users_operator_callsign',
+      sql`${t.kind} = 'organizer' OR ${t.callsign} IS NOT NULL OR ${t.closedAt} IS NOT NULL`,
+    ),
     check('users_callsign_upper', sql`${t.callsign} = upper(${t.callsign})`),
     check(
       'users_home_point',

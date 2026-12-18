@@ -58,6 +58,13 @@ export function manageNav(user: SessionUser | null | undefined): NavItem[] {
     ...(!user.isAdmin && canSeeOperators(user)
       ? [{ to: '/admin/operators', label: 'Operators' }]
       : []),
+    // FR-15.1, FR-15.4, FR-16.4: their own events' archive and audit entries.
+    ...(!user.isAdmin && user.isEventAdmin
+      ? [
+          { to: '/admin/archive', label: 'Archive' },
+          { to: '/admin/audit', label: 'Audit log' },
+        ]
+      : []),
     ...(!user.isAdmin && canSeeHelp(user) ? [{ to: '/help', label: 'Help' }] : []),
   ];
 }
@@ -74,9 +81,12 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
     { to: '/admin/event-types', label: 'Event types' },
     { to: '/admin/gear-categories', label: 'Gear categories' },
     { to: '/admin/archive', label: 'Archive' },
+    { to: '/admin/retention', label: 'Retention' },
+    { to: '/admin/member-reports', label: 'Reports from members' },
     { to: '/admin/audit', label: 'Audit log' },
     { to: '/admin/agreement', label: 'Agreement' },
     { to: '/admin/terms', label: 'Terms of use' },
+    { to: '/admin/privacy', label: 'Privacy policy' },
     { to: '/admin/settings', label: 'Settings' },
     { to: '/admin/preview', label: 'Role preview' },
     // The user guide; also opened per page from the top bar's Help button.

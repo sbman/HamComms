@@ -136,6 +136,34 @@ export function EventOverviewPage() {
         </Section>
         <ContactsSection event={event} />
         {event.permissions.manage && <PublicSummaryPreview eventId={event.id} />}
+        {event.permissions.administer && (
+          <section aria-label="Download" className="flex flex-col gap-2">
+            <h2 className="label-caps">Download as CSV</h2>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {(['events', 'assignments', 'operators'] as const).map((kind) => (
+                <a
+                  key={kind}
+                  href={`/api/v1/admin/export/${kind}.csv?eventId=${event.id}`}
+                  className="focus-ring text-accent-text underline"
+                >
+                  {kind === 'events'
+                    ? 'Event'
+                    : kind === 'assignments'
+                      ? 'Assignments'
+                      : 'Operators'}
+                </a>
+              ))}
+            </p>
+          </section>
+        )}
+        <p className="text-sm">
+          <Link
+            to={`/report?type=event&id=${event.id}&name=${encodeURIComponent(event.name)}`}
+            className="focus-ring text-accent-text underline"
+          >
+            Report this event to the Administrators
+          </Link>
+        </p>
       </div>
       <div className="flex flex-col gap-10">
         <CoordinatorsSection event={event} />

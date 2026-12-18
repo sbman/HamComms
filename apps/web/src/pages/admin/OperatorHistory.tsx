@@ -16,8 +16,20 @@ import { applyServerErrors } from '../../lib/auth.ts';
 import { useOperatorHistory, type HistoryEntryInput } from '../../lib/history.ts';
 import { HistoryList } from '../history/history-parts.tsx';
 
-/** FR-14.3, FR-14.4: an operator's history, and adding events worked before HamComms. */
-export function OperatorHistory({ userId, name }: { userId: string; name: string }) {
+/**
+ * FR-14.3, FR-14.4: an operator's history; Administrators also add events
+ * worked before HamComms. Event managers see it for operators who asked to
+ * work their events.
+ */
+export function OperatorHistory({
+  userId,
+  name,
+  canAdd = true,
+}: {
+  userId: string;
+  name: string;
+  canAdd?: boolean;
+}) {
   const { history, add, remove } = useOperatorHistory(userId);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -28,7 +40,7 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
         <h2 id="history-heading" className="label-caps">
           History
         </h2>
-        {!adding && (
+        {canAdd && !adding && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
             Add a past event
           </Button>
@@ -48,13 +60,20 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
       {history.isPending ? (
         <LoadingState />
       ) : history.isError ? (
-        <ErrorState message="Couldn't load the history." onRetry={() => void history.refetch()} />
+        canAdd ? (
+          <ErrorState message="Couldn't load the history." onRetry={() => void history.refetch()} />
+        ) : (
+          <p className="text-sm text-text-soft">
+            History is shown for operators who asked to work your events.
+          </p>
+        )
       ) : history.data.length === 0 ? (
         <EmptyState title="No events yet">{name} hasn’t worked a completed event.</EmptyState>
       ) : (
         <HistoryList
           entries={history.data}
           actions={(e) =>
+            canAdd &&
             e.source === 'manual' && (
               <button
                 type="button"
@@ -74,12 +93,14 @@ export function OperatorHistory({ userId, name }: { userId: string; name: string
   );
 }
 
-function EntryForm({
+export function EntryForm({
   onSave,
   onCancel,
+  label = 'Add a past event',
 }: {
   onSave: (input: HistoryEntryInput) => Promise<unknown>;
   onCancel: () => void;
+  label?: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const form = useForm<HistoryEntryInput, unknown, z.output<typeof historyEntrySchema>>({
@@ -90,7 +111,7 @@ function EntryForm({
   return (
     <form
       noValidate
-      aria-label="Add a past event"
+      aria-label={label}
       className="lcd flex flex-col gap-4 p-4"
       onSubmit={form.handleSubmit(async (values) => {
         setError(null);

@@ -34,6 +34,9 @@ import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
 import { clubRoutes } from './modules/groups/clubs.routes.ts';
 import { createLicenceSources } from './modules/invitation-requests/requests.jobs.ts';
 import { invitationRequestRoutes } from './modules/invitation-requests/requests.routes.ts';
+import { privacyRoutes } from './modules/privacy/privacy.routes.ts';
+import { deleteFiles } from './modules/privacy/retention.jobs.ts';
+import { retentionRoutes } from './modules/privacy/retention.routes.ts';
 import { publicRoutes } from './modules/public/public.routes.ts';
 import {
   processRequest,
@@ -146,6 +149,8 @@ export async function buildApp(deps: AppDeps) {
     // Without a queue (tests), the request is decided at once.
     processInvitationRequest: (id) =>
       queue ? queue.send(QUEUES.invitationRequest, { id }) : processRequest(requestDeps, id),
+    deleteStoredFiles: (keys) =>
+      queue ? queue.send(QUEUES.filesDelete, { keys }) : deleteFiles(routeDeps.storage, keys),
     checkCallsign: (id) =>
       queue ? queue.send(QUEUES.callsignCheck, { id }) : checkCallsignChange(requestDeps, id),
   };
@@ -175,6 +180,8 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(clubRoutes, routeDeps);
       await v1.register(invitationRequestRoutes, { ...routeDeps, requestDeps });
       await v1.register(publicRoutes, routeDeps);
+      await v1.register(privacyRoutes, routeDeps);
+      await v1.register(retentionRoutes, routeDeps);
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });

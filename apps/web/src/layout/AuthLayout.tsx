@@ -2,6 +2,7 @@ import { Outlet } from 'react-router';
 import { DevTools } from '../dev/DevTools.tsx';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
+import { PolicyLinks } from './PublicLayout.tsx';
 
 /** Frame for sign-in, password reset and invitation pages: no navigation. */
 export function AuthLayout() {
@@ -19,6 +20,9 @@ export function AuthLayout() {
           <Outlet />
         </div>
       </main>
+      <footer className="border-t border-line px-4 py-4 lg:px-6">
+        <PolicyLinks />
+      </footer>
     </div>
   );
 }

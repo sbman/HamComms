@@ -23,6 +23,7 @@ await build({
     migrate: 'src/scripts/migrate.ts',
     'invite-admin': 'src/scripts/invite-admin.ts',
     'backup-now': 'src/scripts/backup-now.ts',
+    'purge-audit': 'src/scripts/purge-audit.ts',
     'backup-restore': 'src/scripts/backup-restore.ts',
     'send-test-email': 'src/scripts/send-test-email.ts',
   },

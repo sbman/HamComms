@@ -37,6 +37,8 @@ export interface Actor {
   mfaSetupNeeded?: boolean;
   /** FR-1.15: an Event Administrator who hasn't accepted the current agreement. */
   agreementNeeded?: boolean;
+  /** FR-21.2: must accept a changed version of the terms of use. */
+  termsNeeded?: boolean;
 }
 
 /** The facts about an event that decide who may see it (FR-4.3, FR-4.9, FR-4.17, FR-4.18). */
@@ -277,6 +279,7 @@ export function toSessionUser(actor: Omit<Actor, 'sessionId' | 'csrfToken'>): Se
     ...(actor.preview ? { preview: actor.preview } : {}),
     ...(actor.mfaSetupNeeded ? { mfaSetupNeeded: true } : {}),
     ...(actor.agreementNeeded ? { agreementNeeded: true } : {}),
+    ...(actor.termsNeeded ? { termsNeeded: true } : {}),
   };
 }
 

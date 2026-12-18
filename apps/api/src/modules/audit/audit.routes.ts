@@ -6,21 +6,26 @@ import {
   type AuditActionType,
   type AuditEntityType,
 } from '@hamcomms/shared';
-import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { requireActor } from '../../auth/auth.hooks.ts';
 import { auditLog } from '../../db/schema/index.ts';
+import { errorResponseSchema, forbidden } from '../../lib/errors.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 
-/** The audit log, newest first (FR-16.3). Administrators only. */
+/**
+ * The audit log, newest first (FR-16.3): all of it for Administrators; the
+ * entries for their own events and groups for Event Administrators (FR-16.4).
+ */
 export const auditRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
   app.get(
     '/admin/audit',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['audit'],
-        summary: 'Who did what and when, with filters (FR-16.3, TR-4.10)',
+        summary: 'Who did what and when, with filters (FR-16.3, FR-16.4, TR-4.10)',
         querystring: auditQuerySchema,
         response: {
           200: z.object({
@@ -44,12 +49,28 @@ export const auditRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db })
             page: z.number(),
             pageSize: z.number(),
           }),
+          403: errorResponseSchema,
         },
       },
     },
     async (request) => {
-      const { entityType, action, entityId, from, until, page } = request.query;
+      const actor = requireActor(request);
+      const { entityType, action, entityId, eventId, from, until, page } = request.query;
+      let scope: SQL | undefined;
+      if (!actor.isAdmin) {
+        if (!actor.isEventAdmin)
+          throw forbidden('Only Administrators and Event Administrators can read the audit log.');
+        const events = [...actor.ownedEventIds];
+        const groups = actor.managedGroupIds ?? [];
+        scope = or(
+          events.length ? inArray(auditLog.eventId, events) : undefined,
+          groups.length ? inArray(auditLog.groupId, [...groups]) : undefined,
+          sql`false`,
+        );
+      }
       const conditions: (SQL | undefined)[] = [
+        scope,
+        eventId ? eq(auditLog.eventId, eventId) : undefined,
         entityType ? eq(auditLog.entityType, entityType) : undefined,
         action ? eq(auditLog.action, action) : undefined,
         entityId ? eq(auditLog.entityId, entityId) : undefined,

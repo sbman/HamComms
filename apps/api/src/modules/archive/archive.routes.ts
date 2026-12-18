@@ -10,11 +10,12 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } 
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
+import type { Actor } from '../../auth/permissions.ts';
 import { deleteUserSessions } from '../../auth/sessions.ts';
 import { events, reports, users } from '../../db/schema/index.ts';
 import { recordAudit, type AuditEntry } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
-import { conflict, errorResponseSchema } from '../../lib/errors.ts';
+import { conflict, errorResponseSchema, forbidden } from '../../lib/errors.ts';
 import { prefixQuery } from '../../lib/search.ts';
 
 const errors = { 400: errorResponseSchema, 403: errorResponseSchema, 409: errorResponseSchema };
@@ -30,12 +31,23 @@ const recordSchema = z.object({
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-/** Archiving and the archive view (FR-15). Administrators only. */
+/**
+ * The events an actor may archive and see in the archive: every one for
+ * Administrators (null), their own for Event Administrators (FR-15.1,
+ * FR-15.4). Accounts are for Administrators only.
+ */
+function archiveScope(actor: Actor, type: 'events' | 'users' | 'reports'): string[] | null {
+  if (actor.isAdmin) return null;
+  if (!actor.isEventAdmin || type === 'users') throw forbidden('Only Administrators can do that.');
+  return [...actor.ownedEventIds];
+}
+
+/** Archiving and the archive view (FR-15): Administrators, and Event Administrators for their own events. */
 export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
   app.get(
     '/admin/archive',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['archive'],
         summary: 'Archived events, accounts or reports, with search and filters (FR-15.4, TR-4.8)',
@@ -53,13 +65,19 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     },
     async (request) => {
       const { type, q, from, until, page } = request.query;
+      const own = archiveScope(requireActor(request), type);
+      if (own && own.length === 0)
+        return { records: [], total: 0, page, pageSize: ARCHIVE_PAGE_SIZE };
       const offset = (page - 1) * ARCHIVE_PAGE_SIZE;
       const words = prefixQuery(q);
       let records: ArchivedRecord[];
       let total: number;
 
       if (type === 'events') {
-        const conditions: (SQL | undefined)[] = [isNotNull(events.archivedAt)];
+        const conditions: (SQL | undefined)[] = [
+          isNotNull(events.archivedAt),
+          own ? inArray(events.id, own) : undefined,
+        ];
         if (words)
           conditions.push(
             sql`to_tsvector('simple', ${events.name} || ' ' || coalesce(${events.venue}, '')) @@ ${words}`,
@@ -109,7 +127,10 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
           archivedAt: u.archivedAt!.toISOString(),
         }));
       } else {
-        const conditions: (SQL | undefined)[] = [isNotNull(reports.archivedAt)];
+        const conditions: (SQL | undefined)[] = [
+          isNotNull(reports.archivedAt),
+          own ? inArray(reports.eventId, own) : undefined,
+        ];
         if (q) conditions.push(sql`${reports.search} @@ websearch_to_tsquery('english', ${q})`);
         if (from) conditions.push(sql`${events.startDate} >= ${from}`);
         if (until) conditions.push(sql`${events.startDate} <= ${until}`);
@@ -152,7 +173,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
   app.get(
     '/admin/archive/events-to-archive',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['archive'],
         summary:
@@ -175,6 +196,8 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     },
     async (request) => {
       const { completedBefore } = request.query;
+      const own = archiveScope(requireActor(request), 'events');
+      if (own && own.length === 0) return { events: [] };
       const rows = await db
         .select({
           id: events.id,
@@ -187,6 +210,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         .where(
           and(
             isNull(events.archivedAt),
+            own ? inArray(events.id, own) : undefined,
             completedBefore
               ? and(eq(events.status, 'completed'), sql`${events.endDate} < ${completedBefore}`)
               : undefined,
@@ -200,7 +224,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
   app.post(
     '/admin/archive',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['archive'],
         summary:
@@ -211,7 +235,23 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     },
     async (request) => {
       const actor = requireActor(request);
-      const { type, ids, archived } = request.body;
+      const { type, ids: chosen, archived } = request.body;
+      const own = archiveScope(actor, type);
+      let ids = chosen;
+      if (own && type === 'events') {
+        if (ids.some((id) => !own.includes(id)))
+          throw forbidden('You can archive only the events you administer.');
+      } else if (own && type === 'reports') {
+        if (own.length === 0)
+          throw forbidden('You can archive only the reports of events you administer.');
+        const allowed = await db
+          .select({ id: reports.id })
+          .from(reports)
+          .where(and(inArray(reports.id, ids), inArray(reports.eventId, own)));
+        if (allowed.length !== ids.length)
+          throw forbidden('You can archive only the reports of events you administer.');
+        ids = allowed.map((r) => r.id);
+      }
       const action = archived ? 'archive' : 'unarchive';
       const stamp = archived ? new Date() : null;
       // Only records whose state actually changes are touched and logged.
@@ -304,6 +344,7 @@ export const archiveRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
             action,
             entityType: 'report',
             entityId: r.id,
+            eventId: r.eventId,
             label: `${names.get(r.eventId) ?? 'Event'}: ${r.label ?? 'Event report'}`,
           }));
         }

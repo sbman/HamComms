@@ -229,6 +229,11 @@ describe('organization settings (NFR-3.5)', () => {
     voucherResponseDays: 7,
     requestRetryDays: 30,
     requestRetentionDays: 90,
+    archiveAfterMonths: 12,
+    removeAfterYears: 5,
+    dormantAfterYears: 3,
+    auditKeepYears: 3,
+    retentionNoticeDays: 30,
     hasLogo: false,
   };
 

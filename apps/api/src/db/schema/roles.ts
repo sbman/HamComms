@@ -14,7 +14,7 @@ import { invitations, users } from './auth.ts';
 import { events } from './events.ts';
 
 /** Published texts members accept. Phase 20 adds the terms of use and privacy policy. */
-export const AGREEMENT_KINDS = ['event_admin', 'terms'] as const;
+export const AGREEMENT_KINDS = ['event_admin', 'terms', 'privacy'] as const;
 
 /**
  * Versioned agreement texts (FR-1.15, NFR-3.5): the newest version of a kind
@@ -34,7 +34,7 @@ export const agreements = pgTable(
   },
   (t) => [
     uniqueIndex('agreements_kind_version').on(t.kind, t.version),
-    check('agreements_kind', sql`${t.kind} IN ('event_admin', 'terms')`),
+    check('agreements_kind', sql`${t.kind} IN ('event_admin', 'terms', 'privacy')`),
     check('agreements_version', sql`${t.version} >= 1`),
   ],
 );

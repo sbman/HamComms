@@ -16,7 +16,8 @@
     "db:seed": "tsx src/scripts/seed.ts",
     "admin:invite": "tsx src/scripts/invite-admin.ts",
     "backup:now": "tsx src/scripts/backup-now.ts",
-    "backup:restore": "tsx src/scripts/backup-restore.ts"
+    "backup:restore": "tsx src/scripts/backup-restore.ts",
+    "audit:purge": "tsx src/scripts/purge-audit.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

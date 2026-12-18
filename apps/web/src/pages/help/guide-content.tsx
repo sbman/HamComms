@@ -262,6 +262,22 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           Choose <strong>Save profile</strong> to keep changes. Event Organizers have a shorter
           profile: name and mobile phone.
         </p>
+        <h3>Your data</h3>
+        <ul>
+          <li>
+            <strong>Download my data</strong> saves a file with your profile, gear, groups,
+            requests, assignments, history and reports.
+          </li>
+          <li>
+            <strong>Report a member</strong> tells the Administrators about someone, by callsign.
+          </li>
+          <li>
+            <strong>Close my account…</strong> asks for your password, then deletes your profile,
+            contact details, home location and gear and signs you out everywhere. Events you worked
+            and reports you wrote stay under “Former member”. The only Administrator, or a group’s
+            only Group Manager, has to hand that on first.
+          </li>
+        </ul>
         <h3>Location and search</h3>
         <ul>
           <li>
@@ -1165,7 +1181,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           Each operator’s <strong>My history</strong> (linked from Mine) lists the events they have
           worked, newest first. Administrators see anyone’s history on their{' '}
-          <a href="#operators">Operators</a> page.
+          <a href="#operators">Operators</a> page, and event managers see the history of operators
+          who asked to work their events there.
         </p>
         <h3>What counts</h3>
         <ul>
@@ -1180,6 +1197,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           where the record came from), then <strong>Add to history</strong>. The event doesn’t need
           to exist in HamComms. These entries are marked “Added by an Administrator” and can be
           removed again.
+        </p>
+        <p>
+          Operators can add events they worked outside HamComms themselves, with{' '}
+          <strong>Add an event worked elsewhere</strong> on My history; these are marked
+          “Self-reported”, and they can remove them. When an old event is removed under the
+          retention policy, everyone who worked it keeps a short entry with its name, type, date,
+          region and station.
         </p>
       </>
     ),
@@ -1534,17 +1558,19 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           Archiving tidies away old events, accounts and reports. Archived things disappear from
           everyday lists but are kept in full, and can be unarchived at any time. Nothing is ever
-          archived or deleted automatically; it’s always done by a person.
+          archived, removed or closed automatically; it’s always done by a person (see{' '}
+          <a href="#retention">Retention</a> for removing old events for good).
         </p>
         <h3>What can be archived</h3>
         <ul>
           <li>
             <strong>Events</strong>: by the event’s Event Administrator, from its Overview (
             <strong>Archive event</strong>; they unarchive it from there too, finding it under
-            Archived on Events I manage), or by Administrators, several at once on the{' '}
-            <strong>Archive</strong> page. There, <strong>Archive events</strong> lists events not
-            yet archived; enter a date in <strong>Completed events that ended before</strong> to
-            list only those, tick them (or <strong>Select all listed</strong>) and choose{' '}
+            Archived on Events I manage), or several at once on the <strong>Archive</strong> page:
+            Event Administrators see their own events there (under Manage), Administrators
+            everything. There, <strong>Archive events</strong> lists events not yet archived; enter
+            a date in <strong>Completed events that ended before</strong> to list only those, tick
+            them (or <strong>Select all listed</strong>) and choose{' '}
             <strong>Archive selected</strong>. A event’s stations, requests, assignments and reports
             go with it and become read-only. Its Event Administrator and the Administrators can
             still open an archived event; nobody else can.
@@ -1561,9 +1587,70 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Finding and restoring</h3>
         <p>
           The lower part of the Archive page lists archived records. Choose <strong>Events</strong>,{' '}
-          <strong>People</strong> or <strong>Reports</strong>, search or filter by date, and choose{' '}
-          <strong>Unarchive</strong>. An unarchived event returns exactly as it was. An event can
-          also be unarchived from its Overview.
+          <strong>People</strong> (Administrators only) or <strong>Reports</strong>, search or
+          filter by date, and choose <strong>Unarchive</strong>. An unarchived event returns exactly
+          as it was. An event can also be unarchived from its Overview.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'retention',
+    title: 'Retention',
+    content: (
+      <>
+        <p>
+          HamComms keeps data only as long as the privacy policy says. The periods are in{' '}
+          <a href="#settings">Settings</a>: completed and cancelled events are due for archiving 12
+          months after they end and for removal 5 years after; accounts not signed in to for 3 years
+          are due for closing; audit entries are kept 3 years. The <strong>Retention</strong> page
+          (Administration) lists what is due. Nothing happens until an Administrator chooses it.
+        </p>
+        <ul>
+          <li>
+            <strong>Events due for archiving</strong>: tick them and choose <strong>Archive</strong>
+            .
+          </li>
+          <li>
+            <strong>Archived events due for removal</strong>: removal deletes the event and
+            everything in it, including its files, for good; operators who worked it keep a short
+            history entry. Each event’s Event Administrators are emailed a notice first (each night,
+            or with <strong>Send notices now</strong>), so they can download its data; an event can
+            be removed once the notice is 30 days old (or at once if it has no Event Administrator).{' '}
+            <strong>Keep for reference…</strong> exempts an event, with a reason, until you choose{' '}
+            <strong>Stop keeping</strong>.
+          </li>
+          <li>
+            <strong>Accounts due for closing</strong>: the member is emailed a notice; if they sign
+            in, the account stays open. After 30 days without signing in it can be closed. An
+            account that is the only Administrator, or a group’s only Group Manager, can’t be closed
+            until that is sorted out.
+          </li>
+        </ul>
+        <p>
+          Administrators get a summary email on the first of each month when anything is due.
+          Removed data stays in backups until they expire.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'member-reports',
+    title: 'Reports from members',
+    content: (
+      <>
+        <p>
+          Any member can report an event, group or member to the Administrators, for example misuse
+          of contact details: from an event’s Overview or a group’s page (
+          <strong>Report this …</strong>), or from their profile (<strong>Report a member</strong>,
+          by callsign). Administrators are emailed.
+        </p>
+        <p>
+          <strong>Reports from members</strong> (Administration) lists open reports, newest first,
+          with what was reported and by whom. Look into each one, enter{' '}
+          <strong>What was done</strong> and choose <strong>Mark dealt with</strong>. Tick{' '}
+          <strong>Include reports already dealt with</strong> to see the rest. Only Administrators
+          see reports.
         </p>
       </>
     ),
@@ -1580,8 +1667,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           the changed fields, with old and new values.
         </p>
         <p>
-          Only Administrators can see it. Narrow it with <strong>What</strong>,{' '}
-          <strong>Action</strong>, <strong>From</strong> and <strong>Until</strong>.
+          Administrators see all of it. Event Administrators see the entries for the events and
+          groups they run (under Manage). Narrow it with <strong>What</strong>,{' '}
+          <strong>Action</strong>, <strong>From</strong> and <strong>Until</strong>. Removals and
+          closings record only the name and counts. Entries are kept for the period in Settings (3
+          years to start with), then removed by whoever runs the server with the{' '}
+          <code>purge-audit</code> command, or a monthly job where it’s set up.
         </p>
         <p>
           Nobody can change or delete entries, not even Administrators. The person’s name is
@@ -1608,11 +1699,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           must then accept the new version before using their rights again, so publish only real
           changes.
         </p>
-        <h3>Terms of use</h3>
+        <h3>Terms of use and privacy policy</h3>
         <p>
           <strong>Administration › Terms of use</strong> works the same way for the terms everyone
-          accepts when they accept their invitation. New members accept the current version; asking
-          existing members to accept a changed version comes in a later release.
+          accepts when they accept their invitation. When you publish a new version, every member is
+          asked to accept it the next time they use HamComms, and can’t make changes until they do.{' '}
+          <strong>Administration › Privacy policy</strong> keeps the privacy policy the same way.
+          Both are readable by anyone at <code>/terms</code> and <code>/privacy</code>, linked from
+          the public pages and each member’s profile.
         </p>
       </>
     ),
@@ -1678,6 +1772,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             are deleted.
           </li>
         </ul>
+        <h3>Data retention</h3>
+        <p>
+          How long data is kept, as published in the privacy policy: archive completed and cancelled
+          events after 12 months, remove archived events after 5 years, close accounts not signed in
+          to for 3 years, keep audit entries 3 years, and give 30 days’ notice before removing or
+          closing. These only decide what the <a href="#retention">Retention</a> page lists.
+        </p>
         <h3>Logo</h3>
         <p>
           Upload a PNG, JPEG or WebP image, up to 1 MB. It’s shown in the page header and on the

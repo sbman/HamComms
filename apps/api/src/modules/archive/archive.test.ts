@@ -353,6 +353,11 @@ describe('organization settings (NFR-3.5)', () => {
     voucherResponseDays: 10,
     requestRetryDays: 30,
     requestRetentionDays: 90,
+    archiveAfterMonths: 12,
+    removeAfterYears: 5,
+    dormantAfterYears: 3,
+    auditKeepYears: 3,
+    retentionNoticeDays: 30,
   };
 
   it('an Administrator changes the settings, and the change is audited', async () => {

@@ -15,6 +15,7 @@ import { useArchive, useArchiveChange, useEventsToArchive } from '../../lib/admi
 import { ApiError } from '../../lib/api.ts';
 import { formatEventDates } from '../../lib/format.ts';
 import { PageHeader } from '../PageHeader.tsx';
+import { useSession } from '../../lib/auth.ts';
 
 const TYPE_LABELS: Record<ArchiveType, string> = {
   events: 'Events',
@@ -182,7 +183,10 @@ function ArchiveEvents({ onMessage }: { onMessage: Notify }) {
 /** FR-15.4: archived records, searched and filtered, each with Unarchive. */
 function Archived({ onMessage }: { onMessage: Notify }) {
   const [params, setParams] = useSearchParams();
-  const type = (ARCHIVE_TYPES as readonly string[]).includes(params.get('type') ?? '')
+  // FR-15.4: Event Administrators see their own events and reports, not accounts.
+  const { data: me } = useSession();
+  const types = ARCHIVE_TYPES.filter((t) => me?.isAdmin || t !== 'users');
+  const type = (types as readonly string[]).includes(params.get('type') ?? '')
     ? (params.get('type') as ArchiveType)
     : 'events';
   const q = params.get('q') ?? '';
@@ -221,7 +225,7 @@ function Archived({ onMessage }: { onMessage: Notify }) {
         Archived
       </h2>
       <SoftkeyBar label="Archived records">
-        {ARCHIVE_TYPES.map((t, i) => (
+        {types.map((t, i) => (
           <Softkey
             key={t}
             fkey={`F${i + 1}`}

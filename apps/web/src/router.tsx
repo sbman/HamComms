@@ -3,6 +3,9 @@ import { LoadingState } from './components/ui/index.ts';
 import { AppShell } from './layout/AppShell.tsx';
 import { AuthLayout } from './layout/AuthLayout.tsx';
 import { HomeRoute } from './layout/HomeRoute.tsx';
+import { PublicLayout } from './layout/PublicLayout.tsx';
+import { AcceptTermsPage } from './pages/policies/AcceptTermsPage.tsx';
+import { ReportPage as ReportToAdminsPage } from './pages/policies/ReportPage.tsx';
 import { canSeeHelp, canSeeInvitations, canSeeOperators } from './layout/nav.ts';
 import { RequireAuth, RequireRole } from './layout/RequireAuth.tsx';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.tsx';
@@ -66,6 +69,26 @@ export const routes: RouteObject[] = [
     children: [
       // `/`: the public landing page for visitors (FR-20.1), Mine for members.
       { index: true, element: <HomeRoute /> },
+      // The policies, readable by anyone (FR-21.1), in the wide public frame.
+      {
+        element: <PublicLayout />,
+        children: [
+          {
+            path: 'terms',
+            lazy: async () => {
+              const { PolicyPage } = await import('./pages/policies/PolicyPage.tsx');
+              return { Component: () => <PolicyPage kind="terms" /> };
+            },
+          },
+          {
+            path: 'privacy',
+            lazy: async () => {
+              const { PolicyPage } = await import('./pages/policies/PolicyPage.tsx');
+              return { Component: () => <PolicyPage kind="privacy" /> };
+            },
+          },
+        ],
+      },
       // Public pages (FR-2.1): sign-in, password reset, accepting an invitation, confirming a new email.
       {
         element: <AuthLayout />,
@@ -91,6 +114,8 @@ export const routes: RouteObject[] = [
               { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
               { path: 'mine/history', element: <HistoryPage /> },
               { path: 'vouch', element: <VouchPage /> },
+              { path: 'accept-terms', element: <AcceptTermsPage /> },
+              { path: 'report', element: <ReportToAdminsPage /> },
               { path: 'reports', element: <ReportsPage /> },
               { path: 'reports/:reportId', element: <ReportPage /> },
               { path: 'reports/:reportId/edit', element: <EditReportPage /> },
@@ -219,7 +244,7 @@ export const routes: RouteObject[] = [
                   const { ArchivePage } = await import('./pages/admin/ArchivePage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={(u) => u.isAdmin || u.isEventAdmin}>
                         <ArchivePage />
                       </RequireRole>
                     ),
@@ -232,7 +257,7 @@ export const routes: RouteObject[] = [
                   const { AuditPage } = await import('./pages/admin/AuditPage.tsx');
                   return {
                     Component: () => (
-                      <RequireRole allow={(u) => u.isAdmin}>
+                      <RequireRole allow={(u) => u.isAdmin || u.isEventAdmin}>
                         <AuditPage />
                       </RequireRole>
                     ),
@@ -329,6 +354,45 @@ export const routes: RouteObject[] = [
                     Component: () => (
                       <RequireRole allow={(u) => u.isAdmin}>
                         <InvitationRequestsPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/privacy',
+                lazy: async () => {
+                  const { AgreementPage } = await import('./pages/admin/AgreementPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <AgreementPage kind="privacy" />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/retention',
+                lazy: async () => {
+                  const { RetentionPage } = await import('./pages/admin/RetentionPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <RetentionPage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
+                path: 'admin/member-reports',
+                lazy: async () => {
+                  const { MemberReportsPage } = await import('./pages/admin/MemberReportsPage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <MemberReportsPage />
                       </RequireRole>
                     ),
                   };

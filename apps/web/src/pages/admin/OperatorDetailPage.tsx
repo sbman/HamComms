@@ -121,8 +121,8 @@ export function OperatorDetailPage() {
             )}
           </section>
         )}
-        {canEdit && profile.kind === 'operator' && (
-          <OperatorHistory userId={profile.id} name={profile.fullName} />
+        {profile.kind === 'operator' && (
+          <OperatorHistory userId={profile.id} name={profile.fullName} canAdd={canEdit} />
         )}
       </div>
     </>

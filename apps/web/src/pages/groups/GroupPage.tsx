@@ -632,6 +632,14 @@ export function GroupPage() {
               <EmptyState title="No upcoming events you can see" />
             )}
           </Section>
+          <p className="text-sm">
+            <Link
+              to={`/report?type=group&id=${g.id}&name=${encodeURIComponent(g.name)}`}
+              className="focus-ring text-accent-text underline"
+            >
+              Report this group to the Administrators
+            </Link>
+          </p>
         </div>
         <div className="flex flex-col gap-10">
           <MembersSection group={g} />

@@ -4,13 +4,20 @@ import {
   historyEntrySchema,
   type HistoryEntry,
 } from '@hamcomms/shared';
-import { and, desc, eq, isNull, lte } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { can } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
-import { assignments, historyEntries, events, stations, users } from '../../db/schema/index.ts';
+import {
+  assignments,
+  eventRequests,
+  historyEntries,
+  events,
+  stations,
+  users,
+} from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
@@ -24,7 +31,7 @@ const errors = {
 };
 const entrySchema = z.object({
   id: z.string(),
-  source: z.enum(['assignment', 'manual']),
+  source: z.enum(['assignment', 'manual', 'self', 'removed']),
   eventId: z.string().nullable(),
   eventName: z.string(),
   eventDate: z.string(),
@@ -34,6 +41,8 @@ const entrySchema = z.object({
   timeZone: z.string().nullable(),
   attendance: z.enum(ATTENDANCE).nullable(),
   notes: z.string().nullable(),
+  eventTypeName: z.string().nullable(),
+  region: z.string().nullable(),
 });
 const historyResponse = z.object({ entries: z.array(entrySchema) });
 const ok = z.object({ ok: z.literal(true) });
@@ -81,10 +90,16 @@ export async function historyOf(db: Database, userId: string): Promise<HistoryEn
         timeZone: w.timeZone,
         attendance: w.attendance,
         notes: null,
+        eventTypeName: null,
+        region: null,
       })),
     ...manual.map((m) => ({
       id: m.id,
-      source: 'manual' as const,
+      source: m.selfReported
+        ? ('self' as const)
+        : m.eventTypeName !== null
+          ? ('removed' as const)
+          : ('manual' as const),
       eventId: null,
       eventName: m.eventName,
       eventDate: m.eventDate,
@@ -94,6 +109,8 @@ export async function historyOf(db: Database, userId: string): Promise<HistoryEn
       timeZone: null,
       attendance: null,
       notes: m.notes,
+      eventTypeName: m.eventTypeName,
+      region: m.region,
     })),
   ];
   return entries.sort(
@@ -116,21 +133,107 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
     async (request) => ({ entries: await historyOf(db, requireActor(request).userId) }),
   );
 
+  app.post(
+    '/history/mine',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['history'],
+        summary: 'Add an event you worked outside HamComms, shown as self-reported (FR-14.6)',
+        body: historyEntrySchema,
+        response: { 201: z.object({ id: z.string() }), ...errors },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      if (actor.kind !== 'operator') throw forbidden('Only operators have a history.');
+      const [row] = await db
+        .insert(historyEntries)
+        .values({
+          ...request.body,
+          userId: actor.userId,
+          createdBy: actor.userId,
+          selfReported: true,
+        })
+        .returning({ id: historyEntries.id });
+      await recordAudit(db, actor, {
+        action: 'create',
+        entityType: 'history',
+        entityId: row!.id,
+        label: `${actor.fullName}: ${request.body.eventName} (self-reported)`,
+        changes: { eventDate: request.body.eventDate },
+      });
+      return reply.status(201).send({ id: row!.id });
+    },
+  );
+
+  app.delete(
+    '/history/mine/:entryId',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['history'],
+        summary: 'Remove one of your self-reported entries (FR-14.6)',
+        params: z.object({ entryId: z.uuid() }),
+        response: { 200: ok, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const removed = await db
+        .delete(historyEntries)
+        .where(
+          and(
+            eq(historyEntries.id, request.params.entryId),
+            eq(historyEntries.userId, actor.userId),
+            eq(historyEntries.selfReported, true),
+          ),
+        )
+        .returning({ id: historyEntries.id, eventName: historyEntries.eventName });
+      if (removed.length === 0) throw notFound('History entry not found.');
+      await recordAudit(db, actor, {
+        action: 'delete',
+        entityType: 'history',
+        entityId: removed[0]!.id,
+        label: `${actor.fullName}: ${removed[0]!.eventName} (self-reported)`,
+      });
+      return { ok: true as const };
+    },
+  );
+
   const userParams = z.object({ id: z.uuid() });
 
   app.get(
     '/operators/:id/history',
     {
-      config: { access: 'admin' },
+      config: { access: 'authenticated' },
       schema: {
         tags: ['history'],
-        summary: 'Any operator’s history (FR-14.3)',
+        summary:
+          'An operator’s history: any, for Administrators; for event managers, operators who requested their events (FR-14.3)',
         params: userParams,
         response: { 200: historyResponse, ...errors },
       },
     },
     async (request) => {
-      if (!can.viewHistory(requireActor(request), request.params.id)) throw forbidden();
+      const actor = requireActor(request);
+      if (!can.viewHistory(actor, request.params.id)) {
+        // FR-14.3: event managers see the history of operators who asked to work their events.
+        const managed = [...actor.ownedEventIds, ...actor.coordinatorEventIds];
+        const [asked] = managed.length
+          ? await db
+              .select({ id: eventRequests.id })
+              .from(eventRequests)
+              .where(
+                and(
+                  eq(eventRequests.userId, request.params.id),
+                  inArray(eventRequests.eventId, managed),
+                ),
+              )
+              .limit(1)
+          : [];
+        if (!asked) throw forbidden();
+      }
       return { entries: await historyOf(db, request.params.id) };
     },
   );
@@ -245,6 +348,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
       await recordAudit(db, requireActor(request), {
         action: 'update',
         entityType: 'assignment',
+        eventId: event.id,
         entityId: assignment.id,
         label: `${event.name}: ${who?.fullName ?? 'operator'}`,
         changes: { attendance: [assignment.attendance, request.body.attendance] },

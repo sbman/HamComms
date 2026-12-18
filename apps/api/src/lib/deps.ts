@@ -20,6 +20,8 @@ export interface RouteDeps {
   processInvitationRequest: (requestId: string) => Promise<unknown>;
   /** FR-7.16: check a changed callsign's licence, from the job queue (inline in tests). */
   checkCallsign: (changeId: string) => Promise<unknown>;
+  /** TR-4.15: delete stored files through the job queue (at once in tests). */
+  deleteStoredFiles: (keys: string[]) => Promise<unknown>;
 }
 
 /** Rate limit for login, reset and invitation endpoints (TR-5.7). */

@@ -35,6 +35,11 @@ const PAGES = [
   '/admin/audit',
   '/admin/settings',
   '/admin/terms',
+  '/admin/privacy',
+  '/admin/retention',
+  '/admin/member-reports',
+  '/terms',
+  '/privacy',
   '/admin/preview',
 ];
 

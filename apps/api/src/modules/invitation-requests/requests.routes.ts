@@ -9,7 +9,13 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
 import { currentAgreement } from '../../auth/standing.ts';
-import { invitationRequests, users, type InvitationRequest } from '../../db/schema/index.ts';
+import {
+  agreementAcceptances,
+  invitationRequests,
+  users,
+  type InvitationRequest,
+} from '../../db/schema/index.ts';
+import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { authRateLimit } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, notFound } from '../../lib/errors.ts';
@@ -119,6 +125,65 @@ export const invitationRequestRoutes: FastifyPluginAsyncZod<
         body: terms.body,
         publishedAt: terms.publishedAt.toISOString(),
       };
+    },
+  );
+
+  app.get(
+    '/privacy',
+    {
+      config: { access: 'public' },
+      schema: {
+        tags: ['invitation-requests'],
+        summary: 'The current privacy policy, readable by anyone (FR-21.1)',
+        response: {
+          200: z.object({ version: z.number(), body: z.string(), publishedAt: z.string() }),
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async () => {
+      const policy = await currentAgreement(db, 'privacy');
+      if (!policy) throw notFound('No privacy policy yet.');
+      return {
+        version: policy.version,
+        body: policy.body,
+        publishedAt: policy.publishedAt.toISOString(),
+      };
+    },
+  );
+
+  app.post(
+    '/terms/accept',
+    {
+      // FR-21.2: the one change allowed while the terms are waiting.
+      config: { access: 'authenticated', allowWithoutTerms: true },
+      schema: {
+        tags: ['invitation-requests'],
+        summary: 'Accept the current terms of use, after they changed (FR-21.2)',
+        body: z.object({ version: z.number().int().min(1) }),
+        response: { 200: ok, 409: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const terms = await currentAgreement(db, 'terms');
+      if (!terms || terms.version !== request.body.version)
+        throw new AppError(
+          409,
+          'TERMS_CHANGED',
+          'The terms of use have changed since you opened this page. Reload it and read them again.',
+        );
+      await db
+        .insert(agreementAcceptances)
+        .values({ userId: actor.userId, agreementId: terms.id })
+        .onConflictDoNothing();
+      await recordAudit(db, actor, {
+        action: 'accept',
+        entityType: 'agreement',
+        entityId: terms.id,
+        label: `Terms of use, version ${terms.version}`,
+      });
+      return { ok: true as const };
     },
   );
 

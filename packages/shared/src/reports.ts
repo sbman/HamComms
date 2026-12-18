@@ -122,8 +122,11 @@ export const historyEntrySchema = z.object({
 
 export interface HistoryEntry {
   id: string;
-  /** From an assignment in a completed event, or added by an Administrator. */
-  source: 'assignment' | 'manual';
+  /**
+   * From an assignment in a completed event; added by an Administrator;
+   * self-reported by the operator (FR-14.6); or kept from a removed event (FR-15.12).
+   */
+  source: 'assignment' | 'manual' | 'self' | 'removed';
   eventId: string | null;
   eventName: string;
   eventDate: string;
@@ -134,4 +137,7 @@ export interface HistoryEntry {
   timeZone: string | null;
   attendance: Attendance | null;
   notes: string | null;
+  /** For entries kept from removed events. */
+  eventTypeName: string | null;
+  region: string | null;
 }

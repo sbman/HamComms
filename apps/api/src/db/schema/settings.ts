@@ -35,6 +35,16 @@ export const organizationSettings = pgTable(
     requestRetryDays: integer().notNull().default(30),
     /** FR-18.9: days a decided request's details are kept. */
     requestRetentionDays: integer().notNull().default(90),
+    /** FR-15.9: the retention policy. Completed or cancelled events are due for archiving… */
+    archiveAfterMonths: integer().notNull().default(12),
+    /** …and for removal, counted from when they ended. */
+    removeAfterYears: integer().notNull().default(5),
+    /** Accounts not signed in to for this long are due for closing. */
+    dormantAfterYears: integer().notNull().default(3),
+    /** Audit entries are kept this long (removed by `hamcomms purge-audit`, TR-4.16). */
+    auditKeepYears: integer().notNull().default(3),
+    /** FR-15.13, FR-15.15: days between the notice and removal or closing. */
+    retentionNoticeDays: integer().notNull().default(30),
     /** The organization's logo (NFR-3.5), in file storage; null for none. */
     logoKey: text(),
     logoContentType: text(),
@@ -58,6 +68,11 @@ export const organizationSettings = pgTable(
     ),
     check('organization_settings_voucher_days', sql`${t.voucherResponseDays} BETWEEN 1 AND 60`),
     check('organization_settings_retry_days', sql`${t.requestRetryDays} BETWEEN 0 AND 365`),
+    check('organization_settings_archive_months', sql`${t.archiveAfterMonths} BETWEEN 1 AND 120`),
+    check('organization_settings_remove_years', sql`${t.removeAfterYears} BETWEEN 1 AND 50`),
+    check('organization_settings_dormant_years', sql`${t.dormantAfterYears} BETWEEN 1 AND 50`),
+    check('organization_settings_audit_years', sql`${t.auditKeepYears} BETWEEN 1 AND 50`),
+    check('organization_settings_notice_days', sql`${t.retentionNoticeDays} BETWEEN 7 AND 365`),
     check(
       'organization_settings_retention_days',
       sql`${t.requestRetentionDays} BETWEEN 7 AND 3650`,

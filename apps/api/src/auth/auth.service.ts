@@ -30,7 +30,13 @@ export async function signIn(
   setSessionCookies(reply, session, config.NODE_ENV === 'production');
   await db
     .update(users)
-    .set({ lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null })
+    // FR-15.15: signing in keeps a dormant account open.
+    .set({
+      lastLoginAt: new Date(),
+      failedLoginCount: 0,
+      lockedUntil: null,
+      closureNoticeSentAt: null,
+    })
     .where(eq(users.id, user.id));
   return sessionUserFor(db, user);
 }

@@ -17,6 +17,7 @@ import { api } from '../../lib/api.ts';
 import { applyServerErrors, useSession, useSetSignedInUser, useSignOut } from '../../lib/auth.ts';
 import { useProfile, useSettings, useUpdateProfile } from '../../lib/profile.ts';
 import { HomeLocationSection } from './HomeLocationSection.tsx';
+import { YourDataSection } from './YourDataSection.tsx';
 import { ProfileForm } from './ProfileForm.tsx';
 import { ChangeEmail } from './ChangeEmail.tsx';
 import { EventAdminSummary } from './EventAdminPage.tsx';
@@ -165,6 +166,7 @@ export function ProfileDetailsPage() {
       <ChangePassword />
       <TwoStepSignIn />
       {user.kind === 'operator' && <EventAdminSummary />}
+      <YourDataSection email={user.email} />
 
       <div>
         <Button

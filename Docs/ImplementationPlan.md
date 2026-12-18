@@ -29,8 +29,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 16 | Events of every kind: types, locations, drafts | Complete (`fd96bab`) |
 | 17 | Groups and verified clubs | Complete (`06e098f`) |
 | 18 | Invitation requests, vouching and the licence check | Complete (`68975a7`) |
-| 19 | Finding events and the public landing page | In progress: built and tested; the design review with the owner is open |
-| 20 | Privacy, policies, retention and account data | Not started |
+| 19 | Finding events and the public landing page | Complete (`50d85fd`) |
+| 20 | Privacy, policies, retention and account data | In progress: built and tested; the owner's review of the policy drafts is open |
 | 21 | Hardening, guides and moving version 1's data | Not started |
 | 22 | Release process and go-live at hamcomms.net | Not started |
 
@@ -275,7 +275,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Public summaries: one function builds them, only for Public events not kept off the public page; public endpoints with their own response schemas; a test proves forbidden fields, and Group and Invite only events, never appear (FR-20.2, FR-20.3, FR-4.23, TR-3.10)
 - [x] Landing page: what HamComms is, how to join, upcoming public summaries with filters (S), links to request an invitation and sign in (FR-20.1, FR-20.4, FR-20.5, TR-2.15)
 - [x] Event managers preview their event's public summary (S) (FR-4.15)
-- [ ] Design review with the owner: the landing page's look in the Amber Hybrid style, and how search results read on a phone
+- [x] Design review with the owner: the landing page's look in the Amber Hybrid style, and how search results read on a phone
 - [x] Performance: search returns within 1 second with 1,000 upcoming events and 5,000 members (NFR-3.2)
 
 **Exit criteria**
@@ -292,7 +292,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Seed:** home locations for operator1–5 and the coordinator around Colorado (operator1, 2, 4, 5 opted in); Canyon Rim 50 has a point.
 - **Tests:** API tests for each filter, distance and sorting, open positions over shifts, visibility in search, the starting view, home rounding and removal, the home at acceptance, public summary fields and forbidden fields (by key and by value), what's listed, public filters, the managers' preview, operator search (opt-in, distance, gear, no contact details, access, a place needed) and the invitation list hiding members' addresses, and the performance test. Web tests for the events page (starting view, filters, distances, the home prompt), the profile's location section, the preview, finding and inviting operators, and the landing page. Browser journeys: an operator finds open events within 50 miles needing gear they have; a visitor sees summaries with no names, places or people; an Event Administrator finds only opted-in operators; the landing page in both themes.
 - **Checks:** `pnpm check` passes (602 API, 186 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build.
-- **Design review (open):** the landing page in the Amber Hybrid style and how search results read on a phone need the owner's look.
+- **Design review:** done by the owner before committing.
 
 ---
 
@@ -301,26 +301,37 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** the policies are published and accepted, members control their own data, and Administrators carry out the retention policy with their own tools.
 
 **Tasks**
-- [ ] Terms of use and privacy policy as public pages, from versioned texts kept by Administrators; acceptance of a changed version at next sign-in (FR-21.1, FR-21.2)
+- [x] Terms of use and privacy policy as public pages, from versioned texts kept by Administrators; acceptance of a changed version at next sign-in (FR-21.1, FR-21.2)
 - [ ] Owner's review of the three policy drafts completed, with fill-ins and the age decision; reviewed texts loaded (Docs/policies)
-- [ ] Download my data (S) (FR-21.3)
-- [ ] Close my account: profile, contacts, home location and gear removed; history and reports kept as "Former member"; sessions ended (S) (FR-21.4, TR-5.2)
-- [ ] Report an event, group or member to the Administrators (S) (FR-21.5)
-- [ ] Retention settings with the default periods (FR-15.9, NFR-3.5)
-- [ ] Retention view for Administrators: what's due for archiving, removal or closing; monthly summary email (S) (FR-15.10)
-- [ ] Bulk archive and bulk remove, with confirmation; removal turns worked assignments into history entries, then deletes rows in one transaction and files through the job queue (FR-15.11, FR-15.12, TR-4.15)
-- [ ] Removal notices to Event Administrators 30 days ahead (S); exemptions with a reason (S) (FR-15.13, FR-15.14)
-- [ ] Closing dormant accounts after a 30-day email notice (S) (FR-15.15)
-- [ ] Audit entries for removals and closings, names and counts only; the `hamcomms purge-audit` command as the owner role, and its monthly scheduled job where configured (FR-15.16, FR-16.3, TR-4.16)
-- [ ] Archiving by Event Administrators for their own events; archive view scoped to their events (FR-15.1, FR-15.4, FR-15.7)
-- [ ] Audit log view scoped for Event Administrators (FR-16.4); CSV exports of their events (S) (FR-16.1)
-- [ ] History: event managers see requesting operators' history (S); self-reported entries (S) (FR-14.3, FR-14.6)
-- [ ] Short-lived records expire on their own: sessions, tokens, invitation requests (FR-15.2)
+- [x] Download my data (S) (FR-21.3)
+- [x] Close my account: profile, contacts, home location and gear removed; history and reports kept as "Former member"; sessions ended (S) (FR-21.4, TR-5.2)
+- [x] Report an event, group or member to the Administrators (S) (FR-21.5)
+- [x] Retention settings with the default periods (FR-15.9, NFR-3.5)
+- [x] Retention view for Administrators: what's due for archiving, removal or closing; monthly summary email (S) (FR-15.10)
+- [x] Bulk archive and bulk remove, with confirmation; removal turns worked assignments into history entries, then deletes rows in one transaction and files through the job queue (FR-15.11, FR-15.12, TR-4.15)
+- [x] Removal notices to Event Administrators 30 days ahead (S); exemptions with a reason (S) (FR-15.13, FR-15.14)
+- [x] Closing dormant accounts after a 30-day email notice (S) (FR-15.15)
+- [x] Audit entries for removals and closings, names and counts only; the `hamcomms purge-audit` command as the owner role, and its monthly scheduled job where configured (FR-15.16, FR-16.3, TR-4.16)
+- [x] Archiving by Event Administrators for their own events; archive view scoped to their events (FR-15.1, FR-15.4, FR-15.7)
+- [x] Audit log view scoped for Event Administrators (FR-16.4); CSV exports of their events (S) (FR-16.1)
+- [x] History: event managers see requesting operators' history (S); self-reported entries (S) (FR-14.3, FR-14.6)
+- [x] Short-lived records expire on their own: sessions, tokens, invitation requests (FR-15.2)
 
 **Exit criteria**
-- [ ] A removed event leaves no rows or files behind, and its operators still see it in their history; a closed account's reports read "Former member"; nothing is removed without an Administrator starting it (tests)
+- [x] A removed event leaves no rows or files behind, and its operators still see it in their history; a closed account's reports read "Former member"; nothing is removed without an Administrator starting it (tests)
 
 **Notes**
+- **Data:** migration `0013_retention_and_privacy`: `member_reports`; on users `closed_at` and `closure_notice_sent_at` (and a closed account may have no callsign); on events `removal_notice_sent_at`, `removal_exempt_reason`, `removal_exempt_at`; retention settings (archive after 12 months, remove after 5 years, dormant after 3 years, audit 3 years, notice 30 days); history entries gain `event_type_name`, `region`, `self_reported`; audit entries gain `event_id` and `group_id`, and the actions remove, close and report; agreements gain the kind `privacy`. Migration `0014_seed_privacy_policy` loads version 1 from the draft, with the operator's name, contact and providers left general, and its tables turned into lists (the sanitizer doesn't allow tables).
+- **Policies (FR-21.1, FR-21.2):** `/terms` and `/privacy` are public pages in a wide public frame, linked from the landing page, the sign-in pages and the profile. Administrators publish new versions at Administration › Terms of use and › Privacy policy. A member whose accepted terms are older than the current version has `termsNeeded`: the API refuses changes (403 TERMS_NEEDED, except accepting, signing out and closing the account) and the web app shows the new terms first (`/accept-terms`). Test helpers and the seed accept the current terms for the accounts they make.
+- **Your data (FR-21.3–FR-21.5):** Profile › Your data: Download my data (a JSON file: profile with your own home location, gear, groups, requests, assignments, history, reports, agreements accepted), Close my account (with the password; blocked for the last Administrator or a group's only Group Manager), Report a member. Events and groups have "Report this … to the Administrators". Administrators are emailed and resolve reports at Administration › Reports from members.
+- **Closing an account (FR-21.4, TR-5.2):** `closeAccount()` emails the address first, then, in one transaction, leaves owned events without an owner (FR-1.17), removes future assignments and requests, gear, groups, roles, sign-in methods, tokens and callsign history, and empties the row ("Former member", no callsign or contact details, no rights), ending every session. Worked assignments and reports stay. The audit entry has the name only.
+- **Retention (FR-15.9–FR-15.16):** Administration › Retention lists events due for archiving, archived events due for removal (with their notice and the earliest removal date), events kept for reference (exempt, with a reason), and accounts due for closing (with notices and anything blocking). Archive, remove and close act only on the ticked records that are due, after a confirmation. Removal writes a history entry for each worked assignment (not no-shows) with the event's name, type, date, region and station, deletes the event and everything in it in one transaction, then deletes its stored files through the `files.delete` queue (retried); the audit entry has the name and counts. Jobs: nightly notices (removal notices to Event Administrators, closing notices to members; signing in clears a closing notice), a monthly summary to Administrators when anything is due, nightly expiry of ended sessions, used or expired reset and email-change links and two-step challenges. `purge-audit` (owner role) by hand, or monthly where `MIGRATION_DATABASE_URL` is set.
+- **Event Administrators (FR-15.1, FR-15.4, FR-15.7, FR-16.1, FR-16.4):** the Archive (their events and reports only; bulk archive) and the Audit log (entries for their events and groups) under Manage; CSV downloads of an event (event, assignments, operators) on its Overview, through the same export scoped to the events they administer.
+- **History (FR-14.3, FR-14.6):** event managers see the history of operators who asked to work their events (on the operator's page); operators add and remove their own "Self-reported" entries on My history; entries kept from removed events show the type and region.
+- **Found by the browser tests:** the seed accepted the terms for every account but the two Event Administrators (made separately), so they were stopped at the new terms page; and two Administration links had landed under Manage. Both fixed; a web test now checks the Event Administrator's Manage section.
+- **Tests:** API tests for the policies and the terms gate, downloading data, closing (and what's kept, blocked closings), member reports, each part of retention (archiving, removal waiting for its notice and leaving no rows or files with history kept, exemptions, dormant accounts and sign-in, nothing automatic, expiring short-lived records, purge-audit as the owner role), the audit log, archive and exports scoped for Event Administrators, and history for managers and self-reported entries. Web tests for the policy pages, the terms gate, Your data and closing, reports, the retention view, member reports, self-reported history and the navigation. The accessibility check covers the new pages.
+- **Checks:** `pnpm check` passes (618 API, 195 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build.
+- **Open: the owner's review of the policies.** The drafts in `Docs/policies/` need the operator's name and contact, the service providers, the minimum age, and a check by someone qualified (GDPR if EU or UK members are expected). The reviewed texts are then published from Administration (terms, privacy policy, Event Administrator agreement).
 
 ---
 

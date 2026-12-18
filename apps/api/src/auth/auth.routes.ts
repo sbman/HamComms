@@ -310,7 +310,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
   app.post(
     '/logout',
     {
-      config: { access: 'authenticated', allowInPreview: true },
+      config: { access: 'authenticated', allowInPreview: true, allowWithoutTerms: true },
       schema: { tags: ['auth'], summary: 'Sign out (FR-2.8)', response: { 200: okSchema } },
     },
     async (request, reply) => {

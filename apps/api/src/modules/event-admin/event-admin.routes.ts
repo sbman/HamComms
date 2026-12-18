@@ -325,7 +325,12 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         throw new AppError(400, 'VALIDATION_ERROR', message, { body: message });
       }
       const { kind } = request.body;
-      const title = kind === 'terms' ? 'Terms of use' : 'Event Administrator agreement';
+      const title =
+        kind === 'terms'
+          ? 'Terms of use'
+          : kind === 'privacy'
+            ? 'Privacy policy'
+            : 'Event Administrator agreement';
       const version = await db.transaction(async (tx) => {
         const current = await currentAgreement(tx, kind);
         const next = (current?.version ?? 0) + 1;

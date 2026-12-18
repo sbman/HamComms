@@ -247,6 +247,7 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       await recordAudit(db, actor, {
         action: 'create',
         entityType: 'report',
+        eventId: event.id,
         entityId: row!.id,
         label: `${event.name}: ${stationLabel ?? 'Event report'}`,
       });

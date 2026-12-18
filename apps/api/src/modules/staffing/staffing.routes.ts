@@ -347,6 +347,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'create',
           entityType: 'assignment',
+          eventId: event.id,
           entityId: row!.id,
           label: `${event.name}: ${operator.fullName} at ${label(station)}`,
           changes: { hours: hoursText(shift, event.timeZone) },
@@ -450,6 +451,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'update',
           entityType: 'assignment',
+          eventId: event.id,
           entityId: assignment.id,
           label: `${event.name}: ${fullName} at ${label(to)}`,
           changes: {
@@ -504,6 +506,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'delete',
           entityType: 'assignment',
+          eventId: event.id,
           entityId: assignment.id,
           label: `${event.name}: ${fullName} at ${label(station)}`,
         });

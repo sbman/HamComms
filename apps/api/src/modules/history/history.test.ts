@@ -130,7 +130,10 @@ describe('participation history (FR-14)', () => {
       }),
     ]);
     expect(await mine()).toHaveLength(1);
-    expect((await call(asParker, 'GET', `/operators/${parker.id}/history`)).statusCode).toBe(403);
+    // FR-14.3: their own, yes; someone else's, no.
+    expect((await call(asParker, 'GET', `/operators/${parker.id}/history`)).statusCode).toBe(200);
+    const stranger = await signIn(t.app, (await createUser(t.db)).email);
+    expect((await call(stranger, 'GET', `/operators/${parker.id}/history`)).statusCode).toBe(403);
     expect(
       (await call(admin, 'DELETE', `/operators/${parker.id}/history/${added.json().id}`))
         .statusCode,

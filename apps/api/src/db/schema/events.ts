@@ -93,6 +93,11 @@ export const events = pgTable(
     suspendedAt: timestamptz(),
     suspensionReason: text(),
     archivedAt: archivedAt(),
+    /** FR-15.13: when its Event Administrators were told it is due for removal. */
+    removalNoticeSentAt: timestamptz(),
+    /** FR-15.14: kept for reference: never in the removal list while set. */
+    removalExemptReason: text(),
+    removalExemptAt: timestamptz(),
     ...timestamps,
   },
   (t) => [

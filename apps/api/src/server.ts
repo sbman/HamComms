@@ -10,7 +10,9 @@ import {
   startRequestJobs,
 } from './modules/invitation-requests/requests.jobs.ts';
 import { createSmtpMailer } from './email/mailer.ts';
-import { startQueue, stopQueue } from './jobs/queue.ts';
+import { QUEUES, startQueue, stopQueue } from './jobs/queue.ts';
+import { purgeAudit } from './lib/purge-audit.ts';
+import { startRetentionJobs } from './modules/privacy/retention.jobs.ts';
 import { createErrorReporter } from './lib/error-tracking.ts';
 import { createLogger } from './lib/logger.ts';
 import { createStorage } from './storage/storage.ts';
@@ -70,6 +72,34 @@ await startRequestJobs(
   },
   logger,
 );
+
+// The retention policy's notices and summary, file deletion and expiring records (FR-15).
+await startRetentionJobs(
+  queue,
+  {
+    db,
+    config,
+    storage,
+    sendEmail: (message) => enqueueEmail(queue, message),
+    deleteStoredFiles: (keys) => queue.send(QUEUES.filesDelete, { keys }),
+  },
+  logger,
+);
+// TR-4.16: audit entries past the retention period, monthly, where the owner's
+// credentials are available (otherwise run `hamcomms purge-audit`).
+if (config.MIGRATION_DATABASE_URL) {
+  await queue.schedule(QUEUES.purgeAudit, '0 3 2 * *', null, { tz: 'UTC' });
+  await queue.work(QUEUES.purgeAudit, async () => {
+    const ownerDb = createDb(config.MIGRATION_DATABASE_URL!, { max: 1 });
+    try {
+      logger.info({ removed: await purgeAudit(ownerDb) }, 'Old audit entries removed');
+    } finally {
+      await closeDb(ownerDb);
+    }
+  });
+} else {
+  await queue.unschedule(QUEUES.purgeAudit);
+}
 
 // Daily backups (TR-11.7), when a backup store is configured.
 const backupStore = createBackupStore(config);

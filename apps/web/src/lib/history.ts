@@ -15,6 +15,23 @@ export function useMyHistory() {
   });
 }
 
+/** FR-14.6: add or remove your own self-reported entries. */
+export function useMyHistoryChange() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['history', 'mine'] });
+  return {
+    add: useMutation({
+      mutationFn: (input: HistoryEntryInput) =>
+        api('/api/v1/history/mine', { method: 'POST', body: input }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (entryId: string) => api(`/api/v1/history/mine/${entryId}`, { method: 'DELETE' }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
 /** Any operator's history, for Administrators (FR-14.3), and adding past events (FR-14.4). */
 export function useOperatorHistory(userId: string) {
   const queryClient = useQueryClient();

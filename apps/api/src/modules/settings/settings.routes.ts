@@ -39,6 +39,11 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
       voucherResponseDays: s.voucherResponseDays,
       requestRetryDays: s.requestRetryDays,
       requestRetentionDays: s.requestRetentionDays,
+      archiveAfterMonths: s.archiveAfterMonths,
+      removeAfterYears: s.removeAfterYears,
+      dormantAfterYears: s.dormantAfterYears,
+      auditKeepYears: s.auditKeepYears,
+      retentionNoticeDays: s.retentionNoticeDays,
       hasLogo: s.logoKey !== null,
     };
   };
@@ -117,6 +122,11 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         'voucherResponseDays',
         'requestRetryDays',
         'requestRetentionDays',
+        'archiveAfterMonths',
+        'removeAfterYears',
+        'dormantAfterYears',
+        'auditKeepYears',
+        'retentionNoticeDays',
       ]);
       if (Object.keys(changes).length > 0)
         await recordAudit(db, actor, {

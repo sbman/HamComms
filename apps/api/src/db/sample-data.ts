@@ -1,5 +1,5 @@
 import { zonedToUtc } from '@hamcomms/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from './client.ts';
 import {
   agreementAcceptances,
@@ -291,6 +291,24 @@ export async function insertSampleData(
     .returning();
 
   const byEmail = new Map(created.map((u) => [u.email, u.id]));
+  // FR-21.2: everyone has accepted the current terms of use, if any are installed.
+  const [terms] = await db
+    .select({ id: agreements.id })
+    .from(agreements)
+    .where(eq(agreements.kind, 'terms'))
+    .orderBy(desc(agreements.version))
+    .limit(1);
+  if (terms) {
+    // Every seeded account, including the Event Administrators made above.
+    const everyone = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`${users.email} LIKE ${`%@${emailDomain}`}`);
+    await db
+      .insert(agreementAcceptances)
+      .values(everyone.map((u) => ({ userId: u.id, agreementId: terms.id })))
+      .onConflictDoNothing();
+  }
   // FR-7.11, FR-7.13: home locations (rounded, TR-4.13) for distance search;
   // some operators let Event Administrators find them.
   const homes: [string, string, number, number, string, boolean][] = [

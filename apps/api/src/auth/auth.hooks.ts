@@ -8,7 +8,7 @@ import { getSettingsCached } from '../modules/settings/settings.repository.ts';
 import type { Actor } from './permissions.ts';
 import { actorFor, previewActor, setSessionPreview } from './preview.ts';
 import { clearSessionCookies, CSRF_HEADER, deleteSession, SESSION_COOKIE } from './sessions.ts';
-import { roleStanding } from './standing.ts';
+import { roleStanding, termsNeeded } from './standing.ts';
 import { hashToken, safeEqual } from './tokens.ts';
 
 /**
@@ -26,6 +26,8 @@ declare module 'fastify' {
     access?: Access;
     /** A state-changing route that still works during a read-only role preview (FR-1.13). */
     allowInPreview?: boolean;
+    /** FR-21.2: still allowed before a changed version of the terms is accepted. */
+    allowWithoutTerms?: boolean;
   }
 }
 
@@ -83,7 +85,11 @@ async function loadActor(
     if (preview) return { ...preview, ...fromSession };
     await setSessionPreview(db, sessionId, null);
   }
-  return { ...(await actorFor(db, user, standing)), ...fromSession };
+  return {
+    ...(await actorFor(db, user, standing)),
+    ...((await termsNeeded(db, user.id)) ? { termsNeeded: true } : {}),
+    ...fromSession,
+  };
 }
 
 /** Narrows `request.actor` inside handlers of routes declared 'authenticated' or 'admin'. */
@@ -141,6 +147,19 @@ export async function registerAuth(
     if (!actor) throw unauthenticated();
     if (access === 'admin' && !actor.isAdmin) {
       throw new AppError(403, 'FORBIDDEN', 'Only Administrators can do that.');
+    }
+
+    // FR-21.2: changes wait until the current terms of use are accepted.
+    if (
+      actor.termsNeeded &&
+      !SAFE_METHODS.has(request.method) &&
+      !request.routeOptions.config.allowWithoutTerms
+    ) {
+      throw new AppError(
+        403,
+        'TERMS_NEEDED',
+        'The terms of use have changed. Read and accept them to carry on.',
+      );
     }
 
     // TR-5.13: state-changing requests must echo the session's CSRF token.

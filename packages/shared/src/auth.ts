@@ -226,6 +226,8 @@ export interface SessionUser {
   mfaSetupNeeded?: boolean;
   /** FR-1.15: an Event Administrator who must accept the current agreement first. */
   agreementNeeded?: boolean;
+  /** FR-21.2: the terms of use changed; accept the current version to carry on. */
+  termsNeeded?: boolean;
 }
 
 /** "an Operator", "an Event Organizer": the role label with the right article. */

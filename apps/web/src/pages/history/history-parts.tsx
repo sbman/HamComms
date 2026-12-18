@@ -37,15 +37,24 @@ export function HistoryList({
                 {formatOpenHours(e.startsAt, e.endsAt, e.timeZone)}
               </p>
             )}
+            {e.source === 'removed' && (
+              <p className="text-sm text-text-soft">
+                {[e.eventTypeName, e.region].filter(Boolean).join(' · ')} · event since removed
+              </p>
+            )}
             {e.notes && <p className="text-sm text-text-soft">{e.notes}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="label-caps">
               {e.source === 'manual'
                 ? 'Added by an Administrator'
-                : e.attendance
-                  ? ATTENDANCE_LABELS[e.attendance]
-                  : 'Assigned'}
+                : e.source === 'self'
+                  ? 'Self-reported'
+                  : e.source === 'removed'
+                    ? 'Worked'
+                    : e.attendance
+                      ? ATTENDANCE_LABELS[e.attendance]
+                      : 'Assigned'}
             </span>
             {actions?.(e)}
           </div>

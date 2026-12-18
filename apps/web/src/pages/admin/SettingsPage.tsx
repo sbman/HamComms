@@ -92,6 +92,11 @@ function SettingsForm({
       voucherResponseDays: initial.voucherResponseDays,
       requestRetryDays: initial.requestRetryDays,
       requestRetentionDays: initial.requestRetentionDays,
+      archiveAfterMonths: initial.archiveAfterMonths,
+      removeAfterYears: initial.removeAfterYears,
+      dormantAfterYears: initial.dormantAfterYears,
+      auditKeepYears: initial.auditKeepYears,
+      retentionNoticeDays: initial.retentionNoticeDays,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -227,6 +232,54 @@ function SettingsForm({
             hint="Then their details are deleted (FR-18.9)."
             error={errors.requestRetentionDays?.message}
             {...form.register('requestRetentionDays')}
+          />
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-5">
+        <legend className="label-caps mb-3">Data retention (FR-15.9)</legend>
+        <p className="text-sm text-text-soft">
+          The periods published in the privacy policy. Nothing is archived, removed or closed until
+          an Administrator chooses it in Retention.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DisplayField
+            label="Archive completed and cancelled events after (months)"
+            type="number"
+            inputMode="numeric"
+            hint="Counted from when the event ended."
+            error={errors.archiveAfterMonths?.message}
+            {...form.register('archiveAfterMonths')}
+          />
+          <DisplayField
+            label="Remove archived events after (years)"
+            type="number"
+            inputMode="numeric"
+            hint="Counted from when the event ended. Operators keep a short history entry."
+            error={errors.removeAfterYears?.message}
+            {...form.register('removeAfterYears')}
+          />
+          <DisplayField
+            label="Close accounts not signed in to for (years)"
+            type="number"
+            inputMode="numeric"
+            error={errors.dormantAfterYears?.message}
+            {...form.register('dormantAfterYears')}
+          />
+          <DisplayField
+            label="Keep audit log entries for (years)"
+            type="number"
+            inputMode="numeric"
+            hint="Removed by the purge-audit command (see the deployment guide)."
+            error={errors.auditKeepYears?.message}
+            {...form.register('auditKeepYears')}
+          />
+          <DisplayField
+            label="Notice before removal or closing (days)"
+            type="number"
+            inputMode="numeric"
+            hint="Event Administrators and members are emailed this long before."
+            error={errors.retentionNoticeDays?.message}
+            {...form.register('retentionNoticeDays')}
           />
         </div>
       </fieldset>

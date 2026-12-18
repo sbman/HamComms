@@ -41,6 +41,9 @@ const PAGES: [RegExp, string][] = [
   [/^\/admin\/audit/, 'audit-log'],
   [/^\/admin\/agreement/, 'agreement'],
   [/^\/admin\/terms/, 'agreement'],
+  [/^\/admin\/privacy/, 'agreement'],
+  [/^\/admin\/retention/, 'retention'],
+  [/^\/admin\/member-reports/, 'member-reports'],
   [/^\/admin\/settings/, 'settings'],
   [/^\/admin\/preview/, 'role-preview'],
 ];

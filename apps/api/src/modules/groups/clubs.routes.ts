@@ -142,6 +142,7 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     await recordAudit(db, actor, {
       action: 'create',
       entityType: 'club-application',
+      groupId: group.id,
       entityId: application!.id,
       label: input.clubName,
       changes: { group: group.name, kind: application!.kind },
@@ -344,6 +345,7 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       await recordAudit(db, actor, {
         action: 'update',
         entityType: 'club-application',
+        groupId: application.groupId,
         entityId: application.id,
         label: application.clubName,
         changes: { confirmationSentTo: request.body.email },
@@ -491,6 +493,7 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'update',
           entityType: 'club-application',
+          groupId: application.groupId,
           entityId: application.id,
           label: application.clubName,
           changes: approved

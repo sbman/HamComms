@@ -12,6 +12,12 @@ export const AUDIT_ACTIONS = [
   'suspend',
   'unsuspend',
   'accept',
+  /** FR-15.12: an event removed under the retention policy. */
+  'remove',
+  /** FR-21.4, FR-15.15: an account closed. */
+  'close',
+  /** FR-21.5: a member's report to the Administrators. */
+  'report',
 ] as const;
 
 /**
@@ -29,6 +35,13 @@ export const auditLog = pgTable(
     action: text({ enum: AUDIT_ACTIONS }).notNull(),
     entityType: text().notNull(),
     entityId: uuid(),
+    /**
+     * FR-16.4: the event or group the entry belongs to, so Event
+     * Administrators see their own. No foreign keys: entries outlive the
+     * records they describe.
+     */
+    eventId: uuid(),
+    groupId: uuid(),
     /** A short description of what happened, e.g. the event name. */
     label: text().notNull(),
     /** What changed: { field: [before, after] } for updates, or other details. */
@@ -39,6 +52,8 @@ export const auditLog = pgTable(
     index('audit_log_created_at').on(t.createdAt),
     index('audit_log_entity').on(t.entityType, t.entityId),
     index('audit_log_actor_id').on(t.actorId),
+    index('audit_log_event_id').on(t.eventId),
+    index('audit_log_group_id').on(t.groupId),
   ],
 );
 

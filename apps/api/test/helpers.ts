@@ -118,7 +118,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications, invitation_requests, fcc_licences, callsign_changes CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications, invitation_requests, fcc_licences, callsign_changes, member_reports CASCADE`,
   );
   // Restore the gear categories, agreement and event types the migrations install.
   for (const file of MIGRATION_SEEDS) {
@@ -134,6 +134,7 @@ const MIGRATION_SEEDS = [
   '0003_seed_event_admin_agreement.sql',
   '0005_seed_event_types.sql',
   '0010_seed_terms_of_use.sql',
+  '0014_seed_privacy_policy.sql',
 ].map((name) => path.resolve(import.meta.dirname, '../drizzle', name));
 
 export const TEST_PASSWORD = 'correct-horse-battery';
@@ -152,10 +153,12 @@ export async function createUser(
     password?: string;
     secondFactor?: boolean;
     agreement?: boolean;
+    /** Accept the current terms of use (default true). */
+    terms?: boolean;
   } = {},
 ): Promise<User> {
   userCounter += 1;
-  const { password = TEST_PASSWORD, secondFactor, agreement, ...fields } = overrides;
+  const { password = TEST_PASSWORD, secondFactor, agreement, terms, ...fields } = overrides;
   const kind = fields.kind ?? 'operator';
   const needsRoleSetup = fields.isAdmin === true || fields.isEventAdmin === true;
   if (secondFactor ?? needsRoleSetup) {
@@ -175,6 +178,15 @@ export async function createUser(
     .returning();
   if (!user) throw new Error('User was not created.');
   if (user.isEventAdmin && agreement !== false) await acceptAgreement(db, user.id);
+  // FR-21.2: members have accepted the current terms of use unless a test says otherwise.
+  if (terms !== false) {
+    const current = await currentAgreement(db, 'terms');
+    if (current)
+      await db
+        .insert(agreementAcceptances)
+        .values({ userId: user.id, agreementId: current.id })
+        .onConflictDoNothing();
+  }
   return user;
 }
 

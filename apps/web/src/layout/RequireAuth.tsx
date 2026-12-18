@@ -31,6 +31,9 @@ export function RequireAuth() {
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
+  // FR-21.2: a changed version of the terms is accepted before anything else.
+  if (session.data.termsNeeded && location.pathname !== '/accept-terms')
+    return <Navigate to="/accept-terms" replace />;
   return <Outlet />;
 }
 

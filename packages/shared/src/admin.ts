@@ -56,6 +56,7 @@ export const AUDIT_ENTITY_LABELS = {
   group: 'Group',
   'club-application': 'Club application',
   'invitation-request': 'Invitation request',
+  'member-report': 'Report to Administrators',
 } as const;
 export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
 
@@ -69,6 +70,9 @@ export const AUDIT_ACTION_LABELS = {
   suspend: 'Suspended',
   unsuspend: 'Suspension lifted',
   accept: 'Accepted',
+  remove: 'Removed',
+  close: 'Closed',
+  report: 'Reported',
 } as const;
 export type AuditActionType = keyof typeof AUDIT_ACTION_LABELS;
 
@@ -80,6 +84,8 @@ export const auditQuerySchema = z.object({
     .enum(Object.keys(AUDIT_ACTION_LABELS) as [AuditActionType, ...AuditActionType[]])
     .optional(),
   entityId: z.uuid().optional(),
+  /** FR-16.4: entries about one event. */
+  eventId: z.uuid().optional(),
   from: z.iso.date().optional(),
   until: z.iso.date().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -164,6 +170,33 @@ export const settingsSchema = z.object({
     .int()
     .min(7, { error: 'At least 7 days.' })
     .max(3650, { error: 'At most 3,650 days.' }),
+  /** FR-15.9: the data retention policy. */
+  archiveAfterMonths: z.coerce
+    .number({ error: 'Enter a number of months.' })
+    .int()
+    .min(1, { error: 'At least 1.' })
+    .max(120, { error: 'At most 120 months.' }),
+  removeAfterYears: z.coerce
+    .number({ error: 'Enter a number of years.' })
+    .int()
+    .min(1, { error: 'At least 1.' })
+    .max(50, { error: 'At most 50 years.' }),
+  dormantAfterYears: z.coerce
+    .number({ error: 'Enter a number of years.' })
+    .int()
+    .min(1, { error: 'At least 1.' })
+    .max(50, { error: 'At most 50 years.' }),
+  auditKeepYears: z.coerce
+    .number({ error: 'Enter a number of years.' })
+    .int()
+    .min(1, { error: 'At least 1.' })
+    .max(50, { error: 'At most 50 years.' }),
+  /** FR-15.13, FR-15.15: days between a notice and removal or closing. */
+  retentionNoticeDays: z.coerce
+    .number({ error: 'Enter a number of days.' })
+    .int()
+    .min(7, { error: 'At least 7.' })
+    .max(365, { error: 'At most 365 days.' }),
 });
 
 export interface OrganizationSettingsView extends z.output<typeof settingsSchema> {

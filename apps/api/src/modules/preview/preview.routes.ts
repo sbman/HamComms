@@ -74,7 +74,7 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
   app.post(
     '/preview',
     {
-      config: { access: 'authenticated', allowInPreview: true },
+      config: { access: 'authenticated', allowInPreview: true, allowWithoutTerms: true },
       schema: {
         tags: ['preview'],
         summary: 'Start (or switch) a role preview (FR-1.13)',
@@ -129,7 +129,7 @@ export const previewRoutes: FastifyPluginAsyncZod<PreviewDeps> = async (
   app.delete(
     '/preview',
     {
-      config: { access: 'authenticated', allowInPreview: true },
+      config: { access: 'authenticated', allowInPreview: true, allowWithoutTerms: true },
       schema: {
         tags: ['preview'],
         summary: 'End the role preview (FR-1.13)',

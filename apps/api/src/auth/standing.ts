@@ -10,7 +10,7 @@ import { hasSecondFactor } from './mfa.service.ts';
  */
 export async function currentAgreement(
   db: DbOrTx,
-  kind: 'event_admin' | 'terms' = 'event_admin',
+  kind: 'event_admin' | 'terms' | 'privacy' = 'event_admin',
 ): Promise<Agreement | undefined> {
   const [row] = await db
     .select()
@@ -21,16 +21,30 @@ export async function currentAgreement(
   return row;
 }
 
-/** The newest agreement version a member accepted, or null. */
-export async function acceptedVersion(db: DbOrTx, userId: string): Promise<number | null> {
+/** The newest version of an agreement a member accepted, or null. */
+export async function acceptedVersion(
+  db: DbOrTx,
+  userId: string,
+  kind: 'event_admin' | 'terms' = 'event_admin',
+): Promise<number | null> {
   const [row] = await db
     .select({ version: agreements.version })
     .from(agreementAcceptances)
     .innerJoin(agreements, eq(agreements.id, agreementAcceptances.agreementId))
-    .where(and(eq(agreementAcceptances.userId, userId), eq(agreements.kind, 'event_admin')))
+    .where(and(eq(agreementAcceptances.userId, userId), eq(agreements.kind, kind)))
     .orderBy(desc(agreements.version))
     .limit(1);
   return row?.version ?? null;
+}
+
+/**
+ * FR-21.2: the terms of use changed since the member last accepted them (or
+ * they never did), so they are asked to accept the current version.
+ */
+export async function termsNeeded(db: DbOrTx, userId: string): Promise<boolean> {
+  const current = await currentAgreement(db, 'terms');
+  if (!current) return false;
+  return (await acceptedVersion(db, userId, 'terms')) !== current.version;
 }
 
 /** Which of a member's roles are in effect, and what's missing for the rest. */

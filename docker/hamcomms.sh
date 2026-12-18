@@ -20,7 +20,7 @@ case "$command" in
     esac
     run server
     ;;
-  migrate | invite-admin | backup-now | backup-restore | send-test-email)
+  migrate | invite-admin | backup-now | backup-restore | send-test-email | purge-audit)
     run "$command" "$@"
     ;;
   *)

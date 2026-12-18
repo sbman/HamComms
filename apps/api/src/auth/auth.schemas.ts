@@ -26,6 +26,7 @@ export const sessionUserSchema = z.object({
     .optional(),
   mfaSetupNeeded: z.boolean().optional(),
   agreementNeeded: z.boolean().optional(),
+  termsNeeded: z.boolean().optional(),
 });
 
 export const sessionResponseSchema = z.object({ user: sessionUserSchema.nullable() });

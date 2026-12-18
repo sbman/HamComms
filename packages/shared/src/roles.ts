@@ -45,7 +45,7 @@ export const eventTransferSchema = z.object({
 });
 
 /** Publishing a new version of the Event Administrator agreement (FR-1.19). */
-export const AGREEMENT_KINDS = ['event_admin', 'terms'] as const;
+export const AGREEMENT_KINDS = ['event_admin', 'terms', 'privacy'] as const;
 export type AgreementKind = (typeof AGREEMENT_KINDS)[number];
 
 export const agreementPublishSchema = z.object({

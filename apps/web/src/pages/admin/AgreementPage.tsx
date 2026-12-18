@@ -24,8 +24,16 @@ const TEXTS: Record<
     title: 'Terms of use',
     name: 'the terms of use',
     intro:
-      'Everyone accepts these when they accept their invitation, and the version they accepted is recorded. Have changes checked by someone qualified before publishing them.',
-    confirm: 'Publish this as a new version of the terms of use? New members will accept it.',
+      'Everyone accepts these when they accept their invitation, and the version they accepted is recorded. A new version is accepted by each member the next time they use HamComms. Have changes checked by someone qualified before publishing them.',
+    confirm:
+      'Publish this as a new version of the terms of use? Every member will be asked to accept it the next time they use HamComms.',
+  },
+  privacy: {
+    title: 'Privacy policy',
+    name: 'the privacy policy',
+    intro:
+      'Readable by anyone at /privacy, including the data retention periods (Settings). Have changes checked by someone qualified, and tell members before it changes.',
+    confirm: 'Publish this as a new version of the privacy policy?',
   },
 };
 

@@ -22,6 +22,7 @@
     "admin:invite": "pnpm --filter @hamcomms/api admin:invite",
     "backup:now": "pnpm --filter @hamcomms/api backup:now",
     "backup:restore": "pnpm --filter @hamcomms/api backup:restore",
+    "audit:purge": "pnpm --filter @hamcomms/api audit:purge",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @hamcomms/web test:e2e",

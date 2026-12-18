@@ -17,7 +17,8 @@ export type AuditEntity =
   | 'agreement'
   | 'group'
   | 'club-application'
-  | 'invitation-request';
+  | 'invitation-request'
+  | 'member-report';
 
 export interface AuditEntry {
   action: AuditAction;
@@ -25,6 +26,9 @@ export interface AuditEntry {
   entityId: string | null;
   label: string;
   changes?: Record<string, unknown>;
+  /** FR-16.4: the event or group it belongs to; taken from the entity for events and groups. */
+  eventId?: string | null;
+  groupId?: string | null;
 }
 
 /** Who to record: a person (usually the signed-in actor), or a named system process. */
@@ -41,9 +45,15 @@ export async function recordAudit(db: Db, who: Who, entry: AuditEntry | AuditEnt
           actorId: who.userId,
           actorLabel: who.callsign ? `${who.fullName} (${who.callsign})` : who.fullName,
         };
-  await db
-    .insert(auditLog)
-    .values(entries.map((e) => ({ ...actor, ...e, changes: e.changes ?? {} })));
+  await db.insert(auditLog).values(
+    entries.map((e) => ({
+      ...actor,
+      ...e,
+      changes: e.changes ?? {},
+      eventId: e.eventId ?? (e.entityType === 'event' ? e.entityId : null),
+      groupId: e.groupId ?? (e.entityType === 'group' ? e.entityId : null),
+    })),
+  );
 }
 
 const plain = (v: unknown) => (v instanceof Date ? v.toISOString() : v);

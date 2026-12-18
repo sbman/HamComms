@@ -92,6 +92,20 @@
       "when": 1797557121066,
       "tag": "0012_event_search",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797560347879,
+      "tag": "0013_retention_and_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797560364632,
+      "tag": "0014_seed_privacy_policy",
+      "breakpoints": true
     }
   ]
 }

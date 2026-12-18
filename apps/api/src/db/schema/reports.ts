@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { customType, date, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, customType, date, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { archivedAt, id, timestamps } from '../columns.ts';
 import { users } from './auth.ts';
 import { stations } from './event-details.ts';
@@ -58,7 +58,12 @@ export const historyEntries = pgTable(
     eventName: text().notNull(),
     eventDate: date().notNull(),
     stationName: text(),
+    /** FR-15.12: kept from a removed event. */
+    eventTypeName: text(),
+    region: text(),
     notes: text(),
+    /** FR-14.6: added by the operator themselves, shown as self-reported. */
+    selfReported: boolean().notNull().default(false),
     createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
   },

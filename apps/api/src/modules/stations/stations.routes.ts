@@ -260,6 +260,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'create',
           entityType: 'station',
+          eventId: event.id,
           entityId: station!.id,
           label: `${event.name}: ${String(request.body.number).padStart(2, '0')} ${request.body.name}`,
         });
@@ -344,6 +345,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'update',
           entityType: 'station',
+          eventId: event.id,
           entityId: stationId,
           label: `${event.name}: ${String(after!.number).padStart(2, '0')} ${after!.name}`,
           changes: {
@@ -412,6 +414,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         await recordAudit(tx, actor, {
           action: 'delete',
           entityType: 'station',
+          eventId: event.id,
           entityId: station.id,
           label: `${event.name}: ${String(station.number).padStart(2, '0')} ${station.name}`,
         });

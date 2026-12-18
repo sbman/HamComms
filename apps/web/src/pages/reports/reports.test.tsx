@@ -260,6 +260,8 @@ describe('participation history (FR-14)', () => {
       timeZone: 'America/Denver',
       attendance: 'worked',
       notes: null,
+      eventTypeName: null,
+      region: null,
     },
     {
       id: 'h1',
@@ -273,6 +275,8 @@ describe('participation history (FR-14)', () => {
       timeZone: null,
       attendance: null,
       notes: 'From the 2019 paper roster.',
+      eventTypeName: null,
+      region: null,
     },
   ];
 

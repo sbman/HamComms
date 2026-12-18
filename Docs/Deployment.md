@@ -371,13 +371,16 @@ The image's `hamcomms` command runs these:
 | `hamcomms backup-now` | Runs the daily backup now |
 | `hamcomms backup-restore list \| latest \| <date> [--yes]` | Lists or restores backups (§6.2) |
 | `hamcomms migrate` | Applies migrations (normally done on start) |
+| `hamcomms purge-audit` | Removes audit log entries older than the retention period in Settings (TR-4.16). Connects as the owner role (`MIGRATION_DATABASE_URL`), since the app's role can't delete audit entries. Where `MIGRATION_DATABASE_URL` is set, the app also runs it on the 2nd of each month |
 
 Where to run them:
 
 - **Self-hosted:** `docker compose exec app hamcomms <command>`.
 - **Render:** the web service's **Shell** tab, then `hamcomms <command>`.
 
-In development the same scripts are `pnpm admin:invite`, `pnpm email:test`, `pnpm backup:now`, `pnpm backup:restore` and `pnpm db:migrate`.
+In development the same scripts are `pnpm admin:invite`, `pnpm email:test`, `pnpm backup:now`, `pnpm backup:restore`, `pnpm audit:purge` and `pnpm db:migrate`.
+
+The app's own scheduled jobs, besides backups: nightly notices of events due for removal and accounts due for closing (FR-15.13, FR-15.15), a monthly summary to Administrators on the 1st (FR-15.10), and nightly expiry of ended sessions and used or expired links (FR-15.2). None of them archives, removes or closes anything; Administrators do that from Retention.
 
 ---
 
