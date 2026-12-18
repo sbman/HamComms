@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.10 (Draft)
+**Version:** 2.11 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -24,6 +24,7 @@
 | 2.8 | 2026-12-18 | FR-20.6 About page; FR-20.7 PayPal donation link (owner request). |
 | 2.9 | 2026-12-18 | FR-18.5: no local copy of the FCC's licence data; the live check (callook.info) is the only source, and when it can't answer the request moves on to vouching or review. |
 | 2.10 | 2026-12-18 | FR-16.5–FR-16.7: a Usage page for Administrators, with limits, warnings and optional Cloudflare R2 analytics (owner request). |
+| 2.11 | 2026-12-18 | FR-22.1–FR-22.9: the Home page replaces Mine (assignments, invitations received and sent, events managed, requests, groups; system status for Administrators only). NFR-1.7: panels throughout the interface (owner request). |
 
 ---
 
@@ -305,6 +306,20 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-20.6 | An About page, public and reachable from every page, shall say what HamComms is and who makes it. | S |
 | FR-20.7 | Administrators shall be able to set a PayPal donation link; when set, the About page shall offer it so people can help with the site's running costs. Payment happens on PayPal's site; HamComms loads nothing from PayPal and never handles payment details. | C |
 
+### 7.3 Home Page
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-22.1 | A signed-in member's starting page shall be **Home** (at `/home`, named Home in the navigation), replacing "Mine". The old addresses (`/mine`, `/mine/history`, `/mine/assignments/…`) shall redirect to their new places, so bookmarks and links in emails keep working. | M |
+| FR-22.2 | Home shall start with what needs the member's answer: event and group invitations sent to them that they haven't answered, and requests to vouch for someone (FR-18.6), each linking to where it is answered. | S |
+| FR-22.3 | Home shall show the member's assignments: the next one in full (FR-11.5), later ones listed, and past ones folded away. | M |
+| FR-22.4 | For event managers, Home shall show the upcoming events they manage (as Event Administrator, as a Group Manager of the owning group, or as Coordinator), with dates, status and how many operators are still needed (FR-19.2). Event Organizers shall see the events they are linked to. | S |
+| FR-22.5 | Home shall show the member's requests to work events, with their status (FR-10.8). | M |
+| FR-22.6 | Home shall show the invitations the member sent that are still open: to join HamComms (FR-3.12), to work an event (FR-4.20) and to join a group (FR-17.6), each with who it was sent to (a member by name and callsign, a new person by the address typed), what it is for, and when it was sent or expires, opening the screen where it can be resent or withdrawn. Members' email addresses shall not be shown (FR-8.5). | S |
+| FR-22.7 | Home shall show the groups the member belongs to, with each group's kind (team or verified club) and the member's role; Group Managers shall also see how many requests to join are waiting. | S |
+| FR-22.8 | Each list on Home should show its five most relevant items (soonest, or newest) with a link to the full list, and every item should open its own details. | S |
+| FR-22.9 | The system status (the API and database check) shall be shown on Home only to Administrators. | S |
+
 ---
 
 ## 8. Requests to Work
@@ -445,6 +460,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-1.4 | The system shall not require installing any client software or browser plug-ins. | M |
 | NFR-1.5 | Time-based information shall display in the event's local time zone. | M |
 | NFR-1.6 | Addresses, phone numbers, distances and dates shall work for any country (Section 1.2). | M |
+| NFR-1.7 | Related information shall be grouped in panels throughout the interface (Style Guide §6.11): each section of a page, and each item in a list of separate things (assignments, requests, events, invitations, groups), sits in its own panel, so it is clear what belongs together. | S |
 
 ### 16.2 Security and Privacy
 

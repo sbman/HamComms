@@ -34,6 +34,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 21 | Hardening and guides | In progress: built and tested; the owner's screen-reader check is open |
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
 | 23 | Usage and plan limits | Not started |
+| 24 | Home page and panels | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -49,7 +50,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -436,6 +437,8 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Licensing (2026-12-18):** as copyright holder the owner isn't bound by the AGPL for his own code, and every production dependency has a permissive licence (MIT, Apache, BSD, ISC and similar; the fonts are under the SIL Open Font License), so nothing forces the repository public. The owner decided to make it public at go-live anyway, so that About's "free software" statement can be taken up and outside contributions can be accepted under the AGPL. The permissive licences still ask for their notices to travel with the code, and the web app sends code and fonts to every browser, hence the licence-notices task.
 - **No FCC copy (2026-12-18):** dropping the local FCC licence copy (see Phase 21 notes) keeps the database small, so `render.yaml`'s `basic-256mb` plan is enough to start; move to `basic-1gb` as it grows.
 
+---
+
 ## Phase 23 — Usage and Plan Limits
 
 **Goal:** Administrators can see how much of the hosting plans HamComms uses, and are warned before a limit is reached, without HamComms holding any credential that can change the hosting.
@@ -456,6 +459,30 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ---
 
+## Phase 24 — Home Page and Panels
+
+**Goal:** members start on a Home page that shows everything current for them in one place, and related information is grouped in panels throughout the app.
+
+**Tasks — panels**
+- [ ] `Panel` component in `components/ui` (Style Guide §6.11), based on the boxed look already used (for example around the Invitations page's form): section and item variants, optional heading and action, with a test (`expectNoAxeViolations`) and a gallery specimen; the owner looks at it in the gallery before it is applied everywhere (NFR-1.7)
+- [ ] Apply panels throughout: an audit of every page, putting each section and each item of a list of separate things in a panel where there isn't one yet, and moving today's boxes (about 70 `lcd` boxes on 52 of 93 pages) onto `Panel` so they all look the same; both themes, desktop and phone (NFR-1.7, NFR-1.2)
+
+**Tasks — Home**
+- [ ] `/home` replaces `/mine` (Home in the navigation, page title and phone bar); `/mine`, `/mine/history` and `/mine/assignments/:id` redirect (`/home/history`, `/home/assignments/:id`); emails and in-app links updated; signing in lands on Home (FR-22.1)
+- [ ] API for Home: invitations the member sent and still open, of all three kinds (join HamComms, event, group), without members' email addresses; event and group invitations sent to the member and unanswered; events the member manages, upcoming, with operators still needed; groups with kind, role and, for Group Managers, waiting requests to join. One `GET /api/v1/home` (or a few small endpoints), every list filtered by the existing permission and visibility rules (TR-5.21) (FR-22.2, FR-22.4, FR-22.6, FR-22.7)
+- [ ] Home page, in this order: things to answer (invitations received, vouching), My assignments, Events I manage, My requests, Invitations I've sent, My groups, System status (Administrators only); each list up to five items with "See all", every item linking to its details; empty sections say what would appear and how (FR-22.2–FR-22.9)
+- [ ] User guide: "Mine" becomes "Home" throughout, a Home section, Help mapping for `/home`; README and docs updated
+- [ ] Tests: the API lists (including what other members must not see), redirects, the page for an Operator, an Event Administrator, a Group Manager, an Event Organizer and an Administrator, accessibility; browser tests updated for Home and panels
+
+**Exit criteria**
+- [ ] Members land on Home, which shows their assignments, invitations received and sent, events they manage, requests and groups, each opening its details; old `/mine` links still work; panels group related information on every page in both themes; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- Decided with the owner (2026-12-18): all three kinds of invitation sent; Home also keeps My requests, shows invitations received and events managed; System status for Administrators only; panels on Home and throughout the app; the address moves to `/home` with redirects. Defaults chosen by Claude, open to change: the section order above, five items per list, and waiting join requests shown to Group Managers.
+- Panels: about 70 boxes on 52 of 93 pages already group content with the `lcd` look (the owner's example: the Invitations page). The shared `Panel` keeps that look and adds an inner variant for items within a section.
+
+---
+
 ## Backlog
 
 Could-have items and anything moved out of a phase. Pull items into a phase when there is time.
@@ -472,6 +499,3 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] VFO knob reused for stepping through calendar months
 - [ ] Show password icon to toggle visibility of password on all password fields
 - [ ] Add staffing positions for operators that aren't on the site. Need to be able to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.
-- [ ] Change 'Mine' tab to 'Home' Tab, and add additional info there to make the home tab represent current information related to the logged in user. The current 'assignents' section stays, as well as a list of invites that are in progress that are sent by the logged in user, a list of groups the user belongs to.  Each of these elements should be clickable to open the full details in the appropriate screen
-- [ ] The UI needs a bit more definition of related data. I'd like panels to be applied to blocks of related information to make it clear what goes together. For instance in the 'Mine' tab, each assignment should be placed in a panel to make it clear that each piece is related, and the 'My requests' section should be placed in a panel. I'd like this to be applied throughout the application for visual clarity.
-- [ ] Eliminate 'System Status' in the 'Mine' tab from all user levels except Administrator 

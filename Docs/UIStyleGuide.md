@@ -296,6 +296,15 @@ A display field showing a large readout value with supporting values (e.g. time 
 
 ---
 
+### 6.11 Panel
+
+A panel groups information that belongs together (NFR-1.7): a section of a page, or one item in a list of separate things (an assignment, a request, an event, an invitation, a group). It is the boxed look the app already uses, for example around the Invitations page's form: the `lcd` surface (`--ro-lcd`) with a 1 px `--ro-line` outline and 4 px corners.
+
+- Padding 20 px (16 px on phones). An optional heading in `label-caps` and an optional action (a link or key) at the top right. A section panel's heading is the section's `h2`, so the page's outline stays intact.
+- Panels can nest one level: a section panel holding item panels. Inner panels use `--ro-panel` with a `--ro-line-subtle` outline, so each item stands apart from its section.
+- Inputs, readouts and meters inside a panel keep their own display-field styles (§6.5, §6.10).
+- In React, use `Panel` from `components/ui` rather than repeating the utilities, so every panel looks the same.
+
 ## 7. Data Displays
 
 ### 7.1 Coordinator Coverage Screen
@@ -502,6 +511,7 @@ Build these as shared React components in `apps/web/src/components/ui/`:
 | `Readout` | §6.10 |
 | `CoverageScope`, `StationWaterfall` | §7.1 |
 | `GearIcon` | §5 |
+| `Panel` | §6.11 |
 
 ---
 
