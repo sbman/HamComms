@@ -235,6 +235,12 @@ describe('organization settings (NFR-3.5)', () => {
     auditKeepYears: 3,
     retentionNoticeDays: 30,
     donationUrl: null,
+    limitDatabaseGb: 15,
+    limitStorageGb: 10,
+    limitEmailsPerMonth: null,
+    limitClassAOps: 1_000_000,
+    limitClassBOps: 10_000_000,
+    usageWarnPercent: 80,
     version: '2.0.0',
     hasLogo: false,
   };

@@ -20,6 +20,8 @@ HamComms is one public hub for many groups. It is sized for at least 5,000 membe
 | Outbound email | ~5,000–20,000 emails per month at hub scale | |
 | File storage | A few GB to tens of GB (maps, PDFs, report photos) | |
 
+**Watching the limits:** HamComms' **Administration › Usage** page shows the database, file storage and emails against the plans' limits (and R2 operations, with a read-only Cloudflare token), and emails Administrators before a limit is reached. On fixed-price plans the database disk and R2 storage are the limits that matter.
+
 **Measured (Phase 21 load check, `pnpm test:load`):** with 5,000 members, 1,000 events, 8,000 stations and 15,000 requests on a development machine, every event search answered in under 60 ms, and the assignment screen listing all 5,000 members in under 100 ms. One app process handled about 60 searches a second. People send a request every several seconds, so 250 active users need a fraction of that.
 
 Every option below handles this load. The real choice is between **lowest cost** and **least maintenance**.

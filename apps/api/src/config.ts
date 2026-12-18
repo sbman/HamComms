@@ -107,6 +107,15 @@ const configSchema = z.object({
    * from About and the footer. A modified copy must point at its own source.
    */
   SOURCE_CODE_URL: z.url().default('https://github.com/sbman/HamComms'),
+  /**
+   * Optional R2 figures on the Usage page (FR-16.7, TR-13.10): the Cloudflare
+   * account ID and an API token allowed only to read account analytics.
+   */
+  CLOUDFLARE_ACCOUNT_ID: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/, 'must be the 32-character account ID')
+    .optional(),
+  CLOUDFLARE_ANALYTICS_TOKEN: z.string().min(20).optional(),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });
@@ -119,6 +128,16 @@ const refinedConfigSchema = configSchema.superRefine((c, ctx) => {
       code: 'custom',
       path: ['DEV_ROLE_SWITCHER'],
       message: 'must not be enabled in production (TR-12.7)',
+    });
+  }
+  if (Boolean(c.CLOUDFLARE_ACCOUNT_ID) !== Boolean(c.CLOUDFLARE_ANALYTICS_TOKEN)) {
+    const missing = c.CLOUDFLARE_ACCOUNT_ID
+      ? 'CLOUDFLARE_ANALYTICS_TOKEN'
+      : 'CLOUDFLARE_ACCOUNT_ID';
+    ctx.addIssue({
+      code: 'custom',
+      path: [missing],
+      message: 'is needed with the other Cloudflare setting',
     });
   }
   // Each S3 setting is required when its driver is chosen.

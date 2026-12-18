@@ -82,6 +82,7 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `PASSWORD_BREACH_CHECK` | `true` | Checks new passwords against Have I Been Pwned. Only a 5-character hash prefix is sent |
 | `LOG_LEVEL` | `info` | JSON logs to standard output (TR-11.11) |
 | `SOURCE_CODE_URL` | `https://github.com/sbman/HamComms` | Where this copy's source code is published, linked from About and every page's footer. The AGPL requires a modified copy run for others to link to its own source |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ANALYTICS_TOKEN` | — | Optional, together: R2 storage and operations on **Administration › Usage** (FR-16.7). See §8.4 for creating a token that can only read analytics |
 
 Organization settings (name, logo, time zone, T-shirt sizes, timeouts, invitation limits, retention periods) are not environment variables. Administrators change them on the **Settings** page.
 
@@ -437,6 +438,20 @@ The app writes JSON logs to standard output (TR-11.11):
 - **Self-hosted:** `docker compose logs app`.
 
 Passwords, tokens and session cookies are never logged.
+
+---
+
+### 8.4 Usage and plan limits
+
+**Administration › Usage** shows the database size, file storage (uploads and backups), emails sent this month and record counts, each against a limit set on the **Settings** page; Administrators are emailed once a month when a figure passes the warning level (FR-16.5, FR-16.6). The defaults match the planned services: a 15 GB database disk, 10 GB of R2 storage, and R2's free monthly operations. Enter your email provider's monthly limit there too.
+
+To add Cloudflare's own R2 figures (storage and Class A/B operations this month):
+
+1. In Cloudflare, open **My Profile › API Tokens › Create Token › Create Custom Token**.
+2. Give it one permission: **Account › Account Analytics › Read**, for your account only. Nothing else: HamComms never needs to change anything in Cloudflare.
+3. On Render's service **Environment** page, add `CLOUDFLARE_ACCOUNT_ID` (the 32-character ID on your account's overview page) and `CLOUDFLARE_ANALYTICS_TOKEN` (the token), then deploy.
+
+CPU, memory and bandwidth stay in Render's dashboard (the service's **Metrics** page): a Render API key can change or delete services, so HamComms holds none (TR-13.11).
 
 ---
 

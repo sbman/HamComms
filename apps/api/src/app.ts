@@ -37,6 +37,9 @@ import { invitationRequestRoutes } from './modules/invitation-requests/requests.
 import { privacyRoutes } from './modules/privacy/privacy.routes.ts';
 import { deleteFiles } from './modules/privacy/retention.jobs.ts';
 import { retentionRoutes } from './modules/privacy/retention.routes.ts';
+import { r2AnalyticsFrom, type R2Analytics } from './modules/usage/r2-analytics.ts';
+import { usageRoutes } from './modules/usage/usage.routes.ts';
+import { createBackupStore, type BackupStore } from './backups/store.ts';
 import { publicRoutes } from './modules/public/public.routes.ts';
 import {
   processRequest,
@@ -87,6 +90,10 @@ export interface AppDeps {
   geocoder?: Geocoder;
   /** The licence check's sources; default callook.info (TR-13.1). */
   licenceSources?: LicenceSource[];
+  /** The backups' store, for the Usage page; default from the configuration (null: none). */
+  backupStore?: BackupStore | null;
+  /** FR-16.7: R2 figures; default from the configuration (null: not configured). */
+  r2Analytics?: R2Analytics | null;
 }
 
 /** True when the development role switcher should be available (TR-12.7). */
@@ -182,6 +189,14 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(publicRoutes, routeDeps);
       await v1.register(privacyRoutes, routeDeps);
       await v1.register(retentionRoutes, routeDeps);
+      await v1.register(usageRoutes, {
+        ...routeDeps,
+        usage: {
+          backupStore:
+            deps.backupStore !== undefined ? deps.backupStore : createBackupStore(config),
+          r2: deps.r2Analytics !== undefined ? deps.r2Analytics : r2AnalyticsFrom(config),
+        },
+      });
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(stationRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventFileRoutes, { ...routeDeps, prefix: '/events' });

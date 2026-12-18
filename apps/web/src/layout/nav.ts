@@ -82,6 +82,7 @@ export function adminNav(user: SessionUser | null | undefined): NavItem[] {
     { to: '/admin/gear-categories', label: 'Gear categories' },
     { to: '/admin/archive', label: 'Archive' },
     { to: '/admin/retention', label: 'Retention' },
+    { to: '/admin/usage', label: 'Usage' },
     { to: '/admin/member-reports', label: 'Reports from members' },
     { to: '/admin/audit', label: 'Audit log' },
     { to: '/admin/agreement', label: 'Agreement' },

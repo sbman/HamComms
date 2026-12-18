@@ -118,7 +118,7 @@ export async function createTestApp(
 export async function resetDatabase(): Promise<void> {
   const owner = createDb(inject('ownerDatabaseUrl'));
   await owner.execute(
-    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications, invitation_requests, callsign_changes, member_reports, request_form_uses CASCADE`,
+    sql`TRUNCATE users, sessions, event_roles, event_requests, request_stations, request_gear, assignments, reports, history_entries, audit_log, invitations, invitation_events, password_reset_tokens, events, event_contacts, event_frequencies, stations, station_gear, files, organization_settings, gear_items, gear_categories, agreements, agreement_acceptances, event_transfers, event_types, event_invitations, geocode_cache, service_throttle, groups, group_members, club_applications, invitation_requests, callsign_changes, member_reports, request_form_uses, email_month_counts, usage_warnings CASCADE`,
   );
   // Restore the gear categories, agreement and event types the migrations install.
   for (const file of MIGRATION_SEEDS) {

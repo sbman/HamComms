@@ -14,6 +14,7 @@ import { getSettings, updateSettings } from './settings.repository.ts';
 const viewSchema = settingsSchema.extend({
   hasLogo: z.boolean(),
   donationUrl: z.string().nullable(),
+  limitEmailsPerMonth: z.number().nullable(),
   /** The running version, for Administrators. */
   version: z.string(),
 });
@@ -55,6 +56,12 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       auditKeepYears: s.auditKeepYears,
       retentionNoticeDays: s.retentionNoticeDays,
       donationUrl: s.donationUrl,
+      limitDatabaseGb: s.limitDatabaseGb,
+      limitStorageGb: s.limitStorageGb,
+      limitEmailsPerMonth: s.limitEmailsPerMonth,
+      limitClassAOps: s.limitClassAOps,
+      limitClassBOps: s.limitClassBOps,
+      usageWarnPercent: s.usageWarnPercent,
       hasLogo: s.logoKey !== null,
       version: APP_VERSION,
     };
@@ -149,6 +156,12 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         'auditKeepYears',
         'retentionNoticeDays',
         'donationUrl',
+        'limitDatabaseGb',
+        'limitStorageGb',
+        'limitEmailsPerMonth',
+        'limitClassAOps',
+        'limitClassBOps',
+        'usageWarnPercent',
       ]);
       if (Object.keys(changes).length > 0)
         await recordAudit(db, actor, {

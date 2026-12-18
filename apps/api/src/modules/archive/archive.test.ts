@@ -363,6 +363,12 @@ describe('organization settings (NFR-3.5)', () => {
     dormantAfterYears: 3,
     auditKeepYears: 3,
     retentionNoticeDays: 30,
+    limitDatabaseGb: 15,
+    limitStorageGb: 10,
+    limitEmailsPerMonth: null,
+    limitClassAOps: 1_000_000,
+    limitClassBOps: 10_000_000,
+    usageWarnPercent: 80,
   };
 
   it('an Administrator changes the settings, and the change is audited', async () => {

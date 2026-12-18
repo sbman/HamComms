@@ -66,6 +66,8 @@ Someone can be a Coordinator of one event and an ordinary Operator in another.
 
 Removal and closing wait until a notice has been emailed 30 days earlier (sent automatically each night). A monthly summary email tells you when anything is due.
 
+**Usage.** **Usage** shows how much of the hosting plans HamComms uses (database, file storage, emails this month), each against a limit you set in **Settings**; past the warning level a figure turns red and you're emailed once that month. CPU, memory and bandwidth are in Render's dashboard.
+
 **Archive.** Old events, accounts and reports can be archived. Archived things disappear from everyday lists but are kept in full, and can be restored from **Archive**. Event Administrators archive their own events from their own Archive.
 
 **Audit log.** A record of every change to events, stations, assignments, invitations, accounts, roles, reports, settings and agreements, and of every step in deciding a request to join: who made it, when, and what changed. Nobody can edit it. Event Administrators see the entries for their own events and groups. Entries older than the audit period are removed by `hamcomms purge-audit` (see [Deployment.md](Deployment.md) §7).

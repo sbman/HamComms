@@ -200,6 +200,50 @@ export const settingsSchema = z.object({
     .int()
     .min(7, { error: 'At least 7.' })
     .max(365, { error: 'At most 365 days.' }),
+  /** FR-16.6: the hosting plans' limits, for the Usage page. */
+  limitDatabaseGb: z.coerce
+    .number({ error: 'Enter a number of GB.' })
+    .int({ error: 'Use a whole number.' })
+    .min(1, { error: 'At least 1 GB.' })
+    .max(100_000, { error: 'At most 100,000 GB.' })
+    .default(15),
+  limitStorageGb: z.coerce
+    .number({ error: 'Enter a number of GB.' })
+    .int({ error: 'Use a whole number.' })
+    .min(1, { error: 'At least 1 GB.' })
+    .max(100_000, { error: 'At most 100,000 GB.' })
+    .default(10),
+  /** Empty when the email provider sets no monthly limit. */
+  limitEmailsPerMonth: z
+    .union([z.literal(''), z.null(), z.coerce.number()])
+    .transform((v) => (v === '' || v === null ? null : v))
+    .pipe(
+      z
+        .number({ error: 'Enter a number of emails, or leave it empty.' })
+        .int({ error: 'Use a whole number.' })
+        .min(1, { error: 'At least 1, or leave it empty.' })
+        .max(100_000_000)
+        .nullable(),
+    )
+    .default(null),
+  limitClassAOps: z.coerce
+    .number({ error: 'Enter a number of operations.' })
+    .int({ error: 'Use a whole number.' })
+    .min(1)
+    .max(2_000_000_000)
+    .default(1_000_000),
+  limitClassBOps: z.coerce
+    .number({ error: 'Enter a number of operations.' })
+    .int({ error: 'Use a whole number.' })
+    .min(1)
+    .max(2_000_000_000)
+    .default(10_000_000),
+  usageWarnPercent: z.coerce
+    .number({ error: 'Enter a percentage.' })
+    .int({ error: 'Use a whole number.' })
+    .min(50, { error: 'At least 50%.' })
+    .max(99, { error: 'At most 99%.' })
+    .default(80),
   /** FR-20.7: a PayPal donation page (paypal.com or paypal.me), or none. */
   donationUrl: z
     .string()

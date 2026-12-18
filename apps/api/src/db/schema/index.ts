@@ -13,3 +13,4 @@ export * from './groups.ts';
 export * from './requests-to-join.ts';
 export * from './callsigns.ts';
 export * from './member-reports.ts';
+export * from './usage.ts';

@@ -1,3 +1,4 @@
+import type { UsageReport } from '@hamcomms/shared';
 import { isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from '../../db/client.ts';
@@ -49,7 +50,11 @@ export async function deleteFiles(storage: FileStorage, keys: string[]) {
  */
 export async function startRetentionJobs(
   queue: Queue,
-  deps: RetentionDeps & { storage: FileStorage },
+  deps: RetentionDeps & {
+    storage: FileStorage;
+    /** FR-16.6: the usage figures for the monthly summary. */
+    usage?: () => Promise<UsageReport>;
+  },
   log: Pick<FastifyBaseLogger, 'info' | 'error'>,
 ) {
   await queue.schedule(QUEUES.retentionNotices, '30 5 * * *', null, { tz: 'UTC' });
@@ -59,7 +64,8 @@ export async function startRetentionJobs(
   });
   await queue.schedule(QUEUES.retentionSummary, '0 7 1 * *', null, { tz: 'UTC' });
   await queue.work(QUEUES.retentionSummary, async () => {
-    await sendRetentionSummary(deps);
+    const usage = await deps.usage?.().catch(() => undefined);
+    await sendRetentionSummary(deps, usage);
   });
   await queue.work<{ keys: string[] }>(QUEUES.filesDelete, async (jobs) => {
     for (const job of jobs) await deleteFiles(deps.storage, job.data.keys);

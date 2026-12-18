@@ -381,6 +381,19 @@ export const routes: RouteObject[] = [
                 },
               },
               {
+                path: 'admin/usage',
+                lazy: async () => {
+                  const { UsagePage } = await import('./pages/admin/UsagePage.tsx');
+                  return {
+                    Component: () => (
+                      <RequireRole allow={(u) => u.isAdmin}>
+                        <UsagePage />
+                      </RequireRole>
+                    ),
+                  };
+                },
+              },
+              {
                 path: 'admin/retention',
                 lazy: async () => {
                   const { RetentionPage } = await import('./pages/admin/RetentionPage.tsx');

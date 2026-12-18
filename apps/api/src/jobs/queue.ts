@@ -21,6 +21,8 @@ export const QUEUES = {
   expireRecords: 'records.expire',
   /** TR-4.16: audit entries past the retention period, monthly, with the owner's credentials. */
   purgeAudit: 'audit.purge',
+  /** FR-16.6: usage against the plans' limits, daily. */
+  usageCheck: 'usage.check',
 } as const;
 
 type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -32,7 +34,6 @@ const QUEUE_OPTIONS: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   [QUEUES.invitationRequest]: { retryLimit: 3, retryDelay: 60, expireInSeconds: 120 },
   [QUEUES.callsignCheck]: { retryLimit: 3, retryDelay: 60, expireInSeconds: 120 },
   [QUEUES.requestMaintenance]: { retryLimit: 1, expireInSeconds: 600 },
-  // The download is large; a failed import is tried again an hour later.
   [QUEUES.retentionNotices]: { retryLimit: 2, retryDelay: 600, expireInSeconds: 1800 },
   [QUEUES.retentionSummary]: { retryLimit: 2, retryDelay: 600, expireInSeconds: 600 },
   // Retried until done, so no file outlives its records (TR-4.15).
@@ -43,6 +44,7 @@ const QUEUE_OPTIONS: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
     expireInSeconds: 600,
   },
   [QUEUES.expireRecords]: { retryLimit: 1, expireInSeconds: 600 },
+  [QUEUES.usageCheck]: { retryLimit: 1, expireInSeconds: 600 },
   [QUEUES.purgeAudit]: { retryLimit: 2, retryDelay: 3600, expireInSeconds: 1800 },
 };
 

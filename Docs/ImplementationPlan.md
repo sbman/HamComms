@@ -33,7 +33,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 20 | Privacy, policies, retention and account data | Complete (`17394f2`) except the owner's review of the policy drafts (to-dos in Phase 20) |
 | 21 | Hardening and guides | In progress: built and tested; the owner's screen-reader check is open |
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
-| 23 | Usage and plan limits | Not started |
+| 23 | Usage and plan limits | Built and tested; the exit criterion is checked on hamcomms.org after deploying |
 | 24 | Home page and panels | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
@@ -444,18 +444,22 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** Administrators can see how much of the hosting plans HamComms uses, and are warned before a limit is reached, without HamComms holding any credential that can change the hosting.
 
 **Tasks**
-- [ ] Limit settings with defaults for the planned services: database disk 15 GB (Render Basic-256mb), file storage 10 GB (R2's free tier, uploads and backups together), emails per month (empty until the owner enters the provider's limit), R2 Class A and Class B operations per month (1 million and 10 million, the free tier), and the warning level (80%) (FR-16.6, NFR-3.5)
-- [ ] Usage figures measured by the app: database size, uploads (from the `files` table), backups (a listing of the backup store), emails sent this month (a new monthly counter incremented by the email worker), and counts of members, events and groups; storage listings cached for an hour (FR-16.5, TR-13.9)
-- [ ] Optional Cloudflare R2 analytics: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN` (read-only account analytics), the month's storage and Class A/B operations from the GraphQL Analytics API, cached, failing safe; a route dependency with a fake in tests, never called by tests (FR-16.7, TR-13.10)
-- [ ] Administration › Usage: each figure against its limit, with a meter, the warning level marked, when it was measured, and a note where a figure isn't available; Render's CPU, memory and bandwidth left to Render's dashboard, with a link (FR-16.5, TR-13.11)
-- [ ] Warnings: a daily job emails Administrators once a month per figure when it first passes the warning level; the monthly summary includes the usage (FR-16.6, FR-15.10)
-- [ ] User guide section and Help mapping; Deployment.md (the token: how to create it with only "Account Analytics: Read", and the two settings); Hosting.md (the limits to watch)
-- [ ] Tests: the figures and the counter, the limits and warning level, the once-a-month warning, the R2 client with good, failing and nonsense answers, the page (including accessibility), and Administrators only
+- [x] Limit settings with defaults for the planned services: database disk 15 GB (Render Basic-256mb), file storage 10 GB (R2's free tier, uploads and backups together), emails per month (empty until the owner enters the provider's limit), R2 Class A and Class B operations per month (1 million and 10 million, the free tier), and the warning level (80%) (FR-16.6, NFR-3.5)
+- [x] Usage figures measured by the app: database size, uploads (from the `files` table), backups (a listing of the backup store), emails sent this month (a new monthly counter incremented by the email worker), and counts of members, events and groups; storage listings cached for an hour (FR-16.5, TR-13.9)
+- [x] Optional Cloudflare R2 analytics: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN` (read-only account analytics), the month's storage and Class A/B operations from the GraphQL Analytics API, cached, failing safe; a route dependency with a fake in tests, never called by tests (FR-16.7, TR-13.10)
+- [x] Administration › Usage: each figure against its limit, with a meter, the warning level marked, when it was measured, and a note where a figure isn't available; Render's CPU, memory and bandwidth left to Render's dashboard, with a link (FR-16.5, TR-13.11)
+- [x] Warnings: a daily job emails Administrators once a month per figure when it first passes the warning level; the monthly summary includes the usage (FR-16.6, FR-15.10)
+- [x] User guide section and Help mapping; Deployment.md (the token: how to create it with only "Account Analytics: Read", and the two settings); Hosting.md (the limits to watch)
+- [x] Tests: the figures and the counter, the limits and warning level, the once-a-month warning, the R2 client with good, failing and nonsense answers, the page (including accessibility), and Administrators only
 
 **Exit criteria**
 - [ ] On hamcomms.org, Administration › Usage shows the database, storage and email figures against their limits; a figure past the warning level shows the warning and sends one email; without a Cloudflare token the page still works and says R2 analytics aren't configured
 
 **Notes**
+- **Built (2026-12-18):** limit settings (migration `0019_usage`: `limit_database_gb` 15, `limit_storage_gb` 10, `limit_emails_per_month` empty, `limit_class_a_ops` 1,000,000, `limit_class_b_ops` 10,000,000, `usage_warn_percent` 80, all with checks), `email_month_counts` (the email worker's new `onSent` hook adds one per send; a counting failure is logged and never causes a resend) and `usage_warnings` (one row per figure per month). `measureUsage()` measures the database (`pg_database_size`), uploads (sum of `files.size_bytes`), backups (listing `db/` and `files/` in the backup store, cached an hour), emails this month and counts; `GET /api/v1/admin/usage` for Administrators. A daily job (06:20 UTC) emails Administrators once per figure per month past the warning level; the monthly summary (now "HamComms: monthly summary") lists the figures and is also sent when a figure is past the level.
+- **Cloudflare R2 (optional):** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN` (both or neither, checked at start-up). The client queries `r2StorageAdaptiveGroups` (the most each bucket stored this month, added up) and `r2OperationsAdaptiveGroups` (requests by action, sorted into Class A and B by Cloudflare's billing lists; deletes are free and not counted), with a 10-second timeout and every answer checked; failures show on the page and are retried at the next view. Tested only against recorded answers: the first real check is when a token is configured.
+- **Page:** Administration › Usage, each figure in a panel with a 20-segment meter (`role="meter"`) that turns to the alert colour past the warning level, notes on how each was measured, and sections for Cloudflare, record counts, and where to find CPU, memory and bandwidth (Render's Metrics). Limits on the Settings page (Usage limits). Guide sections Usage and Settings › Usage limits; Deployment.md §8.4 (creating the read-only token).
+- **Checks:** `pnpm check` passes (638 API, 203 web, 23 shared tests); browser tests 61 passed in development (the accessibility check includes the Usage page) and 57 against the production build.
 
 ---
 

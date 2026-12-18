@@ -37,6 +37,7 @@ const PAGES = [
   '/admin/terms',
   '/admin/privacy',
   '/admin/retention',
+  '/admin/usage',
   '/admin/member-reports',
   '/terms',
   '/privacy',

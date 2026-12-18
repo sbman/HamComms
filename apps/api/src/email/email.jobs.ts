@@ -21,6 +21,8 @@ export async function startEmailWorker(
   boss: Queue,
   mailer: Mailer,
   log: Pick<FastifyBaseLogger, 'info' | 'error'>,
+  /** Called after each successful send, e.g. to count emails per month (TR-13.9). */
+  onSent?: () => Promise<unknown>,
 ): Promise<void> {
   const options = { batchSize: 1, localConcurrency: 3, pollingIntervalSeconds: 0.5 };
   await boss.work<EmailMessage>(QUEUES.email, options, async (jobs) => {
@@ -36,6 +38,10 @@ export async function startEmailWorker(
         throw error;
       }
       log.info({ jobId: job.id, subject: job.data.subject }, 'Email sent');
+      // Counting must never cause a resend.
+      await onSent?.().catch((error: unknown) =>
+        log.error({ jobId: job.id, error: String(error) }, 'Email counter not updated'),
+      );
     }
   });
 }

@@ -13,6 +13,9 @@ import { createSmtpMailer } from './email/mailer.ts';
 import { QUEUES, startQueue, stopQueue } from './jobs/queue.ts';
 import { purgeAudit } from './lib/purge-audit.ts';
 import { startRetentionJobs } from './modules/privacy/retention.jobs.ts';
+import { r2AnalyticsFrom } from './modules/usage/r2-analytics.ts';
+import { startUsageJobs } from './modules/usage/usage.jobs.ts';
+import { countEmailSent, measureUsage } from './modules/usage/usage.service.ts';
 import { createErrorReporter } from './lib/error-tracking.ts';
 import { createLogger } from './lib/logger.ts';
 import { createStorage } from './storage/storage.ts';
@@ -52,6 +55,9 @@ const queue = await startQueue(config.DATABASE_URL, {
   onError: (err) => logger.error({ err }, 'Job queue error'),
 });
 const storage = createStorage(config);
+const backupStore = createBackupStore(config);
+// FR-16.7: Cloudflare's R2 figures, when a read-only analytics token is set.
+const r2Analytics = r2AnalyticsFrom(config);
 const app = await buildApp({
   config,
   db,
@@ -59,9 +65,18 @@ const app = await buildApp({
   logger,
   queue,
   storage,
+  backupStore,
+  r2Analytics,
   errorReporter: reporter,
 });
-await startEmailWorker(queue, createSmtpMailer(config), logger);
+// TR-13.9: each email sent is counted for the month's usage figure.
+await startEmailWorker(queue, createSmtpMailer(config), logger, () => countEmailSent(db));
+const usageDeps = { db, backupStore, r2: r2Analytics };
+await startUsageJobs(
+  queue,
+  { ...usageDeps, config, sendEmail: (message) => enqueueEmail(queue, message) },
+  logger,
+);
 await startRequestJobs(queue, {
   db,
   config,
@@ -78,6 +93,8 @@ await startRetentionJobs(
     storage,
     sendEmail: (message) => enqueueEmail(queue, message),
     deleteStoredFiles: (keys) => queue.send(QUEUES.filesDelete, { keys }),
+    // FR-16.6: the monthly summary includes the usage figures.
+    usage: () => measureUsage(usageDeps),
   },
   logger,
 );
@@ -98,7 +115,6 @@ if (config.MIGRATION_DATABASE_URL) {
 }
 
 // Daily backups (TR-11.7), when a backup store is configured.
-const backupStore = createBackupStore(config);
 if (backupStore) {
   await startBackups({ queue, config, db, storage, store: backupStore, log: logger, reporter });
 } else {

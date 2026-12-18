@@ -47,6 +47,14 @@ export const organizationSettings = pgTable(
     retentionNoticeDays: integer().notNull().default(30),
     /** FR-20.7: the PayPal page where people donate to the site's running costs; null hides the button. */
     donationUrl: text(),
+    /** FR-16.6: the hosting plans' limits, for the Usage page; null where there is none. */
+    limitDatabaseGb: integer().notNull().default(15),
+    limitStorageGb: integer().notNull().default(10),
+    limitEmailsPerMonth: integer(),
+    limitClassAOps: integer().notNull().default(1_000_000),
+    limitClassBOps: integer().notNull().default(10_000_000),
+    /** Percent of a limit at which the Usage page warns and Administrators are emailed. */
+    usageWarnPercent: integer().notNull().default(80),
     /** The organization's logo (NFR-3.5), in file storage; null for none. */
     logoKey: text(),
     logoContentType: text(),
@@ -75,6 +83,11 @@ export const organizationSettings = pgTable(
     check('organization_settings_dormant_years', sql`${t.dormantAfterYears} BETWEEN 1 AND 50`),
     check('organization_settings_audit_years', sql`${t.auditKeepYears} BETWEEN 1 AND 50`),
     check('organization_settings_notice_days', sql`${t.retentionNoticeDays} BETWEEN 7 AND 365`),
+    check('organization_settings_usage_warn', sql`${t.usageWarnPercent} BETWEEN 50 AND 99`),
+    check(
+      'organization_settings_limits',
+      sql`${t.limitDatabaseGb} > 0 AND ${t.limitStorageGb} > 0 AND ${t.limitClassAOps} > 0 AND ${t.limitClassBOps} > 0 AND (${t.limitEmailsPerMonth} IS NULL OR ${t.limitEmailsPerMonth} > 0)`,
+    ),
     check(
       'organization_settings_retention_days',
       sql`${t.requestRetentionDays} BETWEEN 7 AND 3650`,

@@ -16,6 +16,7 @@ import { useAdminSettings, type SettingsInput } from '../../lib/admin.ts';
 import { ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { TIME_ZONES } from '../../lib/format.ts';
+import { Link } from 'react-router';
 import { PageHeader } from '../PageHeader.tsx';
 
 const exportLink =
@@ -99,6 +100,12 @@ function SettingsForm({
       auditKeepYears: initial.auditKeepYears,
       retentionNoticeDays: initial.retentionNoticeDays,
       donationUrl: initial.donationUrl ?? '',
+      limitDatabaseGb: initial.limitDatabaseGb,
+      limitStorageGb: initial.limitStorageGb,
+      limitEmailsPerMonth: initial.limitEmailsPerMonth ?? '',
+      limitClassAOps: initial.limitClassAOps,
+      limitClassBOps: initial.limitClassBOps,
+      usageWarnPercent: initial.usageWarnPercent,
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -282,6 +289,66 @@ function SettingsForm({
             hint="Event Administrators and members are emailed this long before."
             error={errors.retentionNoticeDays?.message}
             {...form.register('retentionNoticeDays')}
+          />
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-5">
+        <legend className="label-caps mb-3">Usage limits (FR-16.6)</legend>
+        <p className="text-sm text-text-soft">
+          Your hosting plans’ limits, for the{' '}
+          <Link to="/admin/usage" className="focus-ring text-accent-text underline">
+            Usage
+          </Link>{' '}
+          page. Administrators are emailed once a month when a figure passes the warning level.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DisplayField
+            label="Database disk (GB)"
+            type="number"
+            inputMode="numeric"
+            hint="Render Basic-256mb: 15 GB."
+            error={errors.limitDatabaseGb?.message}
+            {...form.register('limitDatabaseGb')}
+          />
+          <DisplayField
+            label="File storage (GB)"
+            type="number"
+            inputMode="numeric"
+            hint="Uploads and backups together. R2’s free tier: 10 GB."
+            error={errors.limitStorageGb?.message}
+            {...form.register('limitStorageGb')}
+          />
+          <DisplayField
+            label="Emails per month"
+            type="number"
+            inputMode="numeric"
+            hint="Your email provider’s monthly limit; leave empty for none."
+            error={errors.limitEmailsPerMonth?.message}
+            {...form.register('limitEmailsPerMonth')}
+          />
+          <DisplayField
+            label="Warning level (%)"
+            type="number"
+            inputMode="numeric"
+            hint="Between 50 and 99."
+            error={errors.usageWarnPercent?.message}
+            {...form.register('usageWarnPercent')}
+          />
+          <DisplayField
+            label="R2 Class A operations per month"
+            type="number"
+            inputMode="numeric"
+            hint="Writes and lists. Free tier: 1,000,000."
+            error={errors.limitClassAOps?.message}
+            {...form.register('limitClassAOps')}
+          />
+          <DisplayField
+            label="R2 Class B operations per month"
+            type="number"
+            inputMode="numeric"
+            hint="Reads. Free tier: 10,000,000."
+            error={errors.limitClassBOps?.message}
+            {...form.register('limitClassBOps')}
           />
         </div>
       </fieldset>

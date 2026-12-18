@@ -23,6 +23,8 @@ import {
 import { recordAudit } from '../../lib/audit.ts';
 import { conflict } from '../../lib/errors.ts';
 import { eventAdministrators } from '../events/events.service.ts';
+import type { UsageReport } from '@hamcomms/shared';
+import { usageSummaryLines } from '../usage/usage.service.ts';
 import { administratorEmails } from '../groups/groups.service.ts';
 import { getSettings } from '../settings/settings.repository.ts';
 import { closeAccount, closingBlocked } from './accounts.service.ts';
@@ -350,20 +352,26 @@ export async function sendRetentionNotices(deps: RetentionDeps) {
 }
 
 /** FR-15.10: the monthly summary for Administrators, when anything is due. */
-export async function sendRetentionSummary(deps: RetentionDeps) {
+export async function sendRetentionSummary(
+  deps: RetentionDeps,
+  /** FR-16.6: the usage figures to include, when known. */
+  usage?: UsageReport,
+) {
   const view = await retentionView(deps.db);
   const counts = {
     toArchive: view.toArchive.length,
     toRemove: view.toRemove.length,
     toClose: view.toClose.length,
   };
-  if (counts.toArchive + counts.toRemove + counts.toClose === 0) return false;
+  const usageWarning = usage?.figures.some((f) => f.warning) ?? false;
+  if (counts.toArchive + counts.toRemove + counts.toClose === 0 && !usageWarning) return false;
   for (const to of await administratorEmails(deps.db))
     await deps.sendEmail({
       to,
       ...retentionSummaryEmail({
         ...counts,
         url: new URL('/admin/retention', deps.config.APP_URL).toString(),
+        ...(usage ? { usage: usageSummaryLines(usage) } : {}),
       }),
     });
   return true;

@@ -23,6 +23,13 @@ export type SettingsUpdate = Partial<
     | 'dormantAfterYears'
     | 'auditKeepYears'
     | 'retentionNoticeDays'
+    | 'donationUrl'
+    | 'limitDatabaseGb'
+    | 'limitStorageGb'
+    | 'limitEmailsPerMonth'
+    | 'limitClassAOps'
+    | 'limitClassBOps'
+    | 'usageWarnPercent'
     | 'logoKey'
     | 'logoContentType'
   >

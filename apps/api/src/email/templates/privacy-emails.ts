@@ -57,13 +57,16 @@ export const retentionSummaryEmail = (d: {
   toRemove: number;
   toClose: number;
   url: string;
+  /** FR-16.6: the usage figures, one line each. */
+  usage?: string[];
 }) =>
   simpleEmail(
-    'HamComms: records due under the retention policy',
+    'HamComms: monthly summary',
     [
       'Under the data retention policy, these are due now:',
       `Events to archive: ${d.toArchive}. Events to remove: ${d.toRemove}. Accounts to close: ${d.toClose}.`,
       'Nothing happens until an Administrator acts on them.',
+      ...(d.usage?.length ? ['Usage of the hosting plans:', ...d.usage] : []),
     ],
     { url: d.url, label: 'Open the retention view' },
   );

@@ -1617,6 +1617,42 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
+    id: 'usage',
+    title: 'Usage',
+    content: (
+      <>
+        <p>
+          <strong>Administration › Usage</strong> shows how much of the hosting plans HamComms uses,
+          each figure against its limit, so you can move to a larger plan (or free space) before a
+          limit is reached:
+        </p>
+        <ul>
+          <li>
+            <strong>Database</strong>: the whole database, against the database plan’s disk.
+          </li>
+          <li>
+            <strong>File storage</strong>: uploaded files plus backups, against the storage limit.
+          </li>
+          <li>
+            <strong>Emails sent this month</strong>: against your email provider’s monthly limit, if
+            you enter one.
+          </li>
+          <li>
+            <strong>R2 figures</strong>, if the server has a read-only Cloudflare analytics token:
+            storage and Class A and B operations this month, as Cloudflare counts them.
+          </li>
+        </ul>
+        <p>
+          Each figure has a meter; past the warning level (80% unless you change it) it turns red,
+          and Administrators are emailed once that month. The monthly summary email includes the
+          figures too. Set the limits and the warning level in <a href="#settings">Settings</a>.
+          CPU, memory and bandwidth stay in the hosting provider’s dashboard: HamComms holds no key
+          that could read them, because such keys can also change or delete the hosting.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'retention',
     title: 'Retention',
     content: (
@@ -1801,6 +1837,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           events after 12 months, remove archived events after 5 years, close accounts not signed in
           to for 3 years, keep audit entries 3 years, and give 30 days’ notice before removing or
           closing. These only decide what the <a href="#retention">Retention</a> page lists.
+        </p>
+        <h3>Usage limits</h3>
+        <p>
+          The hosting plans’ limits for the <a href="#usage">Usage</a> page: database disk, file
+          storage (uploads and backups), emails per month (empty for none), R2 Class A and B
+          operations per month, and the warning level.
         </p>
         <h3>Donations</h3>
         <p>
