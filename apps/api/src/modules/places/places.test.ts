@@ -7,7 +7,8 @@ import {
   type SignedIn,
   type TestContext,
 } from '../../../test/helpers.ts';
-import type { CachedPlace } from '../../db/schema/index.ts';
+import { sql } from 'drizzle-orm';
+import { serviceThrottle, type CachedPlace } from '../../db/schema/index.ts';
 import {
   createNominatimGeocoder,
   GeocoderUnavailable,
@@ -82,6 +83,19 @@ describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
       expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(950);
   });
 
+  it('TR-13.6 a refused lookup doesn’t push later ones further back', async () => {
+    const later = sql`now() + interval '60 seconds'`;
+    await t.db
+      .insert(serviceThrottle)
+      .values({ service: 'nominatim', nextAt: later })
+      .onConflictDoUpdate({ target: serviceThrottle.service, set: { nextAt: later } });
+    const [before] = await t.db.select().from(serviceThrottle);
+    const res = await lookup('Busytown');
+    expect(res.statusCode).toBe(503);
+    const [after] = await t.db.select().from(serviceThrottle);
+    expect(after!.nextAt).toEqual(before!.nextAt);
+  });
+
   it('NFR-3.7 says so when the service is unavailable, so the region can be typed instead', async () => {
     const down = await createTestApp({
       geocoder: { search: () => Promise.reject(new GeocoderUnavailable('down')) },
@@ -143,6 +157,38 @@ describe('Nominatim geocoder (TR-13.6, TR-13.7)', () => {
       expect(seen[0]!.url).toContain('https://nominatim.example.org/search?q=truro');
       expect(seen[0]!.url).toContain('addressdetails=1');
       expect(seen[0]!.userAgent).toBe('HamComms/2.0 (+https://hamcomms.example.org)');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('NFR-3.7 treats nonsense replies as unavailable and drops results that don’t fit', async () => {
+    const original = globalThis.fetch;
+    let reply: () => Response = () => new Response('<html>busy</html>');
+    globalThis.fetch = (async () => reply()) as typeof fetch;
+    const geocoder = createNominatimGeocoder(
+      'https://nominatim.example.org',
+      'https://hamcomms.example.org',
+    );
+    try {
+      await expect(geocoder.search('x')).rejects.toBeInstanceOf(GeocoderUnavailable);
+      reply = () => Response.json({ error: 'nope' });
+      await expect(geocoder.search('x')).rejects.toBeInstanceOf(GeocoderUnavailable);
+      reply = () =>
+        Response.json([
+          { lat: 'north', lon: '0', display_name: 'Nowhere' },
+          { lat: '95', lon: '0', display_name: 'Off the map' },
+          null,
+          {
+            lat: '40',
+            lon: '-105',
+            display_name: 'Somewhere',
+            address: { state: 42, county: 'Ok' },
+          },
+        ]);
+      expect(await geocoder.search('x')).toEqual([
+        expect.objectContaining({ label: 'Somewhere', regionName: null, county: 'Ok' }),
+      ]);
     } finally {
       globalThis.fetch = original;
     }

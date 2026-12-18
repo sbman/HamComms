@@ -388,6 +388,7 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
           action: 'update' as const,
           entityType: 'assignment' as const,
           entityId: m.id,
+          eventId: event.id,
           label: event.name,
           changes: { attendance: [null, 'worked'] },
         })),

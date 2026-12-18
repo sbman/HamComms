@@ -339,7 +339,7 @@ export function StationStaffing({
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <DisplayField
               label="Find an operator"
-              hint="Name or callsign. Without a search, only people who requested this event are listed."
+              hint="Name or callsign. Without a search, only people who requested this event are listed. You can also assign members of your groups; invite anyone else to the event first."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               autoComplete="off"
@@ -351,7 +351,7 @@ export function StationStaffing({
                 aria-pressed={everyone}
                 onClick={() => setEveryone(!everyone)}
               >
-                Show everyone
+                Include my groups
               </button>
             )}
           </div>
@@ -366,7 +366,7 @@ export function StationStaffing({
             <p className="text-text-soft">
               {filter
                 ? 'Nobody matches that search.'
-                : 'No open requests. Search, or show everyone.'}
+                : 'No open requests. Search, include your groups’ members, or invite people to the event.'}
             </p>
           ) : (
             <ul

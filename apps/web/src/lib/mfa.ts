@@ -38,7 +38,8 @@ export function useMfa() {
       queryFn: ({ signal }) => api<MfaStatus>('/api/v1/auth/mfa', { signal }),
     }),
     setup: useMutation({
-      mutationFn: () => api<MfaSetup>('/api/v1/auth/mfa/setup', { method: 'POST' }),
+      mutationFn: (password: string) =>
+        api<MfaSetup>('/api/v1/auth/mfa/setup', { method: 'POST', body: { password } }),
     }),
     enable: useMutation({
       mutationFn: (code: string) =>
@@ -63,11 +64,11 @@ export function useMfa() {
     }),
     /** Asks the browser to register a key (it prompts for a touch), then saves it. */
     addKey: useMutation({
-      mutationFn: async (name: string) => {
+      mutationFn: async ({ name, password }: { name: string; password: string }) => {
         const { startRegistration } = await webauthn();
         const optionsJSON = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>(
           '/api/v1/auth/mfa/security-keys/options',
-          { method: 'POST' },
+          { method: 'POST', body: { password } },
         );
         const response = await startRegistration({ optionsJSON });
         return api<{ key: SecurityKeySummary; recoveryCodes: string[] }>(

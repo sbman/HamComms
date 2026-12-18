@@ -2,6 +2,7 @@ import { devices, expect, test } from '@playwright/test';
 import {
   expectAccessible,
   PRODUCTION_BUILD,
+  SEED_PASSWORD,
   SEEDED,
   signInWithForm,
   signOut,
@@ -484,9 +485,10 @@ test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample event from the cover
   }
   const needed = beaver.getByRole('list', { name: 'Times Beaver Pond still needs operators' });
   await expect(needed.getByRole('button')).toHaveText(['13:00–18:00 · 1 more']);
-  await beaver.getByLabel('Find an operator').fill('Admin');
-  await beaver.getByRole('button', { name: 'Assign Avery Admin' }).click();
-  await expect(beaver.getByText('Avery Admin assigned, 13:00–18:00.')).toBeVisible();
+  // FR-11.2: a fellow member of the Coordinator's club, found by search, without a request.
+  await beaver.getByLabel('Find an operator').fill('Ellis');
+  await beaver.getByRole('button', { name: 'Assign Ellis Eventadmin' }).click();
+  await expect(beaver.getByText('Ellis Eventadmin assigned, 13:00–18:00.')).toBeVisible();
   await expect(beaver.getByText('Fully staffed for all its hours.')).toBeVisible();
 
   await staff('05 Last Chance', [['Jordan Volunteer'], ['Parker Operator', 'Parker']]);
@@ -690,6 +692,8 @@ test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Admi
 
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
+  await page.getByLabel('Your password').fill(SEED_PASSWORD);
+  await page.getByRole('button', { name: 'Continue' }).click();
   const secret = await page.locator('p', { hasText: 'Key:' }).locator('span').textContent();
   await page.getByLabel('Code from your app').fill(totpCode(secret!.trim()));
   await page.getByRole('button', { name: 'Turn on' }).click();
@@ -817,6 +821,8 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   await signInWithForm(page, SEEDED.twoStep);
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
+  await page.getByLabel('Your password').fill(SEED_PASSWORD);
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
   const secret = await page.locator('p', { hasText: 'Key:' }).locator('span').textContent();
   await page.getByLabel('Code from your app').fill(totpCode(secret!.trim()));
@@ -866,6 +872,7 @@ test('FR-2.9 an operator adds a security key and signs in with it', async ({ pag
   await signInWithForm(page, SEEDED.keyHolder);
   await page.goto('/profile');
   await page.getByLabel('Name for a new key').fill('Blue YubiKey');
+  await page.getByLabel('Password to add a key').fill(SEED_PASSWORD);
   await page.getByRole('button', { name: 'Add security key' }).click();
   const codeList = page.getByRole('list', { name: 'Recovery codes' });
   await expect(codeList).toBeVisible();

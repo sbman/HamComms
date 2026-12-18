@@ -1,7 +1,7 @@
 # HamComms — Deployment, Backups and Monitoring
 
-**Version:** 0.1
-**Date:** 2026-12-14
+**Version:** 0.2
+**Date:** 2026-12-18
 **Related:** [Hosting.md](Hosting.md), [TechnicalRequirements.md](TechnicalRequirements.md) §11, [AdministratorGuide.md](AdministratorGuide.md)
 
 This guide is for whoever sets up and looks after the HamComms server. It covers:
@@ -83,7 +83,9 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `PASSWORD_BREACH_CHECK` | `true` | Checks new passwords against Have I Been Pwned. Only a 5-character hash prefix is sent |
 | `LOG_LEVEL` | `info` | JSON logs to standard output (TR-11.11) |
 
-Organization settings (name, logo, time zone, T-shirt sizes, timeouts, two-step requirement) are not environment variables. Administrators change them on the **Settings** page.
+Organization settings (name, logo, time zone, T-shirt sizes, timeouts, invitation limits, retention periods) are not environment variables. Administrators change them on the **Settings** page.
+
+The two outside services, place lookup (`GEOCODER_URL`) and the licence check (`LICENCE_LOOKUP_URL`), identify themselves with `APP_URL` in the User-Agent and time out after 10 seconds. When one is down, slow or answers with something unexpected, HamComms carries on without it: regions are typed by hand, and requests to join go to vouching or Administrator review (NFR-3.7).
 
 ---
 
@@ -444,8 +446,10 @@ Work through this list before telling members the site is open.
 
 **Organization**
 - [ ] The first Administrator has been invited (`hamcomms invite-admin`), has signed in and has set up two-step sign-in.
-- [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes.
+- [ ] Settings are filled in: organization name, logo, default time zone, T-shirt sizes, invitation limits, retention periods.
+- [ ] The terms of use and privacy policy have been reviewed by someone qualified, filled in (who runs the site, a privacy contact, the service providers, the minimum age) and published (Administration › Terms of use, › Privacy policy).
 - [ ] The Event Administrator agreement has been reviewed (Administration › Agreement).
+- [ ] Event types and gear categories have been checked.
 - [ ] A second Administrator is invited, so the organization never depends on one person.
 - [ ] The Cloudflare, Render, email-provider and GitHub logins are shared with a second trusted person.
 - [ ] Administrators have read the [Administrator Guide](AdministratorGuide.md).

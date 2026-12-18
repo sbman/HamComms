@@ -35,6 +35,10 @@ describe('name matching (TR-13.2)', () => {
     expect(namesMatch('Operator', record('PARKER OPERATOR'))).toBe(false);
     expect(namesMatch('Ana Garcia', record('', 'ANA', 'GARCIA LOPEZ'))).toBe(false);
     expect(namesMatch('Ana Lopez', record('', 'ANA', 'GARCIA LOPEZ'))).toBe(true);
+    // FR-17.20: a club's licence never matches a person, even by the club's own words.
+    expect(
+      namesMatch('Ridgeline Club', { ...record('RIDGELINE AMATEUR RADIO CLUB'), entity: true }),
+    ).toBe(false);
   });
 });
 
@@ -56,6 +60,9 @@ describe('licence sources (TR-13.1, TR-13.4)', () => {
       },
       N0NONE: { status: 'INVALID' },
       N0UPD: { status: 'UPDATING' },
+      N0NULL: null,
+      N0ODD: { status: 'VALID', name: 42 },
+      N0DATE: { status: 'VALID', name: 'ODD DATE', otherInfo: { expiryDate: 'soon' } },
     };
     let userAgent: string | null = null;
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -86,6 +93,10 @@ describe('licence sources (TR-13.1, TR-13.4)', () => {
       });
       expect((await callook.lookup('N0UPD')).kind).toBe('unavailable');
       expect((await callook.lookup('N0DOWN')).kind).toBe('unavailable');
+      // NFR-3.7: nonsense is no answer, never a guess.
+      expect((await callook.lookup('N0NULL')).kind).toBe('unavailable');
+      expect((await callook.lookup('N0ODD')).kind).toBe('unavailable');
+      expect((await callook.lookup('N0DATE')).kind).toBe('unavailable');
     } finally {
       globalThis.fetch = original;
     }
@@ -111,6 +122,14 @@ describe('licence sources (TR-13.1, TR-13.4)', () => {
       source: null,
       licenceName: null,
       lookups: ['callook → down'],
+    });
+    const broken: LicenceSource = {
+      name: 'fcc',
+      lookup: () => Promise.reject(new Error('database gone')),
+    };
+    expect(await checkLicence([broken], 'N2OPA', 'Parker Operator')).toMatchObject({
+      result: 'unavailable',
+      lookups: ['fcc → failed (database gone)'],
     });
   });
 });

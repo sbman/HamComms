@@ -194,6 +194,20 @@ describe('Event Administrators (FR-1.14–FR-1.17)', () => {
         (await call(admin, 'POST', `/users/${owner.id}/revoke-event-admin`, { reason: 'again' }))
           .statusCode,
       ).toBe(409);
+      // FR-1.17: the removal stands; they can't simply upgrade again.
+      expect(listed.find((u: { id: string }) => u.id === owner.id).eventAdminRevoked).toBe(true);
+      const accept = { agreementVersion: 1, accept: true };
+      const again = await call(asOwner, 'POST', '/event-admin', accept);
+      expect(again.json().error.code).toBe('EVENT_ADMIN_REVOKED');
+      expect(
+        (await call(asOwner, 'DELETE', `/users/${owner.id}/revoke-event-admin`)).statusCode,
+      ).toBe(403);
+      expect(
+        (await call(admin, 'DELETE', `/users/${owner.id}/revoke-event-admin`)).statusCode,
+      ).toBe(200);
+      const lifted = await call(asOwner, 'POST', '/event-admin', accept);
+      expect(lifted.statusCode).toBe(200);
+      expect(lifted.json().user.isEventAdmin).toBe(true);
     });
   });
 });

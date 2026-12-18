@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { DbOrTx } from '../db/client.ts';
 import { fccLicences } from '../db/schema/index.ts';
 
@@ -9,6 +10,8 @@ export interface LicenceRecord {
   active: boolean;
   givenName: string | null;
   familyName: string | null;
+  /** A club or other entity, not a person: never matches a person's name (FR-17.20). */
+  entity?: boolean;
   /** The name as one line, for display and for entities without parts. */
   fullName: string;
 }
@@ -49,6 +52,8 @@ export function nameWords(name: string): string[] {
  * given names then the family name.
  */
 export function namesMatch(requested: string, licence: LicenceRecord): boolean {
+  // A club's licence can't be claimed by matching words of the club's name.
+  if (licence.entity) return false;
   const asked = nameWords(requested);
   if (asked.length < 2) return false;
   const askedFamily = asked.at(-1)!;
@@ -66,12 +71,14 @@ export function namesMatch(requested: string, licence: LicenceRecord): boolean {
   return familyOk && givenOk;
 }
 
-interface CallookReply {
-  status?: string;
-  type?: string;
-  name?: string;
-  otherInfo?: { expiryDate?: string };
-}
+/** The parts of callook.info's reply we use; anything else counts as no answer (NFR-3.7). */
+const callookReply = z.object({
+  status: z.string().max(40),
+  type: z.string().max(40).optional(),
+  name: z.string().max(200).optional(),
+  otherInfo: z.object({ expiryDate: z.string().max(40).optional() }).optional(),
+});
+type CallookReply = z.infer<typeof callookReply>;
 
 /**
  * callook.info's JSON (TR-13.1): VALID, INVALID or UPDATING. Names come as
@@ -93,7 +100,14 @@ export function createCallookSource(baseUrl: string, appUrl: string): LicenceSou
           const why = `callook.info answered ${res.status}`;
           return { kind: 'unavailable', why, detail: `${asked} → HTTP ${res.status}` };
         }
-        reply = (await res.json()) as CallookReply;
+        const parsed = callookReply.safeParse(await res.json());
+        if (!parsed.success)
+          return {
+            kind: 'unavailable',
+            why: 'callook.info sent an unexpected reply',
+            detail: `${asked} → unexpected reply`,
+          };
+        reply = parsed.data;
       } catch (err) {
         const why = err instanceof Error && err.name === 'TimeoutError' ? 'timed out' : String(err);
         return {
@@ -111,7 +125,14 @@ export function createCallookSource(baseUrl: string, appUrl: string): LicenceSou
           detail: `${asked} → ${reply.status ?? 'unexpected reply'}`,
         };
       const expiry = reply.otherInfo?.expiryDate;
-      const expired = expiry ? Date.parse(expiry) < Date.now() : false;
+      const expiresAt = expiry ? Date.parse(expiry) : null;
+      if (expiresAt !== null && Number.isNaN(expiresAt))
+        return {
+          kind: 'unavailable',
+          why: 'callook.info sent an unreadable expiry date',
+          detail: `${asked} → VALID, unreadable expiry date "${expiry}"`,
+        };
+      const expired = expiresAt !== null && expiresAt < Date.now();
       const fullName = (reply.name ?? '').trim();
       const words = fullName.split(/\s+/).filter(Boolean);
       return {
@@ -120,6 +141,7 @@ export function createCallookSource(baseUrl: string, appUrl: string): LicenceSou
         record: {
           callsign,
           active: !expired,
+          ...(reply.type === 'CLUB' ? { entity: true } : {}),
           givenName: reply.type === 'CLUB' ? null : (words[0] ?? null),
           familyName: reply.type === 'CLUB' ? null : (words.at(-1) ?? null),
           fullName,
@@ -164,6 +186,7 @@ export function createFccSource(db: DbOrTx): LicenceSource {
         record: {
           callsign,
           active: row.status === 'A' && !expired,
+          ...(!row.firstName || !row.lastName ? { entity: true } : {}),
           givenName: row.firstName,
           familyName: row.lastName,
           fullName,
@@ -192,7 +215,11 @@ export async function checkLicence(
 ): Promise<LicenceCheck> {
   const lookups: string[] = [];
   for (const source of sources) {
-    const answer = await source.lookup(callsign);
+    // A source that fails unexpectedly counts as one that couldn't answer (NFR-3.7).
+    const answer: LicenceAnswer = await source.lookup(callsign).catch((err: unknown) => ({
+      kind: 'unavailable' as const,
+      why: `failed (${err instanceof Error ? err.message : String(err)})`,
+    }));
     lookups.push(
       answer.detail ??
         `${source.name} → ${answer.kind === 'unavailable' ? answer.why : answer.kind}`,

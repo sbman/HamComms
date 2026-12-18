@@ -112,3 +112,21 @@ export function emailChangeNoticeEmail({ newEmail }: { newEmail: string }): Rend
     text: `${intro}\n\n${advice}\n`,
   };
 }
+
+/** FR-2.9: an Administrator turned off someone's two-step sign-in. */
+export function twoStepResetEmail(): RenderedEmail {
+  const subject = 'Two-step sign-in was turned off on your HamComms account';
+  const intro =
+    'An Administrator turned off two-step sign-in on your HamComms account, usually because a phone or security key was lost. You were signed out everywhere.';
+  const advice =
+    "Sign in with your password and set up two-step sign-in again from your profile. If you didn't ask for this, change your password and tell one of your organization's Administrators.";
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      bodyHtml: `<p style="margin:0 0 12px">${escapeHtml(intro)}</p>
+<p style="margin:0">${escapeHtml(advice)}</p>`,
+    }),
+    text: `${intro}\n\n${advice}\n`,
+  };
+}

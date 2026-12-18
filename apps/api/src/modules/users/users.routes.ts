@@ -8,6 +8,7 @@ import { users, type User } from '../../db/schema/index.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { orphanEvents } from '../event-admin/event-admin.routes.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
+import { twoStepResetEmail } from '../../email/templates/auth-emails.ts';
 import { AppError, conflict, errorResponseSchema, notFound } from '../../lib/errors.ts';
 
 const userSummarySchema = z.object({
@@ -21,6 +22,7 @@ const userSummarySchema = z.object({
   active: z.boolean(),
   lastLoginAt: z.string().nullable(),
   mfaEnabled: z.boolean(),
+  eventAdminRevoked: z.boolean(),
 });
 
 /** `keys`: how many security keys the person has (FR-2.9). */
@@ -35,10 +37,11 @@ const toSummary = (user: User, keys = 0) => ({
   active: user.deactivatedAt === null,
   lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
   mfaEnabled: user.totpEnabledAt !== null || keys > 0,
+  eventAdminRevoked: user.eventAdminRevokedAt !== null,
 });
 
 /** Account management for Administrators (FR-1.3, FR-1.4, FR-2.4). */
-export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
+export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, sendEmail }) => {
   app.get(
     '/',
     {
@@ -180,6 +183,11 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) 
             changes: { twoStepSignIn: [true, false] },
           });
       });
+      if (wasOn) {
+        // Whoever has the sessions now signs in again; the member is told.
+        await deleteUserSessions(db, user.id);
+        await sendEmail({ to: user.email, ...twoStepResetEmail() });
+      }
       return { user: toSummary({ ...user, totpEnabledAt: null }) };
     },
   );

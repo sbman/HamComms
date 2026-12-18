@@ -321,7 +321,12 @@ export const eventInvitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
           entityType: 'event',
           entityId: event.id,
           label: event.name,
-          changes: { invited: targets.map((t) => (t.kind === 'member' ? t.user.email : t.email)) },
+          // A member invited by callsign is recorded by callsign, never by address.
+          changes: {
+            invited: targets.map((t) =>
+              t.kind === 'member' ? (t.user.callsign ?? t.user.fullName) : t.email,
+            ),
+          },
         });
       return reply.status(201).send({
         members: targets.length - newPeople.length,

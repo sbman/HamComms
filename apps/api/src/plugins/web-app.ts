@@ -65,7 +65,12 @@ export async function registerWebApp(app: FastifyInstance, root: string): Promis
     url: '/*',
     config: { access: 'public' },
     handler: async (request, reply) => {
-      const pathname = decodeURIComponent(request.url.split('?')[0] ?? '/');
+      let pathname: string;
+      try {
+        pathname = decodeURIComponent(request.url.split('?')[0] ?? '/');
+      } catch {
+        return reply.callNotFound(); // A malformed address isn't a server error.
+      }
       if (pathname.startsWith('/api/')) return reply.callNotFound();
 
       const file = pathname.slice(1);

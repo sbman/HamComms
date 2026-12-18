@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.6 (Draft)
+**Version:** 2.7 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -20,6 +20,7 @@
 | 2.4 | 2026-12-17 | Groups can be invite only (FR-17.5): only invited people join, and the group is hidden from the directory and from everyone outside it. |
 | 2.5 | 2026-12-17 | Callsign changes (FR-7.14–FR-7.16): every change is recorded, audited and emailed to the member; earlier callsigns are kept and found; a U.S. licensee's new callsign is checked against the licence data and the result shown to Administrators, without blocking the change. FR-7.2 updated. |
 | 2.6 | 2026-12-17 | A home location is optional (FR-7.11, FR-3.7): offered when accepting an invitation and in the profile; without one, distances aren't shown and the member isn't found in the operator search. |
+| 2.7 | 2026-12-18 | Assumption 8: version 1's data isn't moved; version 2 starts empty and members are re-invited. From the Phase 21 security review: FR-1.17, a revoked Event Administrator can't upgrade again until an Administrator allows it; NFR-2.5, wrong two-step codes count towards the lockout; FR-11.2, managers assign only people who asked to work the event or members of their own groups. |
 
 ---
 
@@ -94,7 +95,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-1.14 | Any Operator shall be able to upgrade their own account to Event Administrator, without approval, once they have set up two-step sign-in (FR-2.9) and accepted the Event Administrator agreement (which covers handling other members' contact details and conduct towards volunteers). The upgrade shall take effect immediately. | M |
 | FR-1.15 | The system shall record which version of the Event Administrator agreement each Event Administrator accepted, and when. When the agreement changes, an Event Administrator shall accept the new version before using Event Administrator rights again. | S |
 | FR-1.16 | An Event Administrator or Administrator who no longer has two-step sign-in set up shall keep only Operator rights until they set it up again. | M |
-| FR-1.17 | An Event Administrator shall be able to give up the role, and an Administrator shall be able to revoke it, with a reason that is emailed to the member. Events the member owned shall then be transferred (FR-4.16) or become read-only until an Administrator transfers them. | M |
+| FR-1.17 | An Event Administrator shall be able to give up the role, and an Administrator shall be able to revoke it, with a reason that is emailed to the member. Events the member owned shall then be transferred (FR-4.16) or become read-only until an Administrator transfers them. A member whose role an Administrator revoked shall not upgrade again until an Administrator allows it. | M |
 | FR-1.18 | An Event Administrator shall have, for the events they own and the events of groups they manage, every event permission: creating, editing, cancelling, copying, archiving, unarchiving, deleting and transferring events; stations, required gear and frequencies; documentation and guidelines; appointing Event Coordinators; inviting and linking Event Organizers; requests, staffing and schedules; messaging operators; attendance; and the event's audit trail. They shall have no rights over other events. | M |
 | FR-1.19 | An Administrator shall be able to: manage all accounts (deactivate, reactivate, archive, change sign-in email, reset two-step sign-in); grant and revoke roles; review invitation requests (FR-18); manage event types, gear categories, site settings, the Event Administrator agreement, and the privacy policy and terms of use; view the whole audit log; and view any event or group, suspend it, and transfer ownership of events. An Administrator shall not edit another member's event unless they are also one of its event managers. | M |
 | FR-1.20 | Administrators shall have every Event Administrator right (FR-1.18) without upgrading or accepting the Event Administrator agreement: they can create events, which they then own, and run the events they own. Losing the Administrator role leaves those rights only if the member is also an Event Administrator; otherwise their events become read-only until transferred (FR-1.17). | M |
@@ -321,7 +322,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-11.1 | An event manager shall be able to view, for the event, all requests including requested stations, availability windows, and the gear each operator offered. | M |
-| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may also assign operators who have not submitted a request. Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
+| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may assign operators who asked to work the event (an invited member accepts by asking), and active members of the groups the manager manages or belongs to even without a request; anyone else must be invited to the event first (FR-4.20). Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
 | FR-11.3 | The system shall show, for each station, whether its slots are filled for all of its open hours, highlight stations that are understaffed, and list the times each station still needs operators and how many. | M |
 | FR-11.4 | The system shall warn the event manager when assigning an operator to overlapping shifts (in any event) or to a time outside the operator's stated availability. When filling a time, the system shall offer each operator's hours cut to their stated availability. | S |
 | FR-11.5 | The system shall show each operator their assignments, including station, location, opening/closing times, required gear, and links to the event documentation. | M |
@@ -445,7 +446,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-2.2 | Passwords shall be stored only as salted hashes using a modern algorithm (e.g. Argon2id or bcrypt). | M |
 | NFR-2.3 | The system shall enforce role-based access control on the server for every request, including the event-level scope of Event Administrators, Event Coordinators and Event Organizers, group membership, and event visibility. Hiding elements in the user interface shall not be relied on for security. | M |
 | NFR-2.4 | The system shall protect against the OWASP Top 10 web application risks (e.g. injection, cross-site scripting, cross-site request forgery). | M |
-| NFR-2.5 | The system shall rate-limit login attempts and temporarily lock an account after repeated failed attempts. | M |
+| NFR-2.5 | The system shall rate-limit login attempts and temporarily lock an account after repeated failed attempts, counting wrong two-step codes as well as wrong passwords. | M |
 | NFR-2.6 | Personal contact information shall be visible only as permitted by FR-1.11, FR-7.6, FR-7.7, FR-7.8, FR-10.3 and FR-12.2, honoring each operator's contact-sharing choices. | M |
 | NFR-2.7 | Uploaded files shall be checked against allowed types and a maximum size (configurable, default 20 MB). | M |
 | NFR-2.8 | Invitation, invitation-request, password-reset and email-change tokens shall be generated randomly with at least 128 bits of entropy, and only a hash of each token shall be stored. | M |
@@ -476,7 +477,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 5. Event managers can see the full contact details of operators involved in their events regardless of the contact-sharing choices, because they need to reach volunteers. Contact sharing controls visibility to other operators, Event Organizers and group members only.
 6. Only U.S. licences are checked automatically at first. Operators elsewhere join through vouching, a member's invitation, or Administrator review.
 7. The user interface is in English. Translation is out of scope for version 2.
-8. Version 2 doesn't upgrade version 1's database in place. If version 1's data must be kept, a one-time script moves it to version 2.
+8. Version 2 doesn't upgrade version 1's database in place, and version 1's data isn't moved: version 2 starts empty and members are re-invited (owner decision, 2026-12-18).
 
 ## 18. Open Questions
 

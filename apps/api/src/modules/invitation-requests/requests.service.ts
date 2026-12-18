@@ -8,6 +8,7 @@ import type { Database } from '../../db/client.ts';
 import {
   invitationRequests,
   invitations,
+  requestFormUses,
   users,
   type InvitationRequest,
 } from '../../db/schema/index.ts';
@@ -80,17 +81,20 @@ export async function submitRequest(
 ): Promise<void> {
   const { db, config, sendEmail } = deps;
   const email = input.email.toLowerCase();
-  // FR-18.11: a few requests a day per address; the rest are quietly dropped.
+  // FR-18.11: a few uses a day per address, whatever they send; the rest are
+  // quietly dropped, so the form can't be used to flood someone's mailbox.
+  const emailHash = hashToken(email);
   const [recent] = await db
     .select({ n: sql<number>`count(*)::int` })
-    .from(invitationRequests)
+    .from(requestFormUses)
     .where(
       and(
-        sql`lower(${invitationRequests.email}) = ${email}`,
-        sql`${invitationRequests.createdAt} > now() - interval '1 day'`,
+        eq(requestFormUses.emailHash, emailHash),
+        sql`${requestFormUses.createdAt} > now() - interval '1 day'`,
       ),
     );
   if ((recent?.n ?? 0) >= MAX_REQUESTS_PER_EMAIL_PER_DAY) return;
+  await db.insert(requestFormUses).values({ emailHash });
 
   const [member] = await db
     .select({ id: users.id })
@@ -106,7 +110,8 @@ export async function submitRequest(
     });
     return;
   }
-  // An invitation already on its way: send it again with a fresh link.
+  // An invitation already on its way: send it again with a fresh link. An
+  // expired one isn't revived: its inviter let it lapse (FR-3.4).
   const [invited] = await db
     .select()
     .from(invitations)
@@ -115,6 +120,7 @@ export async function submitRequest(
         sql`lower(${invitations.email}) = ${email}`,
         isNull(invitations.acceptedAt),
         isNull(invitations.revokedAt),
+        sql`${invitations.expiresAt} > now()`,
       ),
     );
   if (invited) {
@@ -200,7 +206,7 @@ export async function approveRequest(
   // Someone may have invited them meanwhile: send that invitation again
   // (one open invitation per address), recording this approval on it.
   const [open] = await db
-    .select({ id: invitations.id })
+    .select({ id: invitations.id, expiresAt: invitations.expiresAt })
     .from(invitations)
     .where(
       and(
@@ -209,16 +215,21 @@ export async function approveRequest(
         isNull(invitations.revokedAt),
       ),
     );
-  const { invitation, token } = open
-    ? await refreshInvitationToken(db, open.id)
-    : await createInvitation(db, {
-        email: request.email,
-        role: 'operator',
-        eventIds: [],
-        invitedBy: method === 'admin' ? (approvedBy?.userId ?? null) : null,
-        approvalMethod: method,
-        approvedBy: approvedBy?.userId ?? null,
-      });
+  // A lapsed invitation (perhaps for another role) is set aside, not revived.
+  const lapsed = open && open.expiresAt.getTime() <= Date.now();
+  if (open && lapsed)
+    await db.update(invitations).set({ revokedAt: new Date() }).where(eq(invitations.id, open.id));
+  const { invitation, token } =
+    open && !lapsed
+      ? await refreshInvitationToken(db, open.id)
+      : await createInvitation(db, {
+          email: request.email,
+          role: 'operator',
+          eventIds: [],
+          invitedBy: method === 'admin' ? (approvedBy?.userId ?? null) : null,
+          approvalMethod: method,
+          approvedBy: approvedBy?.userId ?? null,
+        });
   await db
     .update(invitationRequests)
     .set({
@@ -480,6 +491,9 @@ export async function maintainRequests(deps: RequestDeps): Promise<void> {
         sql`${invitationRequests.createdAt} < now() - make_interval(days => ${CONFIRM_DAYS})`,
       ),
     );
+  await db
+    .delete(requestFormUses)
+    .where(sql`${requestFormUses.createdAt} < now() - interval '1 day'`);
   await db
     .delete(invitationRequests)
     .where(

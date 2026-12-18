@@ -11,7 +11,7 @@ import {
   OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
-import type { Event } from '../../db/schema/index.ts';
+import { invitations, type Event } from '../../db/schema/index.ts';
 
 describe('events (FR-4)', () => {
   let t: TestContext;
@@ -267,10 +267,25 @@ describe('events (FR-4)', () => {
 
     it('FR-3.11 a Coordinator links and unlinks Event Organizer accounts for their event', async () => {
       const org = await createUser(t.db, { kind: 'organizer', fullName: 'Morgan Organizer' });
-      const accounts = (await request(coordinator, 'GET', `/events/${event.id}/organizer-accounts`))
-        .json()
-        .accounts.map((a: { fullName: string }) => a.fullName);
-      expect(accounts).toEqual(['Morgan Organizer', 'Oakley Organizer']);
+      const listed = async () =>
+        (await request(coordinator, 'GET', `/events/${event.id}/organizer-accounts`))
+          .json()
+          .accounts.map((a: { fullName: string }) => a.fullName);
+      // Only organizers they already work with are offered, or can be linked.
+      expect(await listed()).toEqual(['Oakley Organizer']);
+      expect(
+        (await request(coordinator, 'PUT', `/events/${event.id}/organizers/${org.id}`)).statusCode,
+      ).toBe(404);
+      await t.db.insert(invitations).values({
+        email: org.email,
+        role: 'organizer',
+        tokenHash: 'accepted-organizer-invitation',
+        invitedBy: coordinatorId,
+        expiresAt: new Date(),
+        acceptedAt: new Date(),
+        acceptedUserId: org.id,
+      });
+      expect(await listed()).toEqual(['Morgan Organizer', 'Oakley Organizer']);
 
       expect(
         (await request(coordinator, 'PUT', `/events/${event.id}/organizers/${org.id}`)).statusCode,

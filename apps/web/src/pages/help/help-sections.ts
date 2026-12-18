@@ -33,6 +33,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/admin\/invitations/, 'invitations'],
   [/^\/admin\/requests/, 'requests-to-join'],
   [/^\/vouch/, 'requests-to-join'],
+  [/^\/report$/, 'profile'],
+  [/^\/accept-terms/, 'agreement'],
   [/^\/admin\/users/, 'users'],
   [/^\/admin\/operators/, 'operators'],
   [/^\/admin\/event-types/, 'event-types'],

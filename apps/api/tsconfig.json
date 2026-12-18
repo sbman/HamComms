@@ -5,5 +5,12 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["src", "test", "build.ts", "drizzle.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "build.ts",
+    "drizzle.config.ts",
+    "vitest.config.ts",
+    "vitest.load.config.ts"
+  ]
 }

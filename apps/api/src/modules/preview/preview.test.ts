@@ -212,6 +212,26 @@ describe('Administrator role preview (FR-1.13)', () => {
     expect((await call(asAdmin, 'GET', '/api/v1/users')).statusCode).toBe(403);
   });
 
+  it('FR-1.13 sample data shows groups, a verified club, several event types and accepted terms', async () => {
+    await start(asAdmin, { role: 'eventadmin', data: 'sample' });
+    const me = await session(asAdmin);
+    expect(me.termsNeeded).toBeUndefined();
+    const groups = (await call(asAdmin, 'GET', '/api/v1/groups')).json().groups as {
+      name: string;
+      kind: string;
+    }[];
+    expect(groups.map((g) => g.kind)).toEqual(expect.arrayContaining(['club', 'team']));
+    const types = new Set(
+      (
+        (await call(asAdmin, 'GET', '/api/v1/events')).json().events as { eventTypeName: string }[]
+      ).map((e) => e.eventTypeName),
+    );
+    expect(types.size).toBeGreaterThanOrEqual(3);
+
+    await start(asAdmin, { role: 'operator', data: 'sample' });
+    expect((await session(asAdmin)).termsNeeded).toBeUndefined();
+  });
+
   it('FR-1.13 a live Event Administrator preview has no events unless the Administrator owns some', async () => {
     const res = await start(asAdmin, { role: 'eventadmin', data: 'live' });
     expect(res.statusCode).toBe(200);

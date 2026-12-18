@@ -18,6 +18,7 @@ import {
   auditLog,
   emailChangeTokens,
   eventRequests,
+  invitations,
   events,
   files,
   gearCategories,
@@ -179,6 +180,21 @@ describe('privacy and policies (FR-21)', () => {
         endsAt: futureStation.closesAt,
       },
     ]);
+    await t.db.insert(eventRequests).values({
+      eventId: past.id,
+      userId: ownerAccount.id,
+      status: 'assigned',
+      availability: 'available',
+      notes: 'I live next to the start.',
+    });
+    await t.db.insert(invitations).values({
+      email: 'ea@example.org',
+      role: 'operator',
+      tokenHash: 'used-invitation',
+      expiresAt: new Date(),
+      acceptedAt: new Date(),
+      acceptedUserId: ownerAccount.id,
+    });
     await t.db.insert(reports).values({
       eventId: past.id,
       stationId: pastStation.id,
@@ -223,6 +239,17 @@ describe('privacy and policies (FR-21)', () => {
       .from(assignments)
       .where(eq(assignments.userId, ownerAccount.id));
     expect(left.map((a) => a.eventId)).toEqual([past.id]);
+    // Nothing else identifies them: kept requests lose their notes, the invitation its address.
+    const [kept] = await t.db
+      .select()
+      .from(eventRequests)
+      .where(eq(eventRequests.userId, ownerAccount.id));
+    expect(kept!.notes).toBeNull();
+    const accepted = await t.db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.acceptedUserId, ownerAccount.id));
+    expect(accepted[0]!.email).not.toContain('ea@example.org');
     // The report reads "Former member".
     const reportList = await call(admin, 'GET', `/reports?eventId=${past.id}`);
     expect(JSON.stringify(reportList.json())).toContain('Former member');

@@ -109,15 +109,19 @@ describe('two-step sign-in (FR-2.9)', () => {
 
   it('FR-2.9 TR-5.8 sets up an authenticator app and shows the recovery codes once', async () => {
     let status: MfaStatus = off;
+    let setupBody: unknown;
     fakeApi({
       ...signedInAs(parker),
       ...profile,
       'GET /api/v1/auth/mfa': () => Response.json(status),
-      'POST /api/v1/auth/mfa/setup': json({
-        secret: 'JBSWY3DPEHPK3PXP',
-        otpauthUrl: 'otpauth://totp/HamComms:parker?secret=JBSWY3DPEHPK3PXP',
-        qr: { size: 29, path: 'M4 4h1v1h-1z' },
-      }),
+      'POST /api/v1/auth/mfa/setup': (body) => {
+        setupBody = body;
+        return Response.json({
+          secret: 'JBSWY3DPEHPK3PXP',
+          otpauthUrl: 'otpauth://totp/HamComms:parker?secret=JBSWY3DPEHPK3PXP',
+          qr: { size: 29, path: 'M4 4h1v1h-1z' },
+        });
+      },
       'POST /api/v1/auth/mfa/enable': () => {
         status = { ...off, enabled: true, totp: true, recoveryCodesLeft: 10 };
         return Response.json({ recoveryCodes: ['abcde-fghjk', 'mnpqr-stuvw'] });
@@ -127,10 +131,14 @@ describe('two-step sign-in (FR-2.9)', () => {
     const { container } = renderApp('/profile');
 
     await user.click(await screen.findByRole('button', { name: 'Set up an authenticator app' }));
+    // Adding a way to sign in needs the password.
+    await user.type(await screen.findByLabelText('Your password'), 'my-password');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByRole('img', { name: 'QR code for your authenticator app' }),
     ).toBeInTheDocument();
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument();
+    expect(setupBody).toEqual({ password: 'my-password' });
     await expectNoAxeViolations(container);
     await user.type(screen.getByLabelText('Code from your app'), '123456');
     await user.click(screen.getByRole('button', { name: 'Turn on' }));
@@ -208,15 +216,19 @@ describe('two-step sign-in (FR-2.9)', () => {
     ]);
   });
 
-  it('FR-2.9 adds a security key with a name, then removes it with the password', async () => {
+  it('FR-2.9 adds a security key with a name and the password, then removes it with the password', async () => {
     supportSecurityKeys();
     let status: MfaStatus = off;
+    let optionsBody: unknown;
     const removed: unknown[] = [];
     fakeApi({
       ...signedInAs(parker),
       ...profile,
       'GET /api/v1/auth/mfa': () => Response.json(status),
-      'POST /api/v1/auth/mfa/security-keys/options': json({ challenge: 'add-challenge' }),
+      'POST /api/v1/auth/mfa/security-keys/options': (body) => {
+        optionsBody = body;
+        return Response.json({ challenge: 'add-challenge' });
+      },
       'POST /api/v1/auth/mfa/security-keys': (body) => {
         const { name } = body as { name: string };
         const key = { id: 'k1', name, createdAt: '2026-12-14T12:00:00Z', lastUsedAt: null };
@@ -238,9 +250,13 @@ describe('two-step sign-in (FR-2.9)', () => {
     expect(await screen.findByText(/Give the key a name/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Name for a new key'), 'Blue YubiKey');
     await user.click(screen.getByRole('button', { name: 'Add security key' }));
+    expect(await screen.findByText('Enter your password.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Password to add a key'), 'my-password');
+    await user.click(screen.getByRole('button', { name: 'Add security key' }));
     expect(await screen.findByRole('list', { name: 'Recovery codes' })).toHaveTextContent(
       'abcde-fghjk',
     );
+    expect(optionsBody).toEqual({ password: 'my-password' });
     await user.click(screen.getByRole('button', { name: 'I’ve saved them' }));
     const keys = await screen.findByRole('list', { name: 'Your security keys' });
     expect(keys).toHaveTextContent('Blue YubiKey');

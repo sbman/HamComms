@@ -25,6 +25,7 @@
     "audit:purge": "pnpm --filter @hamcomms/api audit:purge",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:load": "pnpm --filter @hamcomms/api test:load",
     "test:e2e": "pnpm --filter @hamcomms/web test:e2e",
     "test:e2e:prod": "pnpm build && pnpm --filter @hamcomms/web test:e2e:prod",
     "typecheck": "pnpm -r typecheck",

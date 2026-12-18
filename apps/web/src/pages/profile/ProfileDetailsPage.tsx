@@ -164,7 +164,7 @@ export function ProfileDetailsPage() {
 
       <ChangeEmail email={user.email} />
       <ChangePassword />
-      <TwoStepSignIn />
+      <TwoStepSignIn email={user.email} />
       {user.kind === 'operator' && <EventAdminSummary />}
       <YourDataSection email={user.email} />
 

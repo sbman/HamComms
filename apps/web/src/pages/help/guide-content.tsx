@@ -61,16 +61,24 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             On <strong>Settings</strong>, enter the organization’s name, upload a logo, and check
             the default time zone for new events, the T-shirt sizes, how long invitations last, the
-            inactivity sign-out time and how long reports stay editable. See{' '}
+            inactivity sign-out time, how long reports stay editable and the retention periods. See{' '}
             <a href="#settings">Settings</a>.
+          </li>
+          <li>
+            Publish the reviewed <strong>Terms of use</strong> and <strong>Privacy policy</strong>{' '}
+            (see <a href="#agreement">The Event Administrator agreement</a>, which works the same
+            way).
           </li>
           <li>
             Invite a <strong>second Administrator</strong>, so the organization never depends on one
             person.
           </li>
           <li>
-            Check the <a href="#gear-categories">Gear categories</a> and the{' '}
-            <a href="#agreement">Event Administrator agreement</a>, then invite your operators.
+            Check the <a href="#gear-categories">Gear categories</a>, the{' '}
+            <a href="#event-types">Event types</a> and the{' '}
+            <a href="#agreement">Event Administrator agreement</a>, then invite your first members.
+            After that, people can also ask to join (see{' '}
+            <a href="#requests-to-join">Requests to join</a>).
           </li>
         </ol>
         <h3>Using this guide</h3>
@@ -112,15 +120,18 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <a href="#event-admins">Event Administrators</a>). They create events and have every
             right over the events they own: details, stations, Coordinators, Event Organizers,
             staffing, copying, cancelling, archiving, deleting and transferring. They have no rights
-            over other people’s events.
+            over other people’s events. Event Administrators can also create groups and be their{' '}
+            <strong>Group Managers</strong>, running the events a group owns (see{' '}
+            <a href="#groups">Groups</a>).
           </li>
           <li>
-            <strong>Administrator</strong>: runs HamComms: accounts and roles, gear categories,
-            event types, settings, the Event Administrator agreement, the archive and the audit log.
-            Administrators can also do everything an Event Administrator can, without upgrading:
-            create events and run the ones they own. They can see every event, suspend one, or
-            transfer it to another Event Administrator, but they don’t edit someone else’s event
-            unless they also manage it.
+            <strong>Administrator</strong>: runs HamComms: accounts and roles, requests to join,
+            club applications, gear categories, event types, settings, the terms of use, privacy
+            policy and Event Administrator agreement, retention, reports from members, the archive
+            and the audit log. Administrators can also do everything an Event Administrator can,
+            without upgrading: create events and run the ones they own. They can see every event,
+            suspend one, or transfer it to another Event Administrator, but they don’t edit someone
+            else’s event unless they also manage it.
           </li>
         </ul>
         <p>
@@ -176,14 +187,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Lockout and signing out</h3>
         <ul>
           <li>
-            After 5 wrong passwords in a row, the account is locked for 15 minutes. The lock lifts
-            by itself; nobody needs to do anything.
+            After 5 wrong passwords or two-step codes in a row, the account is locked for 15
+            minutes. The lock lifts by itself; nobody needs to do anything.
           </li>
           <li>
             HamComms signs people out after a period without activity, set in{' '}
             <a href="#settings">Settings</a> (30 minutes unless you change it).
           </li>
-          <li>Changing your password signs you out on your other devices.</li>
+          <li>
+            Changing your password signs you out on your other devices, and cancels a sign-in email
+            change that hasn’t been confirmed yet.
+          </li>
         </ul>
         <h3>Two-step sign-in</h3>
         <p>
@@ -210,7 +224,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           When signing in, after the password HamComms asks for a security key (
           <strong>Use security key</strong>) or a code from the app or a recovery code (
           <strong>Sign in with code</strong>). This second step must be finished within a few
-          minutes. Removing a method or making new recovery codes needs your password.
+          minutes. Adding or removing a method, or making new recovery codes, needs your password.
         </p>
         <h3>Required for Administrators and Event Administrators</h3>
         <p>
@@ -222,8 +236,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           If someone loses their phone or key and has no other method or recovery code, use{' '}
           <strong>Reset two-step</strong> on the <a href="#users">Users</a> page. This removes their
-          authenticator app, security keys and recovery codes, so make sure you are really dealing
-          with them. They can set it up again on their Profile.
+          authenticator app, security keys and recovery codes, signs them out everywhere and emails
+          them, so make sure you are really dealing with them. They can set it up again on their
+          Profile.
         </p>
       </>
     ),
@@ -1030,8 +1045,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Assign an operator</strong>: set the hours to fill, then choose{' '}
             <strong>Assign</strong> next to a person. The list shows people who requested the event;
-            search by name or callsign, or choose <strong>Show everyone</strong>. Each person gets
-            those hours cut to what they said they can work.
+            search by name or callsign, or choose <strong>Include my groups</strong> to add the
+            members of the groups you manage or belong to. You can assign only these people: to
+            staff anyone else, invite them to the event (see{' '}
+            <a href="#event-invitations">Event invitations</a>) and assign them once they ask to
+            work it. Each person gets those hours cut to what they said they can work.
           </li>
         </ul>
         <h3>Warnings and capacity</h3>
@@ -1161,8 +1179,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <h3>Reading and searching</h3>
         <p>
-          All operators can read all reports; Event Organizers can’t. <strong>Reports</strong> in
-          the side menu (reached from Mine on a phone) lists every report, newest first. Search with{' '}
+          An event’s reports are read by its managers, the operators assigned to it and the members
+          of the group that owns it, and by everyone when its Event Administrator shares them. Event
+          Organizers can’t read them. <strong>Reports</strong> in the side menu (reached from Mine
+          on a phone) lists the reports you can read, newest first. Search with{' '}
           <strong>Search the text</strong>, which also finds related word forms (“battery” finds
           “batteries”), and filter by Event, Station, Author and event dates.
         </p>
@@ -1384,7 +1404,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Remove Event Admin</strong>: takes away the Event Administrator role. Give a
             reason when asked; it is emailed to them. Events they owned become read-only until you
             transfer them (see <a href="#event-admins">Event Administrators</a>). Members become
-            Event Administrators themselves, from their Profile.
+            Event Administrators themselves, from their Profile, but not after you’ve removed the
+            role: <strong>Allow Event Admin</strong> lets them upgrade again (they accept the
+            agreement themselves).
           </li>
           <li>
             <strong>Deactivate</strong>: signs the person out and stops them signing in until you{' '}
@@ -1392,8 +1414,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Reset two-step</strong>: removes the person’s authenticator app, security keys
-            and recovery codes, for someone who has lost all of them. Do this only when you’re sure
-            it’s them. They can set it up again on their Profile.
+            and recovery codes, for someone who has lost all of them, signs them out everywhere and
+            emails them. Do this only when you’re sure it’s them. They can set it up again on their
+            Profile.
           </li>
           <li>
             <strong>Archive</strong>: signs the person out, stops them signing in and takes them out
@@ -1896,7 +1919,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               </td>
             </tr>
             <tr>
-              <td>Someone is locked out after wrong passwords</td>
+              <td>Someone is locked out after wrong passwords or codes</td>
               <td>The lock lifts by itself after 15 minutes.</td>
             </tr>
             <tr>

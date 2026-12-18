@@ -163,6 +163,13 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const user = await me(actor.userId);
       if (user.kind !== 'operator')
         throw new AppError(400, 'NOT_AN_OPERATOR', 'Only operator accounts can run events.');
+      // FR-1.17: an Administrator's removal stands until an Administrator lifts it.
+      if (user.eventAdminRevokedAt && !user.isEventAdmin)
+        throw new AppError(
+          403,
+          'EVENT_ADMIN_REVOKED',
+          'An Administrator removed your Event Administrator role. Ask an Administrator if you want to run events again.',
+        );
       // FR-1.14, FR-2.9: two-step sign-in first.
       if (!(await hasSecondFactor(db, user)))
         throw new AppError(
@@ -252,6 +259,10 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const { reason } = request.body;
       const owned = await db.transaction(async (tx) => {
         const n = await endEventAdmin(tx, user);
+        await tx
+          .update(users)
+          .set({ eventAdminRevokedAt: new Date() })
+          .where(eq(users.id, user.id));
         await recordAudit(tx, actor, {
           action: 'update',
           entityType: 'user',
@@ -265,6 +276,35 @@ export const eventAdminRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       await sendEmail({
         to: user.email,
         ...eventAdminRevokedEmail({ organizationName, reason, ownedEvents: owned }),
+      });
+      return { ok: true as const };
+    },
+  );
+
+  app.delete(
+    '/users/:id/revoke-event-admin',
+    {
+      config: { access: 'admin' },
+      schema: {
+        tags: ['users'],
+        summary: 'Let someone whose Event Administrator role was removed upgrade again (FR-1.17)',
+        params: z.object({ id: z.uuid() }),
+        response: { 200: z.object({ ok: z.literal(true) }), ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const user = await me(request.params.id);
+      if (!user.eventAdminRevokedAt) return { ok: true as const };
+      await db.transaction(async (tx) => {
+        await tx.update(users).set({ eventAdminRevokedAt: null }).where(eq(users.id, user.id));
+        await recordAudit(tx, actor, {
+          action: 'update',
+          entityType: 'user',
+          entityId: user.id,
+          label: user.fullName,
+          changes: { eventAdminRevoked: [true, false] },
+        });
       });
       return { ok: true as const };
     },

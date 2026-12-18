@@ -25,10 +25,12 @@ import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import {
   assignments,
   callsignChanges,
+  emailChangeTokens,
   eventInvitations,
   eventRequests,
   gearCategories,
   gearItems,
+  passwordResetTokens,
   users,
 } from '../../db/schema/index.ts';
 import { diff, recordAudit } from '../../lib/audit.ts';
@@ -380,7 +382,11 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps
       if (!user) throw notFound('Person not found.');
       const profile = toProfile(user, await previousCallsigns(db, user));
       // An event manager needs to reach them, not to know where they live.
-      if (!can.manageProfiles(actor)) profile.mailingAddress = null;
+      // FR-7.11: a home location is never shown to anyone but the member.
+      if (!can.manageProfiles(actor)) {
+        profile.mailingAddress = null;
+        profile.homeLocation = null;
+      }
       return {
         profile,
         gear: await listGear(db, user.id),
@@ -410,6 +416,15 @@ export const operatorRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps
       const [user] = await db.select().from(users).where(eq(users.id, request.params.id));
       if (!user) throw notFound('Person not found.');
       const updated = await updateProfile(db, user, request.body);
+      // FR-7.6: links sent to the old address stop working.
+      if (updated.email.toLowerCase() !== user.email.toLowerCase()) {
+        await db
+          .delete(passwordResetTokens)
+          .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+        await db
+          .delete(emailChangeTokens)
+          .where(and(eq(emailChangeTokens.userId, user.id), isNull(emailChangeTokens.usedAt)));
+      }
       // FR-7.14: the callsign has its own audit entry, notice and licence check.
       await recordCallsignChange(deps, user, updated, requireActor(request));
       await recordAudit(db, requireActor(request), {

@@ -47,7 +47,11 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
 
   /** Adds a key for a signed-in user; returns the response. */
   async function addKey(who: SignedIn, key: SoftKey, name = 'Blue YubiKey') {
-    const options = (await call(who, 'POST', '/api/v1/auth/mfa/security-keys/options')).json();
+    const options = (
+      await call(who, 'POST', '/api/v1/auth/mfa/security-keys/options', {
+        password: TEST_PASSWORD,
+      })
+    ).json();
     return call(who, 'POST', '/api/v1/auth/mfa/security-keys', {
       name,
       response: key.register(options),
@@ -68,7 +72,11 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
 
   it('FR-2.9 adds a security key, which then completes signing in', async () => {
     const key = new SoftKey();
-    const options = (await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys/options')).json();
+    const options = (
+      await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys/options', {
+        password: TEST_PASSWORD,
+      })
+    ).json();
     expect(options.rp).toEqual({ id: 'localhost', name: 'HamComms' });
     expect(options.authenticatorSelection).toMatchObject({ userVerification: 'discouraged' });
 
@@ -148,7 +156,11 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
     expect((await addKey(asUser, key, 'Same key again')).statusCode).toBe(409);
 
     // The registration challenge works once.
-    const options = (await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys/options')).json();
+    const options = (
+      await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys/options', {
+        password: TEST_PASSWORD,
+      })
+    ).json();
     const other = new SoftKey();
     const answer = other.register(options);
     await call(asUser, 'POST', '/api/v1/auth/mfa/security-keys', { name: 'One', response: answer });
@@ -171,7 +183,9 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
     const { key: added } = (await addKey(asUser, key)).json();
 
     // An authenticator app added later keeps the same recovery codes.
-    const setup = (await call(asUser, 'POST', '/api/v1/auth/mfa/setup')).json();
+    const setup = (
+      await call(asUser, 'POST', '/api/v1/auth/mfa/setup', { password: TEST_PASSWORD })
+    ).json();
     const enabled = await call(asUser, 'POST', '/api/v1/auth/mfa/enable', {
       code: codeFor(setup.secret),
     });
@@ -249,7 +263,9 @@ describe('security keys (FR-2.9, TR-5.8)', () => {
     // Without a key, the key sign-in options aren't offered.
     const plain = await createUser(t.db, {});
     const asPlain = await signIn(t.app, plain.email);
-    const setup = (await call(asPlain, 'POST', '/api/v1/auth/mfa/setup')).json();
+    const setup = (
+      await call(asPlain, 'POST', '/api/v1/auth/mfa/setup', { password: TEST_PASSWORD })
+    ).json();
     await call(asPlain, 'POST', '/api/v1/auth/mfa/enable', { code: codeFor(setup.secret) });
     const { mfaChallenge: challenge } = (await login(plain.email)).json();
     const noKeys = await call(null, 'POST', '/api/v1/auth/login/security-key/options', {

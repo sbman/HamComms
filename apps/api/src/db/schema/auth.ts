@@ -80,6 +80,8 @@ export const users = pgTable(
     closedAt: timestamptz(),
     /** FR-15.15: when the dormant-account notice was sent; cleared on sign-in. */
     closureNoticeSentAt: timestamptz(),
+    /** FR-1.17: an Administrator removed the Event Administrator role; no self-upgrade until lifted. */
+    eventAdminRevokedAt: timestamptz(),
     archivedAt: archivedAt(),
     failedLoginCount: integer().notNull().default(0),
     lockedUntil: timestamptz(),

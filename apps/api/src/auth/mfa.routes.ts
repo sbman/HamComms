@@ -137,7 +137,9 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
       config: { access: 'authenticated' },
       schema: {
         tags: ['auth'],
-        summary: 'Start setting up an authenticator app: a new secret and QR code (FR-2.9)',
+        summary:
+          'Start setting up an authenticator app, with your password: a new secret and QR code (FR-2.9)',
+        body: mfaPasswordSchema,
         response: {
           200: z.object({
             secret: z.string(),
@@ -151,6 +153,8 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
     async (request): Promise<MfaSetup> => {
       const user = await me(requireActor(request).userId);
       if (user.totpEnabledAt) throw conflict('An authenticator app is already set up.');
+      // Adding a way to sign in needs the password, like removing one.
+      await checkPassword(user, request.body.password);
       const secret = newTotpSecret();
       await db
         .update(users)
@@ -279,13 +283,16 @@ export const mfaRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
       config: { access: 'authenticated' },
       schema: {
         tags: ['auth'],
-        summary: 'Start adding a security key: WebAuthn options for the browser (FR-2.9)',
-        response: { 200: z.record(z.string(), z.unknown()) },
+        summary:
+          'Start adding a security key, with your password: WebAuthn options for the browser (FR-2.9)',
+        body: mfaPasswordSchema,
+        response: { 200: z.record(z.string(), z.unknown()), ...errors },
       },
     },
     async (request) => {
       const actor = requireActor(request);
       const user = await me(actor.userId);
+      await checkPassword(user, request.body.password);
       const existing = await db.select().from(securityKeys).where(eq(securityKeys.userId, user.id));
       const options = await registrationOptions(await rp(), user, existing);
       // The challenge belongs to this session and works once, for a few minutes.

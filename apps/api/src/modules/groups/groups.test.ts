@@ -442,6 +442,10 @@ describe('verified clubs (FR-17.15–FR-17.21)', () => {
       open: true,
     });
     await call(null, 'POST', '/club-confirmations', { token, answer: 'confirmed' });
+    // Answered once: the link can't flip the answer.
+    expect(
+      (await call(null, 'POST', '/club-confirmations', { token, answer: 'denied' })).statusCode,
+    ).toBe(409);
     const reviewed = (await call(asAdmin, 'GET', `/admin/club-applications/${id}`)).json()
       .application;
     expect(reviewed.confirmation).toMatchObject({ answer: 'confirmed' });

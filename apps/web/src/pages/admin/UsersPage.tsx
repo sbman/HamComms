@@ -5,7 +5,7 @@ import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index
 import { useArchiveChange } from '../../lib/admin.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
-import { useRevokeEventAdmin } from '../../lib/event-admin.ts';
+import { useLiftEventAdminRevocation, useRevokeEventAdmin } from '../../lib/event-admin.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 const USERS_KEY = ['users'];
@@ -47,6 +47,7 @@ export function UsersPage() {
 
   const archive = useArchiveChange();
   const revoke = useRevokeEventAdmin();
+  const lift = useLiftEventAdminRevocation();
   const revokeEventAdmin = (user: UserSummary) => {
     // FR-1.17: the reason is emailed to them.
     const reason = window.prompt(
@@ -172,6 +173,30 @@ export function UsersPage() {
                           onClick={() => revokeEventAdmin(u)}
                         >
                           Remove Event Admin <span className="sr-only">({u.fullName})</span>
+                        </button>
+                      )}
+                      {!u.isEventAdmin && u.eventAdminRevoked && (
+                        <button
+                          type="button"
+                          className={action}
+                          disabled={lift.isPending}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Let ${u.fullName} become an Event Administrator again? They still have to accept the agreement themselves.`,
+                              )
+                            )
+                              lift.mutate(u.id, {
+                                onError: (error) =>
+                                  setMessage(
+                                    error instanceof ApiError
+                                      ? error.message
+                                      : 'The change could not be saved.',
+                                  ),
+                              });
+                          }}
+                        >
+                          Allow Event Admin <span className="sr-only">({u.fullName})</span>
                         </button>
                       )}
                       <button

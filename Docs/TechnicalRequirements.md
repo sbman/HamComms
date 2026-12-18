@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.1 (Draft)
+**Version:** 2.2 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -11,6 +11,7 @@
 | 0.1 | 2026-12-01 | Initial draft. Version 1 of the application (RaceOrg) was built to it, with the decisions recorded in CLAUDE.md. |
 | 2.0 | 2026-12-16 | Renamed HamComms; races become events. Removal of expired events and audit entries (TR-4.15, TR-4.16). New Section 14, outside services: the licence check (callook.info live, with the FCC's weekly file as a backup), geocoding with Nominatim, and distance search with PostgreSQL's `cube` and `earthdistance` extensions. Authorization extended to Event Administrators, groups and event visibility; public endpoints; required two-step sign-in. |
 | 2.1 | 2026-12-17 | TR-5.21: one server-side visibility rule for events (Public, Group, Invite only) used by every list, search, count and page. TR-13.6: the one-request-a-second limit is kept by a slot reserved in the database rather than a job-queue worker. TR-13.8: county or district, and city or town. |
+| 2.2 | 2026-12-18 | TR-4.14: version 1's data isn't moved; no migration script. |
 
 ---
 
@@ -122,7 +123,7 @@ HamComms is a **modular monolith**: one backend application, one database, and o
 | TR-4.11 | The application shall connect with a database user that has only the permissions it needs. It shall not connect as a superuser. | NFR-2.3 |
 | TR-4.12 | Distance search shall use PostgreSQL's `cube` and `earthdistance` extensions (both part of PostgreSQL's standard contrib modules, created by a migration as the owner role): points stored as latitude and longitude, a GiST index on `ll_to_earth(latitude, longitude)`, and `earth_box` with `earth_distance` for "within N km" queries. PostGIS shall not be required. | FR-19.1, NFR-3.2 |
 | TR-4.13 | Home locations shall be rounded to two decimal places of latitude and longitude (about 1 km) before they are stored. | FR-7.11, NFR-2.11 |
-| TR-4.14 | Version 2 shall start a new migration history. Version 1 data, if kept, shall be moved by a one-time script that reads a version 1 database and writes through version 2's schema. | Assumption 8 |
+| TR-4.14 | Version 2 shall start a new migration history. Version 1 data is not moved: version 2 starts with an empty database and members are re-invited (owner decision, 2026-12-18). | Assumption 8 |
 | TR-4.15 | Removing an event (FR-15.12) shall write its history entries and delete its rows in one transaction, then delete its stored files through the job queue, retried until done, so a failure can't leave files without records or records pointing at missing files. | FR-15.12 |
 | TR-4.16 | Audit entries older than the retention period shall be removed by a command-line maintenance command (e.g. `hamcomms purge-audit`) that connects as the owner role, because the application's role can't delete audit rows (TR-4.10). It should run as a monthly scheduled job where the deployment provides the owner's credentials. | FR-15.9, FR-16.3 |
 

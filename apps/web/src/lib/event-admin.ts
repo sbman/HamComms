@@ -153,3 +153,13 @@ export function useRevokeEventAdmin() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
 }
+
+/** An Administrator lets someone whose role they removed upgrade again (FR-1.17). */
+export function useLiftEventAdminRevocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api(`/api/v1/users/${userId}/revoke-event-admin`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  });
+}

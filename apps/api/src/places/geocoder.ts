@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { CachedPlace } from '../db/schema/index.ts';
 
 /**
@@ -16,15 +17,20 @@ export const noGeocoder: Geocoder = {
   search: () => Promise.reject(new GeocoderUnavailable('Place lookup is turned off.')),
 };
 
-interface NominatimResult {
-  lat: string;
-  lon: string;
-  display_name: string;
-  address?: Record<string, string | undefined>;
-}
+/** One Nominatim result; results that don't fit are dropped (NFR-3.7). */
+const nominatimResult = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lon: z.coerce.number().min(-180).max(180),
+  display_name: z.string().min(1).max(500),
+  address: z.record(z.string(), z.unknown()).optional(),
+});
 
 /** The place's divisions from Nominatim's address details (TR-13.8). */
-function region(address: Record<string, string | undefined> = {}) {
+function region(raw: Record<string, unknown> = {}) {
+  // Only short strings are kept; anything else is treated as missing.
+  const address: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(raw))
+    if (typeof value === 'string' && value.length <= 200) address[key] = value;
   const code = address['ISO3166-2-lvl4'] ?? address['ISO3166-2-lvl3'] ?? null;
   const name = address.state ?? address.province ?? address.region ?? null;
   return {
@@ -62,13 +68,26 @@ export function createNominatimGeocoder(baseUrl: string, appUrl: string): Geocod
         throw new GeocoderUnavailable(`Place lookup failed: ${String(err)}`);
       }
       if (!res.ok) throw new GeocoderUnavailable(`Place lookup answered ${res.status}.`);
-      const results = (await res.json()) as NominatimResult[];
-      return results.map((r) => ({
-        label: r.display_name,
-        latitude: Number(r.lat),
-        longitude: Number(r.lon),
-        ...region(r.address),
-      }));
+      let body: unknown;
+      try {
+        body = await res.json();
+      } catch {
+        throw new GeocoderUnavailable('Place lookup sent an unreadable reply.');
+      }
+      if (!Array.isArray(body))
+        throw new GeocoderUnavailable('Place lookup sent an unexpected reply.');
+      return body.slice(0, 5).flatMap((item) => {
+        const r = nominatimResult.safeParse(item);
+        if (!r.success) return [];
+        return [
+          {
+            label: r.data.display_name,
+            latitude: r.data.lat,
+            longitude: r.data.lon,
+            ...region(r.data.address),
+          },
+        ];
+      });
     },
   };
 }

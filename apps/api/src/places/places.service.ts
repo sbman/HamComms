@@ -38,11 +38,15 @@ async function waitForSlot(db: Database): Promise<void> {
       set: {
         nextAt: sql`greatest(${serviceThrottle.nextAt}, now()) + ${`${MIN_GAP_MS} milliseconds`}::interval`,
       },
+      // Only reserve a slot that will be used: a refused lookup mustn't push
+      // everyone else's further away.
+      setWhere: sql`${serviceThrottle.nextAt} <= now() + ${`${MAX_WAIT_MS} milliseconds`}::interval`,
     })
     .returning({
       waitMs: sql<number>`extract(epoch from (${serviceThrottle.nextAt} - now())) * 1000 - ${MIN_GAP_MS}`,
     });
-  const wait = Math.max(0, Number(row?.waitMs ?? 0));
+  if (!row) throw new GeocoderUnavailable('Place lookup is busy. Try again shortly.');
+  const wait = Math.max(0, Number(row.waitMs));
   if (wait > MAX_WAIT_MS) throw new GeocoderUnavailable('Place lookup is busy. Try again shortly.');
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 }

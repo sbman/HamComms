@@ -17,6 +17,9 @@ import {
   eventRequests,
   events,
   stationGear,
+  assignments,
+  groupMembers,
+  groups,
   type Event,
   type StationRow,
   type User,
@@ -63,6 +66,11 @@ describe('staffing (FR-11)', () => {
     coordinator = await signIn(t.app, c.email);
     parker = await createUser(t.db, { fullName: 'Parker Operator', mobilePhone: '555-0101' });
     quinn = await createUser(t.db, { fullName: 'Quinn Operator', contactSharing: true });
+    // FR-11.2: the Coordinator may assign members of their group without a request.
+    const [team] = await t.db.insert(groups).values({ name: 'Ridgeline Team' }).returning();
+    await t.db
+      .insert(groupMembers)
+      .values([c.id, parker.id, quinn.id].map((userId) => ({ groupId: team!.id, userId })));
     asParker = await signIn(t.app, parker.email);
     asQuinn = await signIn(t.app, quinn.email);
     t.emails.length = 0;
@@ -125,6 +133,22 @@ describe('staffing (FR-11)', () => {
     expect(t.emails.at(-1)!.subject).toContain('removed');
   });
 
+  it('FR-11.2 assigns only people who asked to work the event or are in the manager’s groups', async () => {
+    const stranger = await createUser(t.db, { fullName: 'Sam Stranger' });
+    const names = async () =>
+      (await call(coordinator, 'GET', `/events/${event.id}/stations/${ridgeTop.id}/candidates`))
+        .json()
+        .candidates.map((c: { fullName: string }) => c.fullName);
+    expect(await names()).not.toContain('Sam Stranger');
+    const refused = await assign(ridgeTop.id, stranger.id);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().error.code).toBe('NOT_ASSIGNABLE');
+    // Once they ask to work it (as an invited member does), they can be assigned.
+    await request(await signIn(t.app, stranger.email));
+    expect(await names()).toContain('Sam Stranger');
+    expect((await assign(ridgeTop.id, stranger.id)).statusCode).toBe(201);
+  });
+
   it('TR-4.6 never overfills a station, even when two managers assign at once', async () => {
     const results = await Promise.all([
       assign(lookout.id, parker.id),
@@ -169,6 +193,32 @@ describe('staffing (FR-11)', () => {
     expect(late.json().error.message).toContain('Available only');
     // Confirmed, it goes ahead.
     expect((await assign(lookout.id, parker.id, true)).statusCode).toBe(201);
+  });
+
+  it('FR-7.7 TR-5.21 candidates show contacts only for people working the event, and never name others’ events', async () => {
+    // Parker works another event, by another Event Administrator, at the same hours.
+    const other = await createEvent(t.db, 'Private Exercise');
+    const otherStation = await createStation(t.db, other.id, { number: 7, name: 'Hilltop' });
+    await t.db.insert(assignments).values({
+      eventId: other.id,
+      stationId: otherStation.id,
+      userId: parker.id,
+      startsAt: otherStation.opensAt,
+      endsAt: otherStation.closesAt,
+    });
+    const { candidates } = (
+      await call(coordinator, 'GET', `/events/${event.id}/stations/${ridgeTop.id}/candidates`)
+    ).json();
+    const p = candidates.find((c: { userId: string }) => c.userId === parker.id);
+    expect(p).toMatchObject({ fullName: 'Parker Operator', email: null, phone: null });
+    expect(p.warnings[0].message).toMatch(/^Already working another event/);
+    expect(JSON.stringify(p.warnings)).not.toContain('Private Exercise');
+    // Once they ask to work it, the event's managers see their details.
+    await request(asParker);
+    const after = (
+      await call(coordinator, 'GET', `/events/${event.id}/stations/${ridgeTop.id}/candidates`)
+    ).json().candidates;
+    expect(after.find((c: { userId: string }) => c.userId === parker.id).email).toBe(parker.email);
   });
 
   it('FR-11.2 FR-11.3 staffs part of a station, leaving the rest for someone else', async () => {

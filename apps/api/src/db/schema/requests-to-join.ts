@@ -82,3 +82,17 @@ export const fccLicences = pgTable('fcc_licences', {
 });
 
 export type InvitationRequest = typeof invitationRequests.$inferSelect;
+
+/**
+ * Every use of the request form, by a hash of the address, for the daily
+ * limit per address (FR-18.11) whatever the form then sends. Kept a day.
+ */
+export const requestFormUses = pgTable(
+  'request_form_uses',
+  {
+    id: id(),
+    emailHash: text().notNull(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [index('request_form_uses_email_hash').on(t.emailHash, t.createdAt)],
+);

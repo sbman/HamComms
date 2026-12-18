@@ -417,6 +417,25 @@ describe('invitations (FR-3)', () => {
       expect(asAdmin.statusCode).toBe(403);
     });
 
+    it('NFR-2.9 a member can’t use invitations to find out who has an account', async () => {
+      const existing = await createUser(t.db, { email: 'already@example.org' });
+      const member = await signIn(t.app, (await createUser(t.db, { createdAt: LONG_AGO })).email);
+      t.emails.length = 0;
+      const known = await invite(member, { emails: [existing.email], role: 'operator' });
+      const unknown = await invite(member, { emails: ['nobody@example.org'], role: 'operator' });
+      expect(known.statusCode).toBe(unknown.statusCode);
+      expect(known.json()).toEqual(unknown.json());
+      // Nothing is sent to, or created for, the existing member.
+      expect(t.emails.map((m) => m.to)).toEqual(['nobody@example.org']);
+      expect(
+        await t.db.select().from(invitations).where(eq(invitations.email, existing.email)),
+      ).toEqual([]);
+      // Administrators, who see every account, are told.
+      expect(
+        (await invite(admin, { emails: [existing.email], role: 'operator' })).json().error.code,
+      ).toBe('ALREADY_INVITED');
+    });
+
     it('FR-3.12 Administrators aren’t limited, and their invitations are recorded as theirs', async () => {
       const emails = Array.from({ length: 12 }, (_, i) => `crew${i}@example.org`);
       expect((await invite(admin, { emails, role: 'operator' })).statusCode).toBe(201);

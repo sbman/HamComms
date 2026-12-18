@@ -115,7 +115,8 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
     async (request) => {
       const actor = requireActor(request);
-      const event = await loadEvent(db, actor, request.params.id);
+      // FR-15.6: archived and ownerless events stay read-only.
+      const event = await loadEvent(db, actor, request.params.id, { write: true });
       if (!can.administerEvent(actor, event.id))
         throw forbidden('Only the event’s Event Administrator can share its reports.');
       if (event.reportsShared === request.body.shared) return { ok: true as const };

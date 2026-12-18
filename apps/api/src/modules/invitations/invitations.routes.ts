@@ -198,18 +198,24 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
 
       // FR-3.5: no invitations to existing accounts, and one open invitation per address.
       const { withAccount, alreadyInvited } = await conflictingEmails(db, emails);
-      const fields: Record<string, string> = {};
-      emails.forEach((email, i) => {
-        if (withAccount.has(email)) fields[`emails.${i}`] = `${email} already has an account.`;
-        else if (alreadyInvited.has(email)) {
-          fields[`emails.${i}`] = `${email} already has an open invitation; resend it instead.`;
+      // NFR-2.9: only Administrators (who see every account) are told which
+      // addresses already have one; for others those are skipped silently, so
+      // the form can't be used to find out who is a member.
+      if (actor.isAdmin) {
+        const fields: Record<string, string> = {};
+        emails.forEach((email, i) => {
+          if (withAccount.has(email)) fields[`emails.${i}`] = `${email} already has an account.`;
+          else if (alreadyInvited.has(email)) {
+            fields[`emails.${i}`] = `${email} already has an open invitation; resend it instead.`;
+          }
+        });
+        if (Object.keys(fields).length > 0) {
+          throw new AppError(409, 'ALREADY_INVITED', 'Some addresses can’t be invited.', fields);
         }
-      });
-      if (Object.keys(fields).length > 0) {
-        throw new AppError(409, 'ALREADY_INVITED', 'Some addresses can’t be invited.', fields);
       }
 
       for (const email of emails) {
+        if (withAccount.has(email) || alreadyInvited.has(email)) continue;
         const { invitation, token } = await createInvitation(db, {
           email,
           role,

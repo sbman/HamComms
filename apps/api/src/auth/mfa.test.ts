@@ -54,14 +54,24 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
 
   /** Turns two-step sign-in on for a signed-in user; returns the secret and recovery codes. */
   async function enable(who: SignedIn) {
-    const setup = (await call(who, 'POST', '/api/v1/auth/mfa/setup')).json();
+    const setup = (
+      await call(who, 'POST', '/api/v1/auth/mfa/setup', { password: TEST_PASSWORD })
+    ).json();
     const res = await call(who, 'POST', '/api/v1/auth/mfa/enable', { code: codeFor(setup.secret) });
     expect(res.statusCode).toBe(200);
     return { secret: setup.secret as string, codes: res.json().recoveryCodes as string[] };
   }
 
+  it('FR-2.9 adding an authenticator app or a security key needs the password', async () => {
+    for (const url of ['/api/v1/auth/mfa/setup', '/api/v1/auth/mfa/security-keys/options']) {
+      const res = await call(asUser, 'POST', url, { password: 'not-my-password' });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe('INVALID_PASSWORD');
+    }
+  });
+
   it('FR-2.9 sets up an authenticator app, confirmed with a code', async () => {
-    const setup = await call(asUser, 'POST', '/api/v1/auth/mfa/setup');
+    const setup = await call(asUser, 'POST', '/api/v1/auth/mfa/setup', { password: TEST_PASSWORD });
     expect(setup.statusCode).toBe(200);
     const { secret, otpauthUrl, qr } = setup.json();
     expect(otpauthUrl).toContain('otpauth://totp/');
@@ -161,6 +171,20 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     expect(res.json().error.code).toBe('MFA_CHALLENGE_EXPIRED');
   });
 
+  it('NFR-2.5 parallel wrong codes can’t exceed five tries, and they lock the account', async () => {
+    await enable(asUser);
+    const { mfaChallenge } = (await login(user.email)).json();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        call(null, 'POST', '/api/v1/auth/login/mfa', { challenge: mfaChallenge, code: '123456' }),
+      ),
+    );
+    const codes = answers.map((r) => r.json().error.code);
+    expect(codes.filter((c) => c === 'INVALID_MFA_CODE')).toHaveLength(5);
+    // The account is locked: even the right password is refused for now.
+    expect((await login(user.email)).statusCode).toBe(401);
+  });
+
   it('FR-2.9 turning it off or replacing recovery codes needs the password', async () => {
     await enable(asUser);
     const wrong = await call(asUser, 'POST', '/api/v1/auth/mfa/disable', { password: 'nope' });
@@ -210,8 +234,12 @@ describe('two-step sign-in (FR-2.9, TR-5.8)', () => {
     const res = await call(asAdmin, 'POST', `/api/v1/users/${user.id}/mfa-reset`);
     expect(res.statusCode).toBe(200);
     expect(res.json().user.mfaEnabled).toBe(false);
+    // Their sessions end and they're told.
+    expect((await call(asUser, 'GET', '/api/v1/auth/session')).json().user).toBeNull();
+    expect(t.emails.some((m) => m.to === user.email && /turned off/.test(m.subject))).toBe(true);
     expect((await login(user.email)).json().user.id).toBe(user.id);
-    expect((await call(asUser, 'POST', `/api/v1/users/${admin.id}/mfa-reset`)).statusCode).toBe(
+    const asOther = await signIn(t.app, (await createUser(t.db)).email);
+    expect((await call(asOther, 'POST', `/api/v1/users/${admin.id}/mfa-reset`)).statusCode).toBe(
       403,
     );
   });

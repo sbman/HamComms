@@ -433,6 +433,36 @@ describe('invitation requests (FR-18)', () => {
     expect((await confirm(tokenFromEmail(t.emails[2]))).statusCode).toBe(200);
   });
 
+  it('FR-18.11 the daily limit covers every answer, so the form can’t flood a member’s mailbox', async () => {
+    await createUser(t.db, { email: 'member@example.org' });
+    for (let i = 0; i < 6; i += 1) await ask({ email: 'member@example.org' });
+    expect(t.emails.filter((m) => m.to === 'member@example.org')).toHaveLength(3);
+  });
+
+  it('FR-3.4 an expired invitation isn’t revived by the form; approval replaces it', async () => {
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/invitations',
+      headers: admin.headers,
+      payload: { emails: ['parker@example.org'], role: 'administrator' },
+    });
+    await t.db.update(invitations).set({ expiresAt: new Date(Date.now() - 1000) });
+    t.emails.length = 0;
+    await askAndConfirm({ countryCode: 'CA', callsign: 'VE3OPA' });
+    // It became a request, not a fresh copy of the lapsed Administrator invitation.
+    expect(await request()).toMatchObject({ status: 'review' });
+    await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/invitation-requests/${(await request()).id}/decision`,
+      headers: admin.headers,
+      payload: { decision: 'approve' },
+    });
+    const rows = await t.db.select().from(invitations);
+    expect(rows).toHaveLength(2);
+    const open = rows.find((r) => r.revokedAt === null)!;
+    expect(open).toMatchObject({ role: 'operator', approvalMethod: 'admin' });
+  });
+
   it('FR-18.2 a confirmation link works once', async () => {
     await ask({ countryCode: 'CA', callsign: 'VE3OPA' });
     const token = tokenFromEmail(t.emails[0]);

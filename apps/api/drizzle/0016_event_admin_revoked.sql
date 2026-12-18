@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "event_admin_revoked_at" timestamp with time zone;

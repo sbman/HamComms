@@ -7,8 +7,8 @@ import type {
   StaffMember,
   Staffing,
 } from '@hamcomms/shared';
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { can, type Actor } from '../../auth/permissions.ts';
+import { and, asc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   assignments,
@@ -16,6 +16,7 @@ import {
   gearItems,
   eventRequests,
   eventRoles,
+  groupMembers,
   events,
   requestGear,
   requestStations,
@@ -66,8 +67,9 @@ async function managerIds(db: Db, eventId: string) {
 }
 
 /**
- * Someone working this event, with only the contact details the viewer may see
- * (TR-5.11). Everyone shown here requested or is assigned to the event.
+ * Someone on an event's staffing screens, with only the contact details the
+ * viewer may see (TR-5.11). `working`: they requested or are assigned to the
+ * event; other operators (assignment candidates) show no contact details.
  */
 function member(
   viewer: Actor,
@@ -75,11 +77,12 @@ function member(
   person: Person,
   managers: Set<string>,
   assigned: boolean,
+  working = true,
 ): StaffMember {
   const access = can.seeContact(viewer, {
     id: person.id,
     contactSharing: person.contactSharing,
-    workingEventIds: [eventId],
+    workingEventIds: working ? [eventId] : [],
     assignedEventIds: assigned ? [eventId] : [],
     managedEventIds: managers.has(person.id) ? [eventId] : [],
   });
@@ -91,6 +94,37 @@ function member(
     phone: show ? person.mobilePhone : null,
     email: show ? person.email : null,
   };
+}
+
+/**
+ * FR-11.2: who an event manager may assign: operators who asked to work the
+ * event (an invited member accepts by asking), those already assigned to it,
+ * and active members of the groups the manager manages or belongs to. Anyone
+ * else is invited to the event first.
+ */
+export function assignableWhere(actor: Actor, eventId: string): SQL {
+  const groupIds = [...(actor.groupIds ?? [])];
+  return and(
+    eq(users.kind, 'operator'),
+    isNull(users.deactivatedAt),
+    isNull(users.archivedAt),
+    or(
+      inArray(
+        users.id,
+        sql`(SELECT ${eventRequests.userId} FROM ${eventRequests} WHERE ${eventRequests.eventId} = ${eventId})`,
+      ),
+      inArray(
+        users.id,
+        sql`(SELECT ${assignments.userId} FROM ${assignments} WHERE ${assignments.eventId} = ${eventId})`,
+      ),
+      groupIds.length
+        ? inArray(
+            users.id,
+            sql`(SELECT ${groupMembers.userId} FROM ${groupMembers} WHERE ${groupMembers.status} = 'active' AND ${inArray(groupMembers.groupId, groupIds)})`,
+          )
+        : undefined,
+    ),
+  )!;
 }
 
 /** Request status follows assignments: Assigned while they have one, else back to Pending. */
@@ -302,6 +336,7 @@ export function suggestedShift(wanted: Interval, request: RequestRow | undefined
  */
 export async function assignmentWarnings(
   db: Db,
+  viewer: Actor,
   event: Event,
   stationId: string,
   shifts: Map<string, Interval>,
@@ -323,10 +358,11 @@ export async function assignmentWarnings(
     name: string;
     starts_at: Date;
     ends_at: Date;
+    event_id: string;
     event_name: string;
     time_zone: string;
   }>(sql`
-    SELECT a.user_id, s.number, s.name, a.starts_at, a.ends_at, r.name AS event_name, r.time_zone
+    SELECT a.user_id, s.number, s.name, a.starts_at, a.ends_at, r.id AS event_id, r.name AS event_name, r.time_zone
     FROM assignments a
     JOIN stations s ON s.id = a.station_id
     JOIN events r ON r.id = a.event_id
@@ -341,7 +377,15 @@ export async function assignmentWarnings(
   for (const o of overlapping.rows) {
     const theirs = { start: new Date(o.starts_at), end: new Date(o.ends_at) };
     if (!overlaps(theirs, shifts.get(o.user_id)!)) continue;
-    const where = o.event_name === event.name ? '' : ` (${o.event_name})`;
+    // TR-5.21: another event's name and stations only when the viewer manages it too.
+    if (o.event_id !== event.id && !managedEventIds(viewer).has(o.event_id)) {
+      add(o.user_id, {
+        kind: 'overlap',
+        message: `Already working another event, ${stationHours(theirs.start, theirs.end, event.timeZone)}.`,
+      });
+      continue;
+    }
+    const where = o.event_id === event.id ? '' : ` (${o.event_name})`;
     add(o.user_id, {
       kind: 'overlap',
       message: `Already at ${twoDigits(o.number)} ${o.name}${where}, ${stationHours(theirs.start, theirs.end, o.time_zone)}.`,
@@ -386,7 +430,7 @@ export async function assignmentCandidates(
   const people = await db
     .select(personColumns)
     .from(users)
-    .where(and(eq(users.kind, 'operator'), isNull(users.deactivatedAt), isNull(users.archivedAt)))
+    .where(assignableWhere(viewer, event.id))
     .orderBy(asc(users.fullName));
   const requests = await db.select().from(eventRequests).where(eq(eventRequests.eventId, event.id));
   const ranks = await db
@@ -410,6 +454,15 @@ export async function assignmentCandidates(
     .select({ userId: assignments.userId })
     .from(assignments)
     .where(eq(assignments.stationId, station.id));
+  const working = new Set([
+    ...requests.map((r) => r.userId),
+    ...(
+      await db
+        .select({ userId: assignments.userId })
+        .from(assignments)
+        .where(eq(assignments.eventId, event.id))
+    ).map((a) => a.userId),
+  ]);
   const managers = await managerIds(db, event.id);
   const suggestions = new Map(
     people.map((p) => [
@@ -422,6 +475,7 @@ export async function assignmentCandidates(
   );
   const warnings = await assignmentWarnings(
     db,
+    viewer,
     event,
     station.id,
     new Map(people.map((p) => [p.id, suggestions.get(p.id) ?? wanted])),
@@ -432,7 +486,7 @@ export async function assignmentCandidates(
     const rank = request ? ranks.find((r) => r.requestId === request.id)?.rank : undefined;
     const suggested = suggestions.get(person.id) ?? null;
     return {
-      ...member(viewer, event.id, person, managers, false),
+      ...member(viewer, event.id, person, managers, false, working.has(person.id)),
       request: request
         ? {
             id: request.id,

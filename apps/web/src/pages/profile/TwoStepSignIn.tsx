@@ -13,13 +13,16 @@ const dateText = (iso: string) => new Date(iso).toLocaleDateString();
 type Message = { tone: 'error' | 'success'; text: string };
 /** Something that needs your password first. */
 type Confirming =
-  { kind: 'removeApp' } | { kind: 'removeKey'; id: string; name: string } | { kind: 'codes' };
+  | { kind: 'addApp' }
+  | { kind: 'removeApp' }
+  | { kind: 'removeKey'; id: string; name: string }
+  | { kind: 'codes' };
 
 /**
  * Two-step sign-in (FR-2.9, TR-5.8): an authenticator app, security keys such
  * as a YubiKey, or both, with recovery codes for when neither is at hand.
  */
-export function TwoStepSignIn() {
+export function TwoStepSignIn({ email }: { email: string }) {
   const mfa = useMfa();
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -46,8 +49,13 @@ export function TwoStepSignIn() {
     if (confirming)
       return (
         <ConfirmWithPassword
+          email={email}
           confirming={confirming}
           onCancel={() => setConfirming(null)}
+          onSetup={(started) => {
+            setConfirming(null);
+            setSetup(started);
+          }}
           onDone={(result) => {
             setConfirming(null);
             if (result.codes) setCodes(result.codes);
@@ -83,13 +91,9 @@ export function TwoStepSignIn() {
             <div>
               <Button
                 variant="secondary"
-                disabled={mfa.setup.isPending}
                 onClick={() => {
                   setMessage(null);
-                  mfa.setup.mutate(undefined, {
-                    onSuccess: setSetup,
-                    onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
-                  });
+                  setConfirming({ kind: 'addApp' });
                 }}
               >
                 Set up an authenticator app
@@ -128,6 +132,7 @@ export function TwoStepSignIn() {
             </ul>
           )}
           <AddKeyForm
+            email={email}
             onAdded={(newCodes, name) => {
               setMessage(null);
               turnedOn(newCodes, `Security key “${name}” added.`);
@@ -250,10 +255,19 @@ function SetupForm({
 }
 
 /** Names a new key, then the browser asks for a touch (FR-2.9). */
-function AddKeyForm({ onAdded }: { onAdded: (codes: string[], name: string) => void }) {
+function AddKeyForm({
+  email,
+  onAdded,
+}: {
+  email: string;
+  onAdded: (codes: string[], name: string) => void;
+}) {
   const { addKey } = useMfa();
   const [name, setName] = useState('');
-  const [error, setError] = useState<{ name?: string; other?: string } | null>(null);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<{ name?: string; password?: string; other?: string } | null>(
+    null,
+  );
 
   if (!securityKeysSupported())
     return <p className="text-text-soft">This browser can’t use security keys.</p>;
@@ -266,17 +280,27 @@ function AddKeyForm({ onAdded }: { onAdded: (codes: string[], name: string) => v
       setError({ name: parsed.error.issues[0]?.message });
       return;
     }
-    addKey.mutate(parsed.data.name, {
-      onSuccess: ({ recoveryCodes, key }) => {
-        setName('');
-        onAdded(recoveryCodes, key.name);
+    if (!password) {
+      setError({ password: 'Enter your password.' });
+      return;
+    }
+    addKey.mutate(
+      { name: parsed.data.name, password },
+      {
+        onSuccess: ({ recoveryCodes, key }) => {
+          setName('');
+          setPassword('');
+          onAdded(recoveryCodes, key.name);
+        },
+        onError: (e) => {
+          const passwordError = fieldError(e, 'password');
+          if (passwordError) return setError({ password: passwordError });
+          if (e instanceof ApiError) return setError({ other: e.message });
+          const problem = securityKeyProblem(e);
+          if (problem) setError({ other: problem });
+        },
       },
-      onError: (e) => {
-        if (e instanceof ApiError) return setError({ other: e.message });
-        const problem = securityKeyProblem(e);
-        if (problem) setError({ other: problem });
-      },
-    });
+    );
   };
 
   return (
@@ -290,6 +314,16 @@ function AddKeyForm({ onAdded }: { onAdded: (codes: string[], name: string) => v
         onChange={(e) => setName(e.target.value)}
         error={error?.name}
       />
+      <input type="hidden" autoComplete="username" value={email} readOnly />
+      <DisplayField
+        label="Password to add a key"
+        hint="Adding a way to sign in needs your password."
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={error?.password}
+      />
       <div>
         <Button type="submit" variant="secondary" disabled={addKey.isPending}>
           {addKey.isPending ? 'Touch your key…' : 'Add security key'}
@@ -300,31 +334,39 @@ function AddKeyForm({ onAdded }: { onAdded: (codes: string[], name: string) => v
 }
 
 const CONFIRM_LABELS: Record<Confirming['kind'], string> = {
+  addApp: 'Continue',
   removeApp: 'Remove authenticator app',
   removeKey: 'Remove security key',
   codes: 'Make new recovery codes',
 };
 
-/** Removing a method, or replacing recovery codes, needs your password. */
+/** Adding or removing a method, or replacing recovery codes, needs your password. */
 function ConfirmWithPassword({
+  email,
   confirming,
   onCancel,
+  onSetup,
   onDone,
 }: {
+  email: string;
   confirming: Confirming;
   onCancel: () => void;
+  onSetup: (setup: MfaSetup) => void;
   onDone: (result: { codes?: string[]; text: string }) => void;
 }) {
-  const { disable, removeKey, newCodes } = useMfa();
+  const { setup, disable, removeKey, newCodes } = useMfa();
   const [password, setPassword] = useState('');
   const pending =
-    confirming.kind === 'removeApp'
-      ? disable
-      : confirming.kind === 'removeKey'
-        ? removeKey
-        : newCodes;
+    confirming.kind === 'addApp'
+      ? setup
+      : confirming.kind === 'removeApp'
+        ? disable
+        : confirming.kind === 'removeKey'
+          ? removeKey
+          : newCodes;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (confirming.kind === 'addApp') setup.mutate(password, { onSuccess: onSetup });
     if (confirming.kind === 'removeApp')
       disable.mutate(password, {
         onSuccess: () => onDone({ text: 'Authenticator app removed.' }),
@@ -346,8 +388,11 @@ function ConfirmWithPassword({
       <p>
         {confirming.kind === 'removeKey'
           ? `Remove “${confirming.name}”? Enter your password to confirm.`
-          : 'Enter your password to confirm.'}
+          : confirming.kind === 'addApp'
+            ? 'To add an authenticator app, enter your password.'
+            : 'Enter your password to confirm.'}
       </p>
+      <input type="hidden" autoComplete="username" value={email} readOnly />
       {pending.isError && !passwordError && (
         <FormMessage tone="error">{errorText(pending.error)}</FormMessage>
       )}
@@ -362,7 +407,9 @@ function ConfirmWithPassword({
       <div className="flex flex-wrap gap-3">
         <Button
           type="submit"
-          variant={confirming.kind === 'codes' ? 'primary' : 'danger'}
+          variant={
+            confirming.kind === 'codes' || confirming.kind === 'addApp' ? 'primary' : 'danger'
+          }
           disabled={pending.isPending}
         >
           {CONFIRM_LABELS[confirming.kind]}

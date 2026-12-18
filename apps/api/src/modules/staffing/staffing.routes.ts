@@ -39,6 +39,7 @@ import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/er
 import { loadManagedEvent, loadEvent } from '../events/events.service.ts';
 import { listStations, stationResponseSchema } from '../stations/stations.routes.ts';
 import {
+  assignableWhere,
   assignmentCandidates,
   assignmentWarnings,
   loadStaffing,
@@ -170,22 +171,17 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     return event;
   }
 
-  async function activeOperator(userId: string) {
+  /** An operator this manager may assign to this event (FR-11.2). */
+  async function assignableOperator(actor: Actor, eventId: string, userId: string) {
     const [user] = await db
       .select({ id: users.id, email: users.email, fullName: users.fullName })
       .from(users)
-      .where(
-        and(
-          eq(users.id, userId),
-          eq(users.kind, 'operator'),
-          isNull(users.deactivatedAt),
-          isNull(users.archivedAt),
-        ),
-      );
-    if (!user)
-      throw new AppError(400, 'VALIDATION_ERROR', 'Choose an active operator.', {
-        userId: 'Choose an active operator.',
-      });
+      .where(and(eq(users.id, userId), assignableWhere(actor, eventId)));
+    if (!user) {
+      const message =
+        'You can assign people who asked to work this event, or members of your groups. Invite anyone else to the event first.';
+      throw new AppError(400, 'NOT_ASSIGNABLE', message, { userId: message });
+    }
     return user;
   }
 
@@ -304,7 +300,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const actor = requireActor(request);
       const event = await loadManagedEvent(db, actor, request.params.id);
       const { stationId, userId, confirmWarnings } = request.body;
-      const operator = await activeOperator(userId);
+      const operator = await assignableOperator(actor, event.id, userId);
       const theirRequest = await requestOf(event.id, userId);
 
       const { id, station, shift } = await db.transaction(async (tx) => {
@@ -327,7 +323,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         if (!shiftFits(await stationShifts(tx, stationId), shift, station.slots))
           throw full(station);
         const warnings =
-          (await assignmentWarnings(tx, event, stationId, new Map([[userId, shift]]))).get(
+          (await assignmentWarnings(tx, actor, event, stationId, new Map([[userId, shift]]))).get(
             userId,
           ) ?? [];
         if (warnings.length > 0 && !confirmWarnings)
@@ -436,6 +432,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           (
             await assignmentWarnings(
               tx,
+              actor,
               event,
               stationId,
               new Map([[assignment.userId, shift]]),

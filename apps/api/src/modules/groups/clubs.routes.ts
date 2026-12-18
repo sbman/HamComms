@@ -6,7 +6,7 @@ import {
   type ClubApplicationInput,
   type ClubApplicationView,
 } from '@hamcomms/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -28,7 +28,7 @@ import {
   clubStatusRemovedEmail,
 } from '../../email/templates/group-emails.ts';
 import { recordAudit } from '../../lib/audit.ts';
-import type { RouteDeps } from '../../lib/deps.ts';
+import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
 import { AppError, conflict, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { administratorEmails, checkClubIdentity, loadManagedGroup } from './groups.service.ts';
 
@@ -354,19 +354,23 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     },
   );
 
+  /** A confirmation link works for 30 days after it was sent. */
+  const CONFIRMATION_DAYS = 30;
   const byToken = async (token: string) => {
     const [application] = await db
       .select()
       .from(clubApplications)
       .where(eq(clubApplications.confirmationTokenHash, hashToken(token)));
-    if (!application) throw notFound('This link isn’t valid.');
+    const sent = application?.confirmationSentAt?.getTime() ?? 0;
+    if (!application || sent < Date.now() - CONFIRMATION_DAYS * 86_400_000)
+      throw notFound('This link isn’t valid, or has expired.');
     return application;
   };
 
   app.get(
     '/club-confirmations',
     {
-      config: { access: 'public' },
+      config: { access: 'public', rateLimit: authRateLimit(config) },
       schema: {
         tags: ['groups'],
         summary: 'What a club confirmation link is about (FR-17.18)',
@@ -389,7 +393,8 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         : [];
       return {
         clubName: application.clubName,
-        applicant: applicant?.fullName ?? null,
+        // The applicant's name only while there is something to answer.
+        applicant: application.status === 'pending' ? (applicant?.fullName ?? null) : null,
         answered: application.confirmationAnswer,
         open: application.status === 'pending',
       };
@@ -399,7 +404,7 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
   app.post(
     '/club-confirmations',
     {
-      config: { access: 'public' },
+      config: { access: 'public', rateLimit: authRateLimit(config) },
       schema: {
         tags: ['groups'],
         summary: 'The representative confirms or denies the club’s involvement (FR-17.18)',
@@ -410,10 +415,19 @@ export const clubRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request) => {
       const application = await byToken(request.body.token);
       if (application.status !== 'pending') throw conflict('This application has been decided.');
-      await db
+      // Answered once; a second answer (or a race between two) is refused.
+      const [answered] = await db
         .update(clubApplications)
         .set({ confirmationAnswer: request.body.answer, confirmationAnsweredAt: new Date() })
-        .where(eq(clubApplications.id, application.id));
+        .where(
+          and(
+            eq(clubApplications.id, application.id),
+            eq(clubApplications.status, 'pending'),
+            isNull(clubApplications.confirmationAnswer),
+          ),
+        )
+        .returning({ id: clubApplications.id });
+      if (!answered) throw conflict('This link has already been answered.');
       await recordAudit(
         db,
         { system: `Club representative (${application.confirmationEmail})` },

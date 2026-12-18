@@ -272,4 +272,6 @@ export interface UserSummary {
   lastLoginAt: string | null;
   /** Uses two-step sign-in (FR-2.9). */
   mfaEnabled: boolean;
+  /** An Administrator removed their Event Administrator role; they can't upgrade again until it's lifted (FR-1.17). */
+  eventAdminRevoked: boolean;
 }

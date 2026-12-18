@@ -260,6 +260,10 @@ describe('archiving and the audit log (FR-15, FR-16)', () => {
         requiredGear: [],
       })
     ).json().id;
+    // FR-11.2: Parker asked to work it.
+    await t.db
+      .insert(eventRequests)
+      .values({ eventId: created, userId: parker.id, availability: 'available', anyStation: true });
     const assignment = (
       await call(asAdmin, 'POST', `/events/${created}/assignments`, {
         stationId: station,

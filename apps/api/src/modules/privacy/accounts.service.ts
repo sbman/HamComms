@@ -6,6 +6,7 @@ import {
   callsignChanges,
   emailChangeTokens,
   eventInvitations,
+  invitations,
   eventRequests,
   eventRoles,
   events,
@@ -113,6 +114,13 @@ export async function closeAccount(
     ])
       await tx.delete(table).where(eq(table.userId, user.id));
     await tx.delete(eventInvitations).where(eq(eventInvitations.userId, user.id));
+    // Kept requests (past events) lose their free text; the invitation they
+    // accepted loses their address.
+    await tx.update(eventRequests).set({ notes: null }).where(eq(eventRequests.userId, user.id));
+    await tx
+      .update(invitations)
+      .set({ email: `closed-${user.id}@closed.invalid` })
+      .where(eq(invitations.acceptedUserId, user.id));
     const now = new Date();
     await tx
       .update(users)

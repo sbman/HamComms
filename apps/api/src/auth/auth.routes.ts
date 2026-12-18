@@ -12,6 +12,7 @@ import type { Database } from '../db/client.ts';
 import {
   mfaChallenges,
   mfaRecoveryCodes,
+  emailChangeTokens,
   passwordResetTokens,
   securityKeys,
   users,
@@ -107,6 +108,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
       !row ||
       row.challenge.expiresAt <= new Date() ||
       row.challenge.attempts >= MFA_MAX_ATTEMPTS ||
+      (row.user.lockedUntil && row.user.lockedUntil > new Date()) ||
       row.user.deactivatedAt ||
       row.user.archivedAt
     ) {
@@ -118,11 +120,44 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
     }
     return row;
   };
-  const failedAttempt = (id: string, attempts: number) =>
-    db
+  /**
+   * After a new password: an email change asked for earlier (perhaps by
+   * whoever the password was changed to keep out) and sign-ins waiting for
+   * their second step stop working (FR-7.5, TR-5.2).
+   */
+  const dropPendingChanges = async (userId: string) => {
+    await db
+      .delete(emailChangeTokens)
+      .where(and(eq(emailChangeTokens.userId, userId), isNull(emailChangeTokens.usedAt)));
+    await db.delete(mfaChallenges).where(eq(mfaChallenges.userId, userId));
+  };
+  /**
+   * Uses up one of the challenge's tries before the code is checked, in one
+   * statement, so parallel guesses can't share a try.
+   */
+  const claimAttempt = async (id: string) => {
+    const [claimed] = await db
       .update(mfaChallenges)
-      .set({ attempts: attempts + 1 })
-      .where(eq(mfaChallenges.id, id));
+      .set({ attempts: sql`${mfaChallenges.attempts} + 1` })
+      .where(and(eq(mfaChallenges.id, id), lt(mfaChallenges.attempts, MFA_MAX_ATTEMPTS)))
+      .returning({ id: mfaChallenges.id });
+    if (!claimed)
+      throw new AppError(
+        401,
+        'MFA_CHALLENGE_EXPIRED',
+        'This sign-in has expired. Enter your email and password again.',
+      );
+  };
+  /** NFR-2.5: wrong second-step codes count towards the account's lockout, like passwords. */
+  const failedAttempt = async (userId: string) => {
+    await db
+      .update(users)
+      .set({
+        failedLoginCount: sql`CASE WHEN ${users.failedLoginCount} + 1 >= ${LOCK_AFTER_FAILURES} THEN 0 ELSE ${users.failedLoginCount} + 1 END`,
+        lockedUntil: sql`CASE WHEN ${users.failedLoginCount} + 1 >= ${LOCK_AFTER_FAILURES} THEN now() + make_interval(mins => ${LOCK_MINUTES}) ELSE ${users.lockedUntil} END`,
+      })
+      .where(eq(users.id, userId));
+  };
 
   app.post(
     '/login',
@@ -209,8 +244,9 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
     async (request, reply) => {
       const { challenge, code } = request.body;
       const row = await openChallenge(challenge);
+      await claimAttempt(row.challenge.id);
       if (!(await checkSecondFactor(db, config.MFA_SECRET_KEY, row.user, code))) {
-        await failedAttempt(row.challenge.id, row.challenge.attempts);
+        await failedAttempt(row.user.id);
         const message = 'That code isn’t right. Enter the current code from your app.';
         throw new AppError(401, 'INVALID_MFA_CODE', message, { code: message });
       }
@@ -261,6 +297,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
     async (request, reply) => {
       const { challenge, response } = request.body;
       const row = await openChallenge(challenge);
+      await claimAttempt(row.challenge.id);
       // The WebAuthn challenge works once, whether or not the answer checks out.
       const [taken] = await db
         .update(mfaChallenges)
@@ -295,7 +332,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
               .returning({ id: securityKeys.id })
           : [];
       if (!used) {
-        await failedAttempt(row.challenge.id, row.challenge.attempts);
+        await failedAttempt(row.user.id);
         throw new AppError(
           401,
           'SECURITY_KEY_INVALID',
@@ -362,6 +399,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
         .where(eq(users.id, user.id));
       // TR-5.2: a password change ends every session; this one is replaced with a fresh session.
       await deleteUserSessions(db, user.id);
+      await dropPendingChanges(user.id);
       return { user: await signIn(db, config, request, reply, user) };
     },
   );
@@ -459,6 +497,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =>
           .where(eq(passwordResetTokens.id, reset.id));
       });
       await deleteUserSessions(db, user.id);
+      await dropPendingChanges(user.id);
       return { ok: true as const };
     },
   );

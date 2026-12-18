@@ -10,11 +10,11 @@ import {
   utcToZoned,
   zonedToUtc,
 } from '@hamcomms/shared';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
-import { can, type Actor } from '../../auth/permissions.ts';
+import { can, managedEventIds, type Actor } from '../../auth/permissions.ts';
 import type { Database } from '../../db/client.ts';
 import {
   files,
@@ -24,6 +24,7 @@ import {
   events,
   eventTypes,
   groups,
+  invitations,
   stationGear,
   stations,
   users,
@@ -788,6 +789,32 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
     return event;
   }
 
+  /**
+   * Event Organizer accounts a manager already works with: linked to an event
+   * they manage, or invited by them. Others are invited, not picked (FR-3.11).
+   */
+  const knownOrganizers = (actor: Actor) => {
+    const managed = [...managedEventIds(actor)];
+    return or(
+      managed.length
+        ? inArray(
+            users.id,
+            db
+              .select({ id: eventRoles.userId })
+              .from(eventRoles)
+              .where(and(eq(eventRoles.role, 'organizer'), inArray(eventRoles.eventId, managed))),
+          )
+        : undefined,
+      inArray(
+        users.id,
+        db
+          .select({ id: sql<string>`${invitations.acceptedUserId}` })
+          .from(invitations)
+          .where(eq(invitations.invitedBy, actor.userId)),
+      ),
+    );
+  };
+
   app.get(
     '/:id/organizer-accounts',
     {
@@ -808,11 +835,17 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
     },
     async (request) => {
       await loadEventForOrganizers(request, request.params.id, false);
+      const known = knownOrganizers(requireActor(request));
       const accounts = await db
         .select({ id: users.id, fullName: users.fullName, email: users.email })
         .from(users)
         .where(
-          and(eq(users.kind, 'organizer'), isNull(users.archivedAt), isNull(users.deactivatedAt)),
+          and(
+            eq(users.kind, 'organizer'),
+            isNull(users.archivedAt),
+            isNull(users.deactivatedAt),
+            known,
+          ),
         )
         .orderBy(asc(users.fullName));
       return { accounts };
@@ -833,6 +866,11 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
     async (request) => {
       const event = await loadEventForOrganizers(request, request.params.id);
       const user = await requireActiveUser(db, request.params.userId, 'organizer');
+      const [isKnown] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, user.id), knownOrganizers(requireActor(request))));
+      if (!isKnown) throw notFound('Event Organizer account not found. Invite them instead.');
       const added = await db
         .insert(eventRoles)
         .values({ userId: user.id, eventId: event.id, role: 'organizer' })

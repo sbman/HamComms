@@ -30,8 +30,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 17 | Groups and verified clubs | Complete (`06e098f`) |
 | 18 | Invitation requests, vouching and the licence check | Complete (`68975a7`) |
 | 19 | Finding events and the public landing page | Complete (`50d85fd`) |
-| 20 | Privacy, policies, retention and account data | In progress: built and tested; the owner's review of the policy drafts is open |
-| 21 | Hardening, guides and moving version 1's data | Not started |
+| 20 | Privacy, policies, retention and account data | Complete (`17394f2`) except the owner's review of the policy drafts (to-dos in Phase 20) |
+| 21 | Hardening and guides | In progress: built and tested; the owner's screen-reader check is open |
 | 22 | Release process and go-live at hamcomms.net | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
@@ -302,7 +302,12 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Tasks**
 - [x] Terms of use and privacy policy as public pages, from versioned texts kept by Administrators; acceptance of a changed version at next sign-in (FR-21.1, FR-21.2)
-- [ ] Owner's review of the three policy drafts completed, with fill-ins and the age decision; reviewed texts loaded (Docs/policies)
+- [ ] Owner's review of the three policy drafts (Docs/policies), still to do (to-dos below); then the reviewed texts are loaded and published from Administration
+  - [ ] To-do: who runs HamComms, the person or organization named in the policies
+  - [ ] To-do: a contact email for privacy questions
+  - [ ] To-do: the service providers: hosting, file storage and backups, email, error tracking (e.g. Render, Cloudflare R2, the email provider)
+  - [ ] To-do: the minimum age for members
+  - [ ] To-do: a check of all three texts by someone qualified, including GDPR if EU or UK members are expected
 - [x] Download my data (S) (FR-21.3)
 - [x] Close my account: profile, contacts, home location and gear removed; history and reports kept as "Former member"; sessions ended (S) (FR-21.4, TR-5.2)
 - [x] Report an event, group or member to the Administrators (S) (FR-21.5)
@@ -335,25 +340,45 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ---
 
-## Phase 21 — Hardening, Guides and Moving Version 1's Data
+## Phase 21 — Hardening and Guides
 
-**Goal:** version 2 is secure, accessible and fast at hub scale, documented for its new roles, and version 1's data can be moved across.
+**Goal:** version 2 is secure, accessible and fast at hub scale, and documented for its new roles. (Version 1's data isn't moved.)
 
 **Tasks**
-- [ ] Security review of everything new: public endpoints, request form, vouching, group and visibility checks, outside-service calls; the permission matrix complete (NFR-2.3, NFR-2.4, TR-5.12)
-- [ ] Accessibility pass on the new screens in both themes, including a screen-reader check of the key journeys (NFR-1.3, TR-9.2, TR-9.5)
-- [ ] Load check at the NFR-3.2 sizes with generated data (NFR-3.2)
-- [ ] Outside services fail safely: licence check and geocoding down, slow, or returning nonsense (NFR-3.7)
-- [ ] Sample data for role previews covers groups, clubs, Event Administrators and several event types (FR-1.13)
-- [ ] User guide (in the app) rewritten for Administrators and Event Administrators, with Help shown to both; mappings for every new page
-- [ ] Administrator Guide and Deployment guide updated for HamComms (`Docs/AdministratorGuide.md`, `Docs/Deployment.md`); Hosting.md updated for the hub (costs at hub scale, Nominatim and callook.info notes)
-- [ ] One-time migration script from a version 1 database (users, profiles, gear, races as events owned by the first Administrator, stations, requests, assignments, reports, files, history), dry-run mode, tested on a copy of the test server's data (TR-4.14)
-- [ ] Decide with the owner whether version 1's data is moved at all (depends on when version 2 goes live)
+- [x] Security review of everything new: public endpoints, request form, vouching, group and visibility checks, outside-service calls; the permission matrix complete (NFR-2.3, NFR-2.4, TR-5.12)
+- [x] Owner's decisions on three findings of the security review (see Notes), all decided 2026-12-18
+- [x] Accessibility pass on the new screens in both themes: automated WCAG 2.2 AA checks of every page, both themes (NFR-1.3, TR-9.2)
+- [ ] Owner's screen-reader check of the key journeys: request to join, find an event and ask to work it, staffing, retention (TR-9.5)
+- [x] Load check at the NFR-3.2 sizes with generated data (NFR-3.2)
+- [x] Outside services fail safely: licence check and geocoding down, slow, or returning nonsense (NFR-3.7)
+- [x] Sample data for role previews covers groups, clubs, Event Administrators and several event types (FR-1.13)
+- [x] User guide (in the app) rewritten for Administrators and Event Administrators, with Help shown to both; mappings for every new page
+- [x] Administrator Guide and Deployment guide updated for HamComms (`Docs/AdministratorGuide.md`, `Docs/Deployment.md`); Hosting.md updated for the hub (costs at hub scale, Nominatim and callook.info notes)
+- [x] Decide with the owner whether version 1's data is moved at all: **no**, version 2 starts with an empty database and members are re-invited (owner decision, 2026-12-18), so no migration script is written
 
 **Exit criteria**
-- [ ] `pnpm check`, all browser tests and the production-build tests pass; no serious or critical accessibility findings; the migration script moves the test server's data and the moved accounts can sign in
+- [x] `pnpm check`, all browser tests and the production-build tests pass; no serious or critical accessibility findings
 
 **Notes**
+- **Security review:** three read-only reviews (public endpoints and outside services; access checks; privacy, administration and sign-in), each finding traced through the code. Fixed, with tests:
+  - **Contact details (high):** an event's assignment candidates (every member) showed everyone's email and phone to any event manager. They now show contact details only for people who asked to work, or are assigned to, that event (FR-7.7). Overlap warnings no longer name events the viewer doesn't manage ("Already working another event", TR-5.21).
+  - **Club callsigns:** a club's licence matched a person's request by the words of the club's name, so a club callsign could be approved automatically onto a personal account. Club and entity licences now never match a person (they go to review).
+  - **Request form:** the daily limit per address now covers every answer (a member's "you already have an account" email, a resent invitation), counted in `request_form_uses` by a hash of the address and kept a day; expired invitations are no longer revived, and approval replaces a lapsed one with a new Operator invitation (migration `0015_request_form_uses`).
+  - **Two-step sign-in:** each try is claimed in one statement before the code is checked (parallel guesses can't exceed five), and wrong codes count towards the account lockout like passwords (NFR-2.5). Adding an authenticator app or a security key needs the password, like removing one. A password change or reset cancels a pending email change and open second steps; an Administrator's two-step reset signs the member out everywhere and emails them; an Administrator's change of someone's email cancels links sent to the old address.
+  - **Revoking the Event Administrator role** now stands until an Administrator lifts it (**Allow Event Admin** on Users; `users.event_admin_revoked_at`, migration `0016_event_admin_revoked`; FR-1.17 updated).
+  - **Smaller leaks:** an operator's profile no longer shows their home location to event managers (FR-7.11); the audit entry for inviting a member by callsign records the callsign, not their email; the Event Organizer list and linking are limited to organizers the manager already works with (linked to their events or invited by them); member invitations no longer tell non-Administrators which addresses have accounts (skipped silently, NFR-2.9); closing an account also clears notes on kept requests and the email on the invitation they accepted; report sharing of an archived event is read-only; "Mark everyone worked" audit entries carry the event; the club confirmation link works once, for 30 days, is rate-limited, and stops showing the applicant's name once decided; a refused place lookup no longer pushes everyone else's slot back; a malformed URL is a 404, not a 500.
+  - **Permission matrix:** a test checks that `visibleEventsWhere` and `can.viewEvent` agree across every combination of status, visibility, suspension and kind of viewer, plus a contact row for people outside an event.
+- **Open, for the owner (security review):**
+  1. **Assigning anyone (FR-11.2):** an event manager can assign any member, even one who never asked to work the event, and the assignment then shows the manager that member's full profile and emails the member. On a hub, should assignment need a request or an accepted event invitation first? **Decided:** managers assign only people who asked to work the event (an invited member accepts by asking) and active members of the groups they manage or belong to; anyone else is invited first (owner, 2026-12-18; FR-11.2 updated). `assignableWhere()` (staffing.service.ts) decides it for the candidate list and the assign request (400 NOT_ASSIGNABLE); the staffing screen's **Show everyone** became **Include my groups**.
+  2. **Inviting members to events and groups by email** tells the inviter whether the address has an account, and its name (and the answers differ for inactive or Event Organizer accounts). Making it opaque means treating every email line as a new person until they accept. Change it, or accept it as part of inviting by email? **Decided: left as is** (owner, 2026-12-18).
+  3. **Timing:** password reset and the request form do more work for known addresses, so response times differ slightly. Accept, or move the work into a queued job so every answer takes the same time? **Decided: accepted** (owner, 2026-12-18).
+- **Outside services (NFR-3.7):** callook.info and Nominatim replies are checked (Zod); malformed JSON, `null`, wrong types, unreadable expiry dates and out-of-range coordinates count as "no answer" (or the result is dropped), and a licence source that fails unexpectedly counts as unavailable. Both have 10-second timeouts.
+- **Load check (NFR-3.2):** `pnpm test:load` builds 5,000 members, 1,000 upcoming events (8,000 stations, 15,000 requests, 200 groups) in its own test database and times the requests through the app. On the development machine: every event search 7–50 ms, the public page 15 ms, operator search 19 ms, the assignment candidates over all 5,000 members 83 ms; 250 searches sent at the same instant all finished in about 4 s (about 60 a second from one process). Not part of `pnpm test`.
+- **Accessibility:** the automated checks cover every page in both themes, desktop and phone, with no findings. A screen-reader check needs a person.
+- **Sample data:** already covered groups, a verified club, a club application, two Event Administrators and five event types (shared with `pnpm db:seed`); a preview test now checks it.
+- **Guides:** the in-app guide's opening sections (roles, first steps) are updated for groups, requests to join, policies and retention, and the security changes; `/report` and `/accept-terms` map to Help sections. The Administrator Guide is rewritten; Deployment.md covers the outside services and the policies in the go-live checklist; Hosting.md is updated for hub scale (the FCC copy rules out the smallest database plans; email volume; Nominatim and callook.info).
+- **Version 1's data** isn't moved (owner decision): TR-4.14 and Assumption 8 updated, and the migration script dropped.
+- **Checks:** `pnpm check` passes (630 API, 195 web, 23 shared tests); browser tests 61 passed in development and 56 against the production build. The browser tests found that the profile had two fields labelled "Your password"; the security key's is now "Password to add a key".
 
 ---
 
@@ -371,8 +396,8 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [ ] Email from hamcomms.net with SPF, DKIM and DMARC (TR-6.5)
 - [ ] Hosting (Render with PostgreSQL, R2 for uploads and backups), with the `cube` and `earthdistance` extensions available
 - [ ] Backups and restore tested; error tracking and uptime monitoring (NFR-3.3, TR-11.10, TR-11.12, TR-11.13)
-- [ ] First Administrator; policies published; event types and gear categories checked
-- [ ] Version 1 data moved (if decided) and version 1 retired
+- [ ] First Administrator; policies published (after Phase 20's policy to-dos); event types and gear categories checked
+- [ ] Version 1 retired (its data isn't moved; members are re-invited)
 - [ ] Optional: make the repository and image public; a downloads area on the site can then link to GitHub Releases
 
 **Exit criteria**

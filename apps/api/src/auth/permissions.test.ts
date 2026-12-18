@@ -15,7 +15,14 @@ import { buildApp, devSwitcherEnabled } from '../app.ts';
 import { ConfigError, loadConfig } from '../config.ts';
 import { closeDb, createDb } from '../db/client.ts';
 import { registerAuth } from './auth.hooks.ts';
-import { can, type Actor, type ContactAccess, type ContactSubject } from './permissions.ts';
+import { events, groups } from '../db/schema/index.ts';
+import {
+  can,
+  visibleEventsWhere,
+  type Actor,
+  type ContactAccess,
+  type ContactSubject,
+} from './permissions.ts';
 
 const EVENT_A = 'event-a';
 const EVENT_B = 'event-b';
@@ -597,6 +604,64 @@ describe('groups and Group visibility (FR-17, FR-4.19, TR-5.12)', () => {
   });
 });
 
+describe('one visibility rule in two forms (TR-5.21)', () => {
+  let t: TestContext;
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(async () => t.close());
+
+  it('TR-5.21 visibleEventsWhere lists exactly the events can.viewEvent allows', async () => {
+    await resetDatabase();
+    const [group] = await t.db.insert(groups).values({ name: 'Ridge Team' }).returning();
+    const [other] = await t.db.insert(groups).values({ name: 'Other Team' }).returning();
+    const rows: (typeof events.$inferSelect)[] = [];
+    for (const status of ['draft', 'open'] as const)
+      for (const visibility of ['public', 'invite', 'group'] as const)
+        for (const suspended of [false, true])
+          for (const visibleGroupId of visibility === 'group' ? [group!.id, other!.id] : [null])
+            rows.push(
+              await createEvent(t.db, `${status} ${visibility}`, null, {
+                status,
+                visibility,
+                visibleGroupId,
+                suspendedAt: suspended ? new Date() : null,
+                suspensionReason: suspended ? 'Test' : null,
+              }),
+            );
+    const pick = (i: number) => rows[i]!.id;
+    const viewers: Record<string, Actor> = {
+      administrator: actor({ isAdmin: true, isEventAdmin: true }),
+      operator: actor({}),
+      groupMember: actor({ groupIds: [group!.id] }),
+      involved: actor({
+        invitedEventIds: [pick(8)],
+        requestedEventIds: [pick(2)],
+        assignedEventIds: [pick(9)],
+      }),
+      owner: actor({ isEventAdmin: true, ownedEventIds: new Set([pick(0), pick(7)]) }),
+      coordinator: actor({ coordinatorEventIds: new Set([pick(1)]) }),
+      organizer: actor({
+        kind: 'organizer',
+        callsign: null,
+        organizerEventIds: new Set([pick(0), pick(8), pick(9)]),
+      }),
+    };
+    for (const [name, viewer] of Object.entries(viewers)) {
+      const listed = (
+        await t.db.select({ id: events.id }).from(events).where(visibleEventsWhere(viewer))
+      )
+        .map((r) => r.id)
+        .sort();
+      const allowed = rows
+        .filter((e) => can.viewEvent(viewer, e))
+        .map((e) => e.id)
+        .sort();
+      expect({ name, listed }).toEqual({ name, listed: allowed });
+    }
+  });
+});
+
 describe('route access declarations (TR-5.10)', () => {
   it('FR-10.3 operators assigned to an event see its team', () => {
     expect(can.viewTeam(actor({ assignedEventIds: [EVENT_A] }), EVENT_A)).toBe(true);
@@ -797,6 +862,18 @@ describe('contact visibility (FR-7.6, FR-7.7, FR-7.10, FR-10.3, FR-12.2, FR-1.11
       'Event Administrators do not see operators of someone else’s event',
       ACTORS.ownerOfB,
       privateOnTeamA,
+      'none',
+    ],
+    [
+      'Event Administrators do not see operators who neither requested nor work their events',
+      ACTORS.ownerOfA,
+      {
+        id: 'p',
+        contactSharing: true,
+        workingEventIds: [],
+        assignedEventIds: [],
+        managedEventIds: [],
+      },
       'none',
     ],
     [
