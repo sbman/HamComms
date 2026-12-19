@@ -38,7 +38,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 25 | UI layout updates | Complete |
 | 26 | Menus, status, passwords and clubs | Complete |
 | 27 | Section keys for Home and Groups | Complete |
-| 28 | Top bar on small phones | Built and tested; to be checked on hamcomms.org after deploying |
+| 28 | Top bar on small phones | Complete |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -611,6 +611,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Notes**
 - **Built (2026-12-19):** the signed-in header is `flex-nowrap` under 640 px (`sm:flex-wrap` above), the wordmark a size smaller there and allowed to shrink, the controls `shrink-0`; Help shows only its "?" under 640 px (its name stays for screen readers, as About's does); the callsign is cut at 9 characters there (12 above). `ThemeSwitch` takes a class: `hidden sm:flex` in the top bar, and a full-width copy in the account menu's "Theme" item (`sm:hidden`), so exactly one shows at any width; both save to the profile as before. The menu's panel is limited to the screen's width less 2 rem and its height, scrolling if needed. Signed-out layouts are unchanged.
+- **Live (2026-12-19):** deployed (`39a6180`); the owner checked it on their Pixel 3.
 - **Checks:** `pnpm check` passes (645 API, 226 web, 23 shared tests); browser tests 69 passed in development (new: at 393 px, a Pixel 3's width, and at 360 px, signed in as an Administrator, the header is one row with the account button at the right, its menu fully on screen with the theme keys, and the accessibility check passes; at 1024 px the theme buttons stay in the top bar) and 65 against the production build.
 - Decided with the owner (2026-12-19): the theme choice moves into the callsign menu, below 640 px. Found on the owner's Pixel 3: the top bar wrapped, the callsign button fell to the second row at the left, and its right-aligned menu opened off the left edge of the screen.
 - Settled by Claude, open to change: Help as an icon on small screens like About; signed-out pages keep the theme buttons (they have no account menu and room for them).
