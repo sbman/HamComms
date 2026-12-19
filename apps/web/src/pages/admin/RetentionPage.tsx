@@ -9,6 +9,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -78,7 +79,12 @@ function DueTable<T extends { id: string }>({
     setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto focus-ring"
+        tabIndex={0}
+        role="group"
+        aria-label={`${caption}: table`}
+      >
         <table className="w-full min-w-[640px] border-collapse">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -217,19 +223,18 @@ export function RetentionPage() {
         it here.
       </PageHeader>
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-      <div>
-        <Button variant="secondary" disabled={notices.isPending} onClick={() => notices.mutate()}>
-          Send notices now
-        </Button>
-        <p className="mt-2 text-sm text-text-soft">
+      <Panel as="div">
+        <div>
+          <Button variant="secondary" disabled={notices.isPending} onClick={() => notices.mutate()}>
+            Send notices now
+          </Button>
+        </div>
+        <p className="text-sm text-text-soft">
           Notices are also sent each night for anything newly due. Sending one removes nothing.
         </p>
-      </div>
+      </Panel>
 
-      <section aria-labelledby="archive-heading" className="flex flex-col gap-3">
-        <h2 id="archive-heading" className="label-caps">
-          Events due for archiving ({toArchive.length})
-        </h2>
+      <Panel heading={`Events due for archiving (${toArchive.length})`}>
         {toArchive.length === 0 ? (
           <EmptyState title="Nothing due" />
         ) : (
@@ -250,12 +255,9 @@ export function RetentionPage() {
             onAction={(ids) => act('archive', ids, (n) => `${n} archived.`)}
           />
         )}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="remove-heading" className="flex flex-col gap-3">
-        <h2 id="remove-heading" className="label-caps">
-          Archived events due for removal ({toRemove.length})
-        </h2>
+      <Panel heading={`Archived events due for removal (${toRemove.length})`}>
         <p className="text-sm text-text-soft">
           Removal deletes the event and everything in it, including files, for good; operators who
           worked it keep a short history entry. An event can be removed once its Event
@@ -316,31 +318,27 @@ export function RetentionPage() {
             onAction={(ids) => act('remove', ids, (n) => `${n} removed.`)}
           />
         )}
-      </section>
+      </Panel>
 
       {exempt.length > 0 && (
-        <section aria-labelledby="exempt-heading" className="flex flex-col gap-3">
-          <h2 id="exempt-heading" className="label-caps">
-            Kept for reference ({exempt.length})
-          </h2>
+        <Panel heading={`Kept for reference (${exempt.length})`}>
           <ul className="flex flex-col gap-2">
             {exempt.map((e) => (
-              <li key={e.id} className="lcd flex flex-wrap items-center gap-3 p-3">
-                {eventName(e)}
-                <span className="text-sm text-text-soft">{e.reason}</span>
-                <Button variant="secondary" onClick={() => void exemption(e.id, null)}>
-                  Stop keeping <span className="sr-only">{e.name}</span>
-                </Button>
-              </li>
+              <Panel key={e.id} variant="item" as="li">
+                <div className="flex flex-wrap items-center gap-3">
+                  {eventName(e)}
+                  <span className="text-sm text-text-soft">{e.reason}</span>
+                  <Button variant="secondary" onClick={() => void exemption(e.id, null)}>
+                    Stop keeping <span className="sr-only">{e.name}</span>
+                  </Button>
+                </div>
+              </Panel>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
 
-      <section aria-labelledby="close-heading" className="flex flex-col gap-3">
-        <h2 id="close-heading" className="label-caps">
-          Accounts due for closing ({toClose.length})
-        </h2>
+      <Panel heading={`Accounts due for closing (${toClose.length})`}>
         <p className="text-sm text-text-soft">
           Closing removes the profile, contact details, home location and gear; history and reports
           stay under “Former member”. An account can be closed {policy.noticeDays} days after its
@@ -381,7 +379,7 @@ export function RetentionPage() {
             onAction={(ids) => act('close', ids, (n) => `${n} closed.`)}
           />
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

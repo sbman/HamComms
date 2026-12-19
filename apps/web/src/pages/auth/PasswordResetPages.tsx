@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
-import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
+import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -36,23 +36,25 @@ export function ForgotPasswordPage() {
           If an account exists for that address, a reset link is on its way. It expires in one hour.
         </FormMessage>
       ) : (
-        <form
-          noValidate
-          onSubmit={form.handleSubmit((values) => request.mutate(values))}
-          className="flex flex-col gap-5"
-        >
-          {message && <FormMessage tone="error">{message}</FormMessage>}
-          <DisplayField
-            label="Email"
-            type="email"
-            autoComplete="email"
-            error={form.formState.errors.email?.message}
-            {...form.register('email')}
-          />
-          <Button type="submit" disabled={request.isPending}>
-            Send reset link
-          </Button>
-        </form>
+        <Panel as="div">
+          <form
+            noValidate
+            onSubmit={form.handleSubmit((values) => request.mutate(values))}
+            className="flex flex-col gap-5"
+          >
+            {message && <FormMessage tone="error">{message}</FormMessage>}
+            <DisplayField
+              label="Email"
+              type="email"
+              autoComplete="email"
+              error={form.formState.errors.email?.message}
+              {...form.register('email')}
+            />
+            <Button type="submit" disabled={request.isPending}>
+              Send reset link
+            </Button>
+          </form>
+        </Panel>
       )}
       <p className="mt-6 text-sm">
         <Link to="/login" className="focus-ring text-accent-text underline">
@@ -102,31 +104,33 @@ export function ResetPasswordPage() {
       ) : !token ? (
         <FormMessage tone="error">This reset link is incomplete. Request a new one.</FormMessage>
       ) : (
-        <form
-          noValidate
-          onSubmit={form.handleSubmit(({ password }) => confirm.mutate(password))}
-          className="flex flex-col gap-5"
-        >
-          {message && <FormMessage tone="error">{message}</FormMessage>}
-          <DisplayField
-            label="New password"
-            type="password"
-            autoComplete="new-password"
-            hint="At least 12 characters. A short phrase is easy to remember."
-            error={errors.password?.message}
-            {...form.register('password')}
-          />
-          <DisplayField
-            label="Confirm new password"
-            type="password"
-            autoComplete="new-password"
-            error={errors.confirm?.message}
-            {...form.register('confirm')}
-          />
-          <Button type="submit" disabled={confirm.isPending}>
-            Save password
-          </Button>
-        </form>
+        <Panel as="div">
+          <form
+            noValidate
+            onSubmit={form.handleSubmit(({ password }) => confirm.mutate(password))}
+            className="flex flex-col gap-5"
+          >
+            {message && <FormMessage tone="error">{message}</FormMessage>}
+            <DisplayField
+              label="New password"
+              type="password"
+              autoComplete="new-password"
+              hint="At least 12 characters. A short phrase is easy to remember."
+              error={errors.password?.message}
+              {...form.register('password')}
+            />
+            <DisplayField
+              label="Confirm new password"
+              type="password"
+              autoComplete="new-password"
+              error={errors.confirm?.message}
+              {...form.register('confirm')}
+            />
+            <Button type="submit" disabled={confirm.isPending}>
+              Save password
+            </Button>
+          </form>
+        </Panel>
       )}
       {!done && (
         <p className="mt-6 text-sm">

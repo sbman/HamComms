@@ -1,7 +1,7 @@
 import type { EventDetail } from '@hamcomms/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, FormMessage, Select, TextAreaField } from '../../components/ui/index.ts';
+import { Button, FormMessage, Panel, Select, TextAreaField } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useTransferCandidates } from '../../lib/event-admin.ts';
 import { useManagedGroups } from '../../lib/groups.ts';
@@ -51,7 +51,7 @@ export function TransferSection({ event }: { event: EventDetail }) {
     <Section title="Transfer">
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       {event.transfer ? (
-        <div className="lcd flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-3">
           <p>
             Offered to {event.transfer.toName}. Nothing changes until they accept; we emailed them.
           </p>
@@ -83,7 +83,7 @@ export function TransferSection({ event }: { event: EventDetail }) {
       ) : (
         <form
           aria-label="Transfer event"
-          className="lcd flex flex-col gap-4 p-4"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (!chosen) return;
@@ -206,7 +206,7 @@ export function SuspensionSection({ event }: { event: EventDetail }) {
       ) : (
         <form
           aria-label="Suspend event"
-          className="lcd flex flex-col gap-4 p-4"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (
@@ -252,34 +252,36 @@ export function InvitationNotice({ event }: { event: EventDetail }) {
   });
   if (!event.invited || event.myRequest) return null;
   return (
-    <section aria-label="Your invitation" className="lcd flex flex-col gap-3 p-4">
-      <p>
-        You’re invited to help with communications at this event.
-        {event.status === 'open'
-          ? ' Ask to work it from My request.'
-          : ' You can ask to work it once it opens for requests.'}
-      </p>
-      {decline.isError && <FormMessage tone="error">{errorText(decline.error)}</FormMessage>}
-      <div className="flex flex-wrap gap-3">
-        {event.status === 'open' && (
-          <Link
-            to={`/events/${event.id}/request`}
-            className="focus-ring inline-flex h-11 items-center rounded bg-accent px-5 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
+    <section aria-label="Your invitation">
+      <Panel as="div">
+        <p>
+          You’re invited to help with communications at this event.
+          {event.status === 'open'
+            ? ' Ask to work it from My request.'
+            : ' You can ask to work it once it opens for requests.'}
+        </p>
+        {decline.isError && <FormMessage tone="error">{errorText(decline.error)}</FormMessage>}
+        <div className="flex flex-wrap gap-3">
+          {event.status === 'open' && (
+            <Link
+              to={`/events/${event.id}/request`}
+              className="focus-ring inline-flex h-11 items-center rounded bg-accent px-5 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
+            >
+              Ask to work it
+            </Link>
+          )}
+          <Button
+            variant="secondary"
+            disabled={decline.isPending}
+            onClick={() => {
+              if (window.confirm(`Decline the invitation to ${event.name}?`))
+                decline.mutate(undefined);
+            }}
           >
-            Ask to work it
-          </Link>
-        )}
-        <Button
-          variant="secondary"
-          disabled={decline.isPending}
-          onClick={() => {
-            if (window.confirm(`Decline the invitation to ${event.name}?`))
-              decline.mutate(undefined);
-          }}
-        >
-          Decline
-        </Button>
-      </div>
+            Decline
+          </Button>
+        </div>
+      </Panel>
     </section>
   );
 }

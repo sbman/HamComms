@@ -6,7 +6,7 @@ import {
 } from '@hamcomms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
 import { useSettings, type ProfileChanges } from '../../lib/profile.ts';
@@ -27,7 +27,7 @@ function ProfileSummary({ profile }: { profile: Profile }) {
     ['Emergency contact phone', profile.emergencyContactPhone],
   ];
   return (
-    <dl className="lcd flex flex-col gap-3 p-4">
+    <dl className="flex flex-col gap-3">
       {rows.map(([term, value]) => (
         <div key={term} className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
           <dt className="label-caps sm:w-48 sm:shrink-0">{term}</dt>
@@ -89,7 +89,7 @@ export function OperatorDetailPage() {
         )}
       </PageHeader>
       <div className="grid gap-10 xl:grid-cols-2">
-        <div className="max-w-xl">
+        <Panel as="div" className="max-w-xl">
           {canEdit ? (
             <ProfileForm
               key={profile.id}
@@ -101,15 +101,12 @@ export function OperatorDetailPage() {
           ) : (
             <ProfileSummary profile={profile} />
           )}
-        </div>
+        </Panel>
         {callsignHistory && callsignHistory.length > 0 && (
           <CallsignHistory changes={callsignHistory} />
         )}
         {profile.kind === 'operator' && (
-          <section aria-labelledby="gear-heading" className="flex max-w-xl flex-col gap-3">
-            <h2 id="gear-heading" className="label-caps">
-              Gear
-            </h2>
+          <Panel heading="Gear" className="max-w-xl">
             {gear.length === 0 ? (
               <EmptyState title="No gear listed" />
             ) : (
@@ -119,7 +116,7 @@ export function OperatorDetailPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </Panel>
         )}
         {profile.kind === 'operator' && (
           <OperatorHistory userId={profile.id} name={profile.fullName} canAdd={canEdit} />
@@ -132,13 +129,10 @@ export function OperatorDetailPage() {
 /** FR-7.14, FR-7.16: callsign changes and their licence checks, for Administrators. */
 function CallsignHistory({ changes }: { changes: CallsignChangeView[] }) {
   return (
-    <section aria-labelledby="callsign-history-heading" className="flex max-w-xl flex-col gap-3">
-      <h2 id="callsign-history-heading" className="label-caps">
-        Callsign history
-      </h2>
+    <Panel heading="Callsign history" className="max-w-xl">
       <ol className="flex flex-col gap-3">
         {changes.map((c) => (
-          <li key={c.changedAt} className="lcd flex flex-col gap-1 p-4 text-sm">
+          <Panel key={c.changedAt} variant="item" as="li" className="gap-1 text-sm">
             <p>
               <span className="font-readout">{c.oldCallsign}</span> →{' '}
               <span className="font-readout text-accent-text">{c.newCallsign}</span>
@@ -152,9 +146,9 @@ function CallsignHistory({ changes }: { changes: CallsignChangeView[] }) {
               {c.licence.name && <> (licence name: {c.licence.name})</>}
               {c.licence.source && <> · from callook.info</>}
             </p>
-          </li>
+          </Panel>
         ))}
       </ol>
-    </section>
+    </Panel>
   );
 }

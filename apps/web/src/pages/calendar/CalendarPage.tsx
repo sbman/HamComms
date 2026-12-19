@@ -5,6 +5,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Panel,
   Softkey,
   SoftkeyBar,
 } from '../../components/ui/index.ts';
@@ -134,108 +135,110 @@ function MonthView({
   );
 
   return (
-    <section aria-labelledby="month-heading" className="flex max-w-5xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          id="month-heading"
-          aria-live="polite"
-          className="font-display text-2xl font-bold tracking-[0.04em] text-accent-text uppercase"
-        >
-          {title}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => onMonth(addMonths(month, -1))}>
-            <span aria-hidden="true">◀</span> Previous <span className="sr-only">month</span>
-          </Button>
-          <Button variant="secondary" onClick={() => onMonth(today.slice(0, 7))}>
-            This month
-          </Button>
-          <Button variant="secondary" onClick={() => onMonth(addMonths(month, 1))}>
-            Next <span className="sr-only">month</span> <span aria-hidden="true">▶</span>
-          </Button>
+    <Panel as="div" className="max-w-5xl">
+      <section aria-labelledby="month-heading" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2
+            id="month-heading"
+            aria-live="polite"
+            className="font-display text-2xl font-bold tracking-[0.04em] text-accent-text uppercase"
+          >
+            {title}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => onMonth(addMonths(month, -1))}>
+              <span aria-hidden="true">◀</span> Previous <span className="sr-only">month</span>
+            </Button>
+            <Button variant="secondary" onClick={() => onMonth(today.slice(0, 7))}>
+              This month
+            </Button>
+            <Button variant="secondary" onClick={() => onMonth(addMonths(month, 1))}>
+              Next <span className="sr-only">month</span> <span aria-hidden="true">▶</span>
+            </Button>
+          </div>
         </div>
-      </div>
-      <table className="w-full table-fixed border-collapse">
-        <caption className="sr-only">Events in {title}</caption>
-        <thead>
-          <tr>
-            {names.map((n) => (
-              <th key={n.long} scope="col" className="label-caps pb-2 text-center font-normal">
-                <abbr title={n.long} className="no-underline">
-                  {n.short}
-                </abbr>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week[0]}>
-              {week.map((day) => {
-                const onDay = inMonth.filter((r) => isOnDay(r, day));
-                const outside = day.slice(0, 7) !== month;
-                const isToday = day === today;
-                return (
-                  <td
-                    key={day}
-                    aria-current={isToday ? 'date' : undefined}
-                    className={`h-20 border border-line p-1 align-top sm:h-24 ${
-                      outside ? 'bg-bg text-label' : 'bg-panel'
-                    } ${isToday ? 'outline-2 -outline-offset-2 outline-accent-fill' : ''}`}
-                  >
-                    <div className={`font-readout text-sm ${isToday ? 'text-accent-text' : ''}`}>
-                      {Number(day.slice(8))}
-                      {isToday && (
-                        <>
-                          {' '}
-                          <span className="sr-only">(today)</span>
-                        </>
-                      )}
-                    </div>
-                    <ul className="flex flex-col gap-1">
-                      {onDay.map((event) => {
-                        const mine = activeRequest(event);
-                        return (
-                          <li key={event.id}>
-                            <Link
-                              to={`/events/${event.id}`}
-                              className={`focus-ring block rounded-[2px] px-1 text-xs leading-tight break-words hyphens-auto underline-offset-2 hover:underline ${
-                                mine
-                                  ? 'bg-accent text-on-accent'
-                                  : 'border border-accent-text text-accent-text'
-                              }`}
-                            >
-                              {event.name}
-                              {mine && (
-                                <>
-                                  {' '}
-                                  <span className="sr-only">
-                                    (your request:{' '}
-                                    {mine.availability === 'not_available' &&
-                                    mine.status === 'pending'
-                                      ? 'not available'
-                                      : mine.status.replace('_', ' ')}
-                                    )
-                                  </span>
-                                </>
-                              )}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </td>
-                );
-              })}
+        <table className="w-full table-fixed border-collapse">
+          <caption className="sr-only">Events in {title}</caption>
+          <thead>
+            <tr>
+              {names.map((n) => (
+                <th key={n.long} scope="col" className="label-caps pb-2 text-center font-normal">
+                  <abbr title={n.long} className="no-underline">
+                    {n.short}
+                  </abbr>
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="text-sm text-text-soft">
-        Filled entries are events you have requested to work.
-        {inMonth.length === 0 && ' No events this month.'}
-      </p>
-    </section>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={week[0]}>
+                {week.map((day) => {
+                  const onDay = inMonth.filter((r) => isOnDay(r, day));
+                  const outside = day.slice(0, 7) !== month;
+                  const isToday = day === today;
+                  return (
+                    <td
+                      key={day}
+                      aria-current={isToday ? 'date' : undefined}
+                      className={`h-20 border border-line p-1 align-top sm:h-24 ${
+                        outside ? 'bg-bg text-label' : 'bg-panel'
+                      } ${isToday ? 'outline-2 -outline-offset-2 outline-accent-fill' : ''}`}
+                    >
+                      <div className={`font-readout text-sm ${isToday ? 'text-accent-text' : ''}`}>
+                        {Number(day.slice(8))}
+                        {isToday && (
+                          <>
+                            {' '}
+                            <span className="sr-only">(today)</span>
+                          </>
+                        )}
+                      </div>
+                      <ul className="flex flex-col gap-1">
+                        {onDay.map((event) => {
+                          const mine = activeRequest(event);
+                          return (
+                            <li key={event.id}>
+                              <Link
+                                to={`/events/${event.id}`}
+                                className={`focus-ring block rounded-[2px] px-1 text-xs leading-tight break-words hyphens-auto underline-offset-2 hover:underline ${
+                                  mine
+                                    ? 'bg-accent text-on-accent'
+                                    : 'border border-accent-text text-accent-text'
+                                }`}
+                              >
+                                {event.name}
+                                {mine && (
+                                  <>
+                                    {' '}
+                                    <span className="sr-only">
+                                      (your request:{' '}
+                                      {mine.availability === 'not_available' &&
+                                      mine.status === 'pending'
+                                        ? 'not available'
+                                        : mine.status.replace('_', ' ')}
+                                      )
+                                    </span>
+                                  </>
+                                )}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="text-sm text-text-soft">
+          Filled entries are events you have requested to work.
+          {inMonth.length === 0 && ' No events this month.'}
+        </p>
+      </section>
+    </Panel>
   );
 }
 
@@ -276,55 +279,57 @@ function EventGroup({
   canRequest: boolean;
 }) {
   return (
-    <section aria-label={`${title} events`} className="flex flex-col gap-3">
-      <h2 className="label-caps">{title}</h2>
-      {events.length === 0 ? (
-        <p className="text-text-soft">None.</p>
-      ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {events.map((event) => {
-            const mine = activeRequest(event);
-            return (
-              <li key={event.id} className="lcd flex flex-col gap-2 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <Link
-                    to={`/events/${event.id}`}
-                    className="focus-ring font-display text-xl font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
-                  >
-                    {event.name}
-                  </Link>
-                  <EventStatusTag status={event.status} />
-                </div>
-                <p className="font-readout text-text">
-                  {formatEventDates(event.startDate, event.endDate)}
-                </p>
-                {event.venue && <p className="text-text-soft">{event.venue}</p>}
-                <div className="flex flex-wrap items-center gap-3">
-                  {mine ? (
-                    <>
-                      <span className="label-caps">Your request</span>
-                      <RequestStatusTag status={mine.status} availability={mine.availability} />
-                    </>
-                  ) : (
-                    canRequest &&
-                    event.status === 'open' && (
-                      <Link
-                        to={`/events/${event.id}/request`}
-                        className="focus-ring inline-flex h-11 items-center rounded bg-accent px-4 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
-                      >
-                        Request to work <span className="sr-only">{event.name}</span>
-                      </Link>
-                    )
-                  )}
-                  {event.myRoles.includes('coordinator') && (
-                    <span className="label-caps">You coordinate</span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <Panel as="div">
+      <section aria-label={`${title} events`} className="flex flex-col gap-3">
+        <h2 className="label-caps">{title}</h2>
+        {events.length === 0 ? (
+          <p className="text-text-soft">None.</p>
+        ) : (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {events.map((event) => {
+              const mine = activeRequest(event);
+              return (
+                <Panel key={event.id} variant="item" as="li">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <Link
+                      to={`/events/${event.id}`}
+                      className="focus-ring font-display text-xl font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
+                    >
+                      {event.name}
+                    </Link>
+                    <EventStatusTag status={event.status} />
+                  </div>
+                  <p className="font-readout text-text">
+                    {formatEventDates(event.startDate, event.endDate)}
+                  </p>
+                  {event.venue && <p className="text-text-soft">{event.venue}</p>}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {mine ? (
+                      <>
+                        <span className="label-caps">Your request</span>
+                        <RequestStatusTag status={mine.status} availability={mine.availability} />
+                      </>
+                    ) : (
+                      canRequest &&
+                      event.status === 'open' && (
+                        <Link
+                          to={`/events/${event.id}/request`}
+                          className="focus-ring inline-flex h-11 items-center rounded bg-accent px-4 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
+                        >
+                          Request to work <span className="sr-only">{event.name}</span>
+                        </Link>
+                      )
+                    )}
+                    {event.myRoles.includes('coordinator') && (
+                      <span className="label-caps">You coordinate</span>
+                    )}
+                  </div>
+                </Panel>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </Panel>
   );
 }

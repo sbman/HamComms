@@ -7,6 +7,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useEventTypes } from '../../lib/events.ts';
@@ -34,34 +35,36 @@ function TypeRow({
 }) {
   const [name, setName] = useState(type.name);
   return (
-    <li className={`lcd flex flex-wrap items-end gap-3 p-3 ${type.archived ? 'opacity-70' : ''}`}>
-      <div className="min-w-48 flex-1">
-        <DisplayField
-          label="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => name.trim() && name.trim() !== type.name && onSave({ name: name.trim() })}
-        />
+    <Panel variant="item" as="li" className={type.archived ? 'opacity-70' : ''}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-48 flex-1">
+          <DisplayField
+            label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => name.trim() && name.trim() !== type.name && onSave({ name: name.trim() })}
+          />
+        </div>
+        <div className="flex gap-1.5">
+          <button type="button" className={key} disabled={first || busy} onClick={() => onMove(-1)}>
+            <span aria-hidden="true">▲</span>
+            <span className="sr-only">Move {type.name} up</span>
+          </button>
+          <button type="button" className={key} disabled={last || busy} onClick={() => onMove(1)}>
+            <span aria-hidden="true">▼</span>
+            <span className="sr-only">Move {type.name} down</span>
+          </button>
+          <button
+            type="button"
+            className={`${key} ${type.archived ? 'text-ok' : 'text-alert'}`}
+            disabled={busy}
+            onClick={() => onSave({ archived: !type.archived })}
+          >
+            {type.archived ? 'Restore' : 'Retire'} <span className="sr-only">{type.name}</span>
+          </button>
+        </div>
       </div>
-      <div className="flex gap-1.5">
-        <button type="button" className={key} disabled={first || busy} onClick={() => onMove(-1)}>
-          <span aria-hidden="true">▲</span>
-          <span className="sr-only">Move {type.name} up</span>
-        </button>
-        <button type="button" className={key} disabled={last || busy} onClick={() => onMove(1)}>
-          <span aria-hidden="true">▼</span>
-          <span className="sr-only">Move {type.name} down</span>
-        </button>
-        <button
-          type="button"
-          className={`${key} ${type.archived ? 'text-ok' : 'text-alert'}`}
-          disabled={busy}
-          onClick={() => onSave({ archived: !type.archived })}
-        >
-          {type.archived ? 'Restore' : 'Retire'} <span className="sr-only">{type.name}</span>
-        </button>
-      </div>
-    </li>
+    </Panel>
   );
 }
 
@@ -127,34 +130,38 @@ export function EventTypesPage() {
       </PageHeader>
       <div className="flex max-w-3xl flex-col gap-6">
         {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-        <form onSubmit={add} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1">
-            <DisplayField
-              label="New event type"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
-          </div>
-          <Button type="submit" disabled={create.isPending || !newName.trim()}>
-            Add event type
-          </Button>
-        </form>
-        <ul aria-label="Event types" className="flex flex-col gap-2">
-          {list.map((type, i) => (
-            <TypeRow
-              key={type.id}
-              type={type}
-              first={i === 0}
-              last={i === list.length - 1}
-              busy={update.isPending || reorder.isPending}
-              onMove={(direction) => move(i, direction)}
-              onSave={(changes) => {
-                setMessage(null);
-                update.mutate({ id: type.id, ...changes });
-              }}
-            />
-          ))}
-        </ul>
+        <Panel as="div">
+          <form onSubmit={add} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-64 flex-1">
+              <DisplayField
+                label="New event type"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={create.isPending || !newName.trim()}>
+              Add event type
+            </Button>
+          </form>
+        </Panel>
+        <Panel as="div">
+          <ul aria-label="Event types" className="flex flex-col gap-2">
+            {list.map((type, i) => (
+              <TypeRow
+                key={type.id}
+                type={type}
+                first={i === 0}
+                last={i === list.length - 1}
+                busy={update.isPending || reorder.isPending}
+                onMove={(direction) => move(i, direction)}
+                onSave={(changes) => {
+                  setMessage(null);
+                  update.mutate({ id: type.id, ...changes });
+                }}
+              />
+            ))}
+          </ul>
+        </Panel>
       </div>
     </>
   );

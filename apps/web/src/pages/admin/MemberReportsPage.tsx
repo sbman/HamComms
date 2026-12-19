@@ -7,6 +7,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -55,49 +56,51 @@ function ReportCard({ report: r }: { report: MemberReportView }) {
   });
   const headingId = `member-report-${r.id}`;
   return (
-    <li className="lcd flex flex-col gap-3 p-4" aria-labelledby={headingId}>
-      <h2 id={headingId} className="font-semibold">
-        <span className="label-caps mr-2">{r.subjectType}</span>
-        {subjectLink(r)}
-      </h2>
-      <p className="text-sm text-text-soft">
-        From {r.reporter}, {new Date(r.createdAt).toLocaleString()}
-      </p>
-      <p className="whitespace-pre-line">{r.explanation}</p>
-      {r.resolvedAt ? (
-        <p className="text-sm">
-          Dealt with by {r.resolvedBy ?? 'an Administrator'}: {r.resolution}
+    <li aria-labelledby={headingId}>
+      <Panel variant="item" as="div">
+        <h2 id={headingId} className="font-semibold">
+          <span className="label-caps mr-2">{r.subjectType}</span>
+          {subjectLink(r)}
+        </h2>
+        <p className="text-sm text-text-soft">
+          From {r.reporter}, {new Date(r.createdAt).toLocaleString()}
         </p>
-      ) : (
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            resolve.mutate();
-          }}
-        >
-          {resolve.isError && (
-            <FormMessage tone="error">
-              {resolve.error instanceof ApiError ? resolve.error.message : 'Not saved.'}
-            </FormMessage>
-          )}
-          <TextAreaField
-            label="What was done"
-            rows={2}
-            value={resolution}
-            onChange={(e) => setResolution(e.target.value)}
-          />
-          <div>
-            <Button
-              type="submit"
-              variant="secondary"
-              disabled={!resolution.trim() || resolve.isPending}
-            >
-              Mark dealt with
-            </Button>
-          </div>
-        </form>
-      )}
+        <p className="whitespace-pre-line">{r.explanation}</p>
+        {r.resolvedAt ? (
+          <p className="text-sm">
+            Dealt with by {r.resolvedBy ?? 'an Administrator'}: {r.resolution}
+          </p>
+        ) : (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              resolve.mutate();
+            }}
+          >
+            {resolve.isError && (
+              <FormMessage tone="error">
+                {resolve.error instanceof ApiError ? resolve.error.message : 'Not saved.'}
+              </FormMessage>
+            )}
+            <TextAreaField
+              label="What was done"
+              rows={2}
+              value={resolution}
+              onChange={(e) => setResolution(e.target.value)}
+            />
+            <div>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={!resolution.trim() || resolve.isPending}
+              >
+                Mark dealt with
+              </Button>
+            </div>
+          </form>
+        )}
+      </Panel>
     </li>
   );
 }
@@ -137,11 +140,13 @@ export function MemberReportsPage() {
       ) : reports.data.length === 0 ? (
         <EmptyState title="No reports waiting" />
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-4">
-          {reports.data.map((r) => (
-            <ReportCard key={r.id} report={r} />
-          ))}
-        </ul>
+        <Panel as="div" className="max-w-3xl">
+          <ul className="flex flex-col gap-4">
+            {reports.data.map((r) => (
+              <ReportCard key={r.id} report={r} />
+            ))}
+          </ul>
+        </Panel>
       )}
     </>
   );

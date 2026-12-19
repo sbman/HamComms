@@ -1,4 +1,4 @@
-import { AppIcon } from '../../components/ui/index.ts';
+import { AppIcon, Panel } from '../../components/ui/index.ts';
 import { useBranding } from '../../lib/admin.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -9,7 +9,7 @@ export function AboutPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <PageHeader title="About HamComms" />
-      <section className="flex flex-col gap-3">
+      <Panel as="div">
         <p>
           HamComms is a free hub for the amateur radio operators who provide communications at
           public events of every kind: foot races, bicycle rides, parades, emergency exercises and
@@ -17,15 +17,12 @@ export function AboutPage() {
           organize them: stations, staffing, schedules, after-action reports and everyone’s
           participation history.
         </p>
-      </section>
+      </Panel>
 
-      <section aria-labelledby="about-team" className="flex flex-col gap-3">
-        <h2 id="about-team" className="label-caps">
-          Who makes it
-        </h2>
+      <Panel heading="Who makes it">
         <p>HamComms is a collaboration between two amateur radio operators.</p>
         <ul className="flex flex-col gap-4">
-          <li className="lcd flex flex-col gap-1 p-4">
+          <Panel variant="item" as="li">
             <span className="font-display font-semibold">
               Jason Parr <span className="font-readout text-accent-text">KB3ERS</span>
             </span>
@@ -33,23 +30,20 @@ export function AboutPage() {
               HamComms was Jason’s idea. He came up with the concept and wrote the requirements, and
               he tests the site and gives feedback as it grows.
             </span>
-          </li>
-          <li className="lcd flex flex-col gap-1 p-4">
+          </Panel>
+          <Panel variant="item" as="li">
             <span className="font-display font-semibold">
               Scott Winn <span className="font-readout text-accent-text">W9ACW</span>
             </span>
             <span>
               Scott built it: the technical design and the code, along with some of the ideas.
             </span>
-          </li>
+          </Panel>
         </ul>
-      </section>
+      </Panel>
 
       {donationUrl && (
-        <section aria-labelledby="about-support" className="flex flex-col gap-3">
-          <h2 id="about-support" className="label-caps">
-            Supporting HamComms
-          </h2>
+        <Panel heading="Supporting HamComms">
           <p>
             HamComms is free to use, but running it costs money every month: hosting, the database,
             file storage, email and the domain. If you’d like to help with those costs, you can
@@ -68,13 +62,10 @@ export function AboutPage() {
           <p className="text-sm text-text-soft">
             PayPal handles the payment; HamComms never sees your card or bank details.
           </p>
-        </section>
+        </Panel>
       )}
 
-      <section aria-labelledby="about-software" className="flex flex-col gap-3">
-        <h2 id="about-software" className="label-caps">
-          The software
-        </h2>
+      <Panel heading="The software">
         <p className="flex items-start gap-2">
           <AppIcon name="info" size={20} className="mt-0.5 shrink-0 text-accent-text" />
           <span>
@@ -101,12 +92,9 @@ export function AboutPage() {
             </a>
           </li>
         </ul>
-      </section>
+      </Panel>
 
-      <section aria-labelledby="about-thanks" className="flex flex-col gap-3">
-        <h2 id="about-thanks" className="label-caps">
-          Thanks
-        </h2>
+      <Panel heading="Thanks">
         <ul className="flex list-disc flex-col gap-2 pl-5">
           <li>
             <a
@@ -133,7 +121,7 @@ export function AboutPage() {
             places.
           </li>
         </ul>
-      </section>
+      </Panel>
     </div>
   );
 }

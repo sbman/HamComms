@@ -6,6 +6,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -48,38 +49,40 @@ export function FindOperators({ event }: { event: EventDetail }) {
           measured.
         </p>
       ) : (
-        <form
-          aria-label="Find operators"
-          className="lcd flex flex-wrap items-end gap-4 p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setMessage(null);
-            setFilters({ withinKm: toKm(Number(within), unit), categoryId });
-          }}
-        >
-          <div className="w-44">
-            <Select
-              label={`Within (${unitName})`}
-              value={within}
-              onChange={(e) => setWithin(e.target.value)}
-              options={DISTANCES.map((d) => ({ value: String(d), label: `${d} ${unitName}` }))}
-            />
-          </div>
-          <div className="w-56">
-            <Select
-              label="With gear"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              options={[
-                { value: '', label: 'Any gear' },
-                ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
-              ]}
-            />
-          </div>
-          <Button type="submit" variant="secondary">
-            Search
-          </Button>
-        </form>
+        <Panel variant="item" as="div">
+          <form
+            aria-label="Find operators"
+            className="flex flex-wrap items-end gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMessage(null);
+              setFilters({ withinKm: toKm(Number(within), unit), categoryId });
+            }}
+          >
+            <div className="w-44">
+              <Select
+                label={`Within (${unitName})`}
+                value={within}
+                onChange={(e) => setWithin(e.target.value)}
+                options={DISTANCES.map((d) => ({ value: String(d), label: `${d} ${unitName}` }))}
+              />
+            </div>
+            <div className="w-56">
+              <Select
+                label="With gear"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                options={[
+                  { value: '', label: 'Any gear' },
+                  ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            </div>
+            <Button type="submit" variant="secondary">
+              Search
+            </Button>
+          </form>
+        </Panel>
       )}
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       {filters &&
@@ -95,7 +98,12 @@ export function FindOperators({ event }: { event: EventDetail }) {
         ) : results.data.length === 0 ? (
           <EmptyState title="Nobody found">Try a longer distance, or any gear.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto focus-ring"
+            tabIndex={0}
+            role="group"
+            aria-label="Operators found"
+          >
             <table className="w-full min-w-[640px] border-collapse">
               <caption className="sr-only">Operators found</caption>
               <thead>

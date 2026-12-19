@@ -1,5 +1,6 @@
 import { regionLabel, type GroupRef, type GroupSummary } from '@hamcomms/shared';
 import { Link } from 'react-router';
+import { Panel } from '../../components/ui/index.ts';
 import { membershipText } from '../../lib/groups.ts';
 
 /** "Verified club", shown on a club's page and its events (FR-17.15). */
@@ -27,7 +28,7 @@ export function GroupLink({ group }: { group: GroupRef }) {
 export function GroupCard({ group }: { group: GroupSummary }) {
   const mine = membershipText(group);
   return (
-    <li className="lcd flex flex-col gap-2 p-4">
+    <Panel variant="item" as="li">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <Link
           to={`/groups/${group.id}`}
@@ -54,6 +55,6 @@ export function GroupCard({ group }: { group: GroupSummary }) {
       </p>
       {group.description && <p className="line-clamp-2">{group.description}</p>}
       {mine && <p className="label-caps">{mine}</p>}
-    </li>
+    </Panel>
   );
 }

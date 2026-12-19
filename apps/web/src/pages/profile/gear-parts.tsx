@@ -17,6 +17,7 @@ import {
   DisplayField,
   FormMessage,
   GearIcon,
+  Panel,
   Select,
   Stepper,
   TextAreaField,
@@ -35,27 +36,29 @@ export function GearCard({ item, actions }: { item: GearItem; actions?: ReactNod
     item.powerWatts !== null ? `${item.powerWatts} W` : null,
   ].filter(Boolean);
   return (
-    <li className="lcd flex flex-wrap items-start gap-4 p-4">
-      <span className="flex size-12 shrink-0 items-center justify-center text-accent-text">
-        {item.icon ? <GearIcon name={item.icon} size={36} /> : null}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-lg font-semibold">
-          {gearItemName(item)}
-          {item.quantity > 1 && (
-            <span className="font-readout text-accent-text"> ×{item.quantity}</span>
+    <Panel variant="item" as="li">
+      <div className="flex flex-wrap items-start gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center text-accent-text">
+          {item.icon ? <GearIcon name={item.icon} size={36} /> : null}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold">
+            {gearItemName(item)}
+            {item.quantity > 1 && (
+              <span className="font-readout text-accent-text"> ×{item.quantity}</span>
+            )}
+          </p>
+          {item.description && <p className="label-caps">{item.categoryName}</p>}
+          {details.length > 0 && (
+            <p className="mt-1 font-readout text-sm text-text">{details.join(' · ')}</p>
           )}
-        </p>
-        {item.description && <p className="label-caps">{item.categoryName}</p>}
-        {details.length > 0 && (
-          <p className="mt-1 font-readout text-sm text-text">{details.join(' · ')}</p>
-        )}
-        {item.notes && (
-          <p className="mt-1 text-sm whitespace-pre-line text-text-soft">{item.notes}</p>
-        )}
+          {item.notes && (
+            <p className="mt-1 text-sm whitespace-pre-line text-text-soft">{item.notes}</p>
+          )}
+        </div>
+        {actions && <div className="flex gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
-    </li>
+    </Panel>
   );
 }
 
@@ -129,7 +132,7 @@ export function GearForm({ categories, item, onSave, onCancel }: GearFormProps) 
           setMessage(applyServerErrors(error, form.setError));
         }
       })}
-      className="lcd flex flex-col gap-5 p-5"
+      className="flex flex-col gap-5"
       aria-label={item ? `Edit ${gearItemName(item)}` : 'Add gear'}
     >
       <h3 className="label-caps">{item ? 'Edit gear' : 'Add gear'}</h3>

@@ -9,6 +9,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
@@ -49,7 +50,7 @@ function SectionsForm({
     <form
       noValidate
       aria-label="After-action report"
-      className="lcd flex max-w-3xl flex-col gap-5 p-5"
+      className="flex flex-col gap-5"
       onSubmit={form.handleSubmit(async (values) => {
         setMessage(null);
         try {
@@ -130,15 +131,14 @@ export function NewReportPage() {
     );
 
   return (
-    <section aria-labelledby="new-report" className="flex flex-col gap-4">
-      <h2
-        id="new-report"
-        className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
-      >
-        {station
+    <Panel
+      className="max-w-3xl"
+      heading={
+        station
           ? `Report: ${String(station.number).padStart(2, '0')} ${station.name}`
-          : 'Event report'}
-      </h2>
+          : 'Event report'
+      }
+    >
       <SectionsForm
         submitLabel="Submit report"
         cancelTo={back}
@@ -151,7 +151,7 @@ export function NewReportPage() {
           await navigate(`/reports/${id}`, { state: { message: 'Report submitted.' } });
         }}
       />
-    </section>
+    </Panel>
   );
 }
 
@@ -173,15 +173,17 @@ export function EditReportPage() {
         {r.event.name}
       </PageHeader>
       {r.canEdit ? (
-        <SectionsForm
-          initial={r}
-          submitLabel="Save report"
-          cancelTo={`/reports/${r.id}`}
-          onSave={async (values) => {
-            await update.mutateAsync({ id: r.id, ...values });
-            await navigate(`/reports/${r.id}`, { state: { message: 'Report saved.' } });
-          }}
-        />
+        <Panel as="div" className="max-w-3xl">
+          <SectionsForm
+            initial={r}
+            submitLabel="Save report"
+            cancelTo={`/reports/${r.id}`}
+            onSave={async (values) => {
+              await update.mutateAsync({ id: r.id, ...values });
+              await navigate(`/reports/${r.id}`, { state: { message: 'Report saved.' } });
+            }}
+          />
+        </Panel>
       ) : (
         <FormMessage tone="error">This report can no longer be changed.</FormMessage>
       )}

@@ -5,6 +5,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { formatOpenHours, formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
@@ -23,12 +24,9 @@ const td = 'border-b border-line-subtle p-2 align-top';
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2 break-inside-avoid">
-      <h2 className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase">
-        {title}
-      </h2>
+    <Panel heading={title} className="break-inside-avoid">
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -43,7 +41,12 @@ function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto print:overflow-visible">
+    <div
+      className="overflow-x-auto print:overflow-visible focus-ring"
+      tabIndex={0}
+      role="group"
+      aria-label={caption}
+    >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -191,50 +194,48 @@ export function ScheduleView({ schedule: data }: { schedule: EventSchedule }) {
       )}
 
       <Block title="Stations">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
           {data.stations.map((s) => {
             const gaps = scheduleGaps(s, tz);
             return (
-              <section
-                key={s.id}
-                aria-label={stationTitle(s)}
-                className="flex flex-col gap-2 break-inside-avoid border-t border-line pt-3"
-              >
-                <h3 className="font-display text-base font-bold tracking-[0.04em] uppercase">
-                  {stationTitle(s)}
-                  {s.isNetControl && <span className="label-caps ml-2">Net Control</span>}
-                </h3>
-                <p className="font-readout text-sm">
-                  {formatOpenHours(s.opensAt, s.closesAt, tz)}
-                  {s.location && <span className="font-sans"> · {s.location}</span>}
-                </p>
-                {s.notes && <p className="text-sm whitespace-pre-line">{s.notes}</p>}
-                {s.operators.length > 0 && (
-                  <Table
-                    caption={`Operators at ${s.name}`}
-                    head={['Operator', 'Callsign', 'Hours', 'Phone', 'Email']}
-                  >
-                    {s.operators.map((o) => (
-                      <tr key={o.userId + o.startsAt}>
-                        <td className={td}>{o.fullName}</td>
-                        <td className={`${td} font-readout`}>{o.callsign}</td>
-                        <td className={`${td} font-readout whitespace-nowrap`}>
-                          {hours(o.startsAt, o.endsAt, tz)}
-                        </td>
-                        <td className={`${td} whitespace-nowrap`}>{o.phone}</td>
-                        <td className={`${td} break-all`}>{o.email}</td>
-                      </tr>
-                    ))}
-                  </Table>
-                )}
-                {gaps.length > 0 && (
-                  <p className="text-sm">
-                    <span className="label-caps">Not staffed:</span>{' '}
-                    {gaps
-                      .map((g) => `${g.text}${s.slots > 1 ? ` (${g.missing} short)` : ''}`)
-                      .join(', ')}
+              <section key={s.id} aria-label={stationTitle(s)} className="break-inside-avoid">
+                <Panel variant="item" as="div" className="gap-2">
+                  <h3 className="font-display text-base font-bold tracking-[0.04em] uppercase">
+                    {stationTitle(s)}
+                    {s.isNetControl && <span className="label-caps ml-2">Net Control</span>}
+                  </h3>
+                  <p className="font-readout text-sm">
+                    {formatOpenHours(s.opensAt, s.closesAt, tz)}
+                    {s.location && <span className="font-sans"> · {s.location}</span>}
                   </p>
-                )}
+                  {s.notes && <p className="text-sm whitespace-pre-line">{s.notes}</p>}
+                  {s.operators.length > 0 && (
+                    <Table
+                      caption={`Operators at ${s.name}`}
+                      head={['Operator', 'Callsign', 'Hours', 'Phone', 'Email']}
+                    >
+                      {s.operators.map((o) => (
+                        <tr key={o.userId + o.startsAt}>
+                          <td className={td}>{o.fullName}</td>
+                          <td className={`${td} font-readout`}>{o.callsign}</td>
+                          <td className={`${td} font-readout whitespace-nowrap`}>
+                            {hours(o.startsAt, o.endsAt, tz)}
+                          </td>
+                          <td className={`${td} whitespace-nowrap`}>{o.phone}</td>
+                          <td className={`${td} break-all`}>{o.email}</td>
+                        </tr>
+                      ))}
+                    </Table>
+                  )}
+                  {gaps.length > 0 && (
+                    <p className="text-sm">
+                      <span className="label-caps">Not staffed:</span>{' '}
+                      {gaps
+                        .map((g) => `${g.text}${s.slots > 1 ? ` (${g.missing} short)` : ''}`)
+                        .join(', ')}
+                    </p>
+                  )}
+                </Panel>
               </section>
             );
           })}

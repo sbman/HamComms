@@ -33,7 +33,7 @@ function InviteForm({ event }: { event: EventDetail }) {
   return (
     <form
       aria-label="Invite operators"
-      className="lcd flex flex-col gap-4 p-4"
+      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         const people = text
@@ -144,7 +144,12 @@ export function EventInvitationsPage() {
         ) : invitations.data.length === 0 ? (
           <EmptyState title="Nobody invited yet" />
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto focus-ring"
+            tabIndex={0}
+            role="group"
+            aria-label={`Invitations to work ${event.name}`}
+          >
             <table className="w-full min-w-[560px] border-collapse">
               <caption className="sr-only">Invitations to work {event.name}</caption>
               <thead>

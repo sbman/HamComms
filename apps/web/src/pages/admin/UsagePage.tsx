@@ -1,6 +1,6 @@
 import { formatUsageAmount, type UsageFigure } from '@hamcomms/shared';
 import { Link } from 'react-router';
-import { ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useUsage } from '../../lib/usage.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -40,7 +40,7 @@ function UsageMeter({ figure, warnPercent }: { figure: UsageFigure; warnPercent:
 function FigurePanel({ figure, warnPercent }: { figure: UsageFigure; warnPercent: number }) {
   const amount = formatUsageAmount(figure.unit, figure.used);
   return (
-    <li className="lcd flex flex-col gap-3 p-5">
+    <Panel variant="item" as="li">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-display font-semibold">{figure.label}</h3>
         <p className="font-readout text-accent-text">
@@ -57,7 +57,7 @@ function FigurePanel({ figure, warnPercent }: { figure: UsageFigure; warnPercent
         </p>
       )}
       {figure.note && <p className="text-sm text-text-soft">{figure.note}</p>}
-    </li>
+    </Panel>
   );
 }
 
@@ -79,15 +79,14 @@ export function UsagePage() {
         <ErrorState message="Couldn't measure usage." onRetry={() => void usage.refetch()} />
       ) : (
         <div className="flex max-w-3xl flex-col gap-6">
-          <ul aria-label="Usage figures" className="flex flex-col gap-4">
-            {usage.data.figures.map((f) => (
-              <FigurePanel key={f.key} figure={f} warnPercent={usage.data.warnPercent} />
-            ))}
-          </ul>
-          <section aria-labelledby="usage-r2" className="lcd flex flex-col gap-2 p-5">
-            <h2 id="usage-r2" className="label-caps">
-              Cloudflare R2 figures
-            </h2>
+          <Panel as="div">
+            <ul aria-label="Usage figures" className="flex flex-col gap-4">
+              {usage.data.figures.map((f) => (
+                <FigurePanel key={f.key} figure={f} warnPercent={usage.data.warnPercent} />
+              ))}
+            </ul>
+          </Panel>
+          <Panel heading="Cloudflare R2 figures">
             <p>
               {!usage.data.r2.configured
                 ? 'Not configured. With a read-only Cloudflare analytics token, this page also shows R2 storage and operations as Cloudflare counts them (see the deployment guide).'
@@ -95,27 +94,21 @@ export function UsagePage() {
                   ? 'Included above, as Cloudflare counts them this month.'
                   : `Cloudflare couldn’t be read just now: ${usage.data.r2.note ?? 'no answer'}`}
             </p>
-          </section>
-          <section aria-labelledby="usage-counts" className="lcd flex flex-col gap-2 p-5">
-            <h2 id="usage-counts" className="label-caps">
-              Records
-            </h2>
+          </Panel>
+          <Panel heading="Records">
             <p className="font-readout">
               {usage.data.counts.members.toLocaleString('en-US')} members ·{' '}
               {usage.data.counts.events.toLocaleString('en-US')} events (not archived) ·{' '}
               {usage.data.counts.groups.toLocaleString('en-US')} groups
             </p>
-          </section>
-          <section aria-labelledby="usage-host" className="lcd flex flex-col gap-2 p-5">
-            <h2 id="usage-host" className="label-caps">
-              CPU, memory and bandwidth
-            </h2>
+          </Panel>
+          <Panel heading="CPU, memory and bandwidth">
             <p>
               These are in the hosting provider’s dashboard; HamComms holds no key that could read
               them, because such keys can also change or delete the hosting. On Render, open the
               service’s <strong>Metrics</strong> page.
             </p>
-          </section>
+          </Panel>
           <p className="text-sm text-text-soft">
             Measured {new Date(usage.data.measuredAt).toLocaleString()}. Storage listings and
             Cloudflare’s figures are refreshed at most once an hour.

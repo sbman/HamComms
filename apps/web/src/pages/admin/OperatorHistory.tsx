@@ -10,6 +10,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
@@ -35,20 +36,22 @@ export function OperatorHistory({
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <section aria-labelledby="history-heading" className="flex max-w-xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="history-heading" className="label-caps">
-          History
-        </h2>
-        {canAdd && !adding && (
+    <Panel
+      heading="History"
+      className="max-w-xl"
+      action={
+        canAdd &&
+        !adding && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
             Add a past event
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {message && <FormMessage tone="success">{message}</FormMessage>}
       {adding && (
         <EntryForm
+          variant="item"
           onCancel={() => setAdding(false)}
           onSave={async (input) => {
             await add.mutateAsync(input);
@@ -89,7 +92,7 @@ export function OperatorHistory({
           }
         />
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -97,10 +100,13 @@ export function EntryForm({
   onSave,
   onCancel,
   label = 'Add a past event',
+  variant = 'section',
 }: {
   onSave: (input: HistoryEntryInput) => Promise<unknown>;
   onCancel: () => void;
   label?: string;
+  /** An item inside a section panel, or a panel of its own. */
+  variant?: 'section' | 'item';
 }) {
   const [error, setError] = useState<string | null>(null);
   const form = useForm<HistoryEntryInput, unknown, z.output<typeof historyEntrySchema>>({
@@ -109,50 +115,52 @@ export function EntryForm({
   });
   const { errors, isSubmitting } = form.formState;
   return (
-    <form
-      noValidate
-      aria-label={label}
-      className="lcd flex flex-col gap-4 p-4"
-      onSubmit={form.handleSubmit(async (values) => {
-        setError(null);
-        try {
-          await onSave(values);
-        } catch (e) {
-          setError(applyServerErrors(e, form.setError));
-        }
-      })}
-    >
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-      <DisplayField
-        label="Event name"
-        error={errors.eventName?.message}
-        {...form.register('eventName')}
-      />
-      <DisplayField
-        label="Event date"
-        type="date"
-        error={errors.eventDate?.message}
-        {...form.register('eventDate')}
-      />
-      <DisplayField
-        label="Station (optional)"
-        error={errors.stationName?.message}
-        {...form.register('stationName')}
-      />
-      <TextAreaField
-        label="Notes (optional)"
-        hint="For example, where the record came from."
-        error={errors.notes?.message}
-        {...form.register('notes')}
-      />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          Add to history
-        </Button>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <Panel variant={variant} as="div">
+      <form
+        noValidate
+        aria-label={label}
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit(async (values) => {
+          setError(null);
+          try {
+            await onSave(values);
+          } catch (e) {
+            setError(applyServerErrors(e, form.setError));
+          }
+        })}
+      >
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+        <DisplayField
+          label="Event name"
+          error={errors.eventName?.message}
+          {...form.register('eventName')}
+        />
+        <DisplayField
+          label="Event date"
+          type="date"
+          error={errors.eventDate?.message}
+          {...form.register('eventDate')}
+        />
+        <DisplayField
+          label="Station (optional)"
+          error={errors.stationName?.message}
+          {...form.register('stationName')}
+        />
+        <TextAreaField
+          label="Notes (optional)"
+          hint="For example, where the record came from."
+          error={errors.notes?.message}
+          {...form.register('notes')}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={isSubmitting}>
+            Add to history
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }

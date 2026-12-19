@@ -12,6 +12,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
@@ -104,46 +105,48 @@ export function PreviewPage() {
         </div>
       )}
 
-      <form onSubmit={submit} className="flex max-w-xl flex-col gap-5" noValidate>
-        <Select
-          label="Role"
-          value={role}
-          onChange={(e) => setRole(e.target.value as PreviewRole)}
-          hint={ROLE_HELP[role]}
-          options={(Object.keys(PREVIEW_ROLE_LABELS) as PreviewRole[]).map((r) => ({
-            value: r,
-            label:
-              r === 'admin' ? `${PREVIEW_ROLE_LABELS[r]} (sample data)` : PREVIEW_ROLE_LABELS[r],
-          }))}
-        />
-        <Select
-          label="Data"
-          value={dataChoice}
-          onChange={(e) => setData(e.target.value as PreviewData)}
-          options={dataOptions}
-        />
-        {needsEvent && (
+      <Panel as="div" className="max-w-xl">
+        <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
           <Select
-            label="Event"
-            value={eventId}
-            onChange={(e) => setEventId(e.target.value)}
-            {...(error === 'Choose an event.' ? { error } : {})}
-            options={[
-              { value: '', label: 'Choose an event' },
-              ...events.map((r) => ({
-                value: r.id,
-                label: `${r.name} (${formatEventDates(r.startDate, r.startDate)})`,
-              })),
-            ]}
+            label="Role"
+            value={role}
+            onChange={(e) => setRole(e.target.value as PreviewRole)}
+            hint={ROLE_HELP[role]}
+            options={(Object.keys(PREVIEW_ROLE_LABELS) as PreviewRole[]).map((r) => ({
+              value: r,
+              label:
+                r === 'admin' ? `${PREVIEW_ROLE_LABELS[r]} (sample data)` : PREVIEW_ROLE_LABELS[r],
+            }))}
           />
-        )}
-        {error && error !== 'Choose an event.' && <FormMessage tone="error">{error}</FormMessage>}
-        <div>
-          <Button type="submit" disabled={start.isPending}>
-            {current ? 'Switch preview' : 'Start preview'}
-          </Button>
-        </div>
-      </form>
+          <Select
+            label="Data"
+            value={dataChoice}
+            onChange={(e) => setData(e.target.value as PreviewData)}
+            options={dataOptions}
+          />
+          {needsEvent && (
+            <Select
+              label="Event"
+              value={eventId}
+              onChange={(e) => setEventId(e.target.value)}
+              {...(error === 'Choose an event.' ? { error } : {})}
+              options={[
+                { value: '', label: 'Choose an event' },
+                ...events.map((r) => ({
+                  value: r.id,
+                  label: `${r.name} (${formatEventDates(r.startDate, r.startDate)})`,
+                })),
+              ]}
+            />
+          )}
+          {error && error !== 'Choose an event.' && <FormMessage tone="error">{error}</FormMessage>}
+          <div>
+            <Button type="submit" disabled={start.isPending}>
+              {current ? 'Switch preview' : 'Start preview'}
+            </Button>
+          </div>
+        </form>
+      </Panel>
     </>
   );
 }

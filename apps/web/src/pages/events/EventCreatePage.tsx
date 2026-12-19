@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { LoadingState } from '../../components/ui/index.ts';
+import { LoadingState, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { SESSION_KEY } from '../../lib/auth.ts';
 import { useSettings } from '../../lib/profile.ts';
@@ -28,26 +28,28 @@ export function EventCreatePage() {
         Start with the details; add stations and documentation next. You’ll run the event as its
         Event Administrator, and its Event Organizers will see your contact details.
       </PageHeader>
-      <EventForm
-        initial={eventFormValues({
-          timeZone: settings.data?.defaultTimeZone ?? 'UTC',
-          startDate: today,
-          endDate: today,
-        })}
-        chooseOwner
-        canCancel={false}
-        submitLabel="Create event"
-        onSave={async (event) => {
-          const { id } = await api<{ id: string }>('/api/v1/events', {
-            method: 'POST',
-            body: event,
-          });
-          // The new event is among the session's owned events (FR-1.18).
-          await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-          await queryClient.invalidateQueries({ queryKey: EVENTS_KEY });
-          await navigate(`/events/${id}`);
-        }}
-      />
+      <Panel as="div" className="max-w-xl">
+        <EventForm
+          initial={eventFormValues({
+            timeZone: settings.data?.defaultTimeZone ?? 'UTC',
+            startDate: today,
+            endDate: today,
+          })}
+          chooseOwner
+          canCancel={false}
+          submitLabel="Create event"
+          onSave={async (event) => {
+            const { id } = await api<{ id: string }>('/api/v1/events', {
+              method: 'POST',
+              body: event,
+            });
+            // The new event is among the session's owned events (FR-1.18).
+            await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+            await queryClient.invalidateQueries({ queryKey: EVENTS_KEY });
+            await navigate(`/events/${id}`);
+          }}
+        />
+      </Panel>
     </>
   );
 }

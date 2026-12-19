@@ -19,6 +19,7 @@ import {
   FormMessage,
   GearIcon,
   LoadingState,
+  Panel,
   Select,
   TextAreaField,
 } from '../../components/ui/index.ts';
@@ -174,7 +175,7 @@ function RequestCard({
   const open = r.status === 'pending' || r.status === 'not_assigned';
 
   return (
-    <li className="lcd flex flex-col gap-3 p-4">
+    <Panel variant="item" as="li">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col">
           <h3 className="font-display text-lg font-bold tracking-[0.04em] uppercase">
@@ -286,7 +287,7 @@ function RequestCard({
           )}
         </div>
       )}
-    </li>
+    </Panel>
   );
 }
 
@@ -307,45 +308,51 @@ function MessageForm({
   });
   const { errors, isSubmitting } = form.formState;
   return (
-    <form
-      noValidate
-      aria-label="Email operators"
-      className="lcd flex flex-col gap-4 p-4"
-      onSubmit={form.handleSubmit(async (values) => {
-        setError(null);
-        try {
-          await onSend(values);
-        } catch (e) {
-          setError(applyServerErrors(e, form.setError));
-        }
-      })}
-    >
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-      <Select
-        label="Send to"
-        options={Object.entries(MESSAGE_AUDIENCE_LABELS).map(([value, label]) => ({
-          value,
-          label,
-        }))}
-        error={errors.audience?.message}
-        {...form.register('audience')}
-      />
-      <DisplayField label="Subject" error={errors.subject?.message} {...form.register('subject')} />
-      <TextAreaField
-        label="Message"
-        hint="Sent by email from HamComms; replies come to you."
-        rows={6}
-        error={errors.body?.message}
-        {...form.register('body')}
-      />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          Send
-        </Button>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <Panel as="div">
+      <form
+        noValidate
+        aria-label="Email operators"
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit(async (values) => {
+          setError(null);
+          try {
+            await onSend(values);
+          } catch (e) {
+            setError(applyServerErrors(e, form.setError));
+          }
+        })}
+      >
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+        <Select
+          label="Send to"
+          options={Object.entries(MESSAGE_AUDIENCE_LABELS).map(([value, label]) => ({
+            value,
+            label,
+          }))}
+          error={errors.audience?.message}
+          {...form.register('audience')}
+        />
+        <DisplayField
+          label="Subject"
+          error={errors.subject?.message}
+          {...form.register('subject')}
+        />
+        <TextAreaField
+          label="Message"
+          hint="Sent by email from HamComms; replies come to you."
+          rows={6}
+          error={errors.body?.message}
+          {...form.register('body')}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={isSubmitting}>
+            Send
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }

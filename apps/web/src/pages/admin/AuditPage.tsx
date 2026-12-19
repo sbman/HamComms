@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { useAudit } from '../../lib/admin.ts';
@@ -66,38 +67,40 @@ export function AuditPage() {
         newest first. Entries can’t be changed or deleted.
       </PageHeader>
       <div className="flex max-w-6xl flex-col gap-4">
-        <div className="lcd grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Select
-            label="What"
-            value={filters.entityType ?? ''}
-            onChange={(e) => set('entityType', e.target.value)}
-            options={[
-              { value: '', label: 'Everything' },
-              ...Object.entries(AUDIT_ENTITY_LABELS).map(([value, label]) => ({ value, label })),
-            ]}
-          />
-          <Select
-            label="Action"
-            value={filters.action ?? ''}
-            onChange={(e) => set('action', e.target.value)}
-            options={[
-              { value: '', label: 'Any action' },
-              ...Object.entries(AUDIT_ACTION_LABELS).map(([value, label]) => ({ value, label })),
-            ]}
-          />
-          <DisplayField
-            label="From"
-            type="date"
-            value={filters.from ?? ''}
-            onChange={(e) => set('from', e.target.value)}
-          />
-          <DisplayField
-            label="Until"
-            type="date"
-            value={filters.until ?? ''}
-            onChange={(e) => set('until', e.target.value)}
-          />
-        </div>
+        <Panel as="div">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select
+              label="What"
+              value={filters.entityType ?? ''}
+              onChange={(e) => set('entityType', e.target.value)}
+              options={[
+                { value: '', label: 'Everything' },
+                ...Object.entries(AUDIT_ENTITY_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+            <Select
+              label="Action"
+              value={filters.action ?? ''}
+              onChange={(e) => set('action', e.target.value)}
+              options={[
+                { value: '', label: 'Any action' },
+                ...Object.entries(AUDIT_ACTION_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+            <DisplayField
+              label="From"
+              type="date"
+              value={filters.from ?? ''}
+              onChange={(e) => set('from', e.target.value)}
+            />
+            <DisplayField
+              label="Until"
+              type="date"
+              value={filters.until ?? ''}
+              onChange={(e) => set('until', e.target.value)}
+            />
+          </div>
+        </Panel>
         {audit.isPending ? (
           <LoadingState />
         ) : audit.isError ? (
@@ -105,11 +108,16 @@ export function AuditPage() {
         ) : total === 0 ? (
           <EmptyState title="Nothing recorded">No entries match.</EmptyState>
         ) : (
-          <>
+          <Panel as="div">
             <p aria-live="polite" className="label-caps">
               {total} {total === 1 ? 'entry' : 'entries'}
             </p>
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto focus-ring"
+              tabIndex={0}
+              role="group"
+              aria-label="Audit log entries"
+            >
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <caption className="sr-only">Audit log entries</caption>
                 <thead>
@@ -160,7 +168,7 @@ export function AuditPage() {
                 </Button>
               </nav>
             )}
-          </>
+          </Panel>
         )}
       </div>
     </>

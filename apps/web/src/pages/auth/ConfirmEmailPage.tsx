@@ -1,7 +1,7 @@
 import type { SessionUser } from '@hamcomms/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { Button, FormMessage } from '../../components/ui/index.ts';
+import { Button, FormMessage, Panel } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSetSignedInUser } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -48,19 +48,21 @@ export function ConfirmEmailPage() {
           This link is incomplete. Copy the whole link from the email.
         </FormMessage>
       ) : (
-        <div className="flex flex-col gap-5">
-          {confirm.isError && (
-            <FormMessage tone="error">
-              {confirm.error instanceof ApiError
-                ? confirm.error.message
-                : 'Something went wrong. Check your connection and try again.'}
-            </FormMessage>
-          )}
-          <p>Use this address to sign in to HamComms from now on?</p>
-          <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
-            Confirm new email
-          </Button>
-        </div>
+        <Panel as="div">
+          <div className="flex flex-col gap-5">
+            {confirm.isError && (
+              <FormMessage tone="error">
+                {confirm.error instanceof ApiError
+                  ? confirm.error.message
+                  : 'Something went wrong. Check your connection and try again.'}
+              </FormMessage>
+            )}
+            <p>Use this address to sign in to HamComms from now on?</p>
+            <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+              Confirm new email
+            </Button>
+          </div>
+        </Panel>
       )}
     </>
   );

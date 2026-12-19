@@ -49,7 +49,7 @@ export function Panel({
               id={headingId}
               className={
                 variant === 'section'
-                  ? 'label-caps'
+                  ? 'label-caps print:text-text'
                   : 'font-display font-bold tracking-[0.04em] text-accent-text uppercase'
               }
             >

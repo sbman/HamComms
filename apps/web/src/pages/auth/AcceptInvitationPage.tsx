@@ -25,6 +25,7 @@ import {
   FormMessage,
   LedSwitch,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -172,69 +173,71 @@ function PasswordStep({
   const { errors } = form.formState;
 
   return (
-    <form
-      noValidate
-      onSubmit={form.handleSubmit(({ email: typed, password }) => {
-        setMessage(null);
-        check.mutate({ email: typed, password });
-      })}
-      className="flex flex-col gap-5"
-    >
-      <StepHeading>Step 1 of 2: Choose a password</StepHeading>
-      {message && !errors.password && !errors.email && (
-        <FormMessage tone="error">{message}</FormMessage>
-      )}
-      <DisplayField
-        label="Email"
-        type="email"
-        autoComplete="username"
-        hint={`Type the address this invitation was sent to, ${email}. You’ll sign in with it.`}
-        error={errors.email?.message}
-        {...form.register('email')}
-      />
-      <DisplayField
-        label="Password"
-        type="password"
-        autoComplete="new-password"
-        hint="At least 12 characters. A short phrase is easy to remember."
-        error={errors.password?.message}
-        {...form.register('password')}
-      />
-      <DisplayField
-        label="Confirm password"
-        type="password"
-        autoComplete="new-password"
-        error={errors.confirm?.message}
-        {...form.register('confirm')}
-      />
-      <div className="flex flex-col gap-2">
-        <h3 className="label-caps">Terms of use</h3>
-        <article
-          aria-label={`Terms of use, version ${terms.version}`}
-          className="lcd rich-text max-h-72 overflow-y-auto p-4"
-          tabIndex={0}
-          dangerouslySetInnerHTML={{ __html: terms.body }}
-        />
-        <label className="flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox"
-            className="focus-ring size-5 accent-[var(--ro-accent-fill)]"
-            aria-invalid={errors.acceptTerms ? true : undefined}
-            aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
-            {...form.register('acceptTerms')}
-          />
-          I have read and accept the terms of use (version {terms.version}).
-        </label>
-        {errors.acceptTerms && (
-          <p id="accept-terms-error" role="alert" className="text-sm text-alert">
-            {errors.acceptTerms.message}
-          </p>
+    <Panel as="div">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit(({ email: typed, password }) => {
+          setMessage(null);
+          check.mutate({ email: typed, password });
+        })}
+        className="flex flex-col gap-5"
+      >
+        <StepHeading>Step 1 of 2: Choose a password</StepHeading>
+        {message && !errors.password && !errors.email && (
+          <FormMessage tone="error">{message}</FormMessage>
         )}
-      </div>
-      <Button type="submit" disabled={check.isPending}>
-        {check.isPending ? 'Checking…' : 'Continue'}
-      </Button>
-    </form>
+        <DisplayField
+          label="Email"
+          type="email"
+          autoComplete="username"
+          hint={`Type the address this invitation was sent to, ${email}. You’ll sign in with it.`}
+          error={errors.email?.message}
+          {...form.register('email')}
+        />
+        <DisplayField
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 12 characters. A short phrase is easy to remember."
+          error={errors.password?.message}
+          {...form.register('password')}
+        />
+        <DisplayField
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          error={errors.confirm?.message}
+          {...form.register('confirm')}
+        />
+        <div className="flex flex-col gap-2">
+          <h3 className="label-caps">Terms of use</h3>
+          <article
+            aria-label={`Terms of use, version ${terms.version}`}
+            className="lcd rich-text max-h-72 overflow-y-auto p-4"
+            tabIndex={0}
+            dangerouslySetInnerHTML={{ __html: terms.body }}
+          />
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              className="focus-ring size-5 accent-[var(--ro-accent-fill)]"
+              aria-invalid={errors.acceptTerms ? true : undefined}
+              aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
+              {...form.register('acceptTerms')}
+            />
+            I have read and accept the terms of use (version {terms.version}).
+          </label>
+          {errors.acceptTerms && (
+            <p id="accept-terms-error" role="alert" className="text-sm text-alert">
+              {errors.acceptTerms.message}
+            </p>
+          )}
+        </div>
+        <Button type="submit" disabled={check.isPending}>
+          {check.isPending ? 'Checking…' : 'Continue'}
+        </Button>
+      </form>
+    </Panel>
   );
 }
 
@@ -339,109 +342,111 @@ function ProfileStep({
   const { errors } = form.formState;
 
   return (
-    <form
-      noValidate
-      onSubmit={form.handleSubmit((values) => {
-        setMessage(null);
-        accept.mutate(values);
-      })}
-      className="flex flex-col gap-5"
-    >
-      <StepHeading>Step 2 of 2: Your details</StepHeading>
-      {message && <FormMessage tone="error">{message}</FormMessage>}
-      <DisplayField
-        label="Full name"
-        autoComplete="name"
-        error={errors.fullName?.message}
-        {...form.register('fullName')}
-      />
-      {isOperator && (
-        <>
-          <CallsignInput
-            label="Callsign"
-            error={errors.callsign?.message}
-            {...form.register('callsign')}
-          />
-          <DisplayField
-            label="Mobile phone"
-            type="tel"
-            autoComplete="tel"
-            error={errors.mobilePhone?.message}
-            {...form.register('mobilePhone')}
-          />
-          <div className="flex flex-col gap-2">
-            <Controller
-              control={form.control}
-              name="contactSharing"
-              render={({ field }) => (
-                <LedSwitch
-                  label="Share my phone and email with my event team"
-                  checked={field.value}
-                  onChange={field.onChange}
-                />
-              )}
+    <Panel as="div">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((values) => {
+          setMessage(null);
+          accept.mutate(values);
+        })}
+        className="flex flex-col gap-5"
+      >
+        <StepHeading>Step 2 of 2: Your details</StepHeading>
+        {message && <FormMessage tone="error">{message}</FormMessage>}
+        <DisplayField
+          label="Full name"
+          autoComplete="name"
+          error={errors.fullName?.message}
+          {...form.register('fullName')}
+        />
+        {isOperator && (
+          <>
+            <CallsignInput
+              label="Callsign"
+              error={errors.callsign?.message}
+              {...form.register('callsign')}
             />
-            <p className="text-sm text-text-soft">
-              If on, operators assigned to the same event as you, and that event's Event Organizers,
-              can see your phone number and email address. Administrators and your event's
-              Coordinators can always see them. You can change this later in your profile.
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Controller
-              control={form.control}
-              name="groupContactSharing"
-              render={({ field }) => (
-                <LedSwitch
-                  label="Share my phone and email with the members of my groups"
-                  checked={field.value}
-                  onChange={field.onChange}
-                />
-              )}
+            <DisplayField
+              label="Mobile phone"
+              type="tel"
+              autoComplete="tel"
+              error={errors.mobilePhone?.message}
+              {...form.register('mobilePhone')}
             />
-            <p className="text-sm text-text-soft">{GROUP_SHARING_HELP}</p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p className="label-caps">Home location</p>
-            {home ? (
-              <p className="flex flex-wrap items-center gap-3">
-                <span>{home.label}</span>
-                <Button variant="secondary" onClick={() => setHome(null)}>
-                  Change
-                </Button>
-              </p>
-            ) : (
-              <PlacePicker
-                label="Town, or postal code with country"
-                lookup={placeLookup}
-                onChoose={setHome}
+            <div className="flex flex-col gap-2">
+              <Controller
+                control={form.control}
+                name="contactSharing"
+                render={({ field }) => (
+                  <LedSwitch
+                    label="Share my phone and email with my event team"
+                    checked={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
-            )}
-            <p className="text-sm text-text-soft">
-              Used only to show how far away events are; stored to about 1 km and never shown to
-              anyone. You can add or change it later in your profile.
-            </p>
-          </div>
-          <Select
-            label="T-shirt size"
-            error={errors.tshirtSize?.message}
-            options={[
-              { value: '', label: 'Choose a size' },
-              ...invitation.tshirtSizes.map((size) => ({ value: size, label: size })),
-            ]}
-            {...form.register('tshirtSize')}
-          />
-        </>
-      )}
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={accept.isPending}>
-          {accept.isPending ? 'Creating account…' : 'Create account'}
-        </Button>
-        <Button variant="secondary" onClick={() => onBack()}>
-          Back
-        </Button>
-      </div>
-    </form>
+              <p className="text-sm text-text-soft">
+                If on, operators assigned to the same event as you, and that event's Event
+                Organizers, can see your phone number and email address. Administrators and your
+                event's Coordinators can always see them. You can change this later in your profile.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Controller
+                control={form.control}
+                name="groupContactSharing"
+                render={({ field }) => (
+                  <LedSwitch
+                    label="Share my phone and email with the members of my groups"
+                    checked={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+              <p className="text-sm text-text-soft">{GROUP_SHARING_HELP}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="label-caps">Home location</p>
+              {home ? (
+                <p className="flex flex-wrap items-center gap-3">
+                  <span>{home.label}</span>
+                  <Button variant="secondary" onClick={() => setHome(null)}>
+                    Change
+                  </Button>
+                </p>
+              ) : (
+                <PlacePicker
+                  label="Town, or postal code with country"
+                  lookup={placeLookup}
+                  onChoose={setHome}
+                />
+              )}
+              <p className="text-sm text-text-soft">
+                Used only to show how far away events are; stored to about 1 km and never shown to
+                anyone. You can add or change it later in your profile.
+              </p>
+            </div>
+            <Select
+              label="T-shirt size"
+              error={errors.tshirtSize?.message}
+              options={[
+                { value: '', label: 'Choose a size' },
+                ...invitation.tshirtSizes.map((size) => ({ value: size, label: size })),
+              ]}
+              {...form.register('tshirtSize')}
+            />
+          </>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={accept.isPending}>
+            {accept.isPending ? 'Creating account…' : 'Create account'}
+          </Button>
+          <Button variant="secondary" onClick={() => onBack()}>
+            Back
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 

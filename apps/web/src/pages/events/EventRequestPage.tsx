@@ -107,7 +107,7 @@ export function EventRequestPage() {
             )
           }
         >
-          <dl className="lcd flex flex-col gap-3 p-4">
+          <dl className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <dt className="label-caps sm:w-40">Status</dt>
               <dd>

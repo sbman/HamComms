@@ -11,6 +11,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
 } from '../../components/ui/index.ts';
 import { roleNavSections } from '../../layout/nav.ts';
 import { api } from '../../lib/api.ts';
@@ -57,10 +58,7 @@ function ChangePassword() {
   const { errors } = form.formState;
 
   return (
-    <section aria-labelledby="password-heading" className="flex flex-col gap-4">
-      <h2 id="password-heading" className="label-caps">
-        Change password
-      </h2>
+    <Panel heading="Change password">
       <form
         noValidate
         onSubmit={form.handleSubmit((values) => {
@@ -98,7 +96,7 @@ function ChangePassword() {
           </Button>
         </div>
       </form>
-    </section>
+    </Panel>
   );
 }
 
@@ -114,17 +112,16 @@ export function ProfileDetailsPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-10">
-      <section aria-labelledby="account-heading" className="lcd flex flex-col gap-1 p-5">
-        <h2 id="account-heading" className="label-caps mb-1">
-          Account
-        </h2>
-        {user.callsign && (
-          <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
-        )}
-        <p className="text-lg">{user.fullName}</p>
-        <p className="text-text-soft">{user.email}</p>
-        <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
-      </section>
+      <Panel heading="Account">
+        <div className="flex flex-col gap-1">
+          {user.callsign && (
+            <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
+          )}
+          <p className="text-lg">{user.fullName}</p>
+          <p className="text-text-soft">{user.email}</p>
+          <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
+        </div>
+      </Panel>
 
       {sections.map((section) => (
         <nav
@@ -152,12 +149,14 @@ export function ProfileDetailsPage() {
       ) : profile.isError || settings.isError ? (
         <ErrorState message="Couldn't load your profile." onRetry={() => void profile.refetch()} />
       ) : (
-        <ProfileForm
-          key={profile.data.id}
-          profile={profile.data}
-          tshirtSizes={settings.data.tshirtSizes}
-          onSave={(changes) => update.mutateAsync(changes)}
-        />
+        <Panel as="div">
+          <ProfileForm
+            key={profile.data.id}
+            profile={profile.data}
+            tshirtSizes={settings.data.tshirtSizes}
+            onSave={(changes) => update.mutateAsync(changes)}
+          />
+        </Panel>
       )}
 
       {user.kind === 'operator' && profile.data && <HomeLocationSection profile={profile.data} />}

@@ -10,6 +10,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
@@ -60,91 +61,93 @@ function RequestCard({ request: r }: { request: InvitationRequestView }) {
   const open = ['checking', 'vouching', 'review'].includes(r.status);
   const headingId = `request-${r.id}`;
   return (
-    <li className="lcd flex flex-col gap-3 p-4" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-lg font-semibold">
-        {r.fullName} <span className="font-readout text-accent-text">{r.callsign}</span>
-      </h2>
-      <dl className="flex flex-col gap-2 text-sm">
-        <Row label="Status">{STATUS_LABELS[r.status]}</Row>
-        <Row label="Email">{r.email}</Row>
-        <Row label="Country">{country(r.countryCode)}</Row>
-        <Row label="Licence check">
-          {r.licence.result ? LICENCE_RESULT_LABELS[r.licence.result] : '—'}
-          {r.licence.name && <> (licence name: {r.licence.name})</>}
-          {r.licence.source && <> · from callook.info</>}
-        </Row>
-        {r.voucherCallsign && (
-          <Row label="Named voucher">
-            {r.voucher ? `${r.voucher.name} (${r.voucherCallsign})` : r.voucherCallsign}
-            {r.voucherAnswer && <> · {VOUCHER_ANSWERS[r.voucherAnswer]}</>}
+    <li aria-labelledby={headingId}>
+      <Panel variant="item" as="div">
+        <h2 id={headingId} className="text-lg font-semibold">
+          {r.fullName} <span className="font-readout text-accent-text">{r.callsign}</span>
+        </h2>
+        <dl className="flex flex-col gap-2 text-sm">
+          <Row label="Status">{STATUS_LABELS[r.status]}</Row>
+          <Row label="Email">{r.email}</Row>
+          <Row label="Country">{country(r.countryCode)}</Row>
+          <Row label="Licence check">
+            {r.licence.result ? LICENCE_RESULT_LABELS[r.licence.result] : '—'}
+            {r.licence.name && <> (licence name: {r.licence.name})</>}
+            {r.licence.source && <> · from callook.info</>}
           </Row>
+          {r.voucherCallsign && (
+            <Row label="Named voucher">
+              {r.voucher ? `${r.voucher.name} (${r.voucherCallsign})` : r.voucherCallsign}
+              {r.voucherAnswer && <> · {VOUCHER_ANSWERS[r.voucherAnswer]}</>}
+            </Row>
+          )}
+          {r.note && (
+            <Row label="Note">
+              <span className="whitespace-pre-line">{r.note}</span>
+            </Row>
+          )}
+          <Row label="Received">{new Date(r.createdAt).toLocaleString()}</Row>
+          {r.approvalMethod && (
+            <Row label="Approved by">
+              {APPROVAL_METHOD_LABELS[r.approvalMethod]}
+              {r.decidedBy && <> ({r.decidedBy})</>}
+            </Row>
+          )}
+          {r.status === 'declined' && (
+            <Row label="Declined">
+              {r.decidedBy ?? '—'}
+              {r.declineReason && <>: {r.declineReason}</>}
+            </Row>
+          )}
+        </dl>
+        {r.callsignTaken && open && (
+          <FormMessage tone="error">
+            A member already has the callsign {r.callsign}. Sort this out before approving.
+          </FormMessage>
         )}
-        {r.note && (
-          <Row label="Note">
-            <span className="whitespace-pre-line">{r.note}</span>
-          </Row>
+        {decide.isError && (
+          <FormMessage tone="error">
+            {decide.error instanceof ApiError ? decide.error.message : 'That didn’t work.'}
+          </FormMessage>
         )}
-        <Row label="Received">{new Date(r.createdAt).toLocaleString()}</Row>
-        {r.approvalMethod && (
-          <Row label="Approved by">
-            {APPROVAL_METHOD_LABELS[r.approvalMethod]}
-            {r.decidedBy && <> ({r.decidedBy})</>}
-          </Row>
-        )}
-        {r.status === 'declined' && (
-          <Row label="Declined">
-            {r.decidedBy ?? '—'}
-            {r.declineReason && <>: {r.declineReason}</>}
-          </Row>
-        )}
-      </dl>
-      {r.callsignTaken && open && (
-        <FormMessage tone="error">
-          A member already has the callsign {r.callsign}. Sort this out before approving.
-        </FormMessage>
-      )}
-      {decide.isError && (
-        <FormMessage tone="error">
-          {decide.error instanceof ApiError ? decide.error.message : 'That didn’t work.'}
-        </FormMessage>
-      )}
-      {open &&
-        (declining ? (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              decide.mutate({ id: r.id, decision: 'decline', reason });
-            }}
-          >
-            <TextAreaField
-              label="Reason (optional, sent to them)"
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+        {open &&
+          (declining ? (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                decide.mutate({ id: r.id, decision: 'decline', reason });
+              }}
+            >
+              <TextAreaField
+                label="Reason (optional, sent to them)"
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" variant="danger" disabled={decide.isPending}>
+                  Decline <span className="sr-only">{r.fullName}</span>
+                </Button>
+                <Button variant="secondary" onClick={() => setDeclining(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : (
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" variant="danger" disabled={decide.isPending}>
-                Decline <span className="sr-only">{r.fullName}</span>
+              <Button
+                disabled={decide.isPending || r.callsignTaken}
+                onClick={() => decide.mutate({ id: r.id, decision: 'approve' })}
+              >
+                Approve and invite <span className="sr-only">{r.fullName}</span>
               </Button>
-              <Button variant="secondary" onClick={() => setDeclining(false)}>
-                Cancel
+              <Button variant="secondary" onClick={() => setDeclining(true)}>
+                Decline… <span className="sr-only">{r.fullName}</span>
               </Button>
             </div>
-          </form>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            <Button
-              disabled={decide.isPending || r.callsignTaken}
-              onClick={() => decide.mutate({ id: r.id, decision: 'approve' })}
-            >
-              Approve and invite <span className="sr-only">{r.fullName}</span>
-            </Button>
-            <Button variant="secondary" onClick={() => setDeclining(true)}>
-              Decline… <span className="sr-only">{r.fullName}</span>
-            </Button>
-          </div>
-        ))}
+          ))}
+      </Panel>
     </li>
   );
 }
@@ -176,11 +179,13 @@ export function InvitationRequestsPage() {
       ) : requests.data.length === 0 ? (
         <EmptyState title="No requests waiting" />
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-4">
-          {requests.data.map((r) => (
-            <RequestCard key={r.id} request={r} />
-          ))}
-        </ul>
+        <Panel as="div" className="max-w-3xl">
+          <ul className="flex flex-col gap-4">
+            {requests.data.map((r) => (
+              <RequestCard key={r.id} request={r} />
+            ))}
+          </ul>
+        </Panel>
       )}
     </>
   );

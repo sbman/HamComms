@@ -5,6 +5,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useAnswerVouch, useVouchRequests } from '../../lib/invitation-requests.ts';
@@ -37,35 +38,37 @@ export function VouchPage() {
           </Link>
         </EmptyState>
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-4">
-          {requests.data.map((r) => (
-            <li key={r.id} className="lcd flex flex-col gap-3 p-4">
-              <h2 className="text-lg font-semibold">
-                {r.fullName} <span className="font-readout text-accent-text">{r.callsign}</span>
-              </h2>
-              <p className="text-sm text-text-soft">
-                Licensed in {regionName(r.countryCode)} · asked{' '}
-                {new Date(r.createdAt).toLocaleDateString()}
-              </p>
-              {r.note && <p className="whitespace-pre-line">{r.note}</p>}
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={answer.isPending}
-                  onClick={() => answer.mutate({ id: r.id, vouch: true })}
-                >
-                  Vouch <span className="sr-only">for {r.fullName}</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={answer.isPending}
-                  onClick={() => answer.mutate({ id: r.id, vouch: false })}
-                >
-                  I don’t know them <span className="sr-only">({r.fullName})</span>
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <Panel as="div" className="max-w-3xl">
+          <ul className="flex flex-col gap-4">
+            {requests.data.map((r) => (
+              <Panel key={r.id} variant="item" as="li">
+                <h2 className="text-lg font-semibold">
+                  {r.fullName} <span className="font-readout text-accent-text">{r.callsign}</span>
+                </h2>
+                <p className="text-sm text-text-soft">
+                  Licensed in {regionName(r.countryCode)} · asked{' '}
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </p>
+                {r.note && <p className="whitespace-pre-line">{r.note}</p>}
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    disabled={answer.isPending}
+                    onClick={() => answer.mutate({ id: r.id, vouch: true })}
+                  >
+                    Vouch <span className="sr-only">for {r.fullName}</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={answer.isPending}
+                    onClick={() => answer.mutate({ id: r.id, vouch: false })}
+                  >
+                    I don’t know them <span className="sr-only">({r.fullName})</span>
+                  </Button>
+                </div>
+              </Panel>
+            ))}
+          </ul>
+        </Panel>
       )}
     </>
   );

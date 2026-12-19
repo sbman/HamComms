@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router';
+import { Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { useGroupChange } from '../../lib/groups.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -24,13 +25,15 @@ export function GroupCreatePage() {
       <PageHeader title="New group">
         You’ll be its first Group Manager. To show it as a verified club, apply for a club instead.
       </PageHeader>
-      <GroupForm
-        submitLabel="Start group"
-        onSave={async (input) => {
-          const { id } = await create.mutateAsync(input);
-          await navigate(`/groups/${id}`);
-        }}
-      />
+      <Panel as="div" className="max-w-xl">
+        <GroupForm
+          submitLabel="Start group"
+          onSave={async (input) => {
+            const { id } = await create.mutateAsync(input);
+            await navigate(`/groups/${id}`);
+          }}
+        />
+      </Panel>
     </>
   );
 }
@@ -49,13 +52,15 @@ export function ClubApplyPage() {
         until an Administrator has confirmed with the club’s representative that the club is
         involved; then it is shown as a verified club.
       </PageHeader>
-      <ClubApplicationForm
-        submitLabel="Send application"
-        onSave={async (input) => {
-          const { groupId } = await apply.mutateAsync(input);
-          await navigate(`/groups/${groupId}`);
-        }}
-      />
+      <Panel as="div" className="max-w-xl">
+        <ClubApplicationForm
+          submitLabel="Send application"
+          onSave={async (input) => {
+            const { groupId } = await apply.mutateAsync(input);
+            await navigate(`/groups/${groupId}`);
+          }}
+        />
+      </Panel>
     </>
   );
 }

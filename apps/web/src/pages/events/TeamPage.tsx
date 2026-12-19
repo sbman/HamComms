@@ -6,6 +6,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   SlotMeter,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
@@ -77,13 +78,12 @@ export function TeamPage() {
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       <ul aria-label="Event team" className="flex flex-col gap-3">
         {stations.map((s) => (
-          <li key={s.id} className="lcd flex flex-col gap-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-bold tracking-[0.04em] uppercase">
-                {stationLabel(s)}
-              </h2>
-              <SlotMeter filled={s.members.length} needed={s.slots} />
-            </div>
+          <Panel
+            key={s.id}
+            as="li"
+            heading={stationLabel(s)}
+            action={<SlotMeter filled={s.members.length} needed={s.slots} />}
+          >
             <p className="font-readout text-sm">
               {formatOpenHours(s.opensAt, s.closesAt, event.timeZone)}
             </p>
@@ -148,7 +148,7 @@ export function TeamPage() {
                 </li>
               ))}
             </ul>
-          </li>
+          </Panel>
         ))}
       </ul>
     </div>

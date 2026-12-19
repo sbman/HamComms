@@ -1,7 +1,7 @@
 import type { UserSummary } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { ErrorState, FormMessage, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useArchiveChange } from '../../lib/admin.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
@@ -101,178 +101,185 @@ export function UsersPage() {
       ) : users.isError ? (
         <ErrorState message="Couldn't load the user list." onRetry={() => void users.refetch()} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse">
-            <caption className="sr-only">Accounts</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={th}>
-                  Callsign
-                </th>
-                <th scope="col" className={th}>
-                  Name
-                </th>
-                <th scope="col" className={th}>
-                  Role
-                </th>
-                <th scope="col" className={th}>
-                  Status
-                </th>
-                <th scope="col" className={th}>
-                  Last sign-in
-                </th>
-                <th scope="col" className={th}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.data.users.map((u) => (
-                <tr key={u.id}>
-                  <td className={`${td} font-readout text-accent-text`}>{u.callsign ?? '—'}</td>
-                  <td className={td}>
-                    <span className="block">{u.fullName}</span>
-                    <span className="block text-sm text-text-soft">{u.email}</span>
-                  </td>
-                  <td className={td}>{roleText(u)}</td>
-                  <td className={`${td} font-readout text-sm uppercase`}>
-                    <span className={u.active ? 'text-ok' : 'text-alert'}>
-                      {u.active ? 'Active' : 'Deactivated'}
-                    </span>
-                    {u.mfaEnabled && <span className="block text-text-soft">Two-step on</span>}
-                  </td>
-                  <td className={`${td} font-readout text-sm`}>
-                    {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
-                  </td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
-                    <div className="flex justify-end gap-2">
-                      {u.kind === 'operator' && (
+        <Panel as="div">
+          <div
+            className="overflow-x-auto focus-ring"
+            tabIndex={0}
+            role="group"
+            aria-label="Accounts"
+          >
+            <table className="w-full min-w-[720px] border-collapse">
+              <caption className="sr-only">Accounts</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={th}>
+                    Callsign
+                  </th>
+                  <th scope="col" className={th}>
+                    Name
+                  </th>
+                  <th scope="col" className={th}>
+                    Role
+                  </th>
+                  <th scope="col" className={th}>
+                    Status
+                  </th>
+                  <th scope="col" className={th}>
+                    Last sign-in
+                  </th>
+                  <th scope="col" className={th}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.data.users.map((u) => (
+                  <tr key={u.id}>
+                    <td className={`${td} font-readout text-accent-text`}>{u.callsign ?? '—'}</td>
+                    <td className={td}>
+                      <span className="block">{u.fullName}</span>
+                      <span className="block text-sm text-text-soft">{u.email}</span>
+                    </td>
+                    <td className={td}>{roleText(u)}</td>
+                    <td className={`${td} font-readout text-sm uppercase`}>
+                      <span className={u.active ? 'text-ok' : 'text-alert'}>
+                        {u.active ? 'Active' : 'Deactivated'}
+                      </span>
+                      {u.mfaEnabled && <span className="block text-text-soft">Two-step on</span>}
+                    </td>
+                    <td className={`${td} font-readout text-sm`}>
+                      {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
+                    </td>
+                    <td className={`${td} whitespace-nowrap text-right`}>
+                      <div className="flex justify-end gap-2">
+                        {u.kind === 'operator' && (
+                          <button
+                            type="button"
+                            className={`${action} border-accent-text text-accent-text`}
+                            disabled={update.isPending}
+                            onClick={() =>
+                              change(
+                                u,
+                                { isAdmin: !u.isAdmin },
+                                u.isAdmin
+                                  ? `Remove the Administrator role from ${u.fullName}?`
+                                  : undefined,
+                              )
+                            }
+                          >
+                            {u.isAdmin ? 'Remove admin' : 'Make admin'}{' '}
+                            <span className="sr-only">({u.fullName})</span>
+                          </button>
+                        )}
+                        {u.isEventAdmin && (
+                          <button
+                            type="button"
+                            className={`${action} border-alert text-alert`}
+                            disabled={revoke.isPending}
+                            onClick={() => revokeEventAdmin(u)}
+                          >
+                            Remove Event Admin <span className="sr-only">({u.fullName})</span>
+                          </button>
+                        )}
+                        {!u.isEventAdmin && u.eventAdminRevoked && (
+                          <button
+                            type="button"
+                            className={action}
+                            disabled={lift.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Let ${u.fullName} become an Event Administrator again? They still have to accept the agreement themselves.`,
+                                )
+                              )
+                                lift.mutate(u.id, {
+                                  onError: (error) =>
+                                    setMessage(
+                                      error instanceof ApiError
+                                        ? error.message
+                                        : 'The change could not be saved.',
+                                    ),
+                                });
+                            }}
+                          >
+                            Allow Event Admin <span className="sr-only">({u.fullName})</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className={`${action} border-accent-text text-accent-text`}
+                          className={`${action} ${u.active ? 'border-alert text-alert' : 'border-ok text-ok'}`}
                           disabled={update.isPending}
                           onClick={() =>
                             change(
                               u,
-                              { isAdmin: !u.isAdmin },
-                              u.isAdmin
-                                ? `Remove the Administrator role from ${u.fullName}?`
+                              { active: !u.active },
+                              u.active
+                                ? `Deactivate ${u.fullName}? They'll be signed out and can't sign in until reactivated.${u.id === me?.id ? ' This is your own account.' : ''}`
                                 : undefined,
                             )
                           }
                         >
-                          {u.isAdmin ? 'Remove admin' : 'Make admin'}{' '}
+                          {u.active ? 'Deactivate' : 'Reactivate'}{' '}
                           <span className="sr-only">({u.fullName})</span>
                         </button>
-                      )}
-                      {u.isEventAdmin && (
-                        <button
-                          type="button"
-                          className={`${action} border-alert text-alert`}
-                          disabled={revoke.isPending}
-                          onClick={() => revokeEventAdmin(u)}
-                        >
-                          Remove Event Admin <span className="sr-only">({u.fullName})</span>
-                        </button>
-                      )}
-                      {!u.isEventAdmin && u.eventAdminRevoked && (
-                        <button
-                          type="button"
-                          className={action}
-                          disabled={lift.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Let ${u.fullName} become an Event Administrator again? They still have to accept the agreement themselves.`,
+                        {u.mfaEnabled && u.id !== me?.id && (
+                          <button
+                            type="button"
+                            className={`${action} border-line text-text`}
+                            disabled={resetMfa.isPending}
+                            onClick={() => {
+                              // FR-2.9: for someone who lost their phone or key, and their recovery codes.
+                              if (
+                                !window.confirm(
+                                  `Turn off two-step sign-in for ${u.fullName}? This removes their authenticator app, security keys and recovery codes. Do this only if you're sure it's them, for example after a lost phone or key. They can set it up again on their Profile.`,
+                                )
                               )
-                            )
-                              lift.mutate(u.id, {
-                                onError: (error) =>
-                                  setMessage(
-                                    error instanceof ApiError
-                                      ? error.message
-                                      : 'The change could not be saved.',
-                                  ),
-                              });
-                          }}
-                        >
-                          Allow Event Admin <span className="sr-only">({u.fullName})</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={`${action} ${u.active ? 'border-alert text-alert' : 'border-ok text-ok'}`}
-                        disabled={update.isPending}
-                        onClick={() =>
-                          change(
-                            u,
-                            { active: !u.active },
-                            u.active
-                              ? `Deactivate ${u.fullName}? They'll be signed out and can't sign in until reactivated.${u.id === me?.id ? ' This is your own account.' : ''}`
-                              : undefined,
-                          )
-                        }
-                      >
-                        {u.active ? 'Deactivate' : 'Reactivate'}{' '}
-                        <span className="sr-only">({u.fullName})</span>
-                      </button>
-                      {u.mfaEnabled && u.id !== me?.id && (
-                        <button
-                          type="button"
-                          className={`${action} border-line text-text`}
-                          disabled={resetMfa.isPending}
-                          onClick={() => {
-                            // FR-2.9: for someone who lost their phone or key, and their recovery codes.
-                            if (
-                              !window.confirm(
-                                `Turn off two-step sign-in for ${u.fullName}? This removes their authenticator app, security keys and recovery codes. Do this only if you're sure it's them, for example after a lost phone or key. They can set it up again on their Profile.`,
+                                return;
+                              setMessage(null);
+                              resetMfa.mutate(u.id);
+                            }}
+                          >
+                            Reset two-step <span className="sr-only">({u.fullName})</span>
+                          </button>
+                        )}
+                        {u.id !== me?.id && (
+                          <button
+                            type="button"
+                            className={`${action} border-line text-text`}
+                            disabled={archive.isPending}
+                            onClick={() => {
+                              // FR-15.5, FR-15.8: confirmed; history and reports are kept.
+                              if (
+                                !window.confirm(
+                                  `Archive ${u.fullName}? They'll be signed out, can't sign in, and leave operator lists. Their history and reports are kept, and you can unarchive them from Administration › Archive.`,
+                                )
                               )
-                            )
-                              return;
-                            setMessage(null);
-                            resetMfa.mutate(u.id);
-                          }}
-                        >
-                          Reset two-step <span className="sr-only">({u.fullName})</span>
-                        </button>
-                      )}
-                      {u.id !== me?.id && (
-                        <button
-                          type="button"
-                          className={`${action} border-line text-text`}
-                          disabled={archive.isPending}
-                          onClick={() => {
-                            // FR-15.5, FR-15.8: confirmed; history and reports are kept.
-                            if (
-                              !window.confirm(
-                                `Archive ${u.fullName}? They'll be signed out, can't sign in, and leave operator lists. Their history and reports are kept, and you can unarchive them from Administration › Archive.`,
-                              )
-                            )
-                              return;
-                            setMessage(null);
-                            archive.mutate(
-                              { type: 'users', ids: [u.id], archived: true },
-                              {
-                                onError: (error) =>
-                                  setMessage(
-                                    error instanceof ApiError
-                                      ? error.message
-                                      : 'The account could not be archived.',
-                                  ),
-                              },
-                            );
-                          }}
-                        >
-                          Archive <span className="sr-only">({u.fullName})</span>
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                                return;
+                              setMessage(null);
+                              archive.mutate(
+                                { type: 'users', ids: [u.id], archived: true },
+                                {
+                                  onError: (error) =>
+                                    setMessage(
+                                      error instanceof ApiError
+                                        ? error.message
+                                        : 'The account could not be archived.',
+                                    ),
+                                },
+                              );
+                            }}
+                          >
+                            Archive <span className="sr-only">({u.fullName})</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
       )}
     </>
   );

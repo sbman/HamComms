@@ -13,6 +13,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -104,68 +105,69 @@ function InviteForm({
   };
 
   return (
-    <form noValidate onSubmit={submit} className="lcd flex flex-col gap-5 p-5">
-      <h2 className="label-caps">Invite people</h2>
-      {errors.length > 0 && (
-        <div role="alert" className="rounded border border-alert px-4 py-3 text-alert">
-          <ul className="list-disc pl-5">
-            {errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
+    <Panel heading="Invite people">
+      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+        {errors.length > 0 && (
+          <div role="alert" className="rounded border border-alert px-4 py-3 text-alert">
+            <ul className="list-disc pl-5">
+              {errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {sent && <FormMessage tone="success">{sent}</FormMessage>}
+        <div className="flex flex-col gap-2">
+          <label htmlFor={emailsId} className="label-caps">
+            Email addresses
+          </label>
+          <textarea
+            id={emailsId}
+            rows={3}
+            value={emailsText}
+            onChange={(e) => setEmailsText(e.target.value)}
+            aria-describedby={`${emailsId}-hint`}
+            className="focus-ring w-full rounded border border-b-2 border-line border-b-accent-fill bg-lcd px-3.5 py-2.5 text-base text-text"
+          />
+          <p id={`${emailsId}-hint`} className="text-sm text-text-soft">
+            One or more, separated by commas or new lines. Everyone gets the same role.
+          </p>
         </div>
-      )}
-      {sent && <FormMessage tone="success">{sent}</FormMessage>}
-      <div className="flex flex-col gap-2">
-        <label htmlFor={emailsId} className="label-caps">
-          Email addresses
-        </label>
-        <textarea
-          id={emailsId}
-          rows={3}
-          value={emailsText}
-          onChange={(e) => setEmailsText(e.target.value)}
-          aria-describedby={`${emailsId}-hint`}
-          className="focus-ring w-full rounded border border-b-2 border-line border-b-accent-fill bg-lcd px-3.5 py-2.5 text-base text-text"
+        <Select
+          label="Role"
+          value={role}
+          onChange={(e) => setRole(e.target.value as InvitationRole)}
+          options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
         />
-        <p id={`${emailsId}-hint`} className="text-sm text-text-soft">
-          One or more, separated by commas or new lines. Everyone gets the same role.
-        </p>
-      </div>
-      <Select
-        label="Role"
-        value={role}
-        onChange={(e) => setRole(e.target.value as InvitationRole)}
-        options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
-      />
-      {role === 'organizer' && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="label-caps mb-2">Events they can see</legend>
-          {events.length === 0 && <p className="text-sm text-text-soft">No events available.</p>}
-          {events.map((event) => (
-            <label key={event.id} className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                className="size-5 accent-[var(--ro-accent-fill)]"
-                checked={eventIds.includes(event.id)}
-                onChange={(e) =>
-                  setEventIds((ids) =>
-                    e.target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id),
-                  )
-                }
-              />
-              {event.name}
-              <span className="font-readout text-sm text-label">{event.startDate}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <div>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Sending…' : 'Send invitations'}
-        </Button>
-      </div>
-    </form>
+        {role === 'organizer' && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="label-caps mb-2">Events they can see</legend>
+            {events.length === 0 && <p className="text-sm text-text-soft">No events available.</p>}
+            {events.map((event) => (
+              <label key={event.id} className="flex min-h-11 items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="size-5 accent-[var(--ro-accent-fill)]"
+                  checked={eventIds.includes(event.id)}
+                  onChange={(e) =>
+                    setEventIds((ids) =>
+                      e.target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id),
+                    )
+                  }
+                />
+                {event.name}
+                <span className="font-readout text-sm text-label">{event.startDate}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div>
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? 'Sending…' : 'Send invitations'}
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -218,10 +220,7 @@ export function InvitationsPage() {
           />
         </div>
 
-        <section aria-labelledby="sent-heading" className="flex flex-col gap-3">
-          <h2 id="sent-heading" className="label-caps">
-            {isAdmin ? 'All invitations' : 'Invitations you sent'}
-          </h2>
+        <Panel heading={isAdmin ? 'All invitations' : 'Invitations you sent'}>
           {message && <FormMessage tone="success">{message}</FormMessage>}
           {invitations.isPending ? (
             <LoadingState />
@@ -233,7 +232,12 @@ export function InvitationsPage() {
           ) : invitations.data.invitations.length === 0 ? (
             <p className="text-text-soft">No invitations yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto focus-ring"
+              tabIndex={0}
+              role="group"
+              aria-label="Invitations"
+            >
               <table className="w-full min-w-[720px] border-collapse">
                 <caption className="sr-only">Invitations</caption>
                 <thead>
@@ -321,7 +325,7 @@ export function InvitationsPage() {
               </table>
             </div>
           )}
-        </section>
+        </Panel>
       </div>
     </>
   );

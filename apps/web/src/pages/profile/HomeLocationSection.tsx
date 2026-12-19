@@ -1,6 +1,6 @@
 import type { DistanceUnit, Profile } from '@hamcomms/shared';
 import { useState } from 'react';
-import { Button, FormMessage, LedSwitch, Select } from '../../components/ui/index.ts';
+import { Button, FormMessage, LedSwitch, Panel, Select } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { usePlaceLookup } from '../../lib/events.ts';
 import { useUpdateProfile } from '../../lib/profile.ts';
@@ -28,10 +28,7 @@ export function HomeLocationSection({ profile }: { profile: Profile }) {
   const home = profile.homeLocation;
 
   return (
-    <section aria-labelledby="home-heading" className="lcd flex flex-col gap-4 p-5">
-      <h2 id="home-heading" className="label-caps">
-        Location and search
-      </h2>
+    <Panel heading="Location and search">
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
       <div className="flex flex-col gap-2">
         <p className="label-caps text-text-soft">Home location</p>
@@ -103,6 +100,6 @@ export function HomeLocationSection({ profile }: { profile: Profile }) {
           home. They can ask HamComms to invite you to request their event. Needs a home location.
         </p>
       </div>
-    </section>
+    </Panel>
   );
 }

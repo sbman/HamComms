@@ -1,6 +1,6 @@
 import type { EventDocumentKind } from '@hamcomms/shared';
 import { lazy, Suspense, useState } from 'react';
-import { Button, EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { Button, EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { useEventChange, useEventDocuments } from '../../lib/events.ts';
 import { EventFilesSection } from './event-files.tsx';
@@ -40,17 +40,17 @@ export function EventDocumentPage({ kind }: { kind: EventDocumentKind }) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-10">
-      <section aria-label={title} className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase">
-            {title}
-          </h2>
-          {event.permissions.manage && !editing && (
+      <Panel
+        heading={title}
+        action={
+          event.permissions.manage &&
+          !editing && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               Edit <span className="sr-only">{title.toLowerCase()}</span>
             </Button>
-          )}
-        </div>
+          )
+        }
+      >
         {editing ? (
           <Suspense fallback={<LoadingState label="Loading editor" />}>
             <RichTextEditor
@@ -75,7 +75,7 @@ export function EventDocumentPage({ kind }: { kind: EventDocumentKind }) {
               : null}
           </EmptyState>
         )}
-      </section>
+      </Panel>
       {kind === 'documentation' && <EventFilesSection event={event} />}
     </div>
   );

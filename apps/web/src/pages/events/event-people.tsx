@@ -15,6 +15,7 @@ import {
   CallsignInput,
   DisplayField,
   FormMessage,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -83,64 +84,66 @@ function ContactForm({
   const { errors, isSubmitting } = form.formState;
 
   return (
-    <form
-      noValidate
-      aria-label={contact ? `Edit ${contact.name}` : 'Add contact'}
-      className="lcd flex flex-col gap-4 p-4"
-      onSubmit={form.handleSubmit(async (values) => {
-        setMessage(null);
-        try {
-          await save.mutateAsync(values);
-          onDone();
-        } catch (error) {
-          setMessage(applyServerErrors(error, form.setError));
-        }
-      })}
-    >
-      {message && <FormMessage tone="error">{message}</FormMessage>}
-      <DisplayField label="Name" error={errors.name?.message} {...form.register('name')} />
-      <DisplayField
-        label="Phone (optional)"
-        type="tel"
-        error={errors.phone?.message}
-        {...form.register('phone')}
-      />
-      <DisplayField
-        label="Email (optional)"
-        type="email"
-        error={errors.email?.message}
-        {...form.register('email')}
-      />
-      <DisplayField
-        label="Notes (optional)"
-        hint="E.g. their role: event director, medical lead."
-        error={errors.notes?.message}
-        {...form.register('notes')}
-      />
-      {event.permissions.linkOrganizers && (
-        <Select
-          label="Event Organizer account (optional)"
-          hint="Link the contact to their HamComms login, if they have one."
-          error={errors.userId?.message}
-          options={[
-            { value: '', label: 'Not linked' },
-            ...(accounts.data ?? []).map((a) => ({
-              value: a.id,
-              label: `${a.fullName} (${a.email})`,
-            })),
-          ]}
-          {...form.register('userId', { setValueAs: (v: string | null) => v || null })}
+    <Panel variant="item" as="div">
+      <form
+        noValidate
+        aria-label={contact ? `Edit ${contact.name}` : 'Add contact'}
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit(async (values) => {
+          setMessage(null);
+          try {
+            await save.mutateAsync(values);
+            onDone();
+          } catch (error) {
+            setMessage(applyServerErrors(error, form.setError));
+          }
+        })}
+      >
+        {message && <FormMessage tone="error">{message}</FormMessage>}
+        <DisplayField label="Name" error={errors.name?.message} {...form.register('name')} />
+        <DisplayField
+          label="Phone (optional)"
+          type="tel"
+          error={errors.phone?.message}
+          {...form.register('phone')}
         />
-      )}
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          {contact ? 'Save contact' : 'Add contact'}
-        </Button>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+        <DisplayField
+          label="Email (optional)"
+          type="email"
+          error={errors.email?.message}
+          {...form.register('email')}
+        />
+        <DisplayField
+          label="Notes (optional)"
+          hint="E.g. their role: event director, medical lead."
+          error={errors.notes?.message}
+          {...form.register('notes')}
+        />
+        {event.permissions.linkOrganizers && (
+          <Select
+            label="Event Organizer account (optional)"
+            hint="Link the contact to their HamComms login, if they have one."
+            error={errors.userId?.message}
+            options={[
+              { value: '', label: 'Not linked' },
+              ...(accounts.data ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.fullName} (${a.email})`,
+              })),
+            ]}
+            {...form.register('userId', { setValueAs: (v: string | null) => v || null })}
+          />
+        )}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={isSubmitting}>
+            {contact ? 'Save contact' : 'Add contact'}
+          </Button>
+          <Button variant="secondary" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -176,53 +179,55 @@ export function ContactsSection({ event }: { event: EventDetail }) {
                 <ContactForm event={event} contact={contact} onDone={() => setEditing(null)} />
               </li>
             ) : (
-              <li key={contact.id} className="lcd flex flex-wrap items-start gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{contact.name}</p>
-                  {contact.notes && <p className="label-caps">{contact.notes}</p>}
-                  <p className="text-sm text-text-soft">
-                    {contact.phone && (
-                      <a
-                        className="focus-ring inline-flex min-h-6 items-center underline"
-                        href={`tel:${contact.phone}`}
-                      >
-                        {contact.phone}
-                      </a>
-                    )}
-                    {contact.phone && contact.email && ' · '}
-                    {contact.email && (
-                      <a
-                        className="focus-ring inline-flex min-h-6 items-center underline"
-                        href={`mailto:${contact.email}`}
-                      >
-                        {contact.email}
-                      </a>
-                    )}
-                  </p>
-                </div>
-                {event.permissions.manage && (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className={`${smallKey} border-line text-text`}
-                      onClick={() => setEditing(contact.id)}
-                    >
-                      Edit <span className="sr-only">{contact.name}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`${smallKey} border-alert text-alert`}
-                      onClick={() => {
-                        setError(null);
-                        if (window.confirm(`Remove ${contact.name} from the contacts?`))
-                          remove.mutate(contact.id, { onError: (e) => setError(errorText(e)) });
-                      }}
-                    >
-                      Remove <span className="sr-only">{contact.name}</span>
-                    </button>
+              <Panel variant="item" as="li" key={contact.id}>
+                <div className="flex flex-wrap items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{contact.name}</p>
+                    {contact.notes && <p className="label-caps">{contact.notes}</p>}
+                    <p className="text-sm text-text-soft">
+                      {contact.phone && (
+                        <a
+                          className="focus-ring inline-flex min-h-6 items-center underline"
+                          href={`tel:${contact.phone}`}
+                        >
+                          {contact.phone}
+                        </a>
+                      )}
+                      {contact.phone && contact.email && ' · '}
+                      {contact.email && (
+                        <a
+                          className="focus-ring inline-flex min-h-6 items-center underline"
+                          href={`mailto:${contact.email}`}
+                        >
+                          {contact.email}
+                        </a>
+                      )}
+                    </p>
                   </div>
-                )}
-              </li>
+                  {event.permissions.manage && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className={`${smallKey} border-line text-text`}
+                        onClick={() => setEditing(contact.id)}
+                      >
+                        Edit <span className="sr-only">{contact.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`${smallKey} border-alert text-alert`}
+                        onClick={() => {
+                          setError(null);
+                          if (window.confirm(`Remove ${contact.name} from the contacts?`))
+                            remove.mutate(contact.id, { onError: (e) => setError(errorText(e)) });
+                        }}
+                      >
+                        Remove <span className="sr-only">{contact.name}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </Panel>
             ),
           )}
         </ul>
@@ -267,26 +272,28 @@ export function CoordinatorsSection({ event }: { event: EventDetail }) {
       ) : (
         <ul aria-label="Event Coordinators" className="flex flex-col gap-2">
           {event.coordinators.map((person) => (
-            <li key={person.id} className="lcd flex flex-wrap items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <PersonLine person={person} />
+            <Panel variant="item" as="li" key={person.id}>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <PersonLine person={person} />
+                </div>
+                {admin && (
+                  <button
+                    type="button"
+                    className={`${smallKey} border-alert text-alert`}
+                    onClick={() => {
+                      setMessage(null);
+                      if (window.confirm(`Remove ${person.fullName} as an Event Coordinator?`))
+                        remove.mutate(person.id, {
+                          onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
+                        });
+                    }}
+                  >
+                    Remove <span className="sr-only">{person.fullName}</span>
+                  </button>
+                )}
               </div>
-              {admin && (
-                <button
-                  type="button"
-                  className={`${smallKey} border-alert text-alert`}
-                  onClick={() => {
-                    setMessage(null);
-                    if (window.confirm(`Remove ${person.fullName} as an Event Coordinator?`))
-                      remove.mutate(person.id, {
-                        onError: (e) => setMessage({ tone: 'error', text: errorText(e) }),
-                      });
-                  }}
-                >
-                  Remove <span className="sr-only">{person.fullName}</span>
-                </button>
-              )}
-            </li>
+            </Panel>
           ))}
         </ul>
       )}
@@ -390,24 +397,26 @@ export function OrganizersSection({ event }: { event: EventDetail }) {
       {event.organizers.length > 0 && (
         <ul aria-label="Event Organizer logins" className="flex flex-col gap-2">
           {event.organizers.map((person) => (
-            <li key={person.id} className="lcd flex flex-wrap items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <PersonLine person={person} />
+            <Panel variant="item" as="li" key={person.id}>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <PersonLine person={person} />
+                </div>
+                {canLink && (
+                  <button
+                    type="button"
+                    className={`${smallKey} border-alert text-alert`}
+                    onClick={() => {
+                      setError(null);
+                      if (window.confirm(`Unlink ${person.fullName} from this event?`))
+                        unlink.mutate(person.id, { onError: (e) => setError(errorText(e)) });
+                    }}
+                  >
+                    Unlink <span className="sr-only">{person.fullName}</span>
+                  </button>
+                )}
               </div>
-              {canLink && (
-                <button
-                  type="button"
-                  className={`${smallKey} border-alert text-alert`}
-                  onClick={() => {
-                    setError(null);
-                    if (window.confirm(`Unlink ${person.fullName} from this event?`))
-                      unlink.mutate(person.id, { onError: (e) => setError(errorText(e)) });
-                  }}
-                >
-                  Unlink <span className="sr-only">{person.fullName}</span>
-                </button>
-              )}
-            </li>
+            </Panel>
           ))}
         </ul>
       )}

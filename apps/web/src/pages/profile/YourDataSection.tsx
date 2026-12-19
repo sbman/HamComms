@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
+import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 
 /**
@@ -28,10 +28,7 @@ export function YourDataSection({ email }: { email: string }) {
   const passwordError = close.error instanceof ApiError ? close.error.fields?.password : undefined;
 
   return (
-    <section aria-labelledby="your-data-heading" className="lcd flex flex-col gap-4 p-5">
-      <h2 id="your-data-heading" className="label-caps">
-        Your data
-      </h2>
+    <Panel heading="Your data">
       <p className="text-sm text-text-soft">
         What HamComms keeps and why is in the{' '}
         <Link to="/privacy" className="focus-ring text-accent-text underline">
@@ -107,6 +104,6 @@ export function YourDataSection({ email }: { email: string }) {
           </div>
         </form>
       )}
-    </section>
+    </Panel>
   );
 }

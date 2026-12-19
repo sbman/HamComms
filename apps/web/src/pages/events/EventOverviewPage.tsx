@@ -1,7 +1,7 @@
 import { EVENT_VISIBILITY_LABELS, mapLink, OSM_ATTRIBUTION, regionLabel } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Button } from '../../components/ui/index.ts';
+import { Button, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEventChange } from '../../lib/events.ts';
@@ -61,7 +61,7 @@ export function EventOverviewPage() {
               onCancel={() => setEditing(false)}
             />
           ) : (
-            <dl className="lcd flex flex-col gap-3 p-4">
+            <dl className="flex flex-col gap-3">
               <Detail term="Dates">{formatEventDates(event.startDate, event.endDate)}</Detail>
               <Detail term="Time zone">
                 {event.timeZone.replaceAll('_', ' ')} ({zone})
@@ -137,8 +137,7 @@ export function EventOverviewPage() {
         <ContactsSection event={event} />
         {event.permissions.manage && <PublicSummaryPreview eventId={event.id} />}
         {event.permissions.administer && (
-          <section aria-label="Download" className="flex flex-col gap-2">
-            <h2 className="label-caps">Download as CSV</h2>
+          <Panel heading="Download as CSV">
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {(['events', 'assignments', 'operators'] as const).map((kind) => (
                 <a
@@ -154,7 +153,7 @@ export function EventOverviewPage() {
                 </a>
               ))}
             </p>
-          </section>
+          </Panel>
         )}
         <p className="text-sm">
           <Link

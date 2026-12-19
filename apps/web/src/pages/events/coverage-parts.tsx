@@ -57,7 +57,7 @@ export function CoverageScope({
   const cursorX = (pct(cursor, axis) / 100) * width;
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto focus-ring" tabIndex={0} role="group" aria-label="Scope">
       <svg
         role="img"
         aria-label={`Scope: operators on duty against needed, per hour. ${summary}`}
@@ -277,7 +277,12 @@ export function CoverageTable({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto focus-ring"
+      tabIndex={0}
+      role="group"
+      aria-label="Stations, hours and staffing"
+    >
       <table className="w-full border-collapse text-left">
         <caption className="sr-only">Stations, hours and staffing</caption>
         <thead>

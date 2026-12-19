@@ -1,5 +1,6 @@
 import type { ReportSummary } from '@hamcomms/shared';
 import { Link } from 'react-router';
+import { Panel } from '../../components/ui/index.ts';
 import { formatEventDates } from '../../lib/format.ts';
 
 /** One report in a list: event, station, author, date and the start of the text. */
@@ -12,7 +13,7 @@ export function ReportCard({
 }) {
   const title = r.station ? r.station.label : 'Event report';
   return (
-    <li className="lcd flex flex-col gap-1.5 p-4">
+    <Panel variant="item" as="li">
       <Link
         to={`/reports/${r.id}`}
         className="focus-ring font-display text-lg font-bold tracking-[0.04em] text-accent-text uppercase underline-offset-4 hover:underline"
@@ -28,6 +29,6 @@ export function ReportCard({
           ` · ${r.attachmentCount} ${r.attachmentCount === 1 ? 'attachment' : 'attachments'}`}
       </p>
       {r.excerpt && <p className="text-text-soft">{r.excerpt}</p>}
-    </li>
+    </Panel>
   );
 }

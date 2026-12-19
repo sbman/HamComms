@@ -20,7 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage, Select } from '../../components/ui/index.ts';
+import { Button, DisplayField, FormMessage, Panel, Select } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useEventTypes, usePlaceLookup } from '../../lib/events.ts';
@@ -78,7 +78,7 @@ function roleText(event: EventSummary): string | null {
 export function EventCard({ event, unit }: { event: EventSummary; unit?: DistanceUnit }) {
   const role = roleText(event);
   return (
-    <li className="lcd flex flex-col gap-2 p-4">
+    <Panel variant="item" as="li" className="gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <Link
           to={`/events/${event.id}`}
@@ -124,11 +124,11 @@ export function EventCard({ event, unit }: { event: EventSummary; unit?: Distanc
             .join(' · ')}
         </p>
       )}
-    </li>
+    </Panel>
   );
 }
 
-/** A titled section of an event page. */
+/** A titled section of an event page: a section panel (NFR-1.7). */
 export function Section({
   title,
   action,
@@ -139,15 +139,9 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase">
-          {title}
-        </h2>
-        {action}
-      </div>
+    <Panel heading={title} action={action}>
       {children}
-    </section>
+    </Panel>
   );
 }
 

@@ -1,7 +1,14 @@
 import type { EventAdminStatus } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, ErrorState, FormMessage, Led, LoadingState } from '../../components/ui/index.ts';
+import {
+  Button,
+  ErrorState,
+  FormMessage,
+  Led,
+  LoadingState,
+  Panel,
+} from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import {
   useAcceptEventAdmin,
@@ -17,10 +24,7 @@ export function EventAdminSummary() {
   const status = useEventAdminStatus();
   const s = status.data;
   return (
-    <section aria-labelledby="event-admin-heading" className="flex flex-col gap-3">
-      <h2 id="event-admin-heading" className="label-caps">
-        Event Administrator
-      </h2>
+    <Panel heading="Event Administrator">
       <p className="text-text-soft">
         {!s
           ? 'Event Administrators create and run events, and see the volunteers’ contact details.'
@@ -38,7 +42,7 @@ export function EventAdminSummary() {
           {s?.held ? 'Event Administrator role' : 'Become an Event Administrator'}
         </Link>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -117,10 +121,7 @@ export function EventAdminPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      <section aria-labelledby="ea-heading" className="flex flex-col gap-3">
-        <h2 id="ea-heading" className="font-display text-xl font-semibold">
-          Event Administrator
-        </h2>
+      <Panel heading="Event Administrator">
         {s.active ? (
           <p>
             You are an Event Administrator. Create events and run the ones you own from{' '}
@@ -143,13 +144,10 @@ export function EventAdminPage() {
             </p>
           </>
         )}
-      </section>
+      </Panel>
 
       {!s.active && (
-        <section aria-labelledby="ea-steps-heading" className="flex flex-col gap-3">
-          <h2 id="ea-steps-heading" className="label-caps">
-            Steps
-          </h2>
+        <Panel heading="Steps">
           <ol className="flex flex-col gap-2">
             <Step done={s.twoStepOn}>
               Set up two-step sign-in{' '}
@@ -168,14 +166,11 @@ export function EventAdminPage() {
                 : 'Read and accept the agreement'}
             </Step>
           </ol>
-        </section>
+        </Panel>
       )}
 
       {(!s.held || !agreementCurrent) && (
-        <section aria-labelledby="ea-agreement-heading" className="flex flex-col gap-3">
-          <h2 id="ea-agreement-heading" className="label-caps">
-            The agreement
-          </h2>
+        <Panel heading="The agreement">
           {!s.twoStepOn && (
             <FormMessage tone="error">
               Set up two-step sign-in first; then you can accept the agreement.
@@ -185,14 +180,11 @@ export function EventAdminPage() {
             status={s}
             submitLabel={s.held ? 'Accept the new version' : 'Become an Event Administrator'}
           />
-        </section>
+        </Panel>
       )}
 
       {s.held && (
-        <section aria-labelledby="ea-give-up-heading" className="flex flex-col gap-3">
-          <h2 id="ea-give-up-heading" className="label-caps">
-            Give up the role
-          </h2>
+        <Panel heading="Give up the role">
           <p className="text-text-soft">
             Before you stop, transfer your events to another Event Administrator from each event’s
             page, so their volunteers aren’t left without a contact. Events you still own become
@@ -216,7 +208,7 @@ export function EventAdminPage() {
               Give up the role
             </Button>
           </div>
-        </section>
+        </Panel>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { REPORT_SECTIONS } from '@hamcomms/shared';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { ErrorState, FormMessage, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useArchiveChange } from '../../lib/admin.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
@@ -69,15 +69,13 @@ export function ReportPage() {
           </div>
         )}
         {REPORT_SECTIONS.map(({ key, label }) => (
-          <section key={key} aria-label={label} className="flex flex-col gap-2">
-            <h2 className="label-caps">{label}</h2>
+          <Panel key={key} heading={label}>
             <p className="whitespace-pre-line">
               {r[key] ?? <span className="text-text-soft">Nothing written.</span>}
             </p>
-          </section>
+          </Panel>
         ))}
-        <section aria-label="Attachments" className="flex flex-col gap-2">
-          <h2 className="label-caps">Attachments</h2>
+        <Panel heading="Attachments">
           {r.files.length === 0 ? (
             <p className="text-text-soft">None.</p>
           ) : (
@@ -147,7 +145,7 @@ export function ReportPage() {
               {actions.attach.isPending && <p className="text-sm">Uploading…</p>}
             </div>
           )}
-        </section>
+        </Panel>
         {user?.isAdmin && (
           <p>
             <button

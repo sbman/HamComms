@@ -1,6 +1,12 @@
 import { securityKeyNameFormSchema, type MfaSetup, type MfaStatus } from '@hamcomms/shared';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Button, DisplayField, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  FormMessage,
+  LoadingState,
+  Panel,
+} from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { securityKeyProblem, securityKeysSupported, useMfa } from '../../lib/mfa.ts';
 
@@ -159,10 +165,7 @@ export function TwoStepSignIn({ email }: { email: string }) {
   };
 
   return (
-    <section aria-labelledby="two-step-heading" className="flex flex-col gap-4">
-      <h2 id="two-step-heading" className="label-caps">
-        Two-step sign-in
-      </h2>
+    <Panel heading="Two-step sign-in">
       {mfa.status.isPending ? (
         <LoadingState />
       ) : mfa.status.isError ? (
@@ -183,7 +186,7 @@ export function TwoStepSignIn({ email }: { email: string }) {
           {body(mfa.status.data)}
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 

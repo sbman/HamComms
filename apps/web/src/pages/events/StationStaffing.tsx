@@ -186,7 +186,10 @@ export function StationStaffing({
   });
 
   return (
-    <section aria-labelledby="station-staffing-heading" className="lcd flex flex-col gap-5 p-4">
+    <section
+      aria-labelledby="station-staffing-heading"
+      className="lcd flex flex-col gap-5 p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
           <h2

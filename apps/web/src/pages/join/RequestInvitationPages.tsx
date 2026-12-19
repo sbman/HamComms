@@ -11,6 +11,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Select,
   TextAreaField,
 } from '../../components/ui/index.ts';
@@ -80,71 +81,73 @@ export function RequestInvitationPage() {
         licence data, and a member who knows you can vouch for you. Otherwise an Administrator
         reviews your request.
       </PageHeader>
-      <form
-        noValidate
-        className="flex flex-col gap-5"
-        onSubmit={form.handleSubmit((values) => {
-          setMessage(null);
-          submit.mutate(values, {
-            onSuccess: () => setSent(true),
-            onError: (error) => setMessage(applyServerErrors(error, form.setError)),
-          });
-        })}
-      >
-        {message && <FormMessage tone="error">{message}</FormMessage>}
-        <DisplayField
-          label="Full name"
-          autoComplete="name"
-          hint="As it appears on your licence."
-          error={errors.fullName?.message}
-          {...form.register('fullName')}
-        />
-        <CallsignInput
-          label="Callsign"
-          error={errors.callsign?.message}
-          {...form.register('callsign')}
-        />
-        <DisplayField
-          label="Email"
-          type="email"
-          autoComplete="email"
-          error={errors.email?.message}
-          {...form.register('email')}
-        />
-        <Select
-          label="Country of your licence"
-          error={errors.countryCode?.message}
-          options={[{ value: '', label: 'Choose a country' }, ...countries]}
-          {...form.register('countryCode')}
-        />
-        <CallsignInput
-          label="A member who knows you (optional)"
-          hint="Their callsign. We’ll ask them to vouch for you."
-          error={errors.voucherCallsign?.message}
-          {...form.register('voucherCallsign')}
-        />
-        <TextAreaField
-          label="Anything else we should know (optional)"
-          hint="For example, the groups or events you work with."
-          rows={3}
-          error={errors.note?.message}
-          {...form.register('note')}
-        />
-        {/* FR-18.11: a trap for bots. People never see this field. */}
-        <div hidden>
-          <label>
-            Website
-            <input type="text" tabIndex={-1} autoComplete="off" {...form.register('website')} />
-          </label>
-        </div>
-        <p className="text-sm text-text-soft">
-          We use these details only to decide your request. They’re deleted 90 days after it’s
-          decided.
-        </p>
-        <Button type="submit" disabled={submit.isPending}>
-          {submit.isPending ? 'Sending…' : 'Send request'}
-        </Button>
-      </form>
+      <Panel as="div">
+        <form
+          noValidate
+          className="flex flex-col gap-5"
+          onSubmit={form.handleSubmit((values) => {
+            setMessage(null);
+            submit.mutate(values, {
+              onSuccess: () => setSent(true),
+              onError: (error) => setMessage(applyServerErrors(error, form.setError)),
+            });
+          })}
+        >
+          {message && <FormMessage tone="error">{message}</FormMessage>}
+          <DisplayField
+            label="Full name"
+            autoComplete="name"
+            hint="As it appears on your licence."
+            error={errors.fullName?.message}
+            {...form.register('fullName')}
+          />
+          <CallsignInput
+            label="Callsign"
+            error={errors.callsign?.message}
+            {...form.register('callsign')}
+          />
+          <DisplayField
+            label="Email"
+            type="email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...form.register('email')}
+          />
+          <Select
+            label="Country of your licence"
+            error={errors.countryCode?.message}
+            options={[{ value: '', label: 'Choose a country' }, ...countries]}
+            {...form.register('countryCode')}
+          />
+          <CallsignInput
+            label="A member who knows you (optional)"
+            hint="Their callsign. We’ll ask them to vouch for you."
+            error={errors.voucherCallsign?.message}
+            {...form.register('voucherCallsign')}
+          />
+          <TextAreaField
+            label="Anything else we should know (optional)"
+            hint="For example, the groups or events you work with."
+            rows={3}
+            error={errors.note?.message}
+            {...form.register('note')}
+          />
+          {/* FR-18.11: a trap for bots. People never see this field. */}
+          <div hidden>
+            <label>
+              Website
+              <input type="text" tabIndex={-1} autoComplete="off" {...form.register('website')} />
+            </label>
+          </div>
+          <p className="text-sm text-text-soft">
+            We use these details only to decide your request. They’re deleted 90 days after it’s
+            decided.
+          </p>
+          <Button type="submit" disabled={submit.isPending}>
+            {submit.isPending ? 'Sending…' : 'Send request'}
+          </Button>
+        </form>
+      </Panel>
       <BackToSignIn />
     </>
   );

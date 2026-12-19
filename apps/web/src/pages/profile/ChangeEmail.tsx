@@ -3,7 +3,13 @@ import { emailChangeSchema } from '@hamcomms/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  FormMessage,
+  LoadingState,
+  Panel,
+} from '../../components/ui/index.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useEmailChange } from '../../lib/email-change.ts';
 
@@ -106,12 +112,5 @@ export function ChangeEmail({ email }: { email: string }) {
     );
   };
 
-  return (
-    <section aria-labelledby="email-heading" className="flex flex-col gap-4">
-      <h2 id="email-heading" className="label-caps">
-        Sign-in email
-      </h2>
-      {content()}
-    </section>
-  );
+  return <Panel heading="Sign-in email">{content()}</Panel>;
 }

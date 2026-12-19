@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { EmptyState, ErrorState, LoadingState, Select } from '../../components/ui/index.ts';
+import { EmptyState, ErrorState, LoadingState, Panel, Select } from '../../components/ui/index.ts';
 import { usePublicEvents } from '../../lib/search.ts';
 import { publicRegion } from '../../lib/public-summary.ts';
 import { PublicSummaryCard } from './PublicSummaryCard.tsx';
@@ -53,37 +53,33 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section aria-labelledby="join-heading" className="grid gap-4 sm:grid-cols-3">
-        <h2 id="join-heading" className="label-caps sm:col-span-3">
-          How to join
-        </h2>
-        {[
-          [
-            'Ask for an invitation',
-            'Give your name, callsign and email. U.S. licences are checked against the FCC’s licence data, often within minutes.',
-          ],
-          [
-            'Or be invited',
-            'A member who knows you can invite you, or vouch for you when you ask.',
-          ],
-          [
-            'Find events',
-            'Search by distance, dates, type and the gear you have, and request the events you want to work.',
-          ],
-        ].map(([title, text]) => (
-          <div key={title} className="lcd flex flex-col gap-2 p-4">
-            <h3 className="font-display font-bold tracking-[0.04em] text-accent-text uppercase">
-              {title}
-            </h3>
-            <p className="text-sm">{text}</p>
-          </div>
-        ))}
-      </section>
+      <Panel heading="How to join">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            [
+              'Ask for an invitation',
+              'Give your name, callsign and email. U.S. licences are checked against the FCC’s licence data, often within minutes.',
+            ],
+            [
+              'Or be invited',
+              'A member who knows you can invite you, or vouch for you when you ask.',
+            ],
+            [
+              'Find events',
+              'Search by distance, dates, type and the gear you have, and request the events you want to work.',
+            ],
+          ].map(([title, text]) => (
+            <Panel key={title} variant="item" as="div">
+              <h3 className="font-display font-bold tracking-[0.04em] text-accent-text uppercase">
+                {title}
+              </h3>
+              <p className="text-sm">{text}</p>
+            </Panel>
+          ))}
+        </div>
+      </Panel>
 
-      <section aria-labelledby="upcoming-heading" className="flex flex-col gap-4">
-        <h2 id="upcoming-heading" className="label-caps">
-          Upcoming events needing operators
-        </h2>
+      <Panel heading="Upcoming events needing operators">
         <p className="max-w-2xl text-sm text-text-soft">
           Members see each event’s name, place, stations and organizers. Here you see only what kind
           of event it is, roughly where and when, and what it needs.
@@ -146,7 +142,7 @@ export function LandingPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

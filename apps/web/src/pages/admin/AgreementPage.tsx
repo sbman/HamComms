@@ -1,6 +1,6 @@
 import type { AgreementKind } from '@hamcomms/shared';
 import { lazy, Suspense, useState } from 'react';
-import { Button, ErrorState, FormMessage, LoadingState } from '../../components/ui/index.ts';
+import { Button, ErrorState, FormMessage, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useAgreementVersions, usePublishAgreement } from '../../lib/event-admin.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -94,29 +94,34 @@ export function AgreementPage({ kind = 'event_admin' }: { kind?: AgreementKind }
               </Button>
             </div>
           )}
-          <ol aria-label="Versions" className="flex flex-col gap-6">
-            {versions.data.map((v, i) => (
-              <li key={v.id} className="flex flex-col gap-2">
-                <h2 className="label-caps">
-                  Version {v.version}
-                  {i === 0 ? ' (current)' : ''} · published{' '}
-                  {new Date(v.publishedAt).toLocaleDateString()}
-                  {v.publishedBy ? ` by ${v.publishedBy}` : ''} · accepted by {v.acceptedCount}
-                </h2>
-                {i === 0 ? (
-                  // Sanitized on the server before it was stored (TR-5.15).
-                  <div className="lcd rich-text p-5" dangerouslySetInnerHTML={{ __html: v.body }} />
-                ) : (
-                  <details className="lcd p-4">
-                    <summary className="focus-ring cursor-pointer">
-                      Show version {v.version}
-                    </summary>
-                    <div className="rich-text mt-3" dangerouslySetInnerHTML={{ __html: v.body }} />
-                  </details>
-                )}
-              </li>
-            ))}
-          </ol>
+          <Panel as="div">
+            <ol aria-label="Versions" className="flex flex-col gap-4">
+              {versions.data.map((v, i) => (
+                <Panel key={v.id} variant="item" as="li">
+                  <h2 className="label-caps">
+                    Version {v.version}
+                    {i === 0 ? ' (current)' : ''} · published{' '}
+                    {new Date(v.publishedAt).toLocaleDateString()}
+                    {v.publishedBy ? ` by ${v.publishedBy}` : ''} · accepted by {v.acceptedCount}
+                  </h2>
+                  {i === 0 ? (
+                    // Sanitized on the server before it was stored (TR-5.15).
+                    <div className="rich-text" dangerouslySetInnerHTML={{ __html: v.body }} />
+                  ) : (
+                    <details>
+                      <summary className="focus-ring cursor-pointer">
+                        Show version {v.version}
+                      </summary>
+                      <div
+                        className="rich-text mt-3"
+                        dangerouslySetInnerHTML={{ __html: v.body }}
+                      />
+                    </details>
+                  )}
+                </Panel>
+              ))}
+            </ol>
+          </Panel>
         </div>
       )}
     </>

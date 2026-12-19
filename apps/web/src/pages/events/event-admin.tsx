@@ -2,7 +2,7 @@ import type { EventDetail } from '@hamcomms/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
+import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { SESSION_KEY } from '../../lib/auth.ts';
 import { EVENTS_KEY, useEventChange } from '../../lib/events.ts';
@@ -92,38 +92,40 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
     <Section title="Event Administrator">
       {error && <FormMessage tone="error">{error.text}</FormMessage>}
       {event.permissions.administer && (
-        <form
-          aria-label="Copy event"
-          className="lcd flex flex-col gap-4 p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void copy();
-          }}
-        >
-          <p className="text-sm text-text-soft">
-            Start a new event from this one, e.g. next year’s event. Stations (moved to the new
-            dates), required gear, contacts, documentation, guidelines and files are copied.
-            Coordinators and staffing are not.
-          </p>
-          <DisplayField
-            label="New event name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            error={error?.fields?.name}
-          />
-          <DisplayField
-            label="New first day"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            error={error?.fields?.startDate}
-          />
-          <div>
-            <Button type="submit" variant="secondary" disabled={busy || !name.trim()}>
-              Copy event
-            </Button>
-          </div>
-        </form>
+        <Panel variant="item" as="div">
+          <form
+            aria-label="Copy event"
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void copy();
+            }}
+          >
+            <p className="text-sm text-text-soft">
+              Start a new event from this one, e.g. next year’s event. Stations (moved to the new
+              dates), required gear, contacts, documentation, guidelines and files are copied.
+              Coordinators and staffing are not.
+            </p>
+            <DisplayField
+              label="New event name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={error?.fields?.name}
+            />
+            <DisplayField
+              label="New first day"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              error={error?.fields?.startDate}
+            />
+            <div>
+              <Button type="submit" variant="secondary" disabled={busy || !name.trim()}>
+                Copy event
+              </Button>
+            </div>
+          </form>
+        </Panel>
       )}
       <div className="flex flex-col items-start gap-2">
         {event.archived ? (

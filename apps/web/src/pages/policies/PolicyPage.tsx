@@ -1,4 +1,4 @@
-import { ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { usePolicy } from '../../lib/policies.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -21,7 +21,9 @@ export function PolicyPage({ kind }: { kind: 'terms' | 'privacy' }) {
         />
       ) : (
         // Sanitized on the server before it was stored (TR-5.15).
-        <article className="rich-text" dangerouslySetInnerHTML={{ __html: policy.data.body }} />
+        <Panel as="div">
+          <article className="rich-text" dangerouslySetInnerHTML={{ __html: policy.data.body }} />
+        </Panel>
       )}
     </div>
   );

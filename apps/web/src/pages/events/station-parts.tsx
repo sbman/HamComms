@@ -16,6 +16,7 @@ import {
   Button,
   DisplayField,
   FormMessage,
+  Panel,
   GearIcon,
   LedSwitch,
   Select,
@@ -37,7 +38,7 @@ export function StationCard({
 }) {
   const map = mapLink(station);
   return (
-    <li className="lcd flex flex-col gap-3 p-4">
+    <Panel variant="item" as="li">
       <div className="flex flex-wrap items-start gap-3">
         <span
           className="readout-glow min-w-12 font-readout text-[28px] leading-none text-accent-text"
@@ -110,7 +111,7 @@ export function StationCard({
           </ul>
         </div>
       )}
-    </li>
+    </Panel>
   );
 }
 
@@ -198,188 +199,190 @@ export function StationForm({
   ];
 
   return (
-    <form
-      noValidate
-      aria-label={title}
-      className="lcd flex flex-col gap-5 p-5"
-      onSubmit={form.handleSubmit(async (values) => {
-        setMessage(null);
-        try {
-          await onSave(values);
-        } catch (error) {
-          setMessage(applyServerErrors(error, form.setError));
-        }
-      })}
-    >
-      <h3 className="label-caps">{title}</h3>
-      {message && <FormMessage tone="error">{message}</FormMessage>}
-      <div className="grid gap-5 sm:grid-cols-[8rem_1fr]">
-        <DisplayField
-          label="Number"
-          inputMode="numeric"
-          readout
-          error={errors.number?.message}
-          {...form.register('number')}
-        />
-        <DisplayField label="Name" error={errors.name?.message} {...form.register('name')} />
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DisplayField
-          label="Opens"
-          type="datetime-local"
-          hint="Event time."
-          error={errors.opensAt?.message}
-          {...form.register('opensAt')}
-        />
-        <DisplayField
-          label="Closes"
-          type="datetime-local"
-          hint="Event time."
-          error={errors.closesAt?.message}
-          {...form.register('closesAt')}
-        />
-      </div>
-      <Controller
-        control={form.control}
-        name="isNetControl"
-        render={({ field }) => (
-          <div className="flex flex-col gap-1">
-            <LedSwitch
-              label="Net Control: this station coordinates the event’s communications"
-              checked={field.value}
-              onChange={field.onChange}
-            />
-            {otherNetControl && field.value && (
-              <p className="text-sm text-text-soft" role="status">
-                This replaces {otherNetControl.name} as Net Control.
-              </p>
-            )}
-          </div>
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="slots"
-        render={({ field }) => (
-          <Stepper
-            label="Operator slots"
-            value={field.value}
-            onChange={field.onChange}
-            min={1}
-            max={50}
-            decreaseLabel="One fewer slot"
-            increaseLabel="One more slot"
+    <Panel variant="item" as="div">
+      <form
+        noValidate
+        aria-label={title}
+        className="flex flex-col gap-5"
+        onSubmit={form.handleSubmit(async (values) => {
+          setMessage(null);
+          try {
+            await onSave(values);
+          } catch (error) {
+            setMessage(applyServerErrors(error, form.setError));
+          }
+        })}
+      >
+        <h3 className="label-caps">{title}</h3>
+        {message && <FormMessage tone="error">{message}</FormMessage>}
+        <div className="grid gap-5 sm:grid-cols-[8rem_1fr]">
+          <DisplayField
+            label="Number"
+            inputMode="numeric"
+            readout
+            error={errors.number?.message}
+            {...form.register('number')}
           />
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="isMobile"
-        render={({ field }) => (
-          <LedSwitch
-            label="Mobile: moves along the course, e.g. a sag vehicle, sweep or shadow"
-            checked={field.value ?? false}
-            onChange={(on) => {
-              field.onChange(on);
-              // FR-5.11: a mobile station has a route or area, not a fixed point.
-              if (on) {
-                form.setValue('latitude', '');
-                form.setValue('longitude', '');
-              }
-            }}
-          />
-        )}
-      />
-      <DisplayField
-        label={mobile ? 'Route or area (optional)' : 'Location (optional)'}
-        hint={
-          mobile
-            ? 'Where it goes, e.g. “Follows the last riders over the whole course”.'
-            : 'How to find it, e.g. “Mile 18, end of forest road 42”.'
-        }
-        error={errors.location?.message}
-        {...form.register('location')}
-      />
-      {!mobile && (
+          <DisplayField label="Name" error={errors.name?.message} {...form.register('name')} />
+        </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <DisplayField
-            label="Latitude (optional)"
-            inputMode="decimal"
-            hint="Decimal degrees, e.g. 39.5501."
-            error={errors.latitude?.message}
-            {...form.register('latitude')}
+            label="Opens"
+            type="datetime-local"
+            hint="Event time."
+            error={errors.opensAt?.message}
+            {...form.register('opensAt')}
           />
           <DisplayField
-            label="Longitude (optional)"
-            inputMode="decimal"
-            hint="E.g. -105.7821."
-            error={errors.longitude?.message}
-            {...form.register('longitude')}
+            label="Closes"
+            type="datetime-local"
+            hint="Event time."
+            error={errors.closesAt?.message}
+            {...form.register('closesAt')}
           />
         </div>
-      )}
-      <TextAreaField
-        label="Notes (optional)"
-        hint="Access directions, power, shelter."
-        error={errors.notes?.message}
-        {...form.register('notes')}
-      />
-      <fieldset className="flex flex-col gap-3">
-        <legend className="label-caps mb-1">Required gear (optional)</legend>
-        {gear.fields.length === 0 && (
-          <p className="text-sm text-text-soft">No gear required at this station.</p>
-        )}
-        {gear.fields.map((field, i) => (
-          <div
-            key={field.id}
-            role="group"
-            aria-label={`Required gear ${i + 1}`}
-            className="grid items-end gap-3 border-b border-line pb-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
-          >
-            <Select
-              label="Category"
-              error={errors.requiredGear?.[i]?.categoryId?.message}
-              options={[
-                { value: '', label: 'Choose a category' },
-                ...choices.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              {...form.register(`requiredGear.${i}.categoryId`)}
-            />
-            <DisplayField
-              label="Quantity"
-              type="number"
+        <Controller
+          control={form.control}
+          name="isNetControl"
+          render={({ field }) => (
+            <div className="flex flex-col gap-1">
+              <LedSwitch
+                label="Net Control: this station coordinates the event’s communications"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+              {otherNetControl && field.value && (
+                <p className="text-sm text-text-soft" role="status">
+                  This replaces {otherNetControl.name} as Net Control.
+                </p>
+              )}
+            </div>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="slots"
+          render={({ field }) => (
+            <Stepper
+              label="Operator slots"
+              value={field.value}
+              onChange={field.onChange}
               min={1}
-              max={99}
-              error={errors.requiredGear?.[i]?.quantity?.message}
-              {...form.register(`requiredGear.${i}.quantity`, { valueAsNumber: true })}
+              max={50}
+              decreaseLabel="One fewer slot"
+              increaseLabel="One more slot"
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="isMobile"
+          render={({ field }) => (
+            <LedSwitch
+              label="Mobile: moves along the course, e.g. a sag vehicle, sweep or shadow"
+              checked={field.value ?? false}
+              onChange={(on) => {
+                field.onChange(on);
+                // FR-5.11: a mobile station has a route or area, not a fixed point.
+                if (on) {
+                  form.setValue('latitude', '');
+                  form.setValue('longitude', '');
+                }
+              }}
+            />
+          )}
+        />
+        <DisplayField
+          label={mobile ? 'Route or area (optional)' : 'Location (optional)'}
+          hint={
+            mobile
+              ? 'Where it goes, e.g. “Follows the last riders over the whole course”.'
+              : 'How to find it, e.g. “Mile 18, end of forest road 42”.'
+          }
+          error={errors.location?.message}
+          {...form.register('location')}
+        />
+        {!mobile && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <DisplayField
+              label="Latitude (optional)"
+              inputMode="decimal"
+              hint="Decimal degrees, e.g. 39.5501."
+              error={errors.latitude?.message}
+              {...form.register('latitude')}
             />
             <DisplayField
-              label="Notes (optional)"
-              error={errors.requiredGear?.[i]?.notes?.message}
-              {...form.register(`requiredGear.${i}.notes`)}
+              label="Longitude (optional)"
+              inputMode="decimal"
+              hint="E.g. -105.7821."
+              error={errors.longitude?.message}
+              {...form.register('longitude')}
             />
-            <Button variant="danger" onClick={() => gear.remove(i)}>
-              Remove <span className="sr-only">required gear {i + 1}</span>
+          </div>
+        )}
+        <TextAreaField
+          label="Notes (optional)"
+          hint="Access directions, power, shelter."
+          error={errors.notes?.message}
+          {...form.register('notes')}
+        />
+        <fieldset className="flex flex-col gap-3">
+          <legend className="label-caps mb-1">Required gear (optional)</legend>
+          {gear.fields.length === 0 && (
+            <p className="text-sm text-text-soft">No gear required at this station.</p>
+          )}
+          {gear.fields.map((field, i) => (
+            <div
+              key={field.id}
+              role="group"
+              aria-label={`Required gear ${i + 1}`}
+              className="grid items-end gap-3 border-b border-line pb-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
+            >
+              <Select
+                label="Category"
+                error={errors.requiredGear?.[i]?.categoryId?.message}
+                options={[
+                  { value: '', label: 'Choose a category' },
+                  ...choices.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                {...form.register(`requiredGear.${i}.categoryId`)}
+              />
+              <DisplayField
+                label="Quantity"
+                type="number"
+                min={1}
+                max={99}
+                error={errors.requiredGear?.[i]?.quantity?.message}
+                {...form.register(`requiredGear.${i}.quantity`, { valueAsNumber: true })}
+              />
+              <DisplayField
+                label="Notes (optional)"
+                error={errors.requiredGear?.[i]?.notes?.message}
+                {...form.register(`requiredGear.${i}.notes`)}
+              />
+              <Button variant="danger" onClick={() => gear.remove(i)}>
+                Remove <span className="sr-only">required gear {i + 1}</span>
+              </Button>
+            </div>
+          ))}
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => gear.append({ categoryId: '', quantity: 1, notes: '' })}
+            >
+              Add required gear
             </Button>
           </div>
-        ))}
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => gear.append({ categoryId: '', quantity: 1, notes: '' })}
-          >
-            Add required gear
+        </fieldset>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={isSubmitting}>
+            {station ? 'Save station' : 'Add station'}
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
           </Button>
         </div>
-      </fieldset>
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          {station ? 'Save station' : 'Add station'}
-        </Button>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+      </form>
+    </Panel>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useClubApplications } from '../../lib/groups.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -36,52 +36,59 @@ export function ClubsPage() {
       ) : applications.data.length === 0 ? (
         <EmptyState title="No applications waiting" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse">
-            <caption className="sr-only">Club applications</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={th}>
-                  Club
-                </th>
-                <th scope="col" className={th}>
-                  Kind
-                </th>
-                <th scope="col" className={th}>
-                  Applicant
-                </th>
-                <th scope="col" className={th}>
-                  Status
-                </th>
-                <th scope="col" className={th}>
-                  Received
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {applications.data.map((a) => (
-                <tr key={a.id}>
-                  <td className={td}>
-                    <Link
-                      to={`/admin/clubs/${a.id}`}
-                      className="focus-ring text-accent-text underline"
-                    >
-                      {a.clubName}
-                    </Link>
-                  </td>
-                  <td className={td}>
-                    {a.kind === 'new' ? 'New club' : 'Name or callsign change'}
-                  </td>
-                  <td className={td}>{a.applicant ?? '—'}</td>
-                  <td className={`${td} font-readout text-sm uppercase`}>{a.status}</td>
-                  <td className={`${td} font-readout text-sm`}>
-                    {new Date(a.createdAt).toLocaleDateString()}
-                  </td>
+        <Panel as="div">
+          <div
+            className="overflow-x-auto focus-ring"
+            tabIndex={0}
+            role="group"
+            aria-label="Club applications"
+          >
+            <table className="w-full min-w-[640px] border-collapse">
+              <caption className="sr-only">Club applications</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={th}>
+                    Club
+                  </th>
+                  <th scope="col" className={th}>
+                    Kind
+                  </th>
+                  <th scope="col" className={th}>
+                    Applicant
+                  </th>
+                  <th scope="col" className={th}>
+                    Status
+                  </th>
+                  <th scope="col" className={th}>
+                    Received
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {applications.data.map((a) => (
+                  <tr key={a.id}>
+                    <td className={td}>
+                      <Link
+                        to={`/admin/clubs/${a.id}`}
+                        className="focus-ring text-accent-text underline"
+                      >
+                        {a.clubName}
+                      </Link>
+                    </td>
+                    <td className={td}>
+                      {a.kind === 'new' ? 'New club' : 'Name or callsign change'}
+                    </td>
+                    <td className={td}>{a.applicant ?? '—'}</td>
+                    <td className={`${td} font-readout text-sm uppercase`}>{a.status}</td>
+                    <td className={`${td} font-readout text-sm`}>
+                      {new Date(a.createdAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
       )}
     </>
   );

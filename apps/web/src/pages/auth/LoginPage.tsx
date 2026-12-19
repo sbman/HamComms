@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage } from '../../components/ui/index.ts';
+import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, safeNext, useSession, useSetSignedInUser } from '../../lib/auth.ts';
 import { securityKeyProblem, securityKeysSupported, signInWithSecurityKey } from '../../lib/mfa.ts';
@@ -64,33 +64,35 @@ export function LoginPage() {
   return (
     <>
       <PageHeader title="Sign in" />
-      <form
-        noValidate
-        onSubmit={form.handleSubmit((values) => {
-          setMessage(null);
-          login.mutate(values);
-        })}
-        className="flex flex-col gap-5"
-      >
-        {message && <FormMessage tone="error">{message}</FormMessage>}
-        <DisplayField
-          label="Email"
-          type="email"
-          autoComplete="username"
-          error={errors.email?.message}
-          {...form.register('email')}
-        />
-        <DisplayField
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          error={errors.password?.message}
-          {...form.register('password')}
-        />
-        <Button type="submit" disabled={login.isPending}>
-          {login.isPending ? 'Signing in…' : 'Sign in'}
-        </Button>
-      </form>
+      <Panel as="div">
+        <form
+          noValidate
+          onSubmit={form.handleSubmit((values) => {
+            setMessage(null);
+            login.mutate(values);
+          })}
+          className="flex flex-col gap-5"
+        >
+          {message && <FormMessage tone="error">{message}</FormMessage>}
+          <DisplayField
+            label="Email"
+            type="email"
+            autoComplete="username"
+            error={errors.email?.message}
+            {...form.register('email')}
+          />
+          <DisplayField
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...form.register('password')}
+          />
+          <Button type="submit" disabled={login.isPending}>
+            {login.isPending ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </form>
+      </Panel>
       <p className="mt-6 text-sm">
         <Link to="/forgot-password" className="focus-ring text-accent-text underline">
           Forgot your password?
@@ -165,47 +167,49 @@ function SecondStep({
             : 'Enter the 6-digit code from your authenticator app.'}{' '}
         If you have neither, enter one of your recovery codes.
       </PageHeader>
-      <div className="flex flex-col gap-6">
-        {message && !form.formState.errors.code && (
-          <FormMessage tone="error">{message}</FormMessage>
-        )}
-        {withKey && (
-          <Button
-            autoFocus
-            disabled={keySignIn.isPending}
-            onClick={() => {
+      <Panel as="div">
+        <div className="flex flex-col gap-6">
+          {message && !form.formState.errors.code && (
+            <FormMessage tone="error">{message}</FormMessage>
+          )}
+          {withKey && (
+            <Button
+              autoFocus
+              disabled={keySignIn.isPending}
+              onClick={() => {
+                setMessage(null);
+                keySignIn.mutate();
+              }}
+            >
+              {keySignIn.isPending ? 'Touch your key…' : 'Use security key'}
+            </Button>
+          )}
+          <form
+            noValidate
+            onSubmit={form.handleSubmit(({ code }) => {
               setMessage(null);
-              keySignIn.mutate();
-            }}
+              verify.mutate(code);
+            })}
+            className="flex flex-col gap-5"
           >
-            {keySignIn.isPending ? 'Touch your key…' : 'Use security key'}
-          </Button>
-        )}
-        <form
-          noValidate
-          onSubmit={form.handleSubmit(({ code }) => {
-            setMessage(null);
-            verify.mutate(code);
-          })}
-          className="flex flex-col gap-5"
-        >
-          <DisplayField
-            label={codeLabel}
-            autoComplete="one-time-code"
-            inputMode="text"
-            autoFocus={!withKey}
-            error={form.formState.errors.code?.message}
-            {...form.register('code')}
-          />
-          <Button
-            type="submit"
-            variant={withKey ? 'secondary' : 'primary'}
-            disabled={verify.isPending}
-          >
-            {verify.isPending ? 'Checking…' : 'Sign in with code'}
-          </Button>
-        </form>
-      </div>
+            <DisplayField
+              label={codeLabel}
+              autoComplete="one-time-code"
+              inputMode="text"
+              autoFocus={!withKey}
+              error={form.formState.errors.code?.message}
+              {...form.register('code')}
+            />
+            <Button
+              type="submit"
+              variant={withKey ? 'secondary' : 'primary'}
+              disabled={verify.isPending}
+            >
+              {verify.isPending ? 'Checking…' : 'Sign in with code'}
+            </Button>
+          </form>
+        </div>
+      </Panel>
     </>
   );
 }

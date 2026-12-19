@@ -6,6 +6,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
@@ -31,10 +32,7 @@ function TransferOffers({ canAccept }: { canAccept: boolean }) {
   const answer = useAnswerTransfer();
   if (!offers.data || offers.data.length === 0) return null;
   return (
-    <section aria-labelledby="offers-heading" className="flex flex-col gap-3">
-      <h2 id="offers-heading" className="label-caps">
-        Offered to you
-      </h2>
+    <Panel heading="Offered to you">
       {answer.isError && (
         <FormMessage tone="error">
           {answer.error instanceof ApiError ? answer.error.message : 'That didn’t work.'}
@@ -52,7 +50,7 @@ function TransferOffers({ canAccept }: { canAccept: boolean }) {
       )}
       <ul aria-label="Events offered to you" className="flex max-w-3xl flex-col gap-3">
         {offers.data.map((offer) => (
-          <li key={offer.id} className="lcd flex flex-col gap-3 p-4">
+          <Panel variant="item" as="li" key={offer.id}>
             <p>
               <span className="font-display text-lg font-bold text-accent-text">
                 {offer.event.name}
@@ -84,10 +82,10 @@ function TransferOffers({ canAccept }: { canAccept: boolean }) {
                 Decline <span className="sr-only">{offer.event.name}</span>
               </Button>
             </div>
-          </li>
+          </Panel>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
@@ -142,10 +140,7 @@ export function ManagePage() {
       ) : (
         <>
           {(user.isEventAdmin || owned.length > 0) && (
-            <section aria-labelledby="owned-heading" className="flex flex-col gap-3">
-              <h2 id="owned-heading" className="label-caps">
-                Events you run
-              </h2>
+            <Panel heading="Events you run">
               {owned.length === 0 ? (
                 <EmptyState title="No events yet">
                   Create an event, or accept one another Event Administrator offers you.
@@ -153,27 +148,21 @@ export function ManagePage() {
               ) : (
                 <EventList label="Events you run" events={owned} />
               )}
-            </section>
+            </Panel>
           )}
           {coordinated.length > 0 && (
-            <section aria-labelledby="coordinated-heading" className="flex flex-col gap-3">
-              <h2 id="coordinated-heading" className="label-caps">
-                Events you coordinate
-              </h2>
+            <Panel heading="Events you coordinate">
               <EventList label="Events you coordinate" events={coordinated} />
-            </section>
+            </Panel>
           )}
         </>
       )}
 
       {myArchived.length > 0 && (
-        <section aria-labelledby="archived-heading" className="flex flex-col gap-3">
-          <h2 id="archived-heading" className="label-caps">
-            Archived
-          </h2>
+        <Panel heading="Archived">
           <p className="text-text-soft">Read-only. Open one to unarchive it.</p>
           <EventList label="Archived events" events={myArchived} />
-        </section>
+        </Panel>
       )}
     </div>
   );

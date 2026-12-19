@@ -8,6 +8,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   Softkey,
   SoftkeyBar,
 } from '../../components/ui/index.ts';
@@ -69,13 +70,7 @@ function ArchiveEvents({ onMessage }: { onMessage: Notify }) {
     });
 
   return (
-    <section aria-labelledby="archive-events" className="flex flex-col gap-3">
-      <h2
-        id="archive-events"
-        className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
-      >
-        Archive events
-      </h2>
+    <Panel heading="Archive events">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-60">
           <DisplayField
@@ -132,7 +127,12 @@ function ArchiveEvents({ onMessage }: { onMessage: Notify }) {
       ) : list.length === 0 ? (
         <p className="text-text-soft">No events match.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto focus-ring"
+          tabIndex={0}
+          role="group"
+          aria-label="Events that can be archived"
+        >
           <table className="w-full border-collapse">
             <caption className="sr-only">Events that can be archived</caption>
             <thead>
@@ -176,7 +176,7 @@ function ArchiveEvents({ onMessage }: { onMessage: Notify }) {
           </table>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -217,13 +217,7 @@ function Archived({ onMessage }: { onMessage: Notify }) {
   const pages = Math.max(1, Math.ceil(total / (archive.data?.pageSize ?? 25)));
 
   return (
-    <section aria-labelledby="archived" className="flex flex-col gap-3">
-      <h2
-        id="archived"
-        className="font-display text-lg font-bold tracking-[0.06em] text-accent-text uppercase"
-      >
-        Archived
-      </h2>
+    <Panel heading="Archived">
       <SoftkeyBar label="Archived records">
         {types.map((t, i) => (
           <Softkey
@@ -282,51 +276,53 @@ function Archived({ onMessage }: { onMessage: Notify }) {
           </p>
           <ul aria-label={`Archived ${nouns}`} className="flex flex-col gap-2">
             {archive.data.records.map((r) => (
-              <li key={r.id} className="lcd flex flex-wrap items-center justify-between gap-3 p-3">
-                <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-                  {r.type === 'events' ? (
-                    <Link
-                      to={`/events/${r.id}`}
-                      className="focus-ring font-bold text-accent-text underline-offset-4 hover:underline"
-                    >
-                      {r.title}
-                    </Link>
-                  ) : r.type === 'users' ? (
-                    <Link
-                      to={`/admin/operators/${r.id}`}
-                      className="focus-ring font-bold text-accent-text underline-offset-4 hover:underline"
-                    >
-                      {r.title}
-                    </Link>
-                  ) : (
-                    <span className="font-bold">{r.title}</span>
-                  )}
-                  <span className="text-sm text-text-soft">{r.detail}</span>
-                  <span className="font-readout text-xs text-label">
-                    {r.date && `${r.type === 'users' ? 'Last sign-in' : 'Event'} ${r.date} · `}
-                    Archived {new Date(r.archivedAt).toLocaleDateString()}
-                  </span>
+              <Panel key={r.id} variant="item" as="li">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+                    {r.type === 'events' ? (
+                      <Link
+                        to={`/events/${r.id}`}
+                        className="focus-ring font-bold text-accent-text underline-offset-4 hover:underline"
+                      >
+                        {r.title}
+                      </Link>
+                    ) : r.type === 'users' ? (
+                      <Link
+                        to={`/admin/operators/${r.id}`}
+                        className="focus-ring font-bold text-accent-text underline-offset-4 hover:underline"
+                      >
+                        {r.title}
+                      </Link>
+                    ) : (
+                      <span className="font-bold">{r.title}</span>
+                    )}
+                    <span className="text-sm text-text-soft">{r.detail}</span>
+                    <span className="font-readout text-xs text-label">
+                      {r.date && `${r.type === 'users' ? 'Last sign-in' : 'Event'} ${r.date} · `}
+                      Archived {new Date(r.archivedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={change.isPending}
+                    onClick={() => {
+                      if (!window.confirm(`Unarchive ${r.title}? It returns to everyday lists.`))
+                        return;
+                      onMessage(null);
+                      change.mutate(
+                        { type: r.type, ids: [r.id], archived: false },
+                        {
+                          onSuccess: () =>
+                            onMessage({ tone: 'success', text: `${r.title} unarchived.` }),
+                          onError: (e) => onMessage({ tone: 'error', text: failed(e) }),
+                        },
+                      );
+                    }}
+                  >
+                    Unarchive <span className="sr-only">{r.title}</span>
+                  </Button>
                 </div>
-                <Button
-                  variant="secondary"
-                  disabled={change.isPending}
-                  onClick={() => {
-                    if (!window.confirm(`Unarchive ${r.title}? It returns to everyday lists.`))
-                      return;
-                    onMessage(null);
-                    change.mutate(
-                      { type: r.type, ids: [r.id], archived: false },
-                      {
-                        onSuccess: () =>
-                          onMessage({ tone: 'success', text: `${r.title} unarchived.` }),
-                        onError: (e) => onMessage({ tone: 'error', text: failed(e) }),
-                      },
-                    );
-                  }}
-                >
-                  Unarchive <span className="sr-only">{r.title}</span>
-                </Button>
-              </li>
+              </Panel>
             ))}
           </ul>
           {pages > 1 && (
@@ -352,6 +348,6 @@ function Archived({ onMessage }: { onMessage: Notify }) {
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -6,12 +6,12 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { useClubApplication, useClubApplicationChange } from '../../lib/groups.ts';
 import { PageHeader } from '../PageHeader.tsx';
-import { Section } from '../events/event-parts.tsx';
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'That didn’t work.');
 
@@ -74,8 +74,8 @@ export function ClubApplicationPage() {
         </div>
       )}
       <div className="grid max-w-5xl gap-10 xl:grid-cols-2">
-        <Section title="The application">
-          <dl className="lcd flex flex-col gap-3 p-4">
+        <Panel heading="The application">
+          <dl className="flex flex-col gap-3">
             <Row term="Group">
               <Link to={`/groups/${a.group.id}`} className="focus-ring text-accent-text underline">
                 {a.group.name}
@@ -119,10 +119,10 @@ export function ClubApplicationPage() {
               </>
             )}
           </dl>
-        </Section>
+        </Panel>
         {pending && (
           <div className="flex flex-col gap-10">
-            <Section title="Ask the club">
+            <Panel heading="Ask the club">
               <p className="text-sm text-text-soft">
                 Use an address from an independent source, such as the club’s website or a national
                 association’s club listing, not only the one in the application. The club gets a
@@ -156,8 +156,8 @@ export function ClubApplicationPage() {
                   </Button>
                 </div>
               </form>
-            </Section>
-            <Section title="Approve">
+            </Panel>
+            <Panel heading="Approve">
               <form
                 aria-label="Approve"
                 className="flex flex-col gap-3"
@@ -194,8 +194,8 @@ export function ClubApplicationPage() {
                   </Button>
                 </div>
               </form>
-            </Section>
-            <Section title="Decline">
+            </Panel>
+            <Panel heading="Decline">
               <form
                 aria-label="Decline"
                 className="flex flex-col gap-3"
@@ -228,7 +228,7 @@ export function ClubApplicationPage() {
                   </Button>
                 </div>
               </form>
-            </Section>
+            </Panel>
           </div>
         )}
       </div>

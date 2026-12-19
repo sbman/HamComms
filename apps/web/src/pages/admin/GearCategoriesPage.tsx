@@ -8,6 +8,7 @@ import {
   FormMessage,
   GearIcon,
   LoadingState,
+  Panel,
   Select,
   ToggleChip,
 } from '../../components/ui/index.ts';
@@ -46,58 +47,58 @@ function CategoryRow({
 }) {
   const [name, setName] = useState(category.name);
   return (
-    <li
-      className={`lcd flex flex-wrap items-end gap-3 p-3 ${category.archived ? 'opacity-70' : ''}`}
-    >
-      <span className="flex size-11 items-center justify-center text-accent-text">
-        {category.icon && <GearIcon name={category.icon} size={24} />}
-      </span>
-      <div className="min-w-48 flex-1">
-        <DisplayField
-          label="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() =>
-            name.trim() && name.trim() !== category.name && onSave({ name: name.trim() })
-          }
-        />
-      </div>
-      <div className="min-w-44">
-        <Select
-          label="Icon"
-          value={category.icon ?? ''}
-          onChange={(e) => onSave({ icon: (e.target.value || null) as GearIconName | null })}
-          options={ICON_OPTIONS}
-        />
-      </div>
-      <ToggleChip
-        pressed={category.isRadio}
-        disabled={busy}
-        onChange={(on) => onSave({ isRadio: on })}
-        title="Radios record bands, modes and power output"
-      >
-        Radio <span className="sr-only">{category.name}</span>
-      </ToggleChip>
-      <div className="flex gap-1.5">
-        <button type="button" className={key} disabled={first || busy} onClick={() => onMove(-1)}>
-          <span aria-hidden="true">▲</span>
-          <span className="sr-only">Move {category.name} up</span>
-        </button>
-        <button type="button" className={key} disabled={last || busy} onClick={() => onMove(1)}>
-          <span aria-hidden="true">▼</span>
-          <span className="sr-only">Move {category.name} down</span>
-        </button>
-        <button
-          type="button"
-          className={`${key} ${category.archived ? 'text-ok' : 'text-alert'}`}
+    <Panel variant="item" as="li" className={category.archived ? 'opacity-70' : ''}>
+      <div className="flex flex-wrap items-end gap-3">
+        <span className="flex size-11 items-center justify-center text-accent-text">
+          {category.icon && <GearIcon name={category.icon} size={24} />}
+        </span>
+        <div className="min-w-48 flex-1">
+          <DisplayField
+            label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() =>
+              name.trim() && name.trim() !== category.name && onSave({ name: name.trim() })
+            }
+          />
+        </div>
+        <div className="min-w-44">
+          <Select
+            label="Icon"
+            value={category.icon ?? ''}
+            onChange={(e) => onSave({ icon: (e.target.value || null) as GearIconName | null })}
+            options={ICON_OPTIONS}
+          />
+        </div>
+        <ToggleChip
+          pressed={category.isRadio}
           disabled={busy}
-          onClick={() => onSave({ archived: !category.archived })}
+          onChange={(on) => onSave({ isRadio: on })}
+          title="Radios record bands, modes and power output"
         >
-          {category.archived ? 'Restore' : 'Retire'}{' '}
-          <span className="sr-only">{category.name}</span>
-        </button>
+          Radio <span className="sr-only">{category.name}</span>
+        </ToggleChip>
+        <div className="flex gap-1.5">
+          <button type="button" className={key} disabled={first || busy} onClick={() => onMove(-1)}>
+            <span aria-hidden="true">▲</span>
+            <span className="sr-only">Move {category.name} up</span>
+          </button>
+          <button type="button" className={key} disabled={last || busy} onClick={() => onMove(1)}>
+            <span aria-hidden="true">▼</span>
+            <span className="sr-only">Move {category.name} down</span>
+          </button>
+          <button
+            type="button"
+            className={`${key} ${category.archived ? 'text-ok' : 'text-alert'}`}
+            disabled={busy}
+            onClick={() => onSave({ archived: !category.archived })}
+          >
+            {category.archived ? 'Restore' : 'Retire'}{' '}
+            <span className="sr-only">{category.name}</span>
+          </button>
+        </div>
       </div>
-    </li>
+    </Panel>
   );
 }
 
@@ -167,37 +168,41 @@ export function GearCategoriesPage() {
       </PageHeader>
       <div className="flex max-w-4xl flex-col gap-6">
         {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-        <form onSubmit={add} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1">
-            <DisplayField
-              label="New category"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
-          </div>
-          <ToggleChip pressed={newIsRadio} onChange={setNewIsRadio}>
-            Radio
-          </ToggleChip>
-          <Button type="submit" disabled={create.isPending || !newName.trim()}>
-            Add category
-          </Button>
-        </form>
-        <ul aria-label="Gear categories" className="flex flex-col gap-2">
-          {list.map((category, i) => (
-            <CategoryRow
-              key={category.id}
-              category={category}
-              first={i === 0}
-              last={i === list.length - 1}
-              busy={update.isPending || reorder.isPending}
-              onMove={(direction) => move(i, direction)}
-              onSave={(changes) => {
-                setMessage(null);
-                update.mutate({ id: category.id, ...changes });
-              }}
-            />
-          ))}
-        </ul>
+        <Panel as="div">
+          <form onSubmit={add} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-64 flex-1">
+              <DisplayField
+                label="New category"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </div>
+            <ToggleChip pressed={newIsRadio} onChange={setNewIsRadio}>
+              Radio
+            </ToggleChip>
+            <Button type="submit" disabled={create.isPending || !newName.trim()}>
+              Add category
+            </Button>
+          </form>
+        </Panel>
+        <Panel as="div">
+          <ul aria-label="Gear categories" className="flex flex-col gap-2">
+            {list.map((category, i) => (
+              <CategoryRow
+                key={category.id}
+                category={category}
+                first={i === 0}
+                last={i === list.length - 1}
+                busy={update.isPending || reorder.isPending}
+                onMove={(direction) => move(i, direction)}
+                onSave={(changes) => {
+                  setMessage(null);
+                  update.mutate({ id: category.id, ...changes });
+                }}
+              />
+            ))}
+          </ul>
+        </Panel>
       </div>
     </>
   );

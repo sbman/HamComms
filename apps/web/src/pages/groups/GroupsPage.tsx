@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useSession } from '../../lib/auth.ts';
 import { useGroups } from '../../lib/groups.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -39,22 +39,16 @@ export function GroupsPage() {
       </div>
 
       {mine.data && mine.data.length > 0 && (
-        <section aria-labelledby="my-groups" className="flex flex-col gap-3">
-          <h2 id="my-groups" className="label-caps">
-            Your groups
-          </h2>
+        <Panel heading="Your groups">
           <ul aria-label="Your groups" className="grid max-w-5xl gap-3 lg:grid-cols-2">
             {mine.data.map((group) => (
               <GroupCard key={group.id} group={group} />
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
 
-      <section aria-labelledby="directory" className="flex flex-col gap-3">
-        <h2 id="directory" className="label-caps">
-          All groups
-        </h2>
+      <Panel heading="All groups">
         <form
           role="search"
           className="flex max-w-xl flex-wrap items-end gap-3"
@@ -92,7 +86,7 @@ export function GroupsPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

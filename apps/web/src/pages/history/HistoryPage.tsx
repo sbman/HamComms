@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button, EmptyState, ErrorState, LoadingState } from '../../components/ui/index.ts';
+import { Button, EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useMyHistory, useMyHistoryChange } from '../../lib/history.ts';
 import { EntryForm } from '../admin/OperatorHistory.tsx';
 import { PageHeader } from '../PageHeader.tsx';
@@ -51,23 +51,25 @@ export function HistoryPage() {
             Events appear here once they’re marked complete.
           </EmptyState>
         ) : (
-          <HistoryList
-            entries={history.data}
-            actions={(e) =>
-              e.source === 'self' && (
-                <button
-                  type="button"
-                  className="focus-ring key-face h-11 px-3 font-display text-xs font-semibold tracking-[0.08em] text-alert uppercase"
-                  onClick={() => {
-                    if (window.confirm(`Remove ${e.eventName} from your history?`))
-                      remove.mutate(e.id);
-                  }}
-                >
-                  Remove <span className="sr-only">{e.eventName}</span>
-                </button>
-              )
-            }
-          />
+          <Panel as="div">
+            <HistoryList
+              entries={history.data}
+              actions={(e) =>
+                e.source === 'self' && (
+                  <button
+                    type="button"
+                    className="focus-ring key-face h-11 px-3 font-display text-xs font-semibold tracking-[0.08em] text-alert uppercase"
+                    onClick={() => {
+                      if (window.confirm(`Remove ${e.eventName} from your history?`))
+                        remove.mutate(e.id);
+                    }}
+                  >
+                    Remove <span className="sr-only">{e.eventName}</span>
+                  </button>
+                )
+              }
+            />
+          </Panel>
         )}
       </div>
     </>

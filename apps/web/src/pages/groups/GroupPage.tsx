@@ -8,6 +8,7 @@ import {
   ErrorState,
   FormMessage,
   LoadingState,
+  Panel,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { ApiError, api } from '../../lib/api.ts';
@@ -48,61 +49,63 @@ function MembershipBox({ group }: { group: GroupDetail }) {
   const m = group.myMembership;
   const error = join.error ?? leave.error ?? notify.error;
   return (
-    <section aria-label="Your membership" className="lcd flex flex-col gap-3 p-4">
-      <p>
-        {m
-          ? membershipText(group)
-          : group.joinPolicy === 'open'
-            ? 'Anyone can join this group.'
-            : group.joinPolicy === 'invite'
-              ? 'This group is invite only: a Group Manager has to invite you.'
-              : 'A Group Manager approves each request to join.'}
-      </p>
-      {error && <FormMessage tone="error">{errorText(error)}</FormMessage>}
-      <div className="flex flex-wrap gap-3">
-        {((!m && group.joinPolicy !== 'invite') || m?.status === 'invited') && (
-          <Button disabled={join.isPending} onClick={() => join.mutate(undefined)}>
-            {m?.status === 'invited'
-              ? 'Accept the invitation'
-              : group.joinPolicy === 'open'
-                ? 'Join'
-                : 'Ask to join'}
-          </Button>
+    <Panel as="div">
+      <section aria-label="Your membership" className="flex flex-col gap-3">
+        <p>
+          {m
+            ? membershipText(group)
+            : group.joinPolicy === 'open'
+              ? 'Anyone can join this group.'
+              : group.joinPolicy === 'invite'
+                ? 'This group is invite only: a Group Manager has to invite you.'
+                : 'A Group Manager approves each request to join.'}
+        </p>
+        {error && <FormMessage tone="error">{errorText(error)}</FormMessage>}
+        <div className="flex flex-wrap gap-3">
+          {((!m && group.joinPolicy !== 'invite') || m?.status === 'invited') && (
+            <Button disabled={join.isPending} onClick={() => join.mutate(undefined)}>
+              {m?.status === 'invited'
+                ? 'Accept the invitation'
+                : group.joinPolicy === 'open'
+                  ? 'Join'
+                  : 'Ask to join'}
+            </Button>
+          )}
+          {m && (
+            <Button
+              variant="secondary"
+              disabled={leave.isPending}
+              onClick={() => {
+                const q =
+                  m.status === 'active'
+                    ? `Leave ${group.name}? You'll stop seeing the events it shares only with its members.`
+                    : null;
+                if (q && !window.confirm(q)) return;
+                leave.mutate(undefined);
+              }}
+            >
+              {m.status === 'active'
+                ? 'Leave the group'
+                : m.status === 'invited'
+                  ? 'Decline'
+                  : 'Withdraw request'}
+            </Button>
+          )}
+        </div>
+        {m?.status === 'active' && (
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-5 accent-[var(--ro-accent-fill)]"
+              checked={m.notifyEvents}
+              disabled={notify.isPending}
+              onChange={(e) => notify.mutate(e.target.checked)}
+            />
+            Email me when this group opens an event for requests
+          </label>
         )}
-        {m && (
-          <Button
-            variant="secondary"
-            disabled={leave.isPending}
-            onClick={() => {
-              const q =
-                m.status === 'active'
-                  ? `Leave ${group.name}? You'll stop seeing the events it shares only with its members.`
-                  : null;
-              if (q && !window.confirm(q)) return;
-              leave.mutate(undefined);
-            }}
-          >
-            {m.status === 'active'
-              ? 'Leave the group'
-              : m.status === 'invited'
-                ? 'Decline'
-                : 'Withdraw request'}
-          </Button>
-        )}
-      </div>
-      {m?.status === 'active' && (
-        <label className="flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-5 accent-[var(--ro-accent-fill)]"
-            checked={m.notifyEvents}
-            disabled={notify.isPending}
-            onChange={(e) => notify.mutate(e.target.checked)}
-          />
-          Email me when this group opens an event for requests
-        </label>
-      )}
-    </section>
+      </section>
+    </Panel>
   );
 }
 
@@ -157,65 +160,69 @@ function MembersSection({ group }: { group: GroupDetail }) {
       ) : (
         <ul aria-label="Members" className="flex flex-col gap-2">
           {members.data.map((m) => (
-            <li key={m.id} className="lcd flex flex-wrap items-center gap-3 p-3">
-              <span className="min-w-0 flex-1">
-                {m.callsign && <span className="font-readout text-accent-text">{m.callsign} </span>}
-                {m.fullName}
-                <span className="label-caps ml-2">
-                  {m.status === 'pending'
-                    ? 'Asked to join'
-                    : m.status === 'invited'
-                      ? 'Invited'
-                      : m.role === 'manager'
-                        ? 'Group Manager'
-                        : ''}
+            <Panel key={m.id} variant="item" as="li">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  {m.callsign && (
+                    <span className="font-readout text-accent-text">{m.callsign} </span>
+                  )}
+                  {m.fullName}
+                  <span className="label-caps ml-2">
+                    {m.status === 'pending'
+                      ? 'Asked to join'
+                      : m.status === 'invited'
+                        ? 'Invited'
+                        : m.role === 'manager'
+                          ? 'Group Manager'
+                          : ''}
+                  </span>
+                  {(m.email || m.mobilePhone) && (
+                    <span className="block text-sm text-text-soft">
+                      {[m.mobilePhone, m.email].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </span>
-                {(m.email || m.mobilePhone) && (
-                  <span className="block text-sm text-text-soft">
-                    {[m.mobilePhone, m.email].filter(Boolean).join(' · ')}
+                {manage && (
+                  <span className="flex flex-wrap gap-2">
+                    {m.status === 'pending' && (
+                      <button
+                        type="button"
+                        className={`${smallKey} border-ok text-ok`}
+                        disabled={act.isPending}
+                        onClick={() => run(m.id, 'approve')}
+                      >
+                        Approve <span className="sr-only">{m.fullName}</span>
+                      </button>
+                    )}
+                    {m.status === 'active' && (
+                      <button
+                        type="button"
+                        className={`${smallKey} border-accent-text text-accent-text`}
+                        disabled={act.isPending}
+                        onClick={() => run(m.id, m.role === 'manager' ? 'member' : 'manager')}
+                      >
+                        {m.role === 'manager' ? 'Make member' : 'Make Group Manager'}{' '}
+                        <span className="sr-only">({m.fullName})</span>
+                      </button>
+                    )}
+                    {m.id !== user?.id && (
+                      <button
+                        type="button"
+                        className={`${smallKey} border-alert text-alert`}
+                        disabled={act.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Remove ${m.fullName} from ${group.name}?`))
+                            run(m.id, 'remove');
+                        }}
+                      >
+                        {m.status === 'pending' ? 'Decline' : 'Remove'}{' '}
+                        <span className="sr-only">{m.fullName}</span>
+                      </button>
+                    )}
                   </span>
                 )}
-              </span>
-              {manage && (
-                <span className="flex flex-wrap gap-2">
-                  {m.status === 'pending' && (
-                    <button
-                      type="button"
-                      className={`${smallKey} border-ok text-ok`}
-                      disabled={act.isPending}
-                      onClick={() => run(m.id, 'approve')}
-                    >
-                      Approve <span className="sr-only">{m.fullName}</span>
-                    </button>
-                  )}
-                  {m.status === 'active' && (
-                    <button
-                      type="button"
-                      className={`${smallKey} border-accent-text text-accent-text`}
-                      disabled={act.isPending}
-                      onClick={() => run(m.id, m.role === 'manager' ? 'member' : 'manager')}
-                    >
-                      {m.role === 'manager' ? 'Make member' : 'Make Group Manager'}{' '}
-                      <span className="sr-only">({m.fullName})</span>
-                    </button>
-                  )}
-                  {m.id !== user?.id && (
-                    <button
-                      type="button"
-                      className={`${smallKey} border-alert text-alert`}
-                      disabled={act.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Remove ${m.fullName} from ${group.name}?`))
-                          run(m.id, 'remove');
-                      }}
-                    >
-                      {m.status === 'pending' ? 'Decline' : 'Remove'}{' '}
-                      <span className="sr-only">{m.fullName}</span>
-                    </button>
-                  )}
-                </span>
-              )}
-            </li>
+              </div>
+            </Panel>
           ))}
         </ul>
       )}
@@ -286,7 +293,7 @@ function MessageSection({ group }: { group: GroupDetail }) {
       {result && <FormMessage tone={result.tone}>{result.text}</FormMessage>}
       <form
         aria-label="Email the members"
-        className="lcd flex flex-col gap-4 p-4"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           setResult(null);
@@ -395,7 +402,7 @@ function ManageSection({ group }: { group: GroupDetail }) {
         )}
       </div>
       {group.pendingApplication ? (
-        <div className="lcd flex flex-col gap-3 p-4">
+        <Panel variant="item" as="div">
           <p>
             {group.pendingApplication.kind === 'new'
               ? 'Your application to be a verified club is waiting for an Administrator, who will confirm it with the club’s representative.'
@@ -410,7 +417,7 @@ function ManageSection({ group }: { group: GroupDetail }) {
               Withdraw the application
             </Button>
           </div>
-        </div>
+        </Panel>
       ) : applying ? (
         <ClubApplicationForm
           group={group}
@@ -576,7 +583,7 @@ export function GroupPage() {
           )}
           <MembershipBox group={g} />
           <Section title="About">
-            <dl className="lcd flex flex-col gap-3 p-4">
+            <dl className="flex flex-col gap-3">
               {g.description && (
                 <div>
                   <dt className="sr-only">Description</dt>

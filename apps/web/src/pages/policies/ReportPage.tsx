@@ -1,7 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Button, CallsignInput, FormMessage, TextAreaField } from '../../components/ui/index.ts';
+import {
+  Button,
+  CallsignInput,
+  FormMessage,
+  Panel,
+  TextAreaField,
+} from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
@@ -50,43 +56,45 @@ export function ReportPage() {
           : `Tell the Administrators about the ${type} ${name || ''}, for example misuse of contact details or content that doesn’t belong here.`}{' '}
         Only Administrators see reports.
       </PageHeader>
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send.mutate({
-            subjectType: type,
-            subject: type === 'member' ? callsign : id,
-            explanation,
-          });
-        }}
-      >
-        {send.isError && !fieldErrors && (
-          <FormMessage tone="error">
-            {send.error instanceof ApiError ? send.error.message : 'That didn’t work.'}
-          </FormMessage>
-        )}
-        {type === 'member' && (
-          <CallsignInput
-            label="Their callsign"
-            value={callsign}
-            onChange={(e) => setCallsign(e.target.value)}
-            error={fieldErrors?.subject}
+      <Panel as="div">
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send.mutate({
+              subjectType: type,
+              subject: type === 'member' ? callsign : id,
+              explanation,
+            });
+          }}
+        >
+          {send.isError && !fieldErrors && (
+            <FormMessage tone="error">
+              {send.error instanceof ApiError ? send.error.message : 'That didn’t work.'}
+            </FormMessage>
+          )}
+          {type === 'member' && (
+            <CallsignInput
+              label="Their callsign"
+              value={callsign}
+              onChange={(e) => setCallsign(e.target.value)}
+              error={fieldErrors?.subject}
+            />
+          )}
+          <TextAreaField
+            label="What happened"
+            rows={5}
+            value={explanation}
+            onChange={(e) => setExplanation(e.target.value)}
+            error={fieldErrors?.explanation}
           />
-        )}
-        <TextAreaField
-          label="What happened"
-          rows={5}
-          value={explanation}
-          onChange={(e) => setExplanation(e.target.value)}
-          error={fieldErrors?.explanation}
-        />
-        <div>
-          <Button type="submit" disabled={send.isPending}>
-            Send report
-          </Button>
-        </div>
-      </form>
+          <div>
+            <Button type="submit" disabled={send.isPending}>
+              Send report
+            </Button>
+          </div>
+        </form>
+      </Panel>
     </div>
   );
 }

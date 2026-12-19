@@ -1,6 +1,6 @@
 import type { EventDetail } from '@hamcomms/shared';
 import { useRef, useState } from 'react';
-import { FormMessage } from '../../components/ui/index.ts';
+import { FormMessage, Panel } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { formatFileSize } from '../../lib/format.ts';
 import { useEventChange, useEventFiles } from '../../lib/events.ts';
@@ -38,34 +38,36 @@ export function EventFilesSection({ event }: { event: EventDetail }) {
       ) : (
         <ul aria-label="Files" className="flex flex-col gap-2">
           {files.data.map((file) => (
-            <li key={file.id} className="lcd flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <a
-                  className="focus-ring break-words text-accent-text underline"
-                  href={`/api/v1/events/${event.id}/files/${file.id}`}
-                  download={file.name}
-                >
-                  {file.name}
-                </a>
-                <p className="font-readout text-sm text-text-soft">
-                  {formatFileSize(file.sizeBytes)}
-                  {file.uploadedBy && ` · ${file.uploadedBy}`}
-                </p>
+            <Panel variant="item" as="li" key={file.id}>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <a
+                    className="focus-ring break-words text-accent-text underline"
+                    href={`/api/v1/events/${event.id}/files/${file.id}`}
+                    download={file.name}
+                  >
+                    {file.name}
+                  </a>
+                  <p className="font-readout text-sm text-text-soft">
+                    {formatFileSize(file.sizeBytes)}
+                    {file.uploadedBy && ` · ${file.uploadedBy}`}
+                  </p>
+                </div>
+                {event.permissions.manage && (
+                  <button
+                    type="button"
+                    className={`${smallKey} border-alert text-alert`}
+                    onClick={() => {
+                      setMessage(null);
+                      if (window.confirm(`Remove ${file.name}?`))
+                        remove.mutate(file.id, { onError: fail });
+                    }}
+                  >
+                    Remove <span className="sr-only">{file.name}</span>
+                  </button>
+                )}
               </div>
-              {event.permissions.manage && (
-                <button
-                  type="button"
-                  className={`${smallKey} border-alert text-alert`}
-                  onClick={() => {
-                    setMessage(null);
-                    if (window.confirm(`Remove ${file.name}?`))
-                      remove.mutate(file.id, { onError: fail });
-                  }}
-                >
-                  Remove <span className="sr-only">{file.name}</span>
-                </button>
-              )}
-            </li>
+            </Panel>
           ))}
         </ul>
       )}

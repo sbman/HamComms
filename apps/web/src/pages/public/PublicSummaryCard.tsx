@@ -1,5 +1,6 @@
 import type { PublicEventSummary } from '@hamcomms/shared';
 import type { ReactNode } from 'react';
+import { Panel } from '../../components/ui/index.ts';
 import { monthLabel, publicRegion } from '../../lib/public-summary.ts';
 
 /**
@@ -9,14 +10,14 @@ import { monthLabel, publicRegion } from '../../lib/public-summary.ts';
 export function PublicSummaryCard({
   summary: s,
   action,
-  as: Tag = 'li',
+  as = 'li',
 }: {
   summary: PublicEventSummary;
   action?: ReactNode;
   as?: 'li' | 'div';
 }) {
   return (
-    <Tag className="lcd flex flex-col gap-2 p-4">
+    <Panel variant="item" as={as}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-display text-lg font-bold tracking-[0.04em] text-accent-text uppercase">
           {s.eventTypeName}
@@ -40,6 +41,6 @@ export function PublicSummaryCard({
         <p className="text-sm text-text-soft">Gear needed: {s.gearNeeded.join(', ')}</p>
       )}
       {action}
-    </Tag>
+    </Panel>
   );
 }

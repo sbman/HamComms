@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Panel,
   Select,
 } from '../../components/ui/index.ts';
 import { useSession } from '../../lib/auth.ts';
@@ -113,16 +114,16 @@ export function EventsPage() {
               : 'Events will appear here.'}
         </EmptyState>
       ) : (
-        <>
-          <p role="status" className="label-caps mb-3">
+        <Panel as="div" className="max-w-5xl">
+          <p role="status" className="label-caps">
             {events.length} {events.length === 1 ? 'event' : 'events'}
           </p>
-          <ul aria-label="Events" className="grid max-w-5xl gap-3 lg:grid-cols-2">
+          <ul aria-label="Events" className="grid gap-3 lg:grid-cols-2">
             {events.map((event) => (
               <EventCard key={event.id} event={event} unit={unit} />
             ))}
           </ul>
-        </>
+        </Panel>
       )}
     </>
   );
@@ -169,145 +170,147 @@ function Filters({
   );
 
   return (
-    <details className="lcd mb-6 max-w-5xl p-4" open>
-      <summary className="focus-ring label-caps cursor-pointer">Filters</summary>
-      <form
-        aria-label="Event filters"
-        className="mt-4 flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          set({ region: region.trim() || null });
-        }}
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Select
-            label="Near"
-            value={nearMode}
-            onChange={(e) => {
-              const mode = e.target.value;
-              if (mode === 'place') setChoosingPlace(true);
-              else {
-                setChoosingPlace(false);
-                set({
-                  near: mode || null,
-                  placeLabel: null,
-                  ...(mode
-                    ? {}
-                    : {
-                        within: null,
-                        sort: params.get('sort') === 'distance' ? null : params.get('sort'),
-                      }),
-                });
-              }
-            }}
-            options={[
-              { value: '', label: 'Anywhere' },
-              ...(hasHome ? [{ value: 'home', label: 'My home location' }] : []),
-              { value: 'place', label: placeLabel ? `Near ${placeLabel}` : 'A place…' },
-            ]}
-          />
-          <Select
-            label={`Within (${unitName})`}
-            value={withinValue}
-            disabled={!near}
-            onChange={(e) =>
-              set({
-                within: e.target.value
-                  ? String(Math.round(toKm(Number(e.target.value), unit)))
-                  : null,
-              })
-            }
-            options={[
-              { value: '', label: 'Any distance' },
-              ...DISTANCES.map((d) => ({ value: String(d), label: `${d} ${unitName}` })),
-            ]}
-          />
-          <Select
-            label="Type"
-            value={params.get('types') ?? ''}
-            onChange={(e) => set({ types: e.target.value })}
-            options={[
-              { value: '', label: 'Any type' },
-              ...(types.data ?? []).map((t) => ({ value: t.id, label: t.name })),
-            ]}
-          />
-          <Select
-            label="Run by"
-            value={params.get('groupId') ?? ''}
-            onChange={(e) => set({ groupId: e.target.value })}
-            options={[
-              { value: '', label: 'Anyone' },
-              ...(groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
-            ]}
-          />
-          <DisplayField
-            label="Region"
-            hint="County, state or country code."
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-            onBlur={() => set({ region: region.trim() || null })}
-          />
-          <DisplayField
-            label="From"
-            type="date"
-            value={params.get('from') ?? ''}
-            onChange={(e) => set({ from: e.target.value })}
-          />
-          <DisplayField
-            label="To"
-            type="date"
-            value={params.get('to') ?? ''}
-            onChange={(e) => set({ to: e.target.value })}
-          />
-          <Select
-            label="Gear needed"
-            value={params.get('gear') ?? ''}
-            onChange={(e) => set({ gear: e.target.value })}
-            options={[
-              { value: '', label: 'Any gear' },
-              ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-        </div>
-        {choosingPlace && (
-          <PlacePicker
-            label="Place to search near"
-            lookup={lookup}
-            onChoose={(place) => {
-              setChoosingPlace(false);
-              set({
-                near: `${place.latitude.toFixed(4)},${place.longitude.toFixed(4)}`,
-                placeLabel: place.label.split(',')[0] ?? place.label,
-              });
-            }}
-          />
-        )}
-        <div className="flex flex-wrap gap-x-6">
-          {check('open', 'Open for requests')}
-          {check('needsOperators', 'Still needs operators')}
-          {check('myGear', 'Needs gear I have')}
-        </div>
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="w-56">
+    <Panel as="div" className="mb-6 max-w-5xl">
+      <details open>
+        <summary className="focus-ring label-caps cursor-pointer">Filters</summary>
+        <form
+          aria-label="Event filters"
+          className="mt-4 flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            set({ region: region.trim() || null });
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Select
-              label="Sort by"
-              value={params.get('sort') ?? 'date'}
-              onChange={(e) => set({ sort: e.target.value === 'date' ? null : e.target.value })}
+              label="Near"
+              value={nearMode}
+              onChange={(e) => {
+                const mode = e.target.value;
+                if (mode === 'place') setChoosingPlace(true);
+                else {
+                  setChoosingPlace(false);
+                  set({
+                    near: mode || null,
+                    placeLabel: null,
+                    ...(mode
+                      ? {}
+                      : {
+                          within: null,
+                          sort: params.get('sort') === 'distance' ? null : params.get('sort'),
+                        }),
+                  });
+                }
+              }}
               options={[
-                { value: 'date', label: 'Date' },
-                ...(near ? [{ value: 'distance', label: 'Distance' }] : []),
-                { value: 'mine', label: 'My groups first' },
+                { value: '', label: 'Anywhere' },
+                ...(hasHome ? [{ value: 'home', label: 'My home location' }] : []),
+                { value: 'place', label: placeLabel ? `Near ${placeLabel}` : 'A place…' },
+              ]}
+            />
+            <Select
+              label={`Within (${unitName})`}
+              value={withinValue}
+              disabled={!near}
+              onChange={(e) =>
+                set({
+                  within: e.target.value
+                    ? String(Math.round(toKm(Number(e.target.value), unit)))
+                    : null,
+                })
+              }
+              options={[
+                { value: '', label: 'Any distance' },
+                ...DISTANCES.map((d) => ({ value: String(d), label: `${d} ${unitName}` })),
+              ]}
+            />
+            <Select
+              label="Type"
+              value={params.get('types') ?? ''}
+              onChange={(e) => set({ types: e.target.value })}
+              options={[
+                { value: '', label: 'Any type' },
+                ...(types.data ?? []).map((t) => ({ value: t.id, label: t.name })),
+              ]}
+            />
+            <Select
+              label="Run by"
+              value={params.get('groupId') ?? ''}
+              onChange={(e) => set({ groupId: e.target.value })}
+              options={[
+                { value: '', label: 'Anyone' },
+                ...(groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+              ]}
+            />
+            <DisplayField
+              label="Region"
+              hint="County, state or country code."
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              onBlur={() => set({ region: region.trim() || null })}
+            />
+            <DisplayField
+              label="From"
+              type="date"
+              value={params.get('from') ?? ''}
+              onChange={(e) => set({ from: e.target.value })}
+            />
+            <DisplayField
+              label="To"
+              type="date"
+              value={params.get('to') ?? ''}
+              onChange={(e) => set({ to: e.target.value })}
+            />
+            <Select
+              label="Gear needed"
+              value={params.get('gear') ?? ''}
+              onChange={(e) => set({ gear: e.target.value })}
+              options={[
+                { value: '', label: 'Any gear' },
+                ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
               ]}
             />
           </div>
-          <Button type="submit" variant="secondary">
-            Apply
-          </Button>
-          <Button variant="secondary" onClick={reset}>
-            Show all events
-          </Button>
-        </div>
-      </form>
-    </details>
+          {choosingPlace && (
+            <PlacePicker
+              label="Place to search near"
+              lookup={lookup}
+              onChoose={(place) => {
+                setChoosingPlace(false);
+                set({
+                  near: `${place.latitude.toFixed(4)},${place.longitude.toFixed(4)}`,
+                  placeLabel: place.label.split(',')[0] ?? place.label,
+                });
+              }}
+            />
+          )}
+          <div className="flex flex-wrap gap-x-6">
+            {check('open', 'Open for requests')}
+            {check('needsOperators', 'Still needs operators')}
+            {check('myGear', 'Needs gear I have')}
+          </div>
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="w-56">
+              <Select
+                label="Sort by"
+                value={params.get('sort') ?? 'date'}
+                onChange={(e) => set({ sort: e.target.value === 'date' ? null : e.target.value })}
+                options={[
+                  { value: 'date', label: 'Date' },
+                  ...(near ? [{ value: 'distance', label: 'Distance' }] : []),
+                  { value: 'mine', label: 'My groups first' },
+                ]}
+              />
+            </div>
+            <Button type="submit" variant="secondary">
+              Apply
+            </Button>
+            <Button variant="secondary" onClick={reset}>
+              Show all events
+            </Button>
+          </div>
+        </form>
+      </details>
+    </Panel>
   );
 }
