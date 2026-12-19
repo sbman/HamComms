@@ -100,6 +100,7 @@ describe('app shell', () => {
       'href',
       '/admin',
     );
+    expect(within(nav).queryByRole('link', { name: 'Manage' })).toBeNull();
     // Who is signed in is in the top bar's profile menu.
     await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0ADM' }));
     expect(screen.getByRole('banner')).toHaveTextContent('Avery Admin');

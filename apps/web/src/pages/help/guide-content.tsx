@@ -32,9 +32,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           Operators, Archive, Audit log and this guide) and <strong>Administration</strong> for
           Administrators. Each opens a page of keys, grouped by purpose, and every page opened from
           it has a <strong>← Manage</strong> or <strong>← Administration</strong> link back at the
-          top. On larger screens, Administrators also have <strong>Administration</strong> in the
-          side menu. Administrators find the shared pages under Administration, so they have no
-          Manage entry.
+          top. On larger screens, the side menu also has <strong>Manage</strong> or{' '}
+          <strong>Administration</strong>. Administrators find the shared pages under
+          Administration, so they have no Manage entry.
         </p>
         <p>
           The side menu holds <strong>Home</strong>, <strong>Events</strong>,{' '}

@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession } from '../lib/auth.ts';
-import { mainNav, phoneNav, sectionHomeFor } from './nav.ts';
+import { mainNav, manageSections, phoneNav, sectionHomeFor } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
@@ -79,11 +79,15 @@ export function AppShell() {
             ))}
           </ul>
 
-          {/* FR-22.11: on larger screens, Administration is in the side menu too. */}
-          {user?.isAdmin && (
+          {/* FR-22.11: on larger screens, Manage and Administration are in the side menu too. */}
+          {(user?.isAdmin || manageSections(user).length > 0) && (
             <ul className="flex flex-col gap-2 border-t border-line pt-4">
               <li>
-                <SideLink to="/admin" label="Administration" />
+                {user?.isAdmin ? (
+                  <SideLink to="/admin" label="Administration" />
+                ) : (
+                  <SideLink to="/manage" label="Manage" />
+                )}
               </li>
             </ul>
           )}

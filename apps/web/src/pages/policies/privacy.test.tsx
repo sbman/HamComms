@@ -348,5 +348,7 @@ describe('navigation for Event Administrators (FR-15.4, FR-16.4)', () => {
       '/manage',
     );
     expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull();
+    const nav = within(screen.getAllByRole('navigation', { name: 'Main' })[0]!);
+    expect(nav.getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/manage');
   });
 });
