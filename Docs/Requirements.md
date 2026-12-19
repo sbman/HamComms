@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.11 (Draft)
+**Version:** 2.12 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -25,6 +25,7 @@
 | 2.9 | 2026-12-18 | FR-18.5: no local copy of the FCC's licence data; the live check (callook.info) is the only source, and when it can't answer the request moves on to vouching or review. |
 | 2.10 | 2026-12-18 | FR-16.5–FR-16.7: a Usage page for Administrators, with limits, warnings and optional Cloudflare R2 analytics (owner request). |
 | 2.11 | 2026-12-18 | FR-22.1–FR-22.9: the Home page replaces Mine (assignments, invitations received and sent, events managed, requests, groups; system status for Administrators only). NFR-1.7: panels throughout the interface (owner request). |
+| 2.12 | 2026-12-19 | UI layout (owner request): FR-1.21 no upgrade offered to members who already have Event Administrator rights; FR-7.17, FR-7.18 the profile's four sections and one sign-in email; FR-19.5, FR-19.6 the Events page's tabs (My Events, Calendar, Event Search); FR-22.10 Home first in the navigation, the phone bar, and Calendar and the managed-events list leaving the navigation. |
 
 ---
 
@@ -103,6 +104,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-1.18 | An Event Administrator shall have, for the events they own and the events of groups they manage, every event permission: creating, editing, cancelling, copying, archiving, unarchiving, deleting and transferring events; stations, required gear and frequencies; documentation and guidelines; appointing Event Coordinators; inviting and linking Event Organizers; requests, staffing and schedules; messaging operators; attendance; and the event's audit trail. They shall have no rights over other events. | M |
 | FR-1.19 | An Administrator shall be able to: manage all accounts (deactivate, reactivate, archive, change sign-in email, reset two-step sign-in); grant and revoke roles; review invitation requests (FR-18); manage event types, gear categories, site settings, the Event Administrator agreement, and the privacy policy and terms of use; view the whole audit log; and view any event or group, suspend it, and transfer ownership of events. An Administrator shall not edit another member's event unless they are also one of its event managers. | M |
 | FR-1.20 | Administrators shall have every Event Administrator right (FR-1.18) without upgrading or accepting the Event Administrator agreement: they can create events, which they then own, and run the events they own. Losing the Administrator role leaves those rights only if the member is also an Event Administrator; otherwise their events become read-only until transferred (FR-1.17). | M |
+| FR-1.21 | A member who already has Event Administrator rights (holding the role, or as an Administrator, FR-1.20) shall not be offered the upgrade; the profile shall say they have those rights instead. | S |
 
 ---
 
@@ -265,6 +267,8 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-7.14 | Every change of a member's callsign, by the member or an Administrator, shall be recorded with who made it and when, entered in the audit log, and emailed to the account's address. | M |
 | FR-7.15 | A member's earlier callsigns shall be kept and shown with their profile ("formerly …"). The operator search shall find members by an earlier callsign, and a request to join that names a voucher by an earlier callsign shall reach that member, unless another member holds that callsign now. | S |
 | FR-7.16 | When a member whose licence class is a U.S. class changes their callsign, the system shall check the new callsign against the U.S. licence data as FR-18.4 does, record the outcome and each lookup in the audit log, and show it to Administrators with the member's callsign history. The check shall never block or undo the change. | S |
+| FR-7.17 | The profile shall be divided into four sections, switched like the other section keys: **Details** (contact and operator details, and the Event Administrator role or its upgrade), **Gear**, **Location and search** (home location, distance units, and appearing in the operator search) and **Security and data** (sign-in email, password, two-step sign-in, downloading your data, closing your account, and reporting a member). | S |
+| FR-7.18 | The sign-in email shall appear once on a member's own profile, in Security and data, where it is changed (FR-7.5); the Details form shall not repeat it. | S |
 
 ### 6.1 Gear Inventory
 
@@ -293,6 +297,8 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-19.2 | Search results shall list each event's name, type, dates, region, distance, owner, number of operators still needed, and gear categories needed, sortable by date or distance. | M |
 | FR-19.3 | A signed-in operator's starting view should show open events near their home location, with events of their groups first. | S |
 | FR-19.4 | Operators could save a search and choose to be emailed when new events match it. | C |
+| FR-19.5 | The Events page shall have three tabs, switched with section keys and kept in the page's address: **My Events**, **Calendar** (the calendar, FR-9) and **Event Search** (FR-19.1). It shall open on My Events, or on Event Search for a member with no events of their own. The old addresses of the calendar and of the managed-events list shall open the matching tab. | S |
+| FR-19.6 | My Events shall list the member's upcoming events, each with what connects the member to it: events they manage (as Event Administrator, as a Group Manager of the owning group, or as Coordinator), events they are assigned to, events they have asked to work, events they are invited to and haven't answered, and, for Event Organizers, the events they are linked to; past events folded away. Transfer offers waiting for the member (FR-4.16) and the New Event key (for Event Administrators) shall be on this tab. | S |
 
 ### 7.2 Public Landing Page
 
@@ -319,6 +325,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-22.7 | Home shall show the groups the member belongs to, with each group's kind (team or verified club) and the member's role; Group Managers shall also see how many requests to join are waiting. | S |
 | FR-22.8 | Each list on Home should show its five most relevant items (soonest, or newest) with a link to the full list, and every item should open its own details. | S |
 | FR-22.9 | The system status (the API and database check) shall be shown on Home only to Administrators. | S |
+| FR-22.10 | Home shall be the first item of the main navigation. The main navigation shall be Home, Events, Groups (operators), Reports (operators) and Profile; the phone's bottom bar Home, Events, Groups and Profile (Home, Events and Profile for Event Organizers). The calendar and the managed-events list shall no longer be separate navigation items (FR-19.5); the Manage section keeps its other pages. | S |
 
 ---
 

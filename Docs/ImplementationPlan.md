@@ -35,6 +35,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
 | 23 | Usage and plan limits | Complete (`56b9dfc`), live on hamcomms.org |
 | 24 | Home page and panels | Built and tested; the exit criterion is checked on hamcomms.org after deploying |
+| 25 | UI layout updates | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -50,7 +51,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -489,6 +490,36 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Checks (with panels applied):** `pnpm check` passes (643 API, 206 web, 23 shared tests); browser tests 61 passed in development and 57 against the production build (two sign-in steps timed out once under load and passed on reruns).
 - Decided with the owner (2026-12-18): all three kinds of invitation sent; Home also keeps My requests, shows invitations received and events managed; System status for Administrators only; panels on Home and throughout the app; the address moves to `/home` with redirects. Defaults chosen by Claude, open to change: the section order above, five items per list, and waiting join requests shown to Group Managers.
 - Panels: about 70 boxes on 52 of 93 pages already group content with the `lcd` look (the owner's example: the Invitations page). The shared `Panel` keeps that look and adds an inner variant for items within a section.
+
+---
+
+## Phase 25 — UI Layout Updates
+
+**Goal:** navigation and pages organized the way members use them: Home first, one Events page with tabs, and a profile split into clear sections.
+
+**Tasks — navigation**
+- [ ] Main navigation: Home, Events, Groups (operators), Reports (operators), Profile; phone bottom bar Home, Events, Groups, Profile (Home, Events, Profile for Event Organizers); Calendar and "Events I manage" leave the navigation; the Manage section keeps its other pages (Invitations, Operators, Archive, Audit log, Help) (FR-22.10)
+
+**Tasks — Events**
+- [ ] Events page with three tabs on section keys (Style Guide §6.2), kept in the address (`/events?tab=mine|calendar|search` or paths, whichever fits the router best): **My Events**, **Calendar** (today's calendar page: month, list and Mine views), **Event Search** (today's Events page) (FR-19.5)
+- [ ] Opens on My Events, or on Event Search for a member with no events of their own; `/calendar` and `/manage` (and their query strings) open the matching tab; links and emails that point at them updated (FR-19.5)
+- [ ] My Events: upcoming events with the member's connection to each (manages, assigned, requested, invited, linked as Event Organizer), past events folded away; transfer offers waiting (from today's "Events I manage") and New Event for Event Administrators. An API list (or the existing event list with a filter) that respects the visibility rule (TR-5.21) (FR-19.6)
+
+**Tasks — Profile**
+- [ ] Four sections on the section keys: Details (contact and operator details; Event Administrator), Gear, Location and search (home location, distance units, operator search), Security and data (sign-in email, password, two-step sign-in, Your data: download, close account, report a member); each with its own address (FR-7.17)
+- [ ] Details no longer shows the sign-in email (the read-only field and its out-of-date "ask an Administrator" hint go; Administrators editing someone still change it there) (FR-7.18)
+- [ ] The Event Administrator card: members who already have the rights (the role, or Administrators by FR-1.20) see that they have them and a link to the role's page, not "Become an Event Administrator" (FR-1.21)
+
+**Tasks — guide and tests**
+- [ ] User guide and Help mappings (Events tabs, profile sections, navigation), README and the style guide's phone layout (§8)
+- [ ] Tests: navigation per role (side menu and phone bar), the Events tabs and their addresses and redirects, My Events contents per role (including what others mustn't see), the profile sections and their addresses, the Event Administrator card for an Administrator, an Event Administrator and an Operator; accessibility; browser tests updated
+
+**Exit criteria**
+- [ ] Home is first in the navigation; Events has My Events, Calendar and Event Search, opening on the right one; old Calendar and Events I manage links still work; the profile has its four sections with one sign-in email; Administrators aren't offered the upgrade; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- Decided with the owner (2026-12-19): the Manage section stays for its other pages (and may later hold Administrator pages); only "Events I manage" leaves it. Phone bar: Home, Events, Groups, Profile. Events opens on My Events, or on Event Search when the member has none. My Events includes events managed, assigned, requested and invited to. Settled by Claude, open to change: the profile section names (Details, Gear, Location and search, Security and data), the sign-in email under Security and data, Groups left off Event Organizers' phone bar, and Administrators shown a note instead of the upgrade.
+- Found while reviewing the item: the second email entry is the Details form's read-only "Email (sign-in)" field, left over from before members could change their own sign-in email (FR-7.5), with an out-of-date hint; "Become an Event Administrator" showed for Administrators because the card only checks whether the role is held, not whether the rights apply (FR-1.20).
 
 ---
 
