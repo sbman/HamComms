@@ -28,9 +28,12 @@ export function mainNav(user: SessionUser | null | undefined): NavItem[] {
   ];
 }
 
-/** The phone's bottom bar (FR-22.10): Home, Events, Groups (operators) and Profile. */
+/**
+ * The phone's bottom bar (FR-22.10): Home, Events, and for operators Groups and
+ * Reports. Profile is in the top bar's profile menu.
+ */
 export function phoneNav(user: SessionUser | null | undefined): NavItem[] {
-  return user?.kind === 'operator' ? [HOME, EVENTS, GROUPS, PROFILE] : [HOME, EVENTS, PROFILE];
+  return user?.kind === 'operator' ? [HOME, EVENTS, GROUPS, REPORTS] : [HOME, EVENTS];
 }
 
 /** Manages at least one event: owns it as Event Administrator or coordinates it (FR-1.6). */

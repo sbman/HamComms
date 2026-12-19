@@ -414,7 +414,7 @@ def phone(t):
         b.append(text(112, y + 30, name, 'b', 16, t['txt']))
     b.append(rect(12, 760, 390, 88, t['panel'], extra=' clip-path="inset(0 round 0 0 36px 36px)"'))
     b.append(f'<line x1="12" y1="760" x2="402" y2="760" stroke="{t["line"]}"/>')
-    for i, name in enumerate(['HOME', 'EVENTS', 'GROUPS', 'PROFILE']):
+    for i, name in enumerate(['HOME', 'EVENTS', 'GROUPS', 'REPORTS']):
         x = 12 + i * 97.5 + 48.75
         on = name == 'HOME'
         if on:

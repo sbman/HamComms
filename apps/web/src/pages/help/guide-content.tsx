@@ -40,8 +40,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           The side menu holds <strong>Home</strong>, <strong>Events</strong>,{' '}
           <strong>Groups</strong>, <strong>Reports</strong> and <strong>Profile</strong> (Event
           Organizers have Home, Events and Profile). On a phone, the bar at the bottom has Home,
-          Events, Groups and Profile; on a phone, after-action reports are on each event’s Reports
-          page.
+          Events, Groups and Reports (Event Organizers: Home and Events), and Profile is in the
+          profile menu at the top.
         </p>
         <h3>First steps for a new Event Administrator</h3>
         <ol>
@@ -1260,8 +1260,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           An event’s reports are read by its managers, the operators assigned to it and the members
           of the group that owns it, and by everyone when its Event Administrator shares them. Event
-          Organizers can’t read them. <strong>Reports</strong> in the side menu (on a phone, each
-          event’s Reports page) lists the reports you can read, newest first. Search with{' '}
+          Organizers can’t read them. <strong>Reports</strong> in the side menu (on a phone, the
+          bottom bar) lists the reports you can read, newest first. Search with{' '}
           <strong>Search the text</strong>, which also finds related word forms (“battery” finds
           “batteries”), and filter by Event, Station, Author and event dates.
         </p>

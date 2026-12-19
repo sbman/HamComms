@@ -129,7 +129,7 @@ export function AppShell() {
         <nav
           aria-label="Main"
           className={`fixed inset-x-0 bottom-0 grid border-t border-line bg-panel lg:hidden print:hidden ${
-            phoneItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+            phoneItems.length === 4 ? 'grid-cols-4' : 'grid-cols-2'
           }`}
         >
           {phoneItems.map((item) => (

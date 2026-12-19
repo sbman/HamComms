@@ -94,7 +94,7 @@ describe('app shell', () => {
     }
   });
 
-  it('FR-22.10 Home comes first; the phone bar is Home, Events, Groups and Profile', async () => {
+  it('FR-22.10 Home comes first; the phone bar is Home, Events, Groups and Reports', async () => {
     fakeApi(signedInAs(testUser()));
     renderApp('/home');
     const [side, phone] = await screen.findAllByRole('navigation', { name: 'Main' });
@@ -104,10 +104,10 @@ describe('app shell', () => {
         .map((l) => l.textContent);
     expect(names(side!).slice(0, 5)).toEqual(['Home', 'Events', 'Groups', 'Reports', 'Profile']);
     expect(within(side!).queryByRole('link', { name: 'Calendar' })).not.toBeInTheDocument();
-    expect(names(phone!)).toEqual(['Home', 'Events', 'Groups', 'Profile']);
+    expect(names(phone!)).toEqual(['Home', 'Events', 'Groups', 'Reports']);
   });
 
-  it('FR-22.10 Event Organizers have Home, Events and Profile', async () => {
+  it('FR-22.10 Event Organizers have Home, Events and Profile in the side menu, Home and Events on the phone bar', async () => {
     fakeApi(signedInAs(testUser({ kind: 'organizer', callsign: null })));
     renderApp('/home');
     const [side, phone] = await screen.findAllByRole('navigation', { name: 'Main' });
@@ -116,7 +116,7 @@ describe('app shell', () => {
         .getAllByRole('link')
         .map((l) => l.textContent);
     expect(names(side!).slice(0, 4)).toEqual(['Home', 'Events', 'Profile', 'About HamComms']);
-    expect(names(phone!)).toEqual(['Home', 'Events', 'Profile']);
+    expect(names(phone!)).toEqual(['Home', 'Events']);
   });
 
   it('FR-22.11 Administrators open Administration from the profile menu, a page of keys', async () => {
