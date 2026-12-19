@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.15 (Draft)
+**Version:** 2.16 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -29,6 +29,7 @@
 | 2.13 | 2026-12-19 | UI updates (owner request): FR-2.10 a show-password button on every password field; FR-4.24 changing an event's status from the status itself; FR-17.22 applying to be a verified club easy to find; FR-22.11 Manage and Administration reached from the profile menu as pages of buttons, each page linking back; the side menu holds the main items and, on larger screens, Manage or Administration (FR-22.10 updated). |
 | 2.14 | 2026-12-19 | Section keys (owner request): FR-22.12 Home's keys (Home, My History, Invite People) with the chosen part shown underneath, and Reports no longer linked from Home; FR-17.23 the Groups page's keys (My Groups, Find Groups, New Group); FR-17.16 a club is applied for by creating a group first, then applying to make it a verified club; NFR-1.8 section keys keep two-line labels inside the key, lined up with one-line keys. |
 | 2.15 | 2026-12-19 | FR-22.10: the phone's bottom bar is Home, Events, Groups and Reports (Home and Events for Event Organizers); Profile is in the top bar's profile menu. |
+| 2.16 | 2026-12-19 | NFR-1.9: on screens narrower than 640 px the signed-in top bar stays on one row with the account menu at the right; the theme choice moves into the account menu; menus opened from the top bar stay on screen (owner request, found on a Pixel 3). |
 
 ---
 
@@ -478,6 +479,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-1.6 | Addresses, phone numbers, distances and dates shall work for any country (Section 1.2). | M |
 | NFR-1.7 | Related information shall be grouped in panels throughout the interface (Style Guide §6.11): each section of a page, and each item in a list of separate things (assignments, requests, events, invitations, groups), sits in its own panel, so it is clear what belongs together. | S |
 | NFR-1.8 | Section keys (Style Guide §6.2) shall fit labels that wrap onto two lines inside the key, and every key in a row shall be the same height with its indicator and label lined up with the others. | S |
+| NFR-1.9 | On screens narrower than 640 px, the signed-in top bar shall stay on one row, with the account menu (the callsign button) at its right end: Help and About shown as icons with their names kept for screen readers, and the Dark / Light / Auto choice moved into the account menu. Menus opened from the top bar shall stay within the screen at every width down to 360 px (NFR-1.2). Signed-out pages, which have no account menu, keep the theme buttons in the top bar. | S |
 
 ### 16.2 Security and Privacy
 

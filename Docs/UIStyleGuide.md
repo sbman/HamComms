@@ -91,6 +91,7 @@ In light mode both values are `none`. Glow is used only on large readouts, lit L
 
 - The app follows the operating system's preference (`prefers-color-scheme`) by default.
 - Users can override it with a Dark / Light / System setting in their profile. The choice is applied as `data-theme="dark"` or `data-theme="light"` on `<html>` and remembered.
+- **Where it is:** Dark / Light / Auto buttons in the top bar. On screens under 640 px, signed-in members find the same three keys inside the account menu instead, so the top bar stays on one row with the callsign button at the right (NFR-1.9).
 
 ---
 
@@ -356,7 +357,7 @@ Tables (station lists, rosters, requests) use label-style column headers on a 1 
 
 The operator's phone experience centers on **My Assignment**:
 
-1. **Top bar:** HAMCOMMS wordmark and the operator's callsign chip.
+1. **Top bar:** one row: HAMCOMMS wordmark, then Help (Administrators) and About as icons, and the operator's callsign button at the right end. Its menu holds Profile, Manage, Administration, the theme keys and Sign out, and stays within the screen (NFR-1.9).
 2. **Assignment display:** an LCD panel with the event, station number and name, open–close times (Readout XL), date, countdown, a team slot meter, and team status.
 3. **Function keys:** a 2 × 2 grid of softkeys (Directions, Station docs, My team, Submit AAR), each at least 58 px tall. Submit AAR stays disabled until event day (FR-13.3), with the reason shown.
 4. **Bring list:** the station's required gear (FR-6.3) as checklist rows (at least 48 px tall) with gear icons. Ticking items is a personal packing aid only.

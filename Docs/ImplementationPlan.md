@@ -38,6 +38,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 25 | UI layout updates | Complete |
 | 26 | Menus, status, passwords and clubs | Complete |
 | 27 | Section keys for Home and Groups | Complete |
+| 28 | Top bar on small phones | Not started |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -53,7 +54,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs ─▶ 27 Section keys for Home and Groups
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs ─▶ 27 Section keys for Home and Groups ─▶ 28 Top bar on small phones
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -591,6 +592,26 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Checks:** `pnpm check` passes (645 API, 225 web, 23 shared tests); browser tests 63 passed in development (new: two-line profile keys fit and line up at 360 px; the accessibility check covers Home's and Groups' new parts) and 59 against the production build.
 - Decided with the owner (2026-12-19): Home's keys are Home, My History and Invite People, with Reports left in the side menu and taken off Home; Groups' keys are My Groups, Find Groups and New Group, with New Group hidden from members who can't create groups; "Apply for a club" goes: people create a group, then apply to make it a verified club.
 - **Phone bar (owner's follow-up, 2026-12-19):** Home, Events, Groups and Reports for operators, Home and Events for Event Organizers; Profile is reached from the top bar's profile menu. This also gives phones a way to after-action reports now that Home doesn't link them (FR-22.10).
+
+---
+
+## Phase 28 — Top Bar on Small Phones
+
+**Goal:** on the smallest phones the top bar stays on one row with the callsign menu at the right, and its menu is always fully on screen.
+
+**Tasks**
+- [ ] Signed-in top bar under 640 px: one row, no wrapping; the wordmark can shrink, Help shows as its "?" icon (as About already does), names kept for screen readers (NFR-1.9)
+- [ ] Theme: the Dark / Light / Auto buttons hidden from the signed-in top bar under 640 px and shown as a "Theme" group of the same three keys inside the account menu, which keeps saving the choice to the profile (not during a role preview); 640 px and up unchanged; signed-out pages keep the buttons (NFR-1.9, Style Guide §2.5)
+- [ ] The account menu's panel stays within the screen: right-aligned to the screen edge on small screens, no wider than the screen less a margin, scrolling if taller (NFR-1.9, NFR-1.2)
+- [ ] Guide (the top bar and theme), Style Guide §2.5 and §8 (done with the requirement)
+- [ ] Tests: the theme keys in the account menu (choosing saves to the profile, pressed state, no request during a preview), the top bar's controls at 360 and 393 px on one row with the menu inside the viewport (browser tests at a Pixel 3's size), accessibility in both themes
+
+**Exit criteria**
+- [ ] On a Pixel 3 (393 px) and at 360 px the top bar is one row, the callsign menu opens fully on screen and holds the theme choice; wider screens are unchanged; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- Decided with the owner (2026-12-19): the theme choice moves into the callsign menu, below 640 px. Found on the owner's Pixel 3: the top bar wrapped, the callsign button fell to the second row at the left, and its right-aligned menu opened off the left edge of the screen.
+- Settled by Claude, open to change: Help as an icon on small screens like About; signed-out pages keep the theme buttons (they have no account menu and room for them).
 
 ---
 
