@@ -37,7 +37,7 @@ export default function DevRoleSwitcher() {
     onSuccess: ({ user }) => {
       setUser(user);
       if (panel.current) panel.current.open = false;
-      void navigate('/mine');
+      void navigate('/home');
     },
   });
 

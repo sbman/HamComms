@@ -152,7 +152,7 @@ describe('profile details (FR-7)', () => {
       'PATCH /api/v1/profile': (body) =>
         Response.json({ profile: { ...profile(), ...(body as object) } }),
     });
-    renderApp('/mine');
+    renderApp('/home');
 
     await screen.findByRole('heading', { name: 'My assignments' });
     await waitFor(() => expect(document.documentElement).toHaveAttribute('data-theme', 'light'));

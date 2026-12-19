@@ -19,8 +19,8 @@ const EVENT_PAGES: Record<string, string> = {
 };
 
 const PAGES: [RegExp, string][] = [
-  [/^\/mine\/history/, 'history'],
-  [/^\/mine/, 'mine'],
+  [/^\/home\/history/, 'history'],
+  [/^\/home/, 'home'],
   [/^\/reports/, 'reports'],
   [/^\/events\/new/, 'events'],
   [/^\/calendar/, 'events'],

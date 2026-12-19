@@ -325,7 +325,7 @@ function ProfileStep({
       }),
     onSuccess: ({ user }) => {
       setUser(user);
-      void navigate('/mine', { replace: true });
+      void navigate('/home', { replace: true });
     },
     onError: (error) => {
       // e.g. the password contains the name given here: choose another one.

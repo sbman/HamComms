@@ -90,7 +90,7 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   await page.goto('/profile');
   await expect(page.getByRole('main').getByText(callsign, { exact: true })).toBeVisible();
 });
@@ -616,7 +616,7 @@ test('FR-13 FR-14 after an event is marked complete, an operator files a report 
   await expect(operator.getByRole('list', { name: 'Reports' })).toContainText(
     'Desert Sky 50K: 01 Dry Wash',
   );
-  await operator.goto('/mine/history');
+  await operator.goto('/home/history');
   const history = operator.getByRole('list', { name: 'Events worked' });
   await expect(history).toContainText('Desert Sky 50K');
   await expect(history).toContainText('01 Dry Wash');
@@ -843,7 +843,7 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
   await page.getByLabel('Code from your app, or a recovery code').fill(codes[0]!);
   await page.getByRole('button', { name: 'Sign in with code' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 
   await page.goto('/profile');
   await expect(page.getByText('9 codes left.')).toBeVisible();
@@ -891,7 +891,7 @@ test('FR-2.9 an operator adds a security key and signs in with it', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Use security key' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 
   await page.goto('/profile');
   await expect(keys).toContainText('last used');
@@ -1027,7 +1027,7 @@ test.describe('on a phone', () => {
 
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Mine' })
+      .getByRole('link', { name: 'Home' })
       .click();
     const requests = page.getByRole('list', { name: 'My requests' });
     await expect(

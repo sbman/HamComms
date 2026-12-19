@@ -282,7 +282,7 @@ describe('participation history (FR-14)', () => {
 
   it('FR-14.2 shows my events and stations worked', async () => {
     fakeApi({ ...signedInAs(testUser()), 'GET /api/v1/history/mine': json({ entries }) });
-    const { container } = renderApp('/mine/history');
+    const { container } = renderApp('/home/history');
     const list = within(await screen.findByRole('list', { name: 'Events worked' }));
     expect(list.getByRole('link', { name: 'Desert Sky 50K' })).toHaveAttribute(
       'href',

@@ -7,6 +7,7 @@ import {
   ErrorState,
   GEAR_ICONS,
   AppIcon,
+  Panel,
   APP_ICONS,
   GearIcon,
   LedSwitch,
@@ -193,6 +194,31 @@ function Specimens({ themeName }: { themeName: string }) {
               </span>
             </div>
           ))}
+        </div>
+      </Section>
+
+      <Section title="Panels">
+        <div className="flex w-full flex-col gap-4">
+          <Panel
+            heading="My groups"
+            action={
+              <a href="#panels" className="focus-ring text-accent-text underline">
+                See all
+              </a>
+            }
+          >
+            <ul className="flex flex-col gap-2">
+              <Panel variant="item" as="li" heading="Front Range Volunteers">
+                <p>Team · Group Manager · 2 requests to join waiting</p>
+              </Panel>
+              <Panel variant="item" as="li" heading="Ridgeline Amateur Radio Club">
+                <p>Verified club · Member</p>
+              </Panel>
+            </ul>
+          </Panel>
+          <Panel heading="A section with text only">
+            <p>A section panel can hold paragraphs, forms or a table, as well as item panels.</p>
+          </Panel>
         </div>
       </Section>
 

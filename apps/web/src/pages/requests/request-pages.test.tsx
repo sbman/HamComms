@@ -7,7 +7,7 @@ import type {
   RequestWindow,
   Station,
 } from '@hamcomms/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe.ts';
@@ -391,7 +391,7 @@ describe('request to work (FR-10)', () => {
   });
 });
 
-describe('Mine page (FR-10.8)', () => {
+describe('Home page (FR-10.8, FR-22.5)', () => {
   it('lists your requests with their status', async () => {
     const mine: MyRequestSummary[] = [
       {
@@ -410,7 +410,7 @@ describe('Mine page (FR-10.8)', () => {
       },
     ];
     fakeApi(eventHandlers({ 'GET /api/v1/requests/mine': json({ requests: mine }) }));
-    const { container } = renderApp('/mine');
+    const { container } = renderApp('/home');
 
     const list = await screen.findByRole('list', { name: 'My requests' });
     expect(within(list).getByRole('link', { name: 'Ridgeline 100K' })).toHaveAttribute(
@@ -419,7 +419,6 @@ describe('Mine page (FR-10.8)', () => {
     );
     expect(within(list).getByText('Pending')).toBeInTheDocument();
     expect(within(list).getByText('Stations: 02 Ridge Top, then any station')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('ONLINE')).toBeInTheDocument());
     await expectNoAxeViolations(container);
   });
 });

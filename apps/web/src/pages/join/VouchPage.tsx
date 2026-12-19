@@ -32,8 +32,8 @@ export function VouchPage() {
         <ErrorState message="Couldn’t load the requests." onRetry={() => void requests.refetch()} />
       ) : requests.data.length === 0 ? (
         <EmptyState title="Nobody is waiting for you to vouch for them">
-          <Link to="/mine" className="focus-ring text-accent-text underline">
-            Back to Mine
+          <Link to="/home" className="focus-ring text-accent-text underline">
+            Back to Home
           </Link>
         </EmptyState>
       ) : (

@@ -163,7 +163,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
 ) => {
   const eventUrl = (event: Event, path = '') =>
     new URL(`/events/${event.id}${path}`, config.APP_URL).toString();
-  const mineUrl = new URL('/mine', config.APP_URL).toString();
+  const mineUrl = new URL('/home', config.APP_URL).toString();
 
   async function loadStaffingEvent(actor: Actor, eventId: string) {
     const event = await loadEvent(db, actor, eventId);

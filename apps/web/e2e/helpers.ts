@@ -98,7 +98,7 @@ export async function signInWithForm(page: Page, email: string, password = SEED_
     await page.getByLabel('Code from your app, or a recovery code').fill(claimRecoveryCode(email));
     await page.getByRole('button', { name: 'Sign in with code' }).click();
   }
-  await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 }
 
 /** Signs out through the profile menu in the top bar. */

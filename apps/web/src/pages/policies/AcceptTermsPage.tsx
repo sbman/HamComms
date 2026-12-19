@@ -18,7 +18,7 @@ export function AcceptTermsPage() {
       api('/api/v1/terms/accept', { method: 'POST', body: { version } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-      void navigate('/mine', { replace: true });
+      void navigate('/home', { replace: true });
     },
     onError: () => void terms.refetch(),
   });

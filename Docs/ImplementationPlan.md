@@ -33,8 +33,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 20 | Privacy, policies, retention and account data | Complete (`17394f2`) except the owner's review of the policy drafts (to-dos in Phase 20) |
 | 21 | Hardening and guides | In progress: built and tested; the owner's screen-reader check is open |
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
-| 23 | Usage and plan limits | Built and tested; the exit criterion is checked on hamcomms.org after deploying |
-| 24 | Home page and panels | Not started |
+| 23 | Usage and plan limits | Complete (`56b9dfc`), live on hamcomms.org |
+| 24 | Home page and panels | In progress: Panel and Home built and tested; panels across the app wait for the owner's look at Panel |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -453,12 +453,13 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - [x] Tests: the figures and the counter, the limits and warning level, the once-a-month warning, the R2 client with good, failing and nonsense answers, the page (including accessibility), and Administrators only
 
 **Exit criteria**
-- [ ] On hamcomms.org, Administration › Usage shows the database, storage and email figures against their limits; a figure past the warning level shows the warning and sends one email; without a Cloudflare token the page still works and says R2 analytics aren't configured
+- [x] On hamcomms.org, Administration › Usage shows the database, storage and email figures against their limits; a figure past the warning level shows the warning and sends one email; without a Cloudflare token the page still works and says R2 analytics aren't configured
 
 **Notes**
 - **Built (2026-12-18):** limit settings (migration `0019_usage`: `limit_database_gb` 15, `limit_storage_gb` 10, `limit_emails_per_month` empty, `limit_class_a_ops` 1,000,000, `limit_class_b_ops` 10,000,000, `usage_warn_percent` 80, all with checks), `email_month_counts` (the email worker's new `onSent` hook adds one per send; a counting failure is logged and never causes a resend) and `usage_warnings` (one row per figure per month). `measureUsage()` measures the database (`pg_database_size`), uploads (sum of `files.size_bytes`), backups (listing `db/` and `files/` in the backup store, cached an hour), emails this month and counts; `GET /api/v1/admin/usage` for Administrators. A daily job (06:20 UTC) emails Administrators once per figure per month past the warning level; the monthly summary (now "HamComms: monthly summary") lists the figures and is also sent when a figure is past the level.
 - **Cloudflare R2 (optional):** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN` (both or neither, checked at start-up). The client queries `r2StorageAdaptiveGroups` (the most each bucket stored this month, added up) and `r2OperationsAdaptiveGroups` (requests by action, sorted into Class A and B by Cloudflare's billing lists; deletes are free and not counted), with a 10-second timeout and every answer checked; failures show on the page and are retried at the next view. Tested only against recorded answers: the first real check is when a token is configured.
 - **Page:** Administration › Usage, each figure in a panel with a 20-segment meter (`role="meter"`) that turns to the alert colour past the warning level, notes on how each was measured, and sections for Cloudflare, record counts, and where to find CPU, memory and bandwidth (Render's Metrics). Limits on the Settings page (Usage limits). Guide sections Usage and Settings › Usage limits; Deployment.md §8.4 (creating the read-only token).
+- **Live (2026-12-18):** deployed (`56b9dfc`); the owner added the Cloudflare token and checked Administration › Usage on hamcomms.org. The warning email is covered by the tests; it wasn't triggered on the live site.
 - **Checks:** `pnpm check` passes (638 API, 203 web, 23 shared tests); browser tests 61 passed in development (the accessibility check includes the Usage page) and 57 against the production build.
 
 ---
@@ -468,20 +469,23 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** members start on a Home page that shows everything current for them in one place, and related information is grouped in panels throughout the app.
 
 **Tasks — panels**
-- [ ] `Panel` component in `components/ui` (Style Guide §6.11), based on the boxed look already used (for example around the Invitations page's form): section and item variants, optional heading and action, with a test (`expectNoAxeViolations`) and a gallery specimen; the owner looks at it in the gallery before it is applied everywhere (NFR-1.7)
+- [x] `Panel` component in `components/ui` (Style Guide §6.11), based on the boxed look already used (for example around the Invitations page's form): section and item variants, optional heading and action, with a test (`expectNoAxeViolations`) and a gallery specimen; the owner looks at it in the gallery before it is applied everywhere (NFR-1.7)
 - [ ] Apply panels throughout: an audit of every page, putting each section and each item of a list of separate things in a panel where there isn't one yet, and moving today's boxes (about 70 `lcd` boxes on 52 of 93 pages) onto `Panel` so they all look the same; both themes, desktop and phone (NFR-1.7, NFR-1.2)
 
 **Tasks — Home**
-- [ ] `/home` replaces `/mine` (Home in the navigation, page title and phone bar); `/mine`, `/mine/history` and `/mine/assignments/:id` redirect (`/home/history`, `/home/assignments/:id`); emails and in-app links updated; signing in lands on Home (FR-22.1)
-- [ ] API for Home: invitations the member sent and still open, of all three kinds (join HamComms, event, group), without members' email addresses; event and group invitations sent to the member and unanswered; events the member manages, upcoming, with operators still needed; groups with kind, role and, for Group Managers, waiting requests to join. One `GET /api/v1/home` (or a few small endpoints), every list filtered by the existing permission and visibility rules (TR-5.21) (FR-22.2, FR-22.4, FR-22.6, FR-22.7)
-- [ ] Home page, in this order: things to answer (invitations received, vouching), My assignments, Events I manage, My requests, Invitations I've sent, My groups, System status (Administrators only); each list up to five items with "See all", every item linking to its details; empty sections say what would appear and how (FR-22.2–FR-22.9)
-- [ ] User guide: "Mine" becomes "Home" throughout, a Home section, Help mapping for `/home`; README and docs updated
-- [ ] Tests: the API lists (including what other members must not see), redirects, the page for an Operator, an Event Administrator, a Group Manager, an Event Organizer and an Administrator, accessibility; browser tests updated for Home and panels
+- [x] `/home` replaces `/mine` (Home in the navigation, page title and phone bar); `/mine`, `/mine/history` and `/mine/assignments/:id` redirect (`/home/history`, `/home/assignments/:id`); emails and in-app links updated; signing in lands on Home (FR-22.1)
+- [x] API for Home: invitations the member sent and still open, of all three kinds (join HamComms, event, group), without members' email addresses; event and group invitations sent to the member and unanswered; events the member manages, upcoming, with operators still needed; groups with kind, role and, for Group Managers, waiting requests to join. One `GET /api/v1/home` (or a few small endpoints), every list filtered by the existing permission and visibility rules (TR-5.21) (FR-22.2, FR-22.4, FR-22.6, FR-22.7)
+- [x] Home page, in this order: things to answer (invitations received, vouching), My assignments, Events I manage, My requests, Invitations I've sent, My groups, System status (Administrators only); each list up to five items with "See all", every item linking to its details; empty sections say what would appear and how (FR-22.2–FR-22.9)
+- [x] User guide: "Mine" becomes "Home" throughout, a Home section, Help mapping for `/home`; README and docs updated
+- [x] Tests: the API lists (including what other members must not see), redirects, the page for an Operator, an Event Administrator, a Group Manager, an Event Organizer and an Administrator, accessibility; browser tests updated for Home and panels
 
 **Exit criteria**
 - [ ] Members land on Home, which shows their assignments, invitations received and sent, events they manage, requests and groups, each opening its details; old `/mine` links still work; panels group related information on every page in both themes; `pnpm check`, browser tests and production-build tests pass
 
 **Notes**
+- **Built so far (2026-12-18):** `Panel` (`components/ui/Panel.tsx`: `section` = the `lcd` box with an `h2`, `item` = `bg-panel` with a `line-subtle` outline for things inside a section; a region named by its heading; gallery specimen). `GET /api/v1/home` (`modules/home/`): event and group invitations to the member not yet answered, upcoming events managed (via `listEventSummaries`, so "still needed" matches the event lists), open invitations sent of all three kinds (event invitations to members until they ask to work it, to new people while their HamComms invitation is open; join invitations not made for an event; group invitations, for which `group_members.invited_by` is new, migration `0020_group_invited_by`), and groups with role and waiting requests for Group Managers; members by name and callsign, never email. The API returns whole lists; the page shows five with **Show all** (the lists with no full screen elsewhere need it), plus **See all** links to Groups and Events I manage. `/home` replaces `/mine` (redirects for `/mine`, `/mine/history`, `/mine/assignments/:id`), Home in the navigation, signing in lands on Home, staffing emails link to `/home`; System status for Administrators only; the vouching notice doesn't wait for the Home data. Guide section "Home" (anchor `home`).
+- **Waiting for the owner:** the look of `Panel` (gallery, and Home itself) before panels are applied across the app.
+- **Checks:** `pnpm check` passes (643 API, 206 web, 23 shared tests); browser tests 61 passed in development and 57 against the production build.
 - Decided with the owner (2026-12-18): all three kinds of invitation sent; Home also keeps My requests, shows invitations received and events managed; System status for Administrators only; panels on Home and throughout the app; the address moves to `/home` with redirects. Defaults chosen by Claude, open to change: the section order above, five items per list, and waiting join requests shown to Group Managers.
 - Panels: about 70 boxes on 52 of 93 pages already group content with the `lcd` look (the owner's example: the Invitations page). The shared `Panel` keeps that look and adds an inner variant for items within a section.
 
@@ -502,4 +506,4 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] Additional icons: GPS/APRS tracker, lantern, general app icons, event types (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
 - [ ] Show password icon to toggle visibility of password on all password fields
-- [ ] Add staffing positions for operators that aren't on the site. Need to be able to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.
+- [ ] Add the ability to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.  If a callsign is provided for the non-user, add the history of staffing that happened before the non-user signed up when they do sign up, for the last 60 days.  All non-users that are setup for staffing should be added to a group by Administrators or Event Administrators and only be visible to group members with a clear indication that the non-user is not part of the site.

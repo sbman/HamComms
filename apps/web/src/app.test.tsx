@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from './test/axe.ts';
@@ -20,13 +20,23 @@ describe('app shell', () => {
     expect(router.state.location.search).toBe('?next=%2Fprofile');
   });
 
-  it('opens on Mine for a signed-in user and shows the API status', async () => {
+  it('FR-22.1 FR-22.9 opens on Home; only Administrators see the system status', async () => {
     fakeApi(signedInAs(testUser()));
-    const { container } = renderApp('/');
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
-    expect(await screen.findByText('ONLINE')).toBeInTheDocument();
+    const { container, unmount } = renderApp('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     await expectNoAxeViolations(container);
+    expect(screen.queryByRole('heading', { name: 'System status' })).not.toBeInTheDocument();
+    unmount();
+
+    fakeApi(signedInAs(testUser({ isAdmin: true })));
+    renderApp('/');
+    expect(await screen.findByText('ONLINE')).toBeInTheDocument();
+  });
+
+  it('FR-22.1 old /mine addresses open their new places', async () => {
+    fakeApi(signedInAs(testUser()));
+    const { router } = renderApp('/mine/history');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/home/history'));
   });
 
   it('has a skip link and marks the current section', async () => {
@@ -44,7 +54,7 @@ describe('app shell', () => {
 
   it('shows the user, their role, and administration links only to those who may use them', async () => {
     fakeApi(signedInAs(testUser({ isAdmin: true, fullName: 'Avery Admin', callsign: 'N0ADM' })));
-    renderApp('/mine');
+    renderApp('/home');
 
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
     // Who is signed in is in the top bar's profile menu.
@@ -58,14 +68,14 @@ describe('app shell', () => {
 
   it('Event Coordinators see Invitations but not Users; operators see neither', async () => {
     fakeApi(signedInAs(testUser({ coordinatorEventIds: ['event-1'] })));
-    const { unmount } = renderApp('/mine');
+    const { unmount } = renderApp('/home');
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
     expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
     unmount();
 
     fakeApi(signedInAs(testUser()));
-    renderApp('/mine');
+    renderApp('/home');
     const operatorNav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
     expect(within(operatorNav).queryByText('Administration')).not.toBeInTheDocument();
   });
@@ -79,7 +89,7 @@ describe('app shell', () => {
 
   it('switches theme and remembers the choice (Style Guide §2.5)', async () => {
     fakeApi(signedInAs(testUser()));
-    renderApp('/mine');
+    renderApp('/home');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Light' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
@@ -98,7 +108,7 @@ describe('app shell', () => {
 
   it('reports an unreachable API without crashing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    renderApp('/mine');
+    renderApp('/home');
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach HamComms");
   });

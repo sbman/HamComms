@@ -62,9 +62,9 @@ describe('sign-in page', () => {
 
   it('only returns to pages on this site after sign-in', () => {
     expect(safeNext('/events')).toBe('/events');
-    expect(safeNext('//evil.example.org')).toBe('/mine');
-    expect(safeNext('https://evil.example.org')).toBe('/mine');
-    expect(safeNext(null)).toBe('/mine');
+    expect(safeNext('//evil.example.org')).toBe('/home');
+    expect(safeNext('https://evil.example.org')).toBe('/home');
+    expect(safeNext(null)).toBe('/home');
   });
 });
 
@@ -286,7 +286,7 @@ describe('accept invitation page (FR-3.7)', () => {
     await choosePassword('a-good-long-password');
     await fill();
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     const call = api.mock.calls.findLast(([url]) => String(url).includes('/accept'));
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({
       token: 'abc',
@@ -345,7 +345,7 @@ describe('development role switcher (TR-12.5)', () => {
     await userEvent.click(await screen.findByText('Signed out'));
     await userEvent.click(screen.getByRole('button', { name: /Avery Admin/ }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     const call = api.mock.calls.find(([url]) => String(url).includes('/login-as'));
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ userId: 'p1' });
   });

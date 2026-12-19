@@ -29,7 +29,7 @@ describe('profile menu', () => {
       },
     });
     const user = userEvent.setup();
-    const { container, router } = renderApp('/mine');
+    const { container, router } = renderApp('/home');
 
     const account = await screen.findByRole('button', { name: 'Account menu, N2OPA' });
     expect(account).toHaveAttribute('aria-expanded', 'false');
@@ -51,7 +51,7 @@ describe('profile menu', () => {
   it('closes when you click elsewhere, and when you choose Profile', async () => {
     fakeApi({ ...signedInAs(testUser()), ...mine });
     const user = userEvent.setup();
-    const { router } = renderApp('/mine');
+    const { router } = renderApp('/home');
     const account = await screen.findByRole('button', { name: 'Account menu, N2OPA' });
     await user.click(account);
     await user.click(screen.getByRole('heading', { level: 1 }));
@@ -78,7 +78,7 @@ describe('context-sensitive help (Administrators only)', () => {
 
   it('is not shown to anyone else, and the guide is not open to them', async () => {
     fakeApi({ ...signedInAs(testUser()), ...mine });
-    const { router } = renderApp('/mine');
+    const { router } = renderApp('/home');
     await screen.findByRole('button', { name: 'Account menu, N2OPA' });
     expect(screen.queryByRole('link', { name: /^Help/ })).not.toBeInTheDocument();
     await router.navigate('/help');
@@ -94,7 +94,7 @@ describe('context-sensitive help (Administrators only)', () => {
     expect(helpSectionFor('/events/abc')).toBe('events');
     expect(helpSectionFor('/events/abc/reports/new')).toBe('reports');
     expect(helpSectionFor('/events/new')).toBe('events');
-    expect(helpSectionFor('/mine/history')).toBe('history');
+    expect(helpSectionFor('/home/history')).toBe('history');
     expect(helpSectionFor('/admin/audit')).toBe('audit-log');
     expect(helpSectionFor('/somewhere-else')).toBe('getting-started');
   });

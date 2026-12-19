@@ -65,7 +65,7 @@ describe('role preview (FR-1.13)', () => {
       'Preview: Event Coordinator of Ridgeline 100K · Live data · read-only',
     );
     expect(sent).toEqual([{ role: 'coordinator', data: 'live', eventId: EVENT }]);
-    expect(router.state.location.pathname).toBe('/mine');
+    expect(router.state.location.pathname).toBe('/home');
   });
 
   it('FR-1.13 the Administrator role can only be previewed with sample data', async () => {
@@ -107,7 +107,7 @@ describe('role preview (FR-1.13)', () => {
       },
     });
     const user = userEvent.setup();
-    const { container, router } = renderApp('/mine');
+    const { container, router } = renderApp('/home');
 
     const banner = await screen.findByRole('region', { name: 'Role preview' });
     expect(banner).toHaveTextContent('Preview: Operator · Sample data · read-only');

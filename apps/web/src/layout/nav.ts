@@ -4,7 +4,7 @@ import type { SessionUser } from '@hamcomms/shared';
 export const MAIN_NAV = [
   { to: '/events', label: 'Events' },
   { to: '/calendar', label: 'Calendar' },
-  { to: '/mine', label: 'Mine' },
+  { to: '/home', label: 'Home' },
   { to: '/profile', label: 'Profile' },
 ];
 

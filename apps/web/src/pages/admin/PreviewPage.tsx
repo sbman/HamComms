@@ -72,7 +72,7 @@ export function PreviewPage() {
     start.mutate(
       { role, data: dataChoice, eventId: needsEvent ? eventId : null },
       {
-        onSuccess: () => void navigate(role === 'organizer' ? '/events' : '/mine'),
+        onSuccess: () => void navigate(role === 'organizer' ? '/events' : '/home'),
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : 'The preview could not start.'),
       },
@@ -97,7 +97,7 @@ export function PreviewPage() {
           <Button
             variant="secondary"
             disabled={end.isPending}
-            onClick={() => end.mutate(undefined, { onSuccess: () => void navigate('/mine') })}
+            onClick={() => end.mutate(undefined, { onSuccess: () => void navigate('/home') })}
           >
             End preview
           </Button>

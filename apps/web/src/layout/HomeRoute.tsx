@@ -10,7 +10,7 @@ const LandingPage = lazy(async () => ({
 }));
 
 /**
- * The address `/`: Mine for members, the public landing page for visitors
+ * The address `/`: Home for members, the public landing page for visitors
  * (FR-20.1).
  */
 export function HomeRoute() {
@@ -21,7 +21,7 @@ export function HomeRoute() {
         <LoadingState />
       </div>
     );
-  if (session.data) return <Navigate to="/mine" replace />;
+  if (session.data) return <Navigate to="/home" replace />;
   return (
     <PublicFrame>
       {session.isError ? (

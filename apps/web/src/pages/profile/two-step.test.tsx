@@ -103,7 +103,7 @@ describe('two-step sign-in (FR-2.9)', () => {
     await user.clear(code);
     await user.type(code, '123456');
     await user.click(screen.getByRole('button', { name: 'Sign in with code' }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/mine'));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/home'));
     expect(sent.at(-1)).toEqual({ challenge: 'challenge-1', code: '123456' });
   });
 
@@ -160,7 +160,7 @@ describe('two-step sign-in (FR-2.9)', () => {
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
     const user = userEvent.setup();
-    renderApp('/mine');
+    renderApp('/home');
     const banner = await screen.findByRole('region', { name: 'Two-step sign-in needed' });
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Set it up' }));
@@ -207,7 +207,7 @@ describe('two-step sign-in (FR-2.9)', () => {
     await vi.waitFor(() => expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Use security key' }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/mine'));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/home'));
     expect(webauthn.startAuthentication).toHaveBeenLastCalledWith({
       optionsJSON: { challenge: 'webauthn-challenge' },
     });

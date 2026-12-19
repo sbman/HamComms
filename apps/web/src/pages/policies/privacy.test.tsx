@@ -63,7 +63,7 @@ describe('the policies (FR-21.1, FR-21.2)', () => {
       screen.getByRole('checkbox', { name: /accept the terms of use \(version 2\)/ }),
     );
     await user.click(button);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(bodyOf(api, 'POST', '/terms/accept')).toEqual({ version: 2 });
   });
 });
@@ -309,7 +309,7 @@ describe('self-reported history (FR-14.6)', () => {
       },
     });
     const user = userEvent.setup();
-    renderApp('/mine/history');
+    renderApp('/home/history');
     await user.click(await screen.findByRole('button', { name: 'Add an event worked elsewhere' }));
     const form = within(screen.getByRole('form', { name: 'Add an event worked elsewhere' }));
     await user.type(form.getByLabelText('Event name'), 'County Fair 2019');
@@ -329,7 +329,7 @@ describe('navigation for Event Administrators (FR-15.4, FR-16.4)', () => {
       ...signedInAs(testUser({ isEventAdmin: true })),
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
-    renderApp('/mine');
+    renderApp('/home');
     const nav = within((await screen.findAllByRole('navigation', { name: 'Main' }))[0]!);
     expect(nav.getByRole('link', { name: 'Archive' })).toHaveAttribute('href', '/admin/archive');
     expect(nav.getByRole('link', { name: 'Audit log' })).toHaveAttribute('href', '/admin/audit');

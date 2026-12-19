@@ -603,9 +603,12 @@ export const groupRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
         (u) => !existing.has(u.id),
       );
       for (const user of fresh) {
-        await db
-          .insert(groupMembers)
-          .values({ groupId: group.id, userId: user.id, status: 'invited' });
+        await db.insert(groupMembers).values({
+          groupId: group.id,
+          userId: user.id,
+          status: 'invited',
+          invitedBy: actor.userId,
+        });
         await sendEmail({
           to: user.email,
           ...groupInvitedEmail({

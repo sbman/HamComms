@@ -30,7 +30,7 @@ async function watch(page: Page) {
 }
 
 const PAGES = [
-  '/mine',
+  '/home',
   '/events',
   '/calendar',
   '/reports',

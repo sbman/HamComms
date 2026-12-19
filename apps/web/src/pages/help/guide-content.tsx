@@ -354,31 +354,53 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ),
   },
   {
-    id: 'mine',
-    title: 'Mine: assignments and requests',
+    id: 'home',
+    title: 'Home: assignments, invitations and groups',
     content: (
       <>
         <p>
-          <strong>Mine</strong> is each person’s own page: what they have been assigned and what
-          they have asked for.
+          <strong>Home</strong> is each person’s own page and where they land after signing in. Each
+          part is in its own panel; lists show five items, with <strong>Show all</strong> for the
+          rest, and every item opens its own page.
         </p>
         <ul>
+          <li>
+            <strong>To answer</strong> (only when there is something): event and group invitations
+            sent to you, and requests to vouch for someone, each with a link to answer it.
+          </li>
           <li>
             <strong>My assignments</strong> shows the next assignment in full, then a list of later
             ones, and <strong>Past assignments</strong> folded away underneath.
           </li>
           <li>
-            <strong>My requests</strong> lists the person’s requests to work events, with each
-            request’s status (Pending, Assigned, Not assigned or Withdrawn).
+            <strong>Events I manage</strong>, for event managers and Event Organizers: upcoming
+            events, your role in each, and how many operators are still needed.
           </li>
           <li>
-            Links to <strong>My history</strong> (see <a href="#history">Participation history</a>)
-            and <strong>After-action reports</strong>.
+            <strong>My requests</strong> lists your requests to work events, with each request’s
+            status (Pending, Assigned, Not assigned or Withdrawn).
           </li>
           <li>
-            <strong>System status</strong> shows whether HamComms’s server and database are working.
+            <strong>Invitations I’ve sent</strong> that are still open: to join HamComms, to work an
+            event, or to join a group. Members are shown by name and callsign; new people by the
+            address you typed. Each links to where it can be resent or withdrawn.
+          </li>
+          <li>
+            <strong>My groups</strong>, with each group’s kind and your role; Group Managers also
+            see how many requests to join are waiting.
+          </li>
+          <li>
+            Links to <strong>My history</strong> (see <a href="#history">Participation history</a>),
+            <strong>After-action reports</strong> and <strong>Invite people</strong>.
+          </li>
+          <li>
+            <strong>System status</strong>, for Administrators only: whether HamComms’s server and
+            database are working.
           </li>
         </ul>
+        <p>
+          Home used to be called Mine, at <code>/mine</code>; old links and bookmarks still open it.
+        </p>
         <h3>An assignment’s page</h3>
         <p>
           Selecting an assignment opens <strong>My assignment</strong>: the event, station, the
@@ -1181,7 +1203,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           An event’s reports are read by its managers, the operators assigned to it and the members
           of the group that owns it, and by everyone when its Event Administrator shares them. Event
-          Organizers can’t read them. <strong>Reports</strong> in the side menu (reached from Mine
+          Organizers can’t read them. <strong>Reports</strong> in the side menu (reached from Home
           on a phone) lists the reports you can read, newest first. Search with{' '}
           <strong>Search the text</strong>, which also finds related word forms (“battery” finds
           “batteries”), and filter by Event, Station, Author and event dates.
@@ -1199,7 +1221,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Each operator’s <strong>My history</strong> (linked from Mine) lists the events they have
+          Each operator’s <strong>My history</strong> (linked from Home) lists the events they have
           worked, newest first. Administrators see anyone’s history on their{' '}
           <a href="#operators">Operators</a> page, and event managers see the history of operators
           who asked to work their events there.
@@ -1244,7 +1266,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Any Operator</strong> can invite Operators once their account is 14 days old, up
             to 10 people a week (both set in <a href="#settings">Settings</a>). Operators who don’t
             run events find the page as <strong>Invite people</strong> in the side navigation, or on{' '}
-            <strong>Mine</strong>. An invitation counts as vouching: the inviter is recorded as who
+            <strong>Home</strong>. An invitation counts as vouching: the inviter is recorded as who
             approved the new member.
           </li>
           <li>
@@ -1355,7 +1377,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
           <li>
             <strong>Vouching</strong>: otherwise, if they named a member, that member is emailed and
-            answers on the <strong>Vouch</strong> page (a notice appears on Mine). Vouching sends
+            answers on the <strong>Vouch</strong> page (a notice appears on Home). Vouching sends
             the invitation; declining, not answering in time (7 days), or an account under 14 days
             old sends the request to review.
           </li>

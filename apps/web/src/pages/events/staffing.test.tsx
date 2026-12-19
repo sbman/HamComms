@@ -534,7 +534,7 @@ describe('the event team and my assignment (FR-10.3, FR-11.5)', () => {
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/mine');
+    const { container } = renderApp('/home');
 
     const panel = await screen.findByRole('region', { name: 'Assignment: Ridgeline 100K' });
     expect(within(panel).getByRole('heading', { name: '02 · Ridge Top' })).toBeInTheDocument();

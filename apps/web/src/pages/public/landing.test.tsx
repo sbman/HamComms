@@ -88,6 +88,6 @@ describe('the public landing page (FR-20.1–FR-20.5)', () => {
   it('members go straight to Mine', async () => {
     fakeApi({ ...signedInAs(testUser()), 'GET /api/v1/requests/mine': json({ requests: [] }) });
     renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mine' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
   });
 });

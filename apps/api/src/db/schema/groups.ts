@@ -83,6 +83,8 @@ export const groupMembers = pgTable(
     status: text({ enum: GROUP_MEMBER_STATUSES }).notNull().default('active'),
     /** FR-17.14: email me when this group opens an event for requests. */
     notifyEvents: boolean().notNull().default(false),
+    /** FR-22.6: who sent an invitation (status `invited`), for their Home page. */
+    invitedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (t) => [

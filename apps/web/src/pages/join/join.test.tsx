@@ -119,7 +119,7 @@ describe('vouching (FR-18.6)', () => {
       },
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/mine');
+    const { container } = renderApp('/home');
     expect(
       await screen.findByText(/Quinn Newcomer asked you to vouch for them/),
     ).toBeInTheDocument();

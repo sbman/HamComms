@@ -36,8 +36,8 @@ export function ReportPage() {
           Thank you. The Administrators have been told and will look into it.
         </FormMessage>
         <p className="mt-6">
-          <Link to="/mine" className="focus-ring text-accent-text underline">
-            Back to Mine
+          <Link to="/home" className="focus-ring text-accent-text underline">
+            Back to Home
           </Link>
         </p>
       </>

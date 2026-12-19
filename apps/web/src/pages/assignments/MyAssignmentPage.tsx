@@ -22,8 +22,8 @@ export function MyAssignmentPage() {
   return (
     <>
       <p className="mb-2">
-        <Link to="/mine" className="focus-ring text-sm text-accent-text underline">
-          ← Mine
+        <Link to="/home" className="focus-ring text-sm text-accent-text underline">
+          ← Home
         </Link>
       </p>
       <PageHeader title="My assignment" />

@@ -39,6 +39,7 @@ import { deleteFiles } from './modules/privacy/retention.jobs.ts';
 import { retentionRoutes } from './modules/privacy/retention.routes.ts';
 import { r2AnalyticsFrom, type R2Analytics } from './modules/usage/r2-analytics.ts';
 import { usageRoutes } from './modules/usage/usage.routes.ts';
+import { homeRoutes } from './modules/home/home.routes.ts';
 import { createBackupStore, type BackupStore } from './backups/store.ts';
 import { publicRoutes } from './modules/public/public.routes.ts';
 import {
@@ -189,6 +190,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(publicRoutes, routeDeps);
       await v1.register(privacyRoutes, routeDeps);
       await v1.register(retentionRoutes, routeDeps);
+      await v1.register(homeRoutes, routeDeps);
       await v1.register(usageRoutes, {
         ...routeDeps,
         usage: {

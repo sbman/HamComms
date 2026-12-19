@@ -1,4 +1,5 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { OldAssignmentAddress } from './pages/assignments/OldAssignmentAddress.tsx';
 import { LoadingState } from './components/ui/index.ts';
 import { AppShell } from './layout/AppShell.tsx';
 import { AuthLayout } from './layout/AuthLayout.tsx';
@@ -13,7 +14,7 @@ import { LoginPage } from './pages/auth/LoginPage.tsx';
 import { ConfirmEmailPage } from './pages/auth/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordResetPages.tsx';
 import { ErrorPage } from './pages/ErrorPage.tsx';
-import { MinePage } from './pages/MinePage.tsx';
+import { HomePage } from './pages/HomePage.tsx';
 import {
   ConfirmInvitationRequestPage,
   RequestInvitationPage,
@@ -67,7 +68,7 @@ export const routes: RouteObject[] = [
     // Shown while a lazily loaded page (e.g. the dev gallery) loads on first visit.
     hydrateFallbackElement: <LoadingState />,
     children: [
-      // `/`: the public landing page for visitors (FR-20.1), Mine for members.
+      // `/`: the public landing page for visitors (FR-20.1), Home for members.
       { index: true, element: <HomeRoute /> },
       // The policies (FR-21.1) and About (FR-20.6), readable by anyone, in the wide public frame.
       {
@@ -118,9 +119,13 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { path: 'mine', element: <MinePage /> },
-              { path: 'mine/assignments/:assignmentId', element: <MyAssignmentPage /> },
-              { path: 'mine/history', element: <HistoryPage /> },
+              { path: 'home', element: <HomePage /> },
+              { path: 'home/assignments/:assignmentId', element: <MyAssignmentPage /> },
+              { path: 'home/history', element: <HistoryPage /> },
+              // FR-22.1: the old addresses (bookmarks, links in earlier emails) still work.
+              { path: 'mine', element: <Navigate to="/home" replace /> },
+              { path: 'mine/history', element: <Navigate to="/home/history" replace /> },
+              { path: 'mine/assignments/:assignmentId', element: <OldAssignmentAddress /> },
               { path: 'vouch', element: <VouchPage /> },
               { path: 'accept-terms', element: <AcceptTermsPage /> },
               { path: 'report', element: <ReportToAdminsPage /> },

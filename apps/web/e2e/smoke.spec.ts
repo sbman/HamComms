@@ -49,6 +49,27 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
+  await page.route('**/api/v1/home', (route) =>
+    route.fulfill({
+      json: {
+        invitationsReceived: { events: [], groups: [] },
+        eventsManaged: { items: [], total: 0 },
+        invitationsSent: { items: [], total: 0 },
+        groups: {
+          items: [
+            {
+              id: 'g1',
+              name: 'Front Range Volunteers',
+              kind: 'team',
+              role: 'member',
+              waitingRequests: null,
+            },
+          ],
+          total: 1,
+        },
+      },
+    }),
+  );
   await fakeSession(page, OPERATOR);
 });
 
@@ -57,8 +78,13 @@ for (const theme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Mine' })).toBeVisible();
-    await expect(page.getByText('ONLINE')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+    // FR-22: the sections, in panels; System status is for Administrators only.
+    await expect(page.getByRole('region', { name: 'My assignments' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'My groups' })).toContainText(
+      'Front Range Volunteers',
+    );
+    await expect(page.getByText('ONLINE')).toHaveCount(0);
     await expectAccessible(page);
   });
 
@@ -112,7 +138,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 test('navigation shows the right layout for the screen size', async ({ page, isMobile }) => {
-  await page.goto('/mine');
+  await page.goto('/home');
   const nav = page.getByRole('navigation', { name: 'Main' });
 
   // Only one of the two navigation bars is visible at a time.
@@ -144,7 +170,7 @@ test('signed out, the theme choice is remembered in this browser', async ({ page
 
 test('signed in, the theme saved on the profile is used', async ({ page }) => {
   await fakeSession(page, { ...OPERATOR, themePreference: 'light' });
-  await page.goto('/mine');
+  await page.goto('/home');
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
@@ -173,7 +199,7 @@ test('the VFO knob turns with the mouse wheel without scrolling the page', async
 test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   for (const path of [
-    '/mine',
+    '/home',
     '/dev/gallery',
     '/profile',
     '/events',

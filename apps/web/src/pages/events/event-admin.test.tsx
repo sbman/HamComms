@@ -291,7 +291,7 @@ describe('navigation for each role', () => {
       'GET /api/v1/assignments/mine': json({ assignments: [] }),
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
-    renderApp('/mine');
+    renderApp('/home');
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
     expect(within(nav).getByRole('link', { name: 'Events I manage' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Invitations' })).toBeInTheDocument();

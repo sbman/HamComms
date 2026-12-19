@@ -19,8 +19,8 @@ const EVENT_PAGES = [
   '/reports',
 ];
 const PAGES = [
-  '/mine',
-  '/mine/history',
+  '/home',
+  '/home/history',
   '/events',
   '/calendar',
   '/reports',

@@ -57,5 +57,5 @@ export function applyServerErrors<T extends FieldValues>(
 
 /** Where to go after signing in: only pages on this site, never another domain. */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/mine';
+  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/home';
 }
