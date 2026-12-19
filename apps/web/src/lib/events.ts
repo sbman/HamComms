@@ -23,6 +23,16 @@ export function useEvents() {
   });
 }
 
+/** FR-19.6: the member's own events, past and upcoming. */
+export function useMyEvents(enabled = true) {
+  return useQuery({
+    queryKey: [...EVENTS_KEY, 'mine'],
+    enabled,
+    queryFn: async ({ signal }) =>
+      (await api<{ events: EventSummary[] }>('/api/v1/events?mine=true', { signal })).events,
+  });
+}
+
 export function useEvent(id: string) {
   return useQuery({
     queryKey: eventKey(id),

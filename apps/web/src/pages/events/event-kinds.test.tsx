@@ -122,6 +122,7 @@ describe('the event form: kind, place and visibility (FR-4.13, FR-4.14, FR-4.18)
           ownerGroup: null,
           visibleGroup: null,
           invited: true,
+          assigned: false,
           distanceKm: null,
           openPositions: 0,
           gearNeeded: [],
@@ -235,6 +236,7 @@ describe('event lists (FR-4.20)', () => {
         events: [
           eventSummary({
             invited: true,
+            assigned: false,
             distanceKm: null,
             openPositions: 0,
             gearNeeded: [],
@@ -247,7 +249,7 @@ describe('event lists (FR-4.20)', () => {
         ],
       }),
     });
-    renderApp('/events');
+    renderApp('/events/search');
     const list = await screen.findByRole('list', { name: 'Events' });
     expect(list).toHaveTextContent('Invited');
     expect(list).toHaveTextContent('Invite only');

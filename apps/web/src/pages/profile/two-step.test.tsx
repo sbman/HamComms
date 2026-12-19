@@ -128,7 +128,7 @@ describe('two-step sign-in (FR-2.9)', () => {
       },
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/profile');
+    const { container } = renderApp('/profile/security');
 
     await user.click(await screen.findByRole('button', { name: 'Set up an authenticator app' }));
     // Adding a way to sign in needs the password.
@@ -243,7 +243,7 @@ describe('two-step sign-in (FR-2.9)', () => {
     });
     webauthn.startRegistration.mockResolvedValueOnce({ id: 'new-key', type: 'public-key' });
     const user = userEvent.setup();
-    const { container } = renderApp('/profile');
+    const { container } = renderApp('/profile/security');
 
     // A key needs a name first.
     await user.click(await screen.findByRole('button', { name: 'Add security key' }));
@@ -277,7 +277,7 @@ describe('two-step sign-in (FR-2.9)', () => {
       ...profile,
       'GET /api/v1/auth/mfa': json(off),
     });
-    renderApp('/profile');
+    renderApp('/profile/security');
     expect(await screen.findByText('This browser can’t use security keys.')).toBeInTheDocument();
   });
 });

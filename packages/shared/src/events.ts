@@ -288,6 +288,8 @@ export interface EventSummary {
   visibleGroup: GroupRef | null;
   /** FR-4.20: the viewer has an open invitation to work it. */
   invited: boolean;
+  /** FR-19.6: the viewer is assigned to work it. */
+  assigned: boolean;
   /** FR-19.2: from the search's starting point, when there is one and the event has a point. */
   distanceKm: number | null;
   /** FR-19.2: the most operators any station is still short at once, added up over stations. */

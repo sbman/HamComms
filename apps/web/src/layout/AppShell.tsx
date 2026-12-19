@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession } from '../lib/auth.ts';
-import { extraNav, MAIN_NAV, roleNavSections } from './nav.ts';
+import { mainNav, phoneNav, roleNavSections } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
@@ -39,6 +39,7 @@ function SideLink({ to, label }: { to: string; label: string }) {
 export function AppShell() {
   const { data: user } = useSession();
   const sections = roleNavSections(user);
+  const phoneItems = phoneNav(user);
   useThemeFromProfile();
 
   return (
@@ -70,7 +71,7 @@ export function AppShell() {
           className="hidden w-56 shrink-0 flex-col gap-6 border-r border-line bg-panel p-4 lg:flex print:hidden"
         >
           <ul className="flex flex-col gap-2">
-            {[...MAIN_NAV, ...extraNav(user)].map((item) => (
+            {mainNav(user).map((item) => (
               <li key={item.to}>
                 <SideLink {...item} />
               </li>
@@ -119,9 +120,11 @@ export function AppShell() {
       {user && (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-line bg-panel lg:hidden print:hidden"
+          className={`fixed inset-x-0 bottom-0 grid border-t border-line bg-panel lg:hidden print:hidden ${
+            phoneItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+          }`}
         >
-          {MAIN_NAV.map((item) => (
+          {phoneItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

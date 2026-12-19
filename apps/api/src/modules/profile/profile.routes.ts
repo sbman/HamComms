@@ -39,7 +39,8 @@ export const profileRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps)
       config: { access: 'authenticated' },
       schema: {
         tags: ['profile'],
-        summary: 'Update your profile (the sign-in email is changed by an Administrator)',
+        summary:
+          'Update your profile (the sign-in email is changed with a confirmation link, FR-7.5)',
         body: profileUpdateSchema,
         response: {
           200: z.object({ profile: profileSchema }),

@@ -30,7 +30,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { z } from 'zod';
-import { can, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
+import { can, involvedEventIds, visibleEventsWhere, type Actor } from '../../auth/permissions.ts';
 import type { Database, DbOrTx } from '../../db/client.ts';
 import {
   assignments,
@@ -85,6 +85,7 @@ export const eventSummarySchema = z.object({
   ownerGroup: groupRefSchema.nullable(),
   visibleGroup: groupRefSchema.nullable(),
   invited: z.boolean(),
+  assigned: z.boolean(),
   distanceKm: z.number().nullable(),
   openPositions: z.number(),
   gearNeeded: z.array(z.string()),
@@ -428,6 +429,7 @@ function toSummary(actor: Actor, event: Event, extras: Extras): EventSummary {
     locality: event.locality,
     visibility: event.visibility,
     invited: (actor.invitedEventIds ?? []).includes(event.id),
+    assigned: (actor.assignedEventIds ?? []).includes(event.id),
     distanceKm: extras.distances.get(event.id) ?? null,
     openPositions: extras.openPositions.get(event.id) ?? 0,
     gearNeeded: extras.gear.get(event.id) ?? [],
@@ -512,14 +514,24 @@ export async function listEvents(
       'newest',
     );
   }
+  // FR-19.6: the member's own events (still through the visibility rule).
+  const own = search.mine ? ownEventIds(actor) : null;
+  if (own?.length === 0) return [];
   // TR-5.21: the one visibility rule, then the search's filters.
   let list = await listEventSummaries(
     db,
     actor,
-    and(isNull(events.archivedAt), visibleEventsWhere(actor), searchWhere(actor, search, origin)),
+    and(
+      isNull(events.archivedAt),
+      visibleEventsWhere(actor),
+      searchWhere(actor, search, origin),
+      own ? inArray(events.id, own) : undefined,
+    ),
     'soonest',
     origin,
   );
+  // A withdrawn request no longer connects the member to an event.
+  if (own) list = list.filter(isOwnEvent);
   if (search.needsOperators) list = list.filter((e) => e.openPositions > 0);
   const far = Number.POSITIVE_INFINITY;
   const byDistance = (a: EventSummary, b: EventSummary) =>
@@ -538,6 +550,23 @@ export async function listEvents(
   }
   return list;
 }
+
+/** Every event the actor may be connected to (FR-19.6); `isOwnEvent` checks each one. */
+const ownEventIds = (actor: Actor) => [
+  ...new Set([
+    ...actor.ownedEventIds,
+    ...actor.coordinatorEventIds,
+    ...actor.organizerEventIds,
+    ...involvedEventIds(actor),
+  ]),
+];
+
+/** FR-19.6: what connects a member to an event: a role, an assignment, a request or an invitation. */
+export const isOwnEvent = (e: EventSummary) =>
+  e.myRoles.length > 0 ||
+  e.assigned ||
+  e.invited ||
+  (e.myRequest !== null && e.myRequest.status !== 'withdrawn');
 
 /** Events matching `where`, as list entries; the caller applies the visibility rule. */
 export async function listEventSummaries(

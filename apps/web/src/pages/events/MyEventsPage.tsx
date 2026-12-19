@@ -11,9 +11,9 @@ import {
 import { ApiError } from '../../lib/api.ts';
 import { useSession } from '../../lib/auth.ts';
 import { useAnswerTransfer, useArchivedEvents, useTransferOffers } from '../../lib/event-admin.ts';
-import { useEvents } from '../../lib/events.ts';
+import { todayIso } from '../../lib/calendar.ts';
+import { useMyEvents } from '../../lib/events.ts';
 import { formatEventDates } from '../../lib/format.ts';
-import { PageHeader } from '../PageHeader.tsx';
 import { EventCard } from './event-parts.tsx';
 
 function EventList({ label, events }: { label: string; events: EventSummary[] }) {
@@ -90,78 +90,94 @@ function TransferOffers({ canAccept }: { canAccept: boolean }) {
 }
 
 /**
- * Events I manage: events the user runs as their Event Administrator
- * (FR-1.18) or coordinates (FR-1.6), offers of events from other Event
- * Administrators (FR-4.16), and their archived events (FR-15.4).
+ * My Events (FR-19.6): the member's upcoming events, each saying what connects
+ * them to it, with past events folded away; transfer offers (FR-4.16), New
+ * event for Event Administrators, and their archived events (FR-15.4).
  */
-export function ManagePage() {
+export function MyEventsPage() {
   const { data: user } = useSession();
-  const events = useEvents();
+  const events = useMyEvents();
   const archived = useArchivedEvents(user?.isEventAdmin === true);
   if (!user) return null;
 
-  const owned = (events.data ?? []).filter((e) => e.myRoles.includes('owner'));
+  const today = todayIso();
+  const list = events.data ?? [];
+  const upcoming = list.filter((e) => e.endDate >= today);
+  const past = list.filter((e) => e.endDate < today).reverse();
   // Administrators get every archived event from the API; here, only their own.
   const myArchived = (archived.data ?? []).filter((e) => e.myRoles.includes('owner'));
-  const coordinated = (events.data ?? []).filter(
-    (e) => e.myRoles.includes('coordinator') && !e.myRoles.includes('owner'),
-  );
 
   return (
-    <div className="flex flex-col gap-10">
-      <div>
-        <PageHeader title="Events I manage">
-          The events you run as their Event Administrator and the events you coordinate.
-        </PageHeader>
-        {user.isEventAdmin ? (
+    <div className="flex flex-col gap-6">
+      <p className="max-w-prose text-text-soft">
+        {user.kind === 'organizer'
+          ? 'The events you are linked to as an Event Organizer.'
+          : 'The events you run, coordinate, are assigned to, have asked to work or are invited to.'}
+      </p>
+      {user.isEventAdmin && (
+        <div>
           <Link
             to="/events/new"
             className="focus-ring inline-flex h-11 items-center rounded bg-accent px-5 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
           >
             New event
           </Link>
-        ) : (
-          <p className="text-text-soft">
-            To create events of your own,{' '}
-            <Link to="/profile/event-admin" className="focus-ring text-accent-text underline">
-              become an Event Administrator
-            </Link>
-            .
-          </p>
-        )}
-      </div>
+        </div>
+      )}
 
       <TransferOffers canAccept={user.isEventAdmin} />
 
       {events.isPending ? (
         <LoadingState />
       ) : events.isError ? (
-        <ErrorState message="Couldn't load the events." onRetry={() => void events.refetch()} />
+        <ErrorState message="Couldn't load your events." onRetry={() => void events.refetch()} />
       ) : (
         <>
-          {(user.isEventAdmin || owned.length > 0) && (
-            <Panel heading="Events you run">
-              {owned.length === 0 ? (
-                <EmptyState title="No events yet">
-                  Create an event, or accept one another Event Administrator offers you.
-                </EmptyState>
-              ) : (
-                <EventList label="Events you run" events={owned} />
-              )}
-            </Panel>
-          )}
-          {coordinated.length > 0 && (
-            <Panel heading="Events you coordinate">
-              <EventList label="Events you coordinate" events={coordinated} />
+          <Panel heading="Upcoming">
+            {upcoming.length === 0 ? (
+              <EmptyState title="No upcoming events">
+                {user.kind === 'organizer' ? (
+                  'Events you are linked to will appear here.'
+                ) : (
+                  <>
+                    Find an event to work in{' '}
+                    <Link to="/events/search" className="focus-ring text-accent-text underline">
+                      Event Search
+                    </Link>
+                    {user.isEventAdmin ? ', or create one.' : '.'}
+                  </>
+                )}
+              </EmptyState>
+            ) : (
+              <EventList label="Upcoming events" events={upcoming} />
+            )}
+          </Panel>
+          {past.length > 0 && (
+            <Panel as="div">
+              <details>
+                <summary className="focus-ring label-caps cursor-pointer">
+                  Past events ({past.length})
+                </summary>
+                <div className="mt-4">
+                  <EventList label="Past events" events={past} />
+                </div>
+              </details>
             </Panel>
           )}
         </>
       )}
 
       {myArchived.length > 0 && (
-        <Panel heading="Archived">
-          <p className="text-text-soft">Read-only. Open one to unarchive it.</p>
-          <EventList label="Archived events" events={myArchived} />
+        <Panel as="div">
+          <details>
+            <summary className="focus-ring label-caps cursor-pointer">
+              Archived ({myArchived.length})
+            </summary>
+            <div className="mt-4 flex flex-col gap-3">
+              <p className="text-text-soft">Read-only. Open one to unarchive it.</p>
+              <EventList label="Archived events" events={myArchived} />
+            </div>
+          </details>
         </Panel>
       )}
     </div>

@@ -137,6 +137,7 @@ describe('archive (FR-15)', () => {
       ownerGroup: null,
       visibleGroup: null,
       invited: false,
+      assigned: false,
       distanceKm: null,
       openPositions: 0,
       gearNeeded: [],

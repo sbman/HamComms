@@ -22,7 +22,6 @@ import {
 } from '../../lib/calendar.ts';
 import { formatEventDates } from '../../lib/format.ts';
 import { useEvents } from '../../lib/events.ts';
-import { PageHeader } from '../PageHeader.tsx';
 import { EventStatusTag } from '../events/event-parts.tsx';
 import { RequestStatusTag } from '../requests/request-parts.tsx';
 
@@ -44,7 +43,7 @@ function defaultView(): View {
 const activeRequest = (event: EventSummary) =>
   event.myRequest && event.myRequest.status !== 'withdrawn' ? event.myRequest : null;
 
-/** The event calendar (FR-9.1–9.3): month grid, list, or just your events. */
+/** The Events page's Calendar tab (FR-9.1–9.3, FR-19.5): month grid, list, or just your events. */
 export function CalendarPage() {
   const { data: user } = useSession();
   const events = useEvents();
@@ -68,11 +67,6 @@ export function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Calendar">
-        {user?.kind === 'organizer'
-          ? 'The events you are linked to.'
-          : 'Find an event, see its details and request to work it.'}
-      </PageHeader>
       <div className="flex flex-col gap-6">
         <SoftkeyBar label="Calendar view">
           {VIEWS.map((v) => (

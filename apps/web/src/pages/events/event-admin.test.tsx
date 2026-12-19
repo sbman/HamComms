@@ -36,6 +36,7 @@ const summary: EventSummary = {
   ownerGroup: null,
   visibleGroup: null,
   invited: false,
+  assigned: false,
   distanceKm: null,
   openPositions: 0,
   gearNeeded: [],
@@ -124,12 +125,60 @@ describe('becoming an Event Administrator (FR-1.14)', () => {
     expect(become).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox', { name: /accept the Event Administrator/ }));
     await userEvent.click(become);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/manage'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/events/mine'));
     const sent = api.mock.calls.find(
       ([url, init]) => String(url).endsWith('/api/v1/event-admin') && init?.method === 'POST',
     );
     expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ agreementVersion: 1, accept: true });
     expect(await screen.findByRole('link', { name: 'New event' })).toBeInTheDocument();
+  });
+
+  it('FR-1.21 an Administrator, who has the rights already, isn’t offered the upgrade', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ isAdmin: true, isEventAdmin: true })),
+      'GET /api/v1/event-admin': json(status({ held: false, active: true, ownedEventCount: 2 })),
+      'GET /api/v1/profile': json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404),
+      'GET /api/v1/settings': json({ tshirtSizes: [] }),
+    });
+    const { unmount } = renderApp('/profile');
+    const card = await screen.findByRole('region', { name: 'Event Administrator' });
+    expect(
+      await within(card).findByText(/already have every Event Administrator right/),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole('link', { name: 'Event Administrator role' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Become an Event Administrator' })).toBeNull();
+    unmount();
+
+    renderApp('/profile/event-admin');
+    expect(await screen.findByText(/nothing to upgrade/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Become an Event Administrator' })).toBeNull();
+    expect(screen.queryByRole('article', { name: /agreement/ })).toBeNull();
+  });
+
+  it('FR-1.21 an operator without the role is offered it; an Event Administrator isn’t', async () => {
+    fakeApi({
+      ...signedInAs(testUser()),
+      'GET /api/v1/event-admin': json(status()),
+      'GET /api/v1/profile': json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404),
+      'GET /api/v1/settings': json({ tshirtSizes: [] }),
+    });
+    const { unmount } = renderApp('/profile');
+    expect(
+      await screen.findByRole('link', { name: 'Become an Event Administrator' }),
+    ).toBeInTheDocument();
+    unmount();
+
+    fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      'GET /api/v1/event-admin': json(status({ held: true, active: true, acceptedVersion: 1 })),
+      'GET /api/v1/profile': json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404),
+      'GET /api/v1/settings': json({ tshirtSizes: [] }),
+    });
+    renderApp('/profile');
+    expect(await screen.findByText(/You are an Event Administrator\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Event Administrator role' })).toBeInTheDocument();
   });
 
   it('FR-1.15 asks an Event Administrator to accept a new version', async () => {
@@ -151,8 +200,8 @@ describe('becoming an Event Administrator (FR-1.14)', () => {
   });
 });
 
-describe('Events I manage', () => {
-  it('FR-4.16 lists the events you run and offers to accept', async () => {
+describe('My Events (FR-19.6)', () => {
+  it('FR-4.16 FR-19.6 lists the events you run and offers to accept', async () => {
     const api = fakeApi({
       ...signedInAs(testUser({ isEventAdmin: true, ownedEventIds: [EVENT_ID] })),
       'GET /api/v1/events': json({ events: [summary] }),
@@ -168,8 +217,10 @@ describe('Events I manage', () => {
       }),
       'POST /api/v1/events/canyon/transfer/accept': json({ ok: true }),
     });
-    const { container } = renderApp('/manage');
-    const run = await screen.findByRole('list', { name: 'Events you run' });
+    const { container, router } = renderApp('/manage');
+    // FR-19.5: the old address opens My Events.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/events/mine'));
+    const run = await screen.findByRole('list', { name: 'Upcoming events' });
     expect(within(run).getByText('Ridgeline 100K')).toBeInTheDocument();
     expect(run).toHaveTextContent('You run this');
     const offers = await screen.findByRole('list', { name: 'Events offered to you' });
@@ -285,7 +336,7 @@ describe('the event’s Event Administrator and Administrators (FR-4.16, FR-4.17
 });
 
 describe('navigation for each role', () => {
-  it('Event Administrators get Events I manage and Help; Administrators get Administration', async () => {
+  it('Event Administrators get Manage (without Events I manage) and Help', async () => {
     fakeApi({
       ...signedInAs(testUser({ isEventAdmin: true, ownedEventIds: [EVENT_ID] })),
       'GET /api/v1/assignments/mine': json({ assignments: [] }),
@@ -293,7 +344,7 @@ describe('navigation for each role', () => {
     });
     renderApp('/home');
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    expect(within(nav).getByRole('link', { name: 'Events I manage' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Events I manage' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Invitations' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Help' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();

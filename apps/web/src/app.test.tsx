@@ -41,15 +41,52 @@ describe('app shell', () => {
 
   it('has a skip link and marks the current section', async () => {
     fakeApi(signedInAs(testUser()));
-    renderApp('/calendar');
+    const { router } = renderApp('/calendar?view=list');
 
     expect(await screen.findByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
       'href',
       '#main',
     );
-    for (const link of screen.getAllByRole('link', { name: /Calendar/i })) {
-      expect(link).toHaveAttribute('aria-current', 'page');
+    // FR-19.5: the calendar's old address opens the Events page's Calendar tab.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/events/calendar'));
+    expect(router.state.location.search).toBe('?view=list');
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: /Calendar/ })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+    for (const nav of screen.getAllByRole('navigation', { name: 'Main' })) {
+      expect(within(nav).getByRole('link', { name: 'Events' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
     }
+  });
+
+  it('FR-22.10 Home comes first; the phone bar is Home, Events, Groups and Profile', async () => {
+    fakeApi(signedInAs(testUser()));
+    renderApp('/home');
+    const [side, phone] = await screen.findAllByRole('navigation', { name: 'Main' });
+    const names = (nav: HTMLElement) =>
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent);
+    expect(names(side!).slice(0, 5)).toEqual(['Home', 'Events', 'Groups', 'Reports', 'Profile']);
+    expect(within(side!).queryByRole('link', { name: 'Calendar' })).not.toBeInTheDocument();
+    expect(names(phone!)).toEqual(['Home', 'Events', 'Groups', 'Profile']);
+  });
+
+  it('FR-22.10 Event Organizers have Home, Events and Profile', async () => {
+    fakeApi(signedInAs(testUser({ kind: 'organizer', callsign: null })));
+    renderApp('/home');
+    const [side, phone] = await screen.findAllByRole('navigation', { name: 'Main' });
+    const names = (nav: HTMLElement) =>
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent);
+    expect(names(side!).slice(0, 4)).toEqual(['Home', 'Events', 'Profile', 'About HamComms']);
+    expect(names(phone!)).toEqual(['Home', 'Events', 'Profile']);
   });
 
   it('shows the user, their role, and administration links only to those who may use them', async () => {

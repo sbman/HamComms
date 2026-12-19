@@ -21,11 +21,14 @@ const EVENT_PAGES = [
 const PAGES = [
   '/home',
   '/home/history',
-  '/events',
-  '/calendar',
+  '/events/mine',
+  '/events/calendar',
+  '/events/search',
   '/reports',
   '/profile',
   '/profile/gear',
+  '/profile/location',
+  '/profile/security',
   '/admin/invitations',
   '/admin/requests',
   '/admin/users',
@@ -59,7 +62,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await signInWithForm(page, SEEDED.admin);
 
-    await page.goto('/events');
+    await page.goto('/events/search');
     await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
     await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
     const event = new URL(page.url()).pathname;

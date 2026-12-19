@@ -48,6 +48,7 @@ const event = (manage: boolean): EventDetail => ({
   ownerGroup: null,
   visibleGroup: null,
   invited: false,
+  assigned: false,
   distanceKm: null,
   openPositions: 0,
   gearNeeded: [],

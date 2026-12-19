@@ -34,7 +34,7 @@ export function ConfirmEmailPage() {
           Done. You now sign in with {confirm.data.email}, and you’ve been signed out on your other
           devices.{' '}
           {confirm.data.user ? (
-            <Link to="/profile" className={link}>
+            <Link to="/profile/security" className={link}>
               Back to your profile
             </Link>
           ) : (

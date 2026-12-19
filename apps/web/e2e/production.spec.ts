@@ -31,11 +31,13 @@ async function watch(page: Page) {
 
 const PAGES = [
   '/home',
-  '/events',
-  '/calendar',
+  '/events/mine',
+  '/events/calendar',
+  '/events/search',
   '/reports',
   '/profile',
   '/profile/gear',
+  '/profile/security',
   '/admin/users',
   '/admin/settings',
   '/admin/audit',
@@ -53,7 +55,7 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
   expect(response?.headers()['content-security-policy']).toMatch(/script-src 'self' [^;]*'sha256-/);
   await signInWithForm(page, SEEDED.admin);
 
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   const event = new URL(page.url()).pathname;
@@ -70,7 +72,7 @@ test('TR-5.14 TR-11.1 the production build works under its strict Content-Securi
   // event's Event Administrator (an Administrator doesn't edit events, FR-1.19).
   await page.context().clearCookies();
   await signInWithForm(page, SEEDED.eventAdmin);
-  for (const path of ['/manage', '/profile/event-admin']) {
+  for (const path of ['/events/mine', '/profile/event-admin']) {
     await page.goto(path);
     await expect(page.locator('main h1').first()).toBeVisible();
   }

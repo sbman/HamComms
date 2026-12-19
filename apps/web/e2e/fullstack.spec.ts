@@ -162,6 +162,7 @@ test('FR-19.1 an operator finds open events within 50 miles that need gear they 
   // operator1 lives in Golden (seeded) and has a battery and a mobile radio.
   await signInWithForm(page, SEEDED.operator);
   await page.getByRole('link', { name: 'Events', exact: true }).first().click();
+  await page.getByRole('link', { name: /Event Search/ }).click();
   const filters = page.getByRole('form', { name: 'Event filters' });
   await filters.getByLabel('Within (miles)').selectOption('50');
   const myGear = filters.getByRole('checkbox', { name: 'Needs gear I have' });
@@ -203,7 +204,7 @@ test('FR-20.2 FR-20.3 a visitor sees public summaries with no names, places or p
 
 test('FR-8.5 an Event Administrator finds only operators who opted in', async ({ page }) => {
   await signInWithForm(page, SEEDED.eventAdmin);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page.getByRole('link', { name: 'Ridgeline 100K' }).first().click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   await page.goto(`${new URL(page.url()).pathname}/invitations`);
@@ -299,7 +300,7 @@ test('FR-4.1 FR-5.1 FR-4.7 an Event Administrator sets up an event with stations
 }, testInfo) => {
   const name = `E2E Event ${testInfo.project.name} ${Date.now()}`;
   await signInWithForm(page, SEEDED.eventAdmin);
-  await page.goto('/events');
+  await page.goto('/events/mine');
   await page.getByRole('link', { name: 'New event' }).click();
   await page.getByLabel('Event name').fill(name);
   await page.getByLabel('Kind of event').selectOption('Foot race');
@@ -357,6 +358,9 @@ test('FR-4.1 FR-5.1 FR-4.7 an Event Administrator sets up an event with stations
 test('FR-1.9 FR-4.9 an Event Organizer sees only their event, read-only', async ({ page }) => {
   await signInWithForm(page, SEEDED.organizer);
   await page.getByRole('link', { name: 'Events' }).first().click();
+  // FR-19.6: their linked event is on My Events; Event Search shows only it too.
+  await expect(page.getByRole('list', { name: 'Upcoming events' })).toContainText('Ridgeline 100K');
+  await page.getByRole('link', { name: /Event Search/ }).click();
   const events = page.getByRole('list', { name: 'Events' });
   await expect(events.getByRole('listitem')).toHaveCount(1);
   await events.getByRole('link', { name: 'Ridgeline 100K' }).click();
@@ -379,14 +383,14 @@ test('FR-1.9 FR-4.9 an Event Organizer sees only their event, read-only', async 
 
 test('FR-1.6 a Coordinator manages only the event they coordinate', async ({ page }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/events');
+  await page.goto('/events/search');
   const events = page.getByRole('list', { name: 'Events' });
   await expect(events).toContainText('You coordinate');
   await events.getByRole('link', { name: 'Canyon Rim 50' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Canyon Rim 50' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
 
-  await page.goto('/events');
+  await page.goto('/events/search');
   await events.getByRole('link', { name: 'Ridgeline 100K' }).click();
   await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Event Organizer logins' })).toContainText(
@@ -396,7 +400,7 @@ test('FR-1.6 a Coordinator manages only the event they coordinate', async ({ pag
 
 test('FR-4.12 a Coordinator adds a repeater frequency', async ({ page }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
@@ -428,7 +432,7 @@ test('FR-11.2 FR-11.3 a Coordinator fully staffs the sample event from the cover
   page,
 }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
@@ -509,7 +513,7 @@ test('FR-12.4 FR-12.6 the schedule prints to fit Letter and A4, and downloads as
   page,
 }) => {
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
@@ -565,7 +569,7 @@ test('FR-13 FR-14 after an event is marked complete, an operator files a report 
 }) => {
   // The Coordinator marks the past sample event complete and records who worked.
   await signInWithForm(page, SEEDED.coordinator);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Desert Sky 50K' })
@@ -582,7 +586,7 @@ test('FR-13 FR-14 after an event is marked complete, an operator files a report 
   // The operator who worked Dry Wash files a report with an attachment.
   const operator = await (await browser.newContext()).newPage();
   await signInWithForm(operator, SEEDED.operator);
-  await operator.goto('/events');
+  await operator.goto('/events/search');
   await operator
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Desert Sky 50K' })
@@ -630,7 +634,7 @@ test('FR-15 FR-16.3 an Event Administrator archives and unarchives their event, 
   page.on('dialog', (dialog) => void dialog.accept());
   await signInWithForm(page, SEEDED.eventAdmin);
   // A copy of the sample event, so other tests' events are left alone.
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
@@ -650,15 +654,17 @@ test('FR-15 FR-16.3 an Event Administrator archives and unarchives their event, 
   // Archive: it leaves the event list and becomes read-only.
   await page.getByRole('link', { name: /Overview/ }).click();
   await page.getByRole('button', { name: 'Archive event' }).click();
-  await expect(page).toHaveURL(/\/manage$/);
+  await expect(page).toHaveURL(/\/events\/mine$/);
+  await page.getByText(/^Archived \(/).click();
   const archived = page.getByRole('list', { name: 'Archived events' });
   await expect(archived).toContainText(name);
   await expectAccessible(page);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(name);
 
-  // Open it from Events I manage and unarchive it.
-  await page.goto('/manage');
+  // Open it from My Events and unarchive it.
+  await page.goto('/events/mine');
+  await page.getByText(/^Archived \(/).click();
   await archived.getByRole('link', { name }).click();
   await expect(page.getByText('This event is read-only.')).toBeVisible();
   await page.getByRole('button', { name: 'Unarchive event' }).click();
@@ -690,7 +696,7 @@ test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Admi
   await expect(page.getByText('Set up two-step sign-in first')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Become an Event Administrator' })).toBeDisabled();
 
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
   await page.getByLabel('Your password').fill(SEED_PASSWORD);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -699,6 +705,8 @@ test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Admi
   await page.getByRole('button', { name: 'Turn on' }).click();
   await page.getByRole('button', { name: 'I’ve saved them' }).click();
 
+  // FR-7.17: the upgrade is on the profile's Details.
+  await page.getByRole('link', { name: /Details/ }).click();
   await page.getByRole('link', { name: 'Become an Event Administrator' }).click();
   await expect(
     page.getByRole('article', { name: /Event Administrator agreement, version/ }),
@@ -706,7 +714,8 @@ test('FR-1.14 FR-2.9 an operator sets up two-step sign-in, becomes an Event Admi
   await expectAccessible(page);
   await page.getByRole('checkbox', { name: /accept the Event Administrator agreement/ }).check();
   await page.getByRole('button', { name: 'Become an Event Administrator' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Events I manage' })).toBeVisible();
+  await expect(page).toHaveURL(/\/events\/mine$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
 
   const name = `E2E Upgrade ${Date.now()}`;
   await page.getByRole('link', { name: 'New event' }).click();
@@ -723,7 +732,7 @@ test('FR-4.16 an Event Administrator transfers an event to another, who accepts 
 }) => {
   page.on('dialog', (dialog) => void dialog.accept());
   await signInWithForm(page, SEEDED.eventAdmin);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await page
     .getByRole('list', { name: 'Events' })
     .getByRole('link', { name: 'Ridgeline 100K' })
@@ -740,12 +749,12 @@ test('FR-4.16 an Event Administrator transfers an event to another, who accepts 
 
   const other = await (await browser.newContext()).newPage();
   await signInWithForm(other, SEEDED.eventAdmin2);
-  await other.goto('/manage');
+  await other.goto('/events/mine');
   const offers = other.getByRole('list', { name: 'Events offered to you' });
   await expect(offers).toContainText(name);
   await expectAccessible(other);
   await offers.getByRole('button', { name: `Accept ${name}` }).click();
-  await expect(other.getByRole('list', { name: 'Events you run' })).toContainText(name);
+  await expect(other.getByRole('list', { name: 'Upcoming events' })).toContainText(name);
   await other.close();
 
   // The copy is still a Draft, which only its managers see: the previous owner no longer can.
@@ -819,7 +828,7 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   page,
 }) => {
   await signInWithForm(page, SEEDED.twoStep);
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await page.getByRole('button', { name: 'Set up an authenticator app' }).click();
   await page.getByLabel('Your password').fill(SEED_PASSWORD);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -845,7 +854,7 @@ test('FR-2.9 TR-5.8 an operator turns on two-step sign-in and signs in with a re
   await page.getByRole('button', { name: 'Sign in with code' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await expect(page.getByText('9 codes left.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove app' }).click();
   await page.getByLabel('Your password').fill('radio-check-one-two');
@@ -870,7 +879,7 @@ test('FR-2.9 an operator adds a security key and signs in with it', async ({ pag
   });
 
   await signInWithForm(page, SEEDED.keyHolder);
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await page.getByLabel('Name for a new key').fill('Blue YubiKey');
   await page.getByLabel('Password to add a key').fill(SEED_PASSWORD);
   await page.getByRole('button', { name: 'Add security key' }).click();
@@ -893,7 +902,7 @@ test('FR-2.9 an operator adds a security key and signs in with it', async ({ pag
   await page.getByRole('button', { name: 'Use security key' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await expect(keys).toContainText('last used');
   await page.getByRole('button', { name: 'Remove Blue YubiKey' }).click();
   await page.getByLabel('Your password').fill('radio-check-one-two');
@@ -909,7 +918,7 @@ test('FR-7.5 an operator changes their sign-in email with a link sent to the new
   const newEmail = `morgan-${Date.now()}@e2e.hamcomms.test`;
   const sentAt = Date.now() - 1000;
   await signInWithForm(page, SEEDED.emailChanger);
-  await page.goto('/profile');
+  await page.goto('/profile/security');
   await page.getByRole('button', { name: 'Change email' }).click();
   await page.getByLabel('New email address').fill(newEmail);
   await page.getByLabel('Your password').fill('radio-check-one-two');
@@ -982,8 +991,9 @@ test.describe('on a phone', () => {
     await signInWithForm(page, SEEDED.requester);
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Calendar' })
+      .getByRole('link', { name: 'Events' })
       .click();
+    await page.getByRole('link', { name: /Calendar/ }).click();
     // Phones start on the list view.
     await expect(page.getByRole('button', { name: 'List' })).toHaveAttribute(
       'aria-pressed',
@@ -1067,14 +1077,14 @@ test('FR-4.18 FR-4.20 an Invite only event is seen only by the operators invited
 }) => {
   // The seeded Coastal Comms Exercise is Invite only; Parker (operator1) is invited.
   await signInWithForm(page, SEEDED.requester);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await expect(page.getByRole('list', { name: 'Events' })).not.toContainText(
     'Coastal Comms Exercise',
   );
 
   const invited = await (await browser.newContext()).newPage();
   await signInWithForm(invited, SEEDED.operator);
-  await invited.goto('/events');
+  await invited.goto('/events/search');
   const card = invited
     .getByRole('list', { name: 'Events' })
     .getByRole('listitem')
@@ -1088,7 +1098,7 @@ test('FR-4.18 FR-4.20 an Invite only event is seen only by the operators invited
   // The Event Administrator sees the invitation list and invites Riley (operator3) by callsign.
   const owner = await (await browser.newContext()).newPage();
   await signInWithForm(owner, SEEDED.eventAdmin);
-  await owner.goto('/manage');
+  await owner.goto('/events/mine');
   await owner.getByRole('link', { name: 'Coastal Comms Exercise' }).click();
   await owner
     .getByRole('navigation', { name: 'Event sections' })
@@ -1111,7 +1121,7 @@ test('FR-17.5 FR-17.11 a group-only event: members see it, and joining the club 
 }) => {
   // Club Field Day is limited to the Ridgeline Amateur Radio Club; Riley (operator3) isn't a member.
   await signInWithForm(page, SEEDED.requester);
-  await page.goto('/events');
+  await page.goto('/events/search');
   await expect(page.getByRole('list', { name: 'Events' })).not.toContainText('Club Field Day');
   await page.goto('/groups');
   await page
@@ -1136,7 +1146,7 @@ test('FR-17.5 FR-17.11 a group-only event: members see it, and joining the club 
   await expectAccessible(manager);
   await manager.close();
 
-  await page.goto('/events');
+  await page.goto('/events/search');
   await expect(page.getByRole('list', { name: 'Events' })).toContainText('Club Field Day');
 });
 

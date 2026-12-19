@@ -76,7 +76,7 @@ describe('changing your sign-in email (FR-7.5)', () => {
       },
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/profile');
+    const { container } = renderApp('/profile/security');
 
     const section = await screen.findByRole('region', { name: 'Sign-in email' });
     await user.click(await screen.findByRole('button', { name: 'Change email' }));

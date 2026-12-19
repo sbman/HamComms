@@ -72,6 +72,11 @@ export const eventSearchSchema = z.object({
   /** Only events whose stations still need operators. */
   needsOperators: z.stringbool().default(false),
   sort: z.enum(['date', 'distance', 'mine']).default('date'),
+  /**
+   * FR-19.6: only the member's own events: managed, linked as Event
+   * Organizer, assigned, asked to work (not withdrawn) or invited to.
+   */
+  mine: z.stringbool().default(false),
 });
 export type EventSearch = z.input<typeof eventSearchSchema>;
 

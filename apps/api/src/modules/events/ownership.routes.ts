@@ -205,7 +205,7 @@ export const eventOwnershipRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         ...transferOfferedEmail({
           eventName: event.name,
           offeredBy: actor.fullName,
-          url: new URL('/manage', config.APP_URL).toString(),
+          url: new URL('/events/mine', config.APP_URL).toString(),
         }),
       });
       return { ok: true as const };

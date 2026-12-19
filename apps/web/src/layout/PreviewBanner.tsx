@@ -60,7 +60,10 @@ export function RoleSetupBanner() {
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-accent px-4 py-2 text-on-accent lg:px-6 print:hidden"
     >
       <p>{text}</p>
-      <Link to={user.mfaSetupNeeded ? '/profile' : '/profile/event-admin'} className={action}>
+      <Link
+        to={user.mfaSetupNeeded ? '/profile/security' : '/profile/event-admin'}
+        className={action}
+      >
         {user.mfaSetupNeeded ? 'Set it up' : 'Read the agreement'}
       </Link>
     </section>

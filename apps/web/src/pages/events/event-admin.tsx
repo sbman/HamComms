@@ -57,12 +57,12 @@ export function EventAdminActions({ event, nextYear }: { event: EventDetail; nex
   const setArchived = (archived: boolean) => {
     // FR-15.8: archiving needs confirmation.
     const question = archived
-      ? `Archive ${event.name}? It and its stations, requests, assignments and reports leave everyday lists and become read-only. Its history is kept, and you can unarchive it from Events I manage.`
+      ? `Archive ${event.name}? It and its stations, requests, assignments and reports leave everyday lists and become read-only. Its history is kept, and you can unarchive it from Events › My Events.`
       : `Unarchive ${event.name}? It returns to the event lists exactly as it was.`;
     if (!window.confirm(question)) return;
     setError(null);
     archive.mutate(archived, {
-      onSuccess: () => (archived ? void navigate('/manage') : undefined),
+      onSuccess: () => (archived ? void navigate('/events/mine') : undefined),
       onError: fail,
     });
   };

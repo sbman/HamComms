@@ -15,7 +15,6 @@ import { usePlaceLookup, useEventTypes } from '../../lib/events.ts';
 import { useGroups } from '../../lib/groups.ts';
 import { useGearCategories, useProfile } from '../../lib/profile.ts';
 import { useDistanceUnit, useEventSearch } from '../../lib/search.ts';
-import { PageHeader } from '../PageHeader.tsx';
 import { PlacePicker } from '../places/PlacePicker.tsx';
 import { EventCard } from './event-parts.tsx';
 
@@ -42,7 +41,7 @@ function effectiveParams(params: URLSearchParams, operator: boolean) {
  * filtered and sorted. The filters live in the address, so a search can be
  * shared or bookmarked.
  */
-export function EventsPage() {
+export function EventSearchPage() {
   const { data: user } = useSession();
   const operator = user?.kind === 'operator';
   const [params, setParams] = useSearchParams();
@@ -67,21 +66,11 @@ export function EventsPage() {
   const events = search.data?.events ?? [];
   return (
     <>
-      <PageHeader title="Events">
+      <p className="mb-6 max-w-prose text-text-soft">
         {user?.kind === 'organizer'
           ? 'The events you are linked to.'
           : 'Find events to work: by distance, region, dates, type, group and gear.'}
-      </PageHeader>
-      {user?.isEventAdmin && (
-        <p className="mb-6">
-          <Link
-            to="/events/new"
-            className="focus-ring inline-flex h-11 items-center rounded bg-accent px-5 font-display text-sm font-bold tracking-[0.1em] text-on-accent uppercase"
-          >
-            New event
-          </Link>
-        </p>
-      )}
+      </p>
       {operator && (
         <Filters
           params={effective}
@@ -95,7 +84,7 @@ export function EventsPage() {
       {operator && effective.get('near') === 'home' && !hasHome && profile.isSuccess && (
         <p className="mb-4 max-w-5xl text-sm text-text-soft">
           Add your home location in your{' '}
-          <Link to="/profile" className="focus-ring text-accent-text underline">
+          <Link to="/profile/location" className="focus-ring text-accent-text underline">
             profile
           </Link>{' '}
           to see how far away events are.
@@ -109,9 +98,7 @@ export function EventsPage() {
         <EmptyState title="No events found">
           {[...effective.keys()].length > 0
             ? 'Try fewer filters, or a longer distance.'
-            : user?.isEventAdmin
-              ? 'Create the first event to get started.'
-              : 'Events will appear here.'}
+            : 'Events will appear here.'}
         </EmptyState>
       ) : (
         <Panel as="div" className="max-w-5xl">

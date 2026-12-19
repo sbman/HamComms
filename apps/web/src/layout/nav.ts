@@ -1,27 +1,36 @@
 import type { SessionUser } from '@hamcomms/shared';
 
-// Main sections (Style Guide §8), shown to everyone signed in.
-export const MAIN_NAV = [
-  { to: '/events', label: 'Events' },
-  { to: '/calendar', label: 'Calendar' },
-  { to: '/home', label: 'Home' },
-  { to: '/profile', label: 'Profile' },
-];
+type NavItem = { to: string; label: string };
+
+const HOME = { to: '/home', label: 'Home' };
+const EVENTS = { to: '/events', label: 'Events' };
+const GROUPS = { to: '/groups', label: 'Groups' };
+const REPORTS = { to: '/reports', label: 'Reports' };
+const PROFILE = { to: '/profile', label: 'Profile' };
 
 /**
- * Extra main sections in the side navigation; Event Organizers don't see
- * reports (FR-13.9). Operators who don't run events invite people from here
- * (FR-3.12); the others have Invitations under Manage or Administration.
+ * The side navigation's main sections (FR-22.10, Style Guide §8): Home first;
+ * Groups and Reports for operators (Event Organizers don't see reports,
+ * FR-13.9). Operators who don't run events invite people from here (FR-3.12);
+ * the others have Invitations under Manage or Administration.
  */
-export function extraNav(user: SessionUser | null | undefined) {
-  if (user?.kind !== 'operator') return [];
+export function mainNav(user: SessionUser | null | undefined): NavItem[] {
+  if (user?.kind !== 'operator') return [HOME, EVENTS, PROFILE];
   return [
-    { to: '/groups', label: 'Groups' },
-    { to: '/reports', label: 'Reports' },
+    HOME,
+    EVENTS,
+    GROUPS,
+    REPORTS,
+    PROFILE,
     ...(!user.isAdmin && !runsEvents(user)
       ? [{ to: '/admin/invitations', label: 'Invite people' }]
       : []),
   ];
+}
+
+/** The phone's bottom bar (FR-22.10): Home, Events, Groups (operators) and Profile. */
+export function phoneNav(user: SessionUser | null | undefined): NavItem[] {
+  return user?.kind === 'operator' ? [HOME, EVENTS, GROUPS, PROFILE] : [HOME, EVENTS, PROFILE];
 }
 
 /** Manages at least one event: owns it as Event Administrator or coordinates it (FR-1.6). */
@@ -41,17 +50,15 @@ export const canSeeOperators = (user: SessionUser) => user.isAdmin || managesEve
 /** The user guide is written for the people who run events and the system. */
 export const canSeeHelp = (user: SessionUser) => user.isAdmin || user.isEventAdmin;
 
-type NavItem = { to: string; label: string };
-
 /**
- * Pages for running events (Event Administrators and event managers). When
- * the user is also an Administrator, the shared pages are listed under
- * Administration instead.
+ * Pages for running events (Event Administrators and event managers); their
+ * events themselves are under Events › My Events (FR-19.6). When the user is
+ * also an Administrator, the shared pages are listed under Administration
+ * instead.
  */
 export function manageNav(user: SessionUser | null | undefined): NavItem[] {
   if (!user) return [];
   return [
-    ...(runsEvents(user) ? [{ to: '/manage', label: 'Events I manage' }] : []),
     ...(!user.isAdmin && runsEvents(user)
       ? [{ to: '/admin/invitations', label: 'Invitations' }]
       : []),

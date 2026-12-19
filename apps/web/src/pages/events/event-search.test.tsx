@@ -67,7 +67,7 @@ describe('finding events (FR-19.1–FR-19.3)', () => {
         origin: 'home',
       }),
     });
-    const { container } = renderApp('/events');
+    const { container } = renderApp('/events/search');
     const card = within(
       within(await screen.findByRole('list', { name: 'Events' })).getByRole('listitem'),
     );
@@ -87,7 +87,7 @@ describe('finding events (FR-19.1–FR-19.3)', () => {
       'GET /api/v1/events': json({ events: [eventSummary()], origin: 'home' }),
     });
     const user = userEvent.setup();
-    renderApp('/events');
+    renderApp('/events/search');
     await screen.findByRole('list', { name: 'Events' });
     await user.selectOptions(screen.getByLabelText('Within (miles)'), '50');
     await user.click(screen.getByRole('checkbox', { name: 'Needs gear I have' }));
@@ -109,7 +109,7 @@ describe('finding events (FR-19.1–FR-19.3)', () => {
       'GET /api/v1/profile': json(profile({ homeLocation: null })),
       'GET /api/v1/events': json({ events: [], origin: null }),
     });
-    renderApp('/events');
+    renderApp('/events/search');
     expect(await screen.findByText(/to see how far away events are/)).toBeInTheDocument();
   });
 });
@@ -149,7 +149,7 @@ describe('home location and search preferences (FR-7.11–FR-7.13)', () => {
       'PATCH /api/v1/profile': (body) => Response.json(profile(body as object)),
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/profile');
+    const { container } = renderApp('/profile/location');
     const section = within(await screen.findByRole('region', { name: 'Location and search' }));
     expect(
       section.getByRole('switch', { name: /Let Event Administrators find me/ }),

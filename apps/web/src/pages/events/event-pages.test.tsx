@@ -37,6 +37,7 @@ const summary: EventSummary = {
   ownerGroup: null,
   visibleGroup: null,
   invited: false,
+  assigned: false,
   distanceKm: null,
   openPositions: 0,
   gearNeeded: [],
@@ -148,7 +149,7 @@ describe('event list (FR-4.9)', () => {
       ...signedInAs(testUser()),
       'GET /api/v1/events': json({ events: [summary] }),
     });
-    const { container } = renderApp('/events');
+    const { container } = renderApp('/events/search');
 
     const list = await screen.findByRole('list', { name: 'Events' });
     expect(within(list).getByRole('link', { name: 'Ridgeline 100K' })).toHaveAttribute(
@@ -171,7 +172,7 @@ describe('event list (FR-4.9)', () => {
       'POST /api/v1/events': json({ id: EVENT_ID }, 201),
       [`GET /api/v1/events/${EVENT_ID}`]: json({ event: event() }),
     });
-    const { router } = renderApp('/events');
+    const { router } = renderApp('/events/mine');
 
     await userEvent.click(await screen.findByRole('link', { name: 'New event' }));
     await userEvent.type(await screen.findByLabelText('Event name'), 'High Desert 200');

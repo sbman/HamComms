@@ -128,7 +128,7 @@ describe('your data (FR-21.3–FR-21.5)', () => {
       'GET /api/v1/public/events': json({ events: [] }),
     });
     const user = userEvent.setup();
-    const { container } = renderApp('/profile');
+    const { container } = renderApp('/profile/security');
     const section = within(await screen.findByRole('region', { name: 'Your data' }));
     expect(section.getByRole('link', { name: 'Download my data' })).toHaveAttribute(
       'href',
@@ -159,7 +159,7 @@ describe('your data (FR-21.3–FR-21.5)', () => {
       }),
     });
     const user = userEvent.setup();
-    renderApp('/profile');
+    renderApp('/profile/security');
     await user.click(await screen.findByRole('button', { name: 'Close my account…' }));
     expect(
       await screen.findByText(/only Group Manager of Front Range Volunteers/),

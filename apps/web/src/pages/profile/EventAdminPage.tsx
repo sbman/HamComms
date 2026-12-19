@@ -19,7 +19,11 @@ import {
 const errorText = (error: unknown) =>
   error instanceof ApiError ? error.message : 'The change could not be saved.';
 
-/** On the Profile page: your Event Administrator standing, with a link to the details. */
+/**
+ * On the Profile page: your Event Administrator standing, with a link to the
+ * details. Members who already have the rights, by the role or as an
+ * Administrator (FR-1.20), aren't offered the upgrade (FR-1.21).
+ */
 export function EventAdminSummary() {
   const status = useEventAdminStatus();
   const s = status.data;
@@ -29,7 +33,7 @@ export function EventAdminSummary() {
         {!s
           ? 'Event Administrators create and run events, and see the volunteers’ contact details.'
           : s.active
-            ? `You are an Event Administrator and own ${s.ownedEventCount} ${s.ownedEventCount === 1 ? 'event' : 'events'}.`
+            ? `${s.held ? 'You are an Event Administrator.' : 'As an Administrator you already have every Event Administrator right.'} You own ${s.ownedEventCount} ${s.ownedEventCount === 1 ? 'event' : 'events'}.`
             : s.held
               ? 'You are an Event Administrator, but your rights are paused until you finish the steps.'
               : 'Want to organize communications for an event? Event Administrators create and run events.'}
@@ -39,7 +43,7 @@ export function EventAdminSummary() {
           to="/profile/event-admin"
           className="focus-ring key-face inline-flex h-11 items-center px-4 font-display text-sm font-semibold tracking-[0.08em] uppercase"
         >
-          {s?.held ? 'Event Administrator role' : 'Become an Event Administrator'}
+          {s?.held || s?.active ? 'Event Administrator role' : 'Become an Event Administrator'}
         </Link>
       </div>
     </Panel>
@@ -69,7 +73,7 @@ function AgreementForm({ status, submitLabel }: { status: EventAdminStatus; subm
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        accept.mutate(status.agreement.version, { onSuccess: () => void navigate('/manage') });
+        accept.mutate(status.agreement.version, { onSuccess: () => void navigate('/events/mine') });
       }}
     >
       <article
@@ -124,9 +128,12 @@ export function EventAdminPage() {
       <Panel heading="Event Administrator">
         {s.active ? (
           <p>
-            You are an Event Administrator. Create events and run the ones you own from{' '}
-            <Link to="/manage" className="focus-ring text-accent-text underline">
-              Events I manage
+            {s.held
+              ? 'You are an Event Administrator.'
+              : 'As an Administrator you already have every Event Administrator right, so there is nothing to upgrade.'}{' '}
+            Create events and run the ones you own from{' '}
+            <Link to="/events/mine" className="focus-ring text-accent-text underline">
+              My Events
             </Link>
             .
           </p>
@@ -154,8 +161,8 @@ export function EventAdminPage() {
               {!s.twoStepOn && (
                 <>
                   on your{' '}
-                  <Link to="/profile" className="focus-ring text-accent-text underline">
-                    Profile details
+                  <Link to="/profile/security" className="focus-ring text-accent-text underline">
+                    profile, under Security and data
                   </Link>
                 </>
               )}
@@ -169,7 +176,7 @@ export function EventAdminPage() {
         </Panel>
       )}
 
-      {(!s.held || !agreementCurrent) && (
+      {(s.held ? !agreementCurrent : !s.active) && (
         <Panel heading="The agreement">
           {!s.twoStepOn && (
             <FormMessage tone="error">

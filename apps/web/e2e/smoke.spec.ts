@@ -143,10 +143,10 @@ test('navigation shows the right layout for the screen size', async ({ page, isM
 
   // Only one of the two navigation bars is visible at a time.
   await expect(nav).toHaveCount(1);
-  await nav.getByRole('link', { name: 'Calendar' }).click();
+  await nav.getByRole('link', { name: 'Events' }).click();
 
-  await expect(page).toHaveURL(/\/calendar$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+  await expect(page).toHaveURL(/\/events\/(mine|search)$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
   if (isMobile) {
     const box = await nav.boundingBox();
     expect(box?.y).toBeGreaterThan(page.viewportSize()!.height / 2); // bottom navigation
@@ -203,8 +203,10 @@ test('pages work at 360 px wide without horizontal scrolling (NFR-1.2)', async (
     '/dev/gallery',
     '/profile',
     '/events',
-    '/calendar?view=list',
-    '/calendar?view=month&month=2027-06',
+    '/events/mine',
+    '/events/calendar?view=list',
+    '/events/calendar?view=month&month=2027-06',
+    '/profile/security',
   ]) {
     await page.goto(path);
     const overflow = await page.evaluate(

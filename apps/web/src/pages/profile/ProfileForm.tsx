@@ -90,19 +90,13 @@ export function ProfileForm({
 
       <fieldset className="flex flex-col gap-5">
         <legend className="label-caps mb-4">Contact details</legend>
-        {allowEmail ? (
+        {/* FR-7.18: members change their own sign-in email under Security and data. */}
+        {allowEmail && (
           <DisplayField
             label="Email (sign-in)"
             type="email"
             error={errors.email?.message}
             {...form.register('email')}
-          />
-        ) : (
-          <DisplayField
-            label="Email (sign-in)"
-            value={profile.email}
-            readOnly
-            hint="Ask an Administrator to change your sign-in email."
           />
         )}
         <DisplayField

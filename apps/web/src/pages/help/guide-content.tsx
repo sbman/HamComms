@@ -31,11 +31,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <strong>Administration</strong>. On a phone, these links are on the{' '}
           <strong>Profile</strong> page.
         </p>
+        <p>
+          The side menu starts with <strong>Home</strong>, <strong>Events</strong>,{' '}
+          <strong>Groups</strong>, <strong>Reports</strong> and <strong>Profile</strong> (Event
+          Organizers have Home, Events and Profile). On a phone, the bar at the bottom has Home,
+          Events, Groups and Profile; Reports is reached from Home.
+        </p>
         <h3>First steps for a new Event Administrator</h3>
         <ol>
           <li>
-            On <strong>Profile</strong>, set up <strong>Two-step sign-in</strong>. Event
-            Administrators must use it.
+            On <strong>Profile</strong>, under <strong>Security and data</strong>, set up{' '}
+            <strong>Two-step sign-in</strong>. Event Administrators must use it.
           </li>
           <li>
             Under <strong>Event Administrator</strong> on the Profile, read and accept the
@@ -249,8 +255,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Everyone has a <strong>Profile</strong> page. Operators have two sections, switched with
-          the keys at the top: <strong>Details</strong> and <strong>Gear</strong>.
+          Everyone has a <strong>Profile</strong> page in sections, switched with the keys at the
+          top: <strong>Details</strong>, <strong>Gear</strong>, <strong>Location and search</strong>{' '}
+          and <strong>Security and data</strong>. Event Organizers have Details and Security and
+          data.
         </p>
         <h3>Details</h3>
         <ul>
@@ -275,7 +283,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <p>
           Choose <strong>Save profile</strong> to keep changes. Event Organizers have a shorter
-          profile: name and mobile phone.
+          profile: name and mobile phone. Details also has the <strong>Event Administrator</strong>{' '}
+          card: the upgrade for members who don’t have those rights, or a note that you have them
+          (Administrators have them without holding the role, so they aren’t offered the upgrade).
+          The sign-in email isn’t shown here; it is under Security and data.
+        </p>
+        <h3>Security and data</h3>
+        <p>
+          The sign-in email (see below), <strong>Change password</strong>,{' '}
+          <strong>Two-step sign-in</strong> and <strong>Your data</strong>.
         </p>
         <h3>Your data</h3>
         <ul>
@@ -294,6 +310,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
         </ul>
         <h3>Location and search</h3>
+        <p>Operators only.</p>
         <ul>
           <li>
             <strong>Home location</strong>: look up a town, or a postal code with its country, and
@@ -319,7 +336,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           from this list when they ask to work an event, and Administrators can find people by gear
           on the <a href="#operators">Operators</a> page.
         </p>
-        <h3>Password and sign-in email</h3>
+        <h3>Password and sign-in email (Security and data)</h3>
         <ul>
           <li>
             <strong>Change password</strong> needs the current password, and signs you out on your
@@ -434,15 +451,27 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          <strong>Events</strong> lists every event you can see (Event Organizers see only theirs),
-          with its dates, status, region, number of stations and slots, how many operators it still
-          needs, the gear it needs, how far away it is, and whether you run or coordinate it.
+          <strong>Events</strong> has three tabs, switched with the keys at the top:{' '}
+          <strong>My Events</strong>, <strong>Calendar</strong> and <strong>Event Search</strong>.
+          It opens on My Events, or on Event Search if you have no upcoming events of your own. Each
+          event shows its dates, status, region, number of stations and slots, how many operators it
+          still needs, the gear it needs, how far away it is, and what connects you to it. The
+          Calendar and Events I manage used to be separate pages; their old links open the matching
+          tab.
         </p>
-        <h3>Finding events</h3>
+        <h3>My Events</h3>
         <p>
-          Operators start with every event, their groups’ events first, then those open for
-          requests, nearest first (with a home location set in your profile). The{' '}
-          <strong>Filters</strong> narrow it down:
+          Your upcoming events: those you run (or your group runs), coordinate, are assigned to,
+          have asked to work or are invited to, and for Event Organizers the events they are linked
+          to. Past events are folded away under <strong>Past events</strong>. Event Administrators
+          also find <strong>New event</strong> here, events other Event Administrators have offered
+          them under <strong>Offered to you</strong>, and their <strong>Archived</strong> events.
+        </p>
+        <h3>Event Search</h3>
+        <p>
+          Every event you can see (Event Organizers see only theirs). Operators start with every
+          event, their groups’ events first, then those open for requests, nearest first (with a
+          home location set in your profile). The <strong>Filters</strong> narrow it down:
         </p>
         <ul>
           <li>
@@ -465,9 +494,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             address, so a search can be bookmarked.
           </li>
         </ul>
+        <h3>Calendar</h3>
         <p>
-          <strong>Calendar</strong> shows the events you can see three ways, chosen with the keys at
-          the top:
+          The <strong>Calendar</strong> tab shows the events you can see three ways, chosen with the
+          keys under the tabs:
         </p>
         <ul>
           <li>
@@ -485,11 +515,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <h3>Creating an event</h3>
         <p>
-          On <strong>Events</strong> or <strong>Events I manage</strong>, choose{' '}
-          <strong>New event</strong> (Event Administrators only). You own the events you create.
-          Enter the Event name, the <strong>Kind of event</strong> (foot race, parade, emergency
-          exercise and so on), First day and Last day, and optionally the Venue and Tracking method.
-          Then:
+          On <strong>Events</strong> › <strong>My Events</strong>, choose <strong>New event</strong>{' '}
+          (Event Administrators only). You own the events you create. Enter the Event name, the{' '}
+          <strong>Kind of event</strong> (foot race, parade, emergency exercise and so on), First
+          day and Last day, and optionally the Venue and Tracking method. Then:
         </p>
         <ul>
           <li>
@@ -624,10 +653,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Becoming one</h3>
         <ol>
           <li>
-            Set up <strong>Two-step sign-in</strong> on your <strong>Profile</strong>.
+            Set up <strong>Two-step sign-in</strong> on your <strong>Profile</strong>, under{' '}
+            <strong>Security and data</strong>.
           </li>
           <li>
-            Under <strong>Event Administrator</strong> on the Profile, choose{' '}
+            Under <strong>Event Administrator</strong> on the Profile’s Details, choose{' '}
             <strong>Become an Event Administrator</strong>. Read the agreement, tick{' '}
             <strong>I have read and accept</strong> and choose{' '}
             <strong>Become an Event Administrator</strong>. It takes effect at once.
@@ -637,18 +667,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           When the Administrators publish a new version of the agreement, a banner asks you to
           accept it, and your events are read-only to you until you do.
         </p>
-        <h3>Events I manage</h3>
         <p>
-          <strong>Events I manage</strong> (under Manage in the side menu) lists the events you run
-          and the events you coordinate, events other Event Administrators have offered you, and
-          your archived events.
+          Administrators already have every Event Administrator right, so their Profile says so
+          instead of offering the upgrade.
+        </p>
+        <h3>Your events</h3>
+        <p>
+          <strong>Events</strong> › <strong>My Events</strong> lists the events you run and
+          coordinate, events other Event Administrators have offered you, and your archived events.
         </p>
         <h3>Transferring an event</h3>
         <p>
           On the event’s Overview, under <strong>Transfer</strong>, choose{' '}
           <strong>Transfer event</strong>, pick an Event Administrator under{' '}
           <strong>Offer it to</strong> and choose <strong>Send offer</strong>. They are emailed, and
-          nothing changes until they choose <strong>Accept</strong> on Events I manage.{' '}
+          nothing changes until they choose <strong>Accept</strong> on My Events.{' '}
           <strong>Withdraw the offer</strong> cancels it. Administrators can transfer any event the
           same way.
         </p>
@@ -1610,14 +1643,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Events</strong>: by the event’s Event Administrator, from its Overview (
             <strong>Archive event</strong>; they unarchive it from there too, finding it under
-            Archived on Events I manage), or several at once on the <strong>Archive</strong> page:
-            Event Administrators see their own events there (under Manage), Administrators
-            everything. There, <strong>Archive events</strong> lists events not yet archived; enter
-            a date in <strong>Completed events that ended before</strong> to list only those, tick
-            them (or <strong>Select all listed</strong>) and choose{' '}
-            <strong>Archive selected</strong>. A event’s stations, requests, assignments and reports
-            go with it and become read-only. Its Event Administrator and the Administrators can
-            still open an archived event; nobody else can.
+            Archived on My Events), or several at once on the <strong>Archive</strong> page: Event
+            Administrators see their own events there (under Manage), Administrators everything.
+            There, <strong>Archive events</strong> lists events not yet archived; enter a date in{' '}
+            <strong>Completed events that ended before</strong> to list only those, tick them (or{' '}
+            <strong>Select all listed</strong>) and choose <strong>Archive selected</strong>. A
+            event’s stations, requests, assignments and reports go with it and become read-only. Its
+            Event Administrator and the Administrators can still open an archived event; nobody else
+            can.
           </li>
           <li>
             <strong>Accounts</strong>: from the <a href="#users">Users</a> page. The person is

@@ -100,6 +100,7 @@ function ChangePassword() {
   );
 }
 
+/** The Details section (FR-7.17): who you are, contact and operator details, the Event Administrator role. */
 export function ProfileDetailsPage() {
   const { data: user } = useSession();
   const profile = useProfile();
@@ -118,7 +119,6 @@ export function ProfileDetailsPage() {
             <p className="readout-glow font-readout text-3xl text-accent-text">{user.callsign}</p>
           )}
           <p className="text-lg">{user.fullName}</p>
-          <p className="text-text-soft">{user.email}</p>
           <p className="label-caps mt-2">{primaryRoleLabel(user)}</p>
         </div>
       </Panel>
@@ -159,13 +159,7 @@ export function ProfileDetailsPage() {
         </Panel>
       )}
 
-      {user.kind === 'operator' && profile.data && <HomeLocationSection profile={profile.data} />}
-
-      <ChangeEmail email={user.email} />
-      <ChangePassword />
-      <TwoStepSignIn email={user.email} />
       {user.kind === 'operator' && <EventAdminSummary />}
-      <YourDataSection email={user.email} />
 
       <div>
         <Button
@@ -175,6 +169,38 @@ export function ProfileDetailsPage() {
           Sign out
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** The Location and search section (FR-7.17): home location, distance units, the operator search. */
+export function ProfileLocationPage() {
+  const profile = useProfile();
+  if (profile.isPending) return <LoadingState />;
+  if (profile.isError)
+    return (
+      <ErrorState message="Couldn't load your profile." onRetry={() => void profile.refetch()} />
+    );
+  return (
+    <div className="flex max-w-xl flex-col gap-10">
+      <HomeLocationSection profile={profile.data} />
+    </div>
+  );
+}
+
+/**
+ * The Security and data section (FR-7.17): the sign-in email, shown only here
+ * (FR-7.18), password, two-step sign-in, and your data.
+ */
+export function ProfileSecurityPage() {
+  const { data: user } = useSession();
+  if (!user) return null;
+  return (
+    <div className="flex max-w-xl flex-col gap-10">
+      <ChangeEmail email={user.email} />
+      <ChangePassword />
+      <TwoStepSignIn email={user.email} />
+      <YourDataSection email={user.email} />
     </div>
   );
 }

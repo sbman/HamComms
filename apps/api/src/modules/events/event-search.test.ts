@@ -5,6 +5,7 @@ import {
   createStation,
   createTestApp,
   createUser,
+  giveEventRole,
   resetDatabase,
   signIn,
   type SignedIn,
@@ -13,6 +14,7 @@ import {
 import {
   assignments,
   eventInvitations,
+  eventRequests,
   gearCategories,
   gearItems,
   groupMembers,
@@ -229,6 +231,57 @@ describe('finding events (FR-19.1–FR-19.3, TR-4.12)', () => {
       'Near Stranger',
       'Far Stranger',
     ]);
+  });
+
+  it('FR-19.6 mine=true lists only my own events, each saying how, and never hidden ones', async () => {
+    const managed = await createEvent(t.db, 'Coordinated', ownerId, { status: 'open' });
+    await giveEventRole(t.db, me.id, managed.id, 'coordinator');
+    const worked = await createEvent(t.db, 'Assigned', ownerId, { status: 'open' });
+    const station = await createStation(t.db, worked.id);
+    await t.db.insert(assignments).values({
+      eventId: worked.id,
+      stationId: station.id,
+      userId: me.id,
+      startsAt: station.opensAt,
+      endsAt: station.closesAt,
+    });
+    const asked = await createEvent(t.db, 'Asked', ownerId, { status: 'open' });
+    await t.db
+      .insert(eventRequests)
+      .values({ eventId: asked.id, userId: me.id, availability: 'available' });
+    const withdrawn = await createEvent(t.db, 'Withdrawn', ownerId, { status: 'open' });
+    await t.db.insert(eventRequests).values({
+      eventId: withdrawn.id,
+      userId: me.id,
+      availability: 'available',
+      status: 'withdrawn',
+    });
+    const invited = await createEvent(t.db, 'Invited', ownerId, {
+      status: 'open',
+      visibility: 'invite',
+    });
+    await t.db
+      .insert(eventInvitations)
+      .values({ eventId: invited.id, userId: me.id, email: me.email, invitedBy: ownerId });
+    await createEvent(t.db, 'Someone else’s', ownerId, { status: 'open' });
+    // A Draft isn't seen by its operators, even when they asked to work it before.
+    const draft = await createEvent(t.db, 'Draft', ownerId, { status: 'draft' });
+    await t.db
+      .insert(eventRequests)
+      .values({ eventId: draft.id, userId: me.id, availability: 'available' });
+    asMe = await signIn(t.app, me.email);
+
+    const { events } = await search('mine=true');
+    const byName = Object.fromEntries(events.map((e) => [e.name, e]));
+    expect(Object.keys(byName).sort()).toEqual(['Asked', 'Assigned', 'Coordinated', 'Invited']);
+    expect(byName.Assigned).toMatchObject({ assigned: true });
+    expect(byName.Coordinated).toMatchObject({ myRoles: ['coordinator'], assigned: false });
+    expect(byName.Invited).toMatchObject({ invited: true });
+    expect(byName.Asked).toMatchObject({ myRequest: { status: 'pending' } });
+
+    // Someone with no events of their own gets an empty list.
+    const other = await createUser(t.db, { fullName: 'Quinn Operator' });
+    expect((await search('mine=true', await signIn(t.app, other.email))).events).toEqual([]);
   });
 });
 

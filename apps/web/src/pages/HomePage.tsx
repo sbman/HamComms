@@ -277,7 +277,7 @@ function EventsManaged({ list }: { list: HomeData['eventsManaged'] }) {
     <Panel
       heading="Events I manage"
       action={
-        <Link to="/manage" className={textLink}>
+        <Link to="/events/mine" className={textLink}>
           See all <span className="sr-only">events I manage</span>
         </Link>
       }

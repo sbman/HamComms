@@ -53,6 +53,50 @@ const bodyOf = (api: ReturnType<typeof fakeApi>, method: string, path: string) =
   );
 
 describe('profile details (FR-7)', () => {
+  it('FR-7.17 FR-7.18 four sections; the sign-in email only under Security and data', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ email: 'parker@example.org' })),
+      'GET /api/v1/profile': json({ profile: profile() }),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/event-admin': json({ error: { code: 'NOT_FOUND', message: 'x' } }, 404),
+      'GET /api/v1/auth/email-change': json({ pending: null }),
+    });
+    const { router, unmount } = renderApp('/profile');
+    const keys = await screen.findByRole('group', { name: 'Profile sections' });
+    expect(
+      within(keys)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['F1Details', 'F2Gear', 'F3Location and search', 'F4Security and data']);
+    await screen.findByLabelText('Full name');
+    expect(screen.queryByText('parker@example.org')).toBeNull();
+    expect(screen.queryByLabelText('Email (sign-in)')).toBeNull();
+
+    await userEvent.click(within(keys).getByRole('link', { name: /Security and data/ }));
+    expect(router.state.location.pathname).toBe('/profile/security');
+    expect(await screen.findByRole('region', { name: 'Your data' })).toBeInTheDocument();
+    expect(screen.getAllByText('parker@example.org').length).toBeGreaterThan(0);
+    unmount();
+
+    renderApp('/profile/location');
+    expect(await screen.findByRole('region', { name: 'Location and search' })).toBeInTheDocument();
+  });
+
+  it('FR-7.17 Event Organizers have Details and Security and data', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ kind: 'organizer', callsign: null })),
+      'GET /api/v1/profile': json({ profile: profile({ kind: 'organizer', callsign: null }) }),
+      'GET /api/v1/settings': settings,
+    });
+    renderApp('/profile');
+    const keys = await screen.findByRole('group', { name: 'Profile sections' });
+    expect(
+      within(keys)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['F1Details', 'F2Security and data']);
+  });
+
   it('FR-7.5 FR-7.9 an operator edits their details and contact-sharing choice', async () => {
     const api = fakeApi({
       ...signedInAs(testUser()),

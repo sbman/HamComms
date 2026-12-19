@@ -67,10 +67,14 @@ export function Tag({
   );
 }
 
-/** The viewer's part in an event, in words (FR-1.18, FR-1.5). */
+/** What connects the viewer to an event, in words (FR-1.18, FR-1.5, FR-19.6). */
 function roleText(event: EventSummary): string | null {
-  if (event.myRoles.includes('owner')) return 'You run this';
+  if (event.myRoles.includes('owner'))
+    return event.ownerGroup ? 'Your group runs this' : 'You run this';
   if (event.myRoles.includes('coordinator')) return 'You coordinate';
+  if (event.myRoles.includes('organizer')) return 'You’re its Event Organizer';
+  if (event.assigned) return 'You’re assigned';
+  if (event.myRequest && event.myRequest.status !== 'withdrawn') return 'You asked to work this';
   return null;
 }
 

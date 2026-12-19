@@ -36,6 +36,7 @@ export function eventSummary(overrides: Partial<EventSummary> = {}): EventSummar
     ownerGroup: null,
     visibleGroup: null,
     invited: false,
+    assigned: false,
     distanceKm: null,
     openPositions: 0,
     gearNeeded: [],

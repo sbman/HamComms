@@ -27,7 +27,11 @@ import { GroupsPage } from './pages/groups/GroupsPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
-import { ProfileDetailsPage } from './pages/profile/ProfileDetailsPage.tsx';
+import {
+  ProfileDetailsPage,
+  ProfileLocationPage,
+  ProfileSecurityPage,
+} from './pages/profile/ProfileDetailsPage.tsx';
 import { EventAdminPage } from './pages/profile/EventAdminPage.tsx';
 import { ProfileLayout } from './pages/profile/ProfileLayout.tsx';
 import { EventDocumentPage } from './pages/events/EventDocumentPage.tsx';
@@ -46,8 +50,9 @@ import { TeamPage } from './pages/events/TeamPage.tsx';
 import { MyAssignmentPage } from './pages/assignments/MyAssignmentPage.tsx';
 import { EventOverviewPage } from './pages/events/EventOverviewPage.tsx';
 import { EventRequestPage } from './pages/events/EventRequestPage.tsx';
-import { EventsPage } from './pages/events/EventsPage.tsx';
-import { ManagePage } from './pages/events/ManagePage.tsx';
+import { EventSearchPage } from './pages/events/EventSearchPage.tsx';
+import { EventsLayout, EventsStart, MovedTo } from './pages/events/EventsLayout.tsx';
+import { MyEventsPage } from './pages/events/MyEventsPage.tsx';
 import { StationsPage } from './pages/events/StationsPage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
@@ -132,7 +137,17 @@ export const routes: RouteObject[] = [
               { path: 'reports', element: <ReportsPage /> },
               { path: 'reports/:reportId', element: <ReportPage /> },
               { path: 'reports/:reportId/edit', element: <EditReportPage /> },
-              { path: 'events', element: <EventsPage /> },
+              // FR-19.5: one Events page with three tabs.
+              {
+                path: 'events',
+                element: <EventsLayout />,
+                children: [
+                  { index: true, element: <EventsStart /> },
+                  { path: 'mine', element: <MyEventsPage /> },
+                  { path: 'calendar', element: <CalendarPage /> },
+                  { path: 'search', element: <EventSearchPage /> },
+                ],
+              },
               {
                 path: 'events/new',
                 lazy: async () => {
@@ -165,20 +180,20 @@ export const routes: RouteObject[] = [
                   { path: 'reports/new', element: <NewReportPage /> },
                 ],
               },
-              {
-                path: 'calendar',
-                element: <CalendarPage />,
-              },
+              // The calendar's and the managed-events list's old addresses (FR-19.5).
+              { path: 'calendar', element: <MovedTo to="/events/calendar" /> },
+              { path: 'manage', element: <MovedTo to="/events/mine" /> },
               {
                 path: 'profile',
                 element: <ProfileLayout />,
                 children: [
                   { index: true, element: <ProfileDetailsPage /> },
                   { path: 'gear', element: <GearPage /> },
+                  { path: 'location', element: <ProfileLocationPage /> },
+                  { path: 'security', element: <ProfileSecurityPage /> },
                   { path: 'event-admin', element: <EventAdminPage /> },
                 ],
               },
-              { path: 'manage', element: <ManagePage /> },
               { path: 'groups', element: <GroupsPage /> },
               {
                 path: 'groups/new',
