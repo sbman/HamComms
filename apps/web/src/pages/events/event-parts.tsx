@@ -15,6 +15,7 @@ import {
   type EventSummary,
   type GroupRef,
   type PlaceMatch,
+  type StaffAssignment,
 } from '@hamcomms/shared';
 import { useState, type ReactNode } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
@@ -137,6 +138,21 @@ export function EventCard({
       )}
     </Panel>
   );
+}
+
+/** FR-11.9: marks a helper who isn't on HamComms. */
+export function NotOnHamComms() {
+  return <Tag>Not on HamComms</Tag>;
+}
+
+/** FR-11.11: a helper's gear and notes, when the viewer may see them. */
+export function HelperDetails({ helper }: { helper: StaffAssignment['helper'] }) {
+  const parts = [
+    helper?.gear?.length ? `Brings: ${helper.gear.join(', ')}` : null,
+    helper?.notes ?? null,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <span className="text-sm text-text-soft">{parts.join(' · ')}</span>;
 }
 
 /** A titled section of an event page: a section panel (NFR-1.7). */

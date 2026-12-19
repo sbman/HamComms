@@ -4,6 +4,9 @@ import type {
   GroupDetail,
   GroupMemberView,
   GroupSummary,
+  HelperHistoryEntry,
+  HelperMatchView,
+  HelperView,
 } from '@hamcomms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
@@ -145,4 +148,44 @@ export function membershipText(group: GroupSummary): string | null {
   const m = group.myMembership;
   if (!m) return null;
   return m.status === 'active' ? MEMBERSHIP_TEXT.active[m.role] : MEMBERSHIP_TEXT[m.status];
+}
+
+/** A group's helpers who aren't on HamComms (FR-11.8, FR-11.9). */
+export function useHelpers(groupId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...groupKey(groupId), 'helpers'],
+    enabled,
+    queryFn: async ({ signal }) =>
+      (await api<{ helpers: HelperView[] }>(`/api/v1/groups/${groupId}/helpers`, { signal }))
+        .helpers,
+  });
+}
+
+/** FR-11.12: where a helper has worked. */
+export function useHelperHistory(groupId: string, helperId: string | null) {
+  return useQuery({
+    queryKey: [...groupKey(groupId), 'helpers', helperId, 'history'],
+    enabled: helperId !== null,
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ entries: HelperHistoryEntry[] }>(
+          `/api/v1/groups/${groupId}/helpers/${helperId}/history`,
+          { signal },
+        )
+      ).entries,
+  });
+}
+
+/** FR-14.7: new members who may be the group's helpers, for its Group Managers. */
+export function useHelperMatches(groupId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...groupKey(groupId), 'helper-matches'],
+    enabled,
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ matches: HelperMatchView[] }>(`/api/v1/groups/${groupId}/helper-matches`, {
+          signal,
+        })
+      ).matches,
+  });
 }

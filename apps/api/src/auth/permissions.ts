@@ -187,6 +187,14 @@ export const can = {
   viewGroupMembers: (actor: Actor, groupId: string) =>
     actor.isAdmin || (actor.groupIds ?? []).includes(groupId),
 
+  /** FR-11.8: a group's Group Managers, and Administrators, keep its helpers. */
+  manageHelpers: (actor: Actor, groupId: string) =>
+    actor.isAdmin || (actor.managedGroupIds ?? []).includes(groupId),
+
+  /** FR-11.9: a group's members, and Administrators, see its helpers. */
+  viewHelpers: (actor: Actor, groupId: string) =>
+    actor.isAdmin || (actor.groupIds ?? []).includes(groupId),
+
   /** FR-13.7: event managers write an event-level report. */
   writeEventReport: (actor: Actor, eventId: string) => manages(actor, eventId),
 

@@ -1,4 +1,5 @@
 import type { EventSchedule } from '@hamcomms/shared';
+import { HelperDetails, NotOnHamComms } from './event-parts.tsx';
 import { useState, type ReactNode } from 'react';
 import {
   Button,
@@ -215,8 +216,17 @@ export function ScheduleView({ schedule: data }: { schedule: EventSchedule }) {
                       head={['Operator', 'Callsign', 'Hours', 'Phone', 'Email']}
                     >
                       {s.operators.map((o) => (
-                        <tr key={o.userId + o.startsAt}>
-                          <td className={td}>{o.fullName}</td>
+                        <tr key={(o.userId ?? o.helper?.id) + o.startsAt}>
+                          <td className={td}>
+                            {o.fullName}
+                            {o.helper && (
+                              <>
+                                {' '}
+                                <NotOnHamComms />
+                              </>
+                            )}
+                            <HelperDetails helper={o.helper} />
+                          </td>
                           <td className={`${td} font-readout`}>{o.callsign}</td>
                           <td className={`${td} font-readout whitespace-nowrap`}>
                             {hours(o.startsAt, o.endsAt, tz)}

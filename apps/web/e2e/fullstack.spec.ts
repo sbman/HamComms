@@ -799,7 +799,7 @@ test('FR-1.13 an Administrator previews roles with live and sample data, in both
 
   const banner = page.getByRole('region', { name: 'Role preview' });
   await expect(banner).toContainText('Event Organizer of Ridgeline 100K · Live data · read-only');
-  await expect(page).toHaveURL(/\/events$/);
+  await expect(page).toHaveURL(/\/events(\/mine|\/search)?$/);
   await expect(page.getByRole('link', { name: 'Ridgeline 100K' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Canyon Rim 50' })).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -1195,4 +1195,23 @@ test('FR-17.17 an Administrator verifies a club with its representative and appr
   await expect(page.getByText('Approved; the applicant has been emailed.')).toBeVisible();
   await page.getByRole('link', { name: 'Canyon Valley ARC' }).first().click();
   await expect(page.getByText('Verified club').first()).toBeVisible();
+});
+
+test('FR-11.8 FR-11.9 a club’s Group Manager sees its helpers who aren’t on HamComms', async ({
+  page,
+}) => {
+  await signInWithForm(page, SEEDED.eventAdmin);
+  await page.goto('/groups/mine');
+  await page
+    .getByRole('list', { name: 'Your groups' })
+    .getByRole('link', { name: 'Ridgeline Amateur Radio Club' })
+    .click();
+  const panel = page.getByRole('region', { name: 'Helpers not on HamComms' });
+  const helpers = panel.getByRole('list', { name: /Helpers of/ });
+  await expect(helpers).toContainText('Jordan Helper');
+  await expect(helpers).toContainText('Brings: Deep-cycle battery');
+  await expect(panel.getByRole('button', { name: 'Add a helper' })).toBeVisible();
+  await panel.getByRole('button', { name: /^History/ }).click();
+  await expect(panel.getByText('No events yet.')).toBeVisible();
+  await expectAccessible(page);
 });

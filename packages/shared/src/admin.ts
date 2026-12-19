@@ -57,6 +57,7 @@ export const AUDIT_ENTITY_LABELS = {
   'club-application': 'Club application',
   'invitation-request': 'Invitation request',
   'member-report': 'Report to Administrators',
+  helper: 'Helper',
 } as const;
 export type AuditEntityType = keyof typeof AUDIT_ENTITY_LABELS;
 

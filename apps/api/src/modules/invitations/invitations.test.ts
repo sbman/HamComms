@@ -126,6 +126,20 @@ describe('invitations (FR-3)', () => {
     });
   });
 
+  it('FR-7.19 an Event Organizer may give a callsign when accepting, which must be free', async () => {
+    const event = await createEvent(t.db, 'Test Event', adminId);
+    await createUser(t.db, { callsign: 'N0TAKEN' });
+    await invite(admin, { emails: ['org2@example.org'], role: 'organizer', eventIds: [event.id] });
+    const token = tokenFromEmail(t.emails.at(-1));
+    const base = { token, password: 'a-good-long-password', fullName: 'Oakley Organizer' };
+    const refused = await accept({ ...base, callsign: 'N0TAKEN' });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.fields).toHaveProperty('callsign');
+    const ok = await accept({ ...base, callsign: 'n0org' });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json().user).toMatchObject({ kind: 'organizer', callsign: 'N0ORG' });
+  });
+
   it('FR-7.3 the T-shirt size comes from the organization’s list, offered with the invitation', async () => {
     await invite(admin, { emails: ['new.op@example.org'], role: 'operator' });
     const token = tokenFromEmail(t.emails[0]);

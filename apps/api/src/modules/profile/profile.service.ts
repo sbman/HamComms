@@ -72,8 +72,8 @@ export function toProfile(user: User, previous: string[] = []): Profile {
 }
 
 /** Fields only operators have; Event Organizers have no operator profile (FR-1.8). */
+// FR-7.19: Event Organizers may keep a callsign too, so it isn't listed here.
 const OPERATOR_ONLY = [
-  'callsign',
   'secondaryPhone',
   'mailingAddress',
   'tshirtSize',
@@ -123,6 +123,13 @@ export async function updateProfile(
     if (!tshirtSizes.includes(updates.tshirtSize)) {
       throw fieldError(400, 'VALIDATION_ERROR', 'tshirtSize', 'Choose a size from the list.');
     }
+  }
+
+  // FR-7.19: only an Event Organizer's callsign may be removed.
+  if ((updates.callsign as string | null | undefined) === '') {
+    if (user.kind === 'operator')
+      throw fieldError(400, 'VALIDATION_ERROR', 'callsign', 'Enter your callsign.');
+    updates.callsign = null;
   }
 
   // FR-7.2: callsigns are unique.

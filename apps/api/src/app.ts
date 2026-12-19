@@ -25,6 +25,7 @@ import { frequencyRoutes } from './modules/frequencies/frequencies.routes.ts';
 import { gearRoutes } from './modules/gear/gear.routes.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
 import { invitationRoutes } from './modules/invitations/invitations.routes.ts';
+import { importRoutes } from './modules/invitations/import.routes.ts';
 import { operatorRoutes } from './modules/operators/operators.routes.ts';
 import { profileRoutes } from './modules/profile/profile.routes.ts';
 import { eventFileRoutes } from './modules/events/files.routes.ts';
@@ -32,6 +33,7 @@ import { createNominatimGeocoder, noGeocoder, type Geocoder } from './places/geo
 import { placeRoutes } from './modules/places/places.routes.ts';
 import { eventTypeRoutes } from './modules/event-types/event-types.routes.ts';
 import { clubRoutes } from './modules/groups/clubs.routes.ts';
+import { helperRoutes } from './modules/helpers/helpers.routes.ts';
 import { createLicenceSources } from './modules/invitation-requests/requests.jobs.ts';
 import { invitationRequestRoutes } from './modules/invitation-requests/requests.routes.ts';
 import { privacyRoutes } from './modules/privacy/privacy.routes.ts';
@@ -178,6 +180,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(mfaRoutes, { ...routeDeps, prefix: '/auth' });
       await v1.register(emailChangeRoutes, { ...routeDeps, prefix: '/auth' });
       await v1.register(invitationRoutes, { ...routeDeps, prefix: '/invitations' });
+      await v1.register(importRoutes, { ...routeDeps, prefix: '/invitations' });
       await v1.register(userRoutes, { ...routeDeps, prefix: '/users' });
       await v1.register(eventRoutes, { ...routeDeps, prefix: '/events' });
       await v1.register(eventOwnershipRoutes, { ...routeDeps, prefix: '/events' });
@@ -186,6 +189,7 @@ export async function buildApp(deps: AppDeps) {
       await v1.register(eventTypeRoutes, routeDeps);
       await v1.register(groupRoutes, routeDeps);
       await v1.register(clubRoutes, routeDeps);
+      await v1.register(helperRoutes, routeDeps);
       await v1.register(invitationRequestRoutes, { ...routeDeps, requestDeps });
       await v1.register(publicRoutes, routeDeps);
       await v1.register(privacyRoutes, routeDeps);

@@ -199,6 +199,9 @@ export const invitations = pgTable(
     approvedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     /** FR-3.13: a group the new member joins on accepting. */
     groupId: uuid().references((): AnyPgColumn => groups.id, { onDelete: 'set null' }),
+    /** FR-16.2: the name and callsign from an import, offered when accepting. */
+    fullName: text(),
+    callsign: text(),
     ...timestamps,
   },
   (t) => [

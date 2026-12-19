@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.16 (Draft)
+**Version:** 2.17 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -30,6 +30,7 @@
 | 2.14 | 2026-12-19 | Section keys (owner request): FR-22.12 Home's keys (Home, My History, Invite People) with the chosen part shown underneath, and Reports no longer linked from Home; FR-17.23 the Groups page's keys (My Groups, Find Groups, New Group); FR-17.16 a club is applied for by creating a group first, then applying to make it a verified club; NFR-1.8 section keys keep two-line labels inside the key, lined up with one-line keys. |
 | 2.15 | 2026-12-19 | FR-22.10: the phone's bottom bar is Home, Events, Groups and Reports (Home and Events for Event Organizers); Profile is in the top bar's profile menu. |
 | 2.16 | 2026-12-19 | NFR-1.9: on screens narrower than 640 px the signed-in top bar stays on one row with the account menu at the right; the theme choice moves into the account menu; menus opened from the top bar stay on screen (owner request, found on a Pixel 3). |
+| 2.17 | 2026-12-19 | Owner request (backlog): FR-7.19 Event Organizers may add an optional callsign; FR-11.8–FR-11.13 helpers who aren't on HamComms, kept by groups and assigned to stations; FR-14.7 their history moved to a new member after a Group Manager confirms; FR-11.2 event managers can assign the event's managers, themselves included, without a request; FR-16.2 Administrators import people from CSV and invite them (now a Should). |
 
 ---
 
@@ -277,6 +278,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-7.16 | When a member whose licence class is a U.S. class changes their callsign, the system shall check the new callsign against the U.S. licence data as FR-18.4 does, record the outcome and each lookup in the audit log, and show it to Administrators with the member's callsign history. The check shall never block or undo the change. | S |
 | FR-7.17 | The profile shall be divided into four sections, switched like the other section keys: **Details** (contact and operator details, and the Event Administrator role or its upgrade), **Gear**, **Location and search** (home location, distance units, and appearing in the operator search) and **Security and data** (sign-in email, password, two-step sign-in, downloading your data, closing your account, and reporting a member). | S |
 | FR-7.18 | The sign-in email shall appear once on a member's own profile, in Security and data, where it is changed (FR-7.5); the Details form shall not repeat it. | S |
+| FR-7.19 | Event Organizers, who join by invitation only and need no callsign, may add a callsign if they have one: optionally when accepting their invitation and in their profile, under the same rules as operators' callsigns (FR-7.2, FR-7.14–FR-7.15), without a licence check. | S |
 
 ### 6.1 Gear Inventory
 
@@ -359,12 +361,18 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-11.1 | An event manager shall be able to view, for the event, all requests including requested stations, availability windows, and the gear each operator offered. | M |
-| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may assign operators who asked to work the event (an invited member accepts by asking), and active members of the groups the manager manages or belongs to even without a request; anyone else must be invited to the event first (FR-4.20). Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
+| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may assign operators who asked to work the event (an invited member accepts by asking), the event's own managers (its Event Administrator and Event Coordinators, themselves included), active members of the groups the manager manages or belongs to even without a request, and helpers who aren't on HamComms (FR-11.8); anyone else must be invited to the event first (FR-4.20). Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
 | FR-11.3 | The system shall show, for each station, whether its slots are filled for all of its open hours, highlight stations that are understaffed, and list the times each station still needs operators and how many. | M |
 | FR-11.4 | The system shall warn the event manager when assigning an operator to overlapping shifts (in any event) or to a time outside the operator's stated availability. When filling a time, the system shall offer each operator's hours cut to their stated availability. | S |
 | FR-11.5 | The system shall show each operator their assignments, including station, location, opening/closing times, required gear, and links to the event documentation. | M |
 | FR-11.6 | The system should notify operators by email when they are assigned, unassigned, or moved, and when event or station details change for an event they are assigned to. | S |
 | FR-11.7 | An event manager should be able to send an email message to all operators assigned to an event, or all operators who requested it. | S |
+| FR-11.8 | Group Managers of a group, and Administrators, shall be able to keep a list of **helpers who aren't on HamComms** for the group: people who staff stations without an account, hams and non-hams alike (setting up, cleaning up, support, or operating). Each helper has a name, and optionally a callsign, a mobile phone, notes, and the gear they bring (category, description and quantity, as in FR-8.2). The form shall say to add contact details only with the person's permission. A helper's callsign can't be one a member holds. | S |
+| FR-11.9 | A group's helpers shall be visible only to its members, Administrators, and the managers of events they are assigned to, and shall always be marked **not on HamComms**. | S |
+| FR-11.10 | An event manager who manages or belongs to a helper's group shall be able to assign the helper to a station's shift like an operator (FR-11.2). A helper fills a slot and counts toward coverage (FR-11.3), and the gear they bring counts toward the station's gear coverage (FR-6.4). Overlap warnings (FR-11.4) apply to a helper's own assignments. | S |
+| FR-11.11 | Everyone who can see an event's schedule or team (FR-12.5) shall see an assigned helper's name and callsign, marked not on HamComms; a helper's phone, notes and gear shall be shown only to the event's managers and the helper's group's members. Helpers receive no email. | S |
+| FR-11.12 | A helper's assignments count as worked or no-show like an operator's (FR-14.4); helpers have their own history, seen by their group's members and Administrators. | S |
+| FR-11.13 | Removing a helper from a group shall keep their past assignments as history under their name, marked not on HamComms; their contact details and notes are deleted. Helpers are covered by the retention policy like events (FR-15). | S |
 
 ---
 
@@ -408,6 +416,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-14.4 | An event manager shall be able to mark an assignment as worked or no-show after the event. Administrators shall be able to add history entries for past events (e.g. to load historical records). | M |
 | FR-14.5 | The system should provide summary reports, such as events worked per operator per year and volunteer counts per event, for Event Administrators (their events and groups) and Administrators (everything). | C |
 | FR-14.6 | Operators should be able to add their own entries for events worked outside HamComms. These shall be shown as self-reported. | S |
+| FR-14.7 | When someone joins HamComms with the same callsign as a helper (FR-11.8), the helper's group's managers shall be asked to confirm that it is the same person; once confirmed, the helper's assignments from the last 60 days become the new member's history (and their future assignments become the member's), and the helper record is removed. Declining leaves both as they are. Members aren't told of a match until it is confirmed. | S |
 
 ---
 
@@ -444,7 +453,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-16.1 | Event Administrators should be able to export the operator, event and assignment data of the events they administer to CSV, including archived events. Administrators should be able to export all data. | S |
-| FR-16.2 | Administrators could import historical operator data from a CSV file. Imported operators shall receive invitations to activate their accounts. | C |
+| FR-16.2 | Administrators should be able to import people from a CSV file (name, email, optional callsign). A preview shall list who will be invited and who is skipped (already a member, already invited, or a row with a problem), and sending creates Operator invitations, optionally joining each person to a chosen group when they accept (FR-3.13). The import is audited. | S |
 | FR-16.3 | The system shall keep an audit log of create, update, delete, archive, unarchive, remove, transfer and suspend actions on events, stations, assignments, groups and their memberships, club applications and decisions, invitations, invitation requests, user accounts, roles and settings, and of agreement acceptances, recording the user and time. Entries older than the retention period (FR-15.9) shall be removed by a maintenance command run by whoever operates the server, since the application can't delete audit entries (TR-4.10). | M |
 | FR-16.4 | Event Administrators shall be able to view the audit log entries for the events and groups they administer. Administrators shall be able to view the whole audit log. | M |
 | FR-16.5 | Administrators should have a Usage page showing how much of the hosting plans HamComms uses: database size, stored uploads, stored backups, emails sent this month, and the numbers of members, events and groups, each against its limit where there is one. | S |

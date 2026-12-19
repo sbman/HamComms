@@ -1,4 +1,5 @@
 import { ATTENDANCE, ATTENDANCE_LABELS } from '@hamcomms/shared';
+import { HelperDetails, NotOnHamComms } from './event-parts.tsx';
 import { useState } from 'react';
 import {
   Button,
@@ -96,7 +97,14 @@ export function TeamPage() {
                       <span className="ml-2 font-readout text-accent-text">{m.callsign}</span>
                     )}
                     {m.userId === user?.id && <span className="label-caps ml-2">You</span>}
+                    {m.helper && (
+                      <>
+                        {' '}
+                        <NotOnHamComms />
+                      </>
+                    )}
                   </span>
+                  <HelperDetails helper={m.helper} />
                   <span className="font-readout text-sm">
                     {formatTime(m.startsAt, event.timeZone)}–{formatTime(m.endsAt, event.timeZone)}
                   </span>

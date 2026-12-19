@@ -309,6 +309,7 @@ describe('participation history (FR-14)', () => {
           members: [
             {
               userId: 'u2',
+              helper: null,
               fullName: 'Quinn Operator',
               callsign: 'N3OPB',
               phone: null,

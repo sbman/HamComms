@@ -49,6 +49,9 @@ interface InvitationDetails {
   events: { id: string; name: string }[];
   expiresAt: string;
   tshirtSizes: string[];
+  /** FR-16.2: from an import, offered on the profile screen. */
+  fullName?: string | null;
+  callsign?: string | null;
 }
 
 /**
@@ -255,7 +258,12 @@ const profileStepSchema = (isOperator: boolean) =>
       tshirtSize: z.string(),
     })
     .superRefine((v, ctx) => {
-      if (!isOperator) return;
+      // FR-7.19: an Event Organizer's callsign is optional, but checked when given.
+      if (!isOperator) {
+        if (v.callsign.trim() && !callsignSchema.safeParse(v.callsign).success)
+          ctx.addIssue({ code: 'custom', path: ['callsign'], message: 'Enter a valid callsign.' });
+        return;
+      }
       for (const [field, schema] of [
         ['callsign', callsignSchema],
         ['mobilePhone', phoneSchema],
@@ -303,8 +311,8 @@ function ProfileStep({
   const form = useForm<ProfileValues>({
     resolver: zodResolver(profileStepSchema(isOperator)),
     defaultValues: {
-      fullName: '',
-      callsign: '',
+      fullName: invitation.fullName ?? '',
+      callsign: invitation.callsign ?? '',
       mobilePhone: '',
       contactSharing: false,
       groupContactSharing: false,
@@ -323,7 +331,13 @@ function ProfileStep({
               ...values,
               ...(home ? { homeLocation: toHomeLocation(home) } : {}),
             }
-          : { token, password, termsVersion, fullName: values.fullName },
+          : {
+              token,
+              password,
+              termsVersion,
+              fullName: values.fullName,
+              ...(values.callsign.trim() ? { callsign: values.callsign } : {}),
+            },
       }),
     onSuccess: ({ user }) => {
       setUser(user);
@@ -358,6 +372,14 @@ function ProfileStep({
           error={errors.fullName?.message}
           {...form.register('fullName')}
         />
+        {!isOperator && (
+          <CallsignInput
+            label="Callsign (optional)"
+            hint="If you are a licensed amateur radio operator."
+            error={errors.callsign?.message}
+            {...form.register('callsign')}
+          />
+        )}
         {isOperator && (
           <>
             <CallsignInput

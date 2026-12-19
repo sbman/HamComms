@@ -3,7 +3,9 @@ import type {
   AssignmentCandidate,
   AssignmentWarning,
   GearCoverage,
+  HelperCandidate,
   RequestReview,
+  StaffAssignment,
   StaffMember,
   Staffing,
 } from '@hamcomms/shared';
@@ -15,6 +17,9 @@ import {
   gearCategories,
   gearItems,
   eventRequests,
+  groups,
+  helperGear,
+  helpers,
   eventRoles,
   groupMembers,
   events,
@@ -28,6 +33,7 @@ import {
 } from '../../db/schema/index.ts';
 import { stationHours } from '../../email/templates/staffing-emails.ts';
 import { eventAdministrators } from '../events/events.service.ts';
+import { assignableHelpersWhere, seesHelperDetails } from '../helpers/helpers.service.ts';
 import { knownIcon } from '../gear/gear.service.ts';
 import { listStations } from '../stations/stations.routes.ts';
 
@@ -78,7 +84,7 @@ function member(
   managers: Set<string>,
   assigned: boolean,
   working = true,
-): StaffMember {
+): StaffMember & { userId: string } {
   const access = can.seeContact(viewer, {
     id: person.id,
     contactSharing: person.contactSharing,
@@ -99,8 +105,9 @@ function member(
 /**
  * FR-11.2: who an event manager may assign: operators who asked to work the
  * event (an invited member accepts by asking), those already assigned to it,
- * and active members of the groups the manager manages or belongs to. Anyone
- * else is invited to the event first.
+ * active members of the groups the manager manages or belongs to, and the
+ * event's own managers (themselves included). Anyone else is invited to the
+ * event first.
  */
 export function assignableWhere(actor: Actor, eventId: string): SQL {
   const groupIds = [...(actor.groupIds ?? [])];
@@ -123,6 +130,20 @@ export function assignableWhere(actor: Actor, eventId: string): SQL {
             sql`(SELECT ${groupMembers.userId} FROM ${groupMembers} WHERE ${groupMembers.status} = 'active' AND ${inArray(groupMembers.groupId, groupIds)})`,
           )
         : undefined,
+      // FR-11.2: the event's own managers, the one assigning included: its Event
+      // Administrator (or the owning group's managers) and its Coordinators.
+      inArray(
+        users.id,
+        sql`(SELECT ${events.ownerId} FROM ${events} WHERE ${events.id} = ${eventId} AND ${events.ownerId} IS NOT NULL)`,
+      ),
+      inArray(
+        users.id,
+        sql`(SELECT ${eventRoles.userId} FROM ${eventRoles} WHERE ${eventRoles.eventId} = ${eventId} AND ${eventRoles.role} = 'coordinator')`,
+      ),
+      inArray(
+        users.id,
+        sql`(SELECT ${groupMembers.userId} FROM ${groupMembers} JOIN ${events} ON ${events.ownerGroupId} = ${groupMembers.groupId} WHERE ${events.id} = ${eventId} AND ${groupMembers.role} = 'manager' AND ${groupMembers.status} = 'active')`,
+      ),
     ),
   )!;
 }
@@ -176,6 +197,22 @@ async function gearCoverage(db: Db, eventId: string): Promise<Map<string, GearCo
     .innerJoin(gearItems, eq(gearItems.id, requestGear.gearItemId))
     .where(eq(assignments.eventId, eventId))
     .groupBy(assignments.stationId, gearItems.categoryId);
+  // FR-11.10: gear helpers bring counts too.
+  const fromHelpers = await db
+    .select({
+      stationId: assignments.stationId,
+      categoryId: helperGear.categoryId,
+      quantity: sql<number>`sum(${helperGear.quantity})::int`,
+    })
+    .from(assignments)
+    .innerJoin(helperGear, eq(helperGear.helperId, assignments.helperId))
+    .where(eq(assignments.eventId, eventId))
+    .groupBy(assignments.stationId, helperGear.categoryId);
+  for (const h of fromHelpers) {
+    const same = offered.find((o) => o.stationId === h.stationId && o.categoryId === h.categoryId);
+    if (same) same.quantity += h.quantity;
+    else offered.push(h);
+  }
   const result = new Map<string, GearCoverage[]>();
   for (const r of required) {
     const list = result.get(r.stationId) ?? [];
@@ -280,23 +317,67 @@ export async function loadStaffing(db: Database, viewer: Actor, event: Event): P
     .innerJoin(users, eq(users.id, assignments.userId))
     .where(eq(assignments.eventId, event.id))
     .orderBy(asc(assignments.startsAt), asc(users.fullName));
+  // FR-11.10, FR-11.11: helpers who aren't on HamComms, with their notes and gear
+  // only for the event's managers and the helper's group's members.
+  const helperRows = await db
+    .select({
+      id: assignments.id,
+      stationId: assignments.stationId,
+      startsAt: assignments.startsAt,
+      endsAt: assignments.endsAt,
+      attendance: assignments.attendance,
+      helper: helpers,
+    })
+    .from(assignments)
+    .innerJoin(helpers, eq(helpers.id, assignments.helperId))
+    .where(eq(assignments.eventId, event.id))
+    .orderBy(asc(assignments.startsAt), asc(helpers.fullName));
+  const helperGearNames = await helperGearByHelper(
+    db,
+    helperRows.map((r) => r.helper.id),
+  );
   const coverage = await gearCoverage(db, event.id);
   const assignedStations = new Map<string, string[]>();
   for (const r of rows)
     assignedStations.set(r.person.id, [...(assignedStations.get(r.person.id) ?? []), r.stationId]);
+  const helperAssignment = (r: (typeof helperRows)[number]): StaffAssignment => {
+    const details = seesHelperDetails(viewer, event.id, r.helper.groupId);
+    return {
+      id: r.id,
+      userId: null,
+      fullName: r.helper.fullName,
+      callsign: r.helper.callsign,
+      phone: details ? r.helper.mobilePhone : null,
+      email: null,
+      helper: {
+        id: r.helper.id,
+        notes: details ? r.helper.notes : null,
+        gear: details ? (helperGearNames.get(r.helper.id) ?? []) : null,
+      },
+      startsAt: r.startsAt.toISOString(),
+      endsAt: r.endsAt.toISOString(),
+      attendance: r.attendance,
+    };
+  };
   return {
     canManage,
     stations: stationList.map((s) => ({
       ...s,
-      assignments: rows
-        .filter((r) => r.stationId === s.id)
-        .map((r) => ({
-          id: r.id,
-          ...member(viewer, event.id, r.person, managers, true),
-          startsAt: r.startsAt.toISOString(),
-          endsAt: r.endsAt.toISOString(),
-          attendance: r.attendance,
-        })),
+      assignments: [
+        ...rows
+          .filter((r) => r.stationId === s.id)
+          .map((r): StaffAssignment => ({
+            id: r.id,
+            ...member(viewer, event.id, r.person, managers, true),
+            helper: null,
+            startsAt: r.startsAt.toISOString(),
+            endsAt: r.endsAt.toISOString(),
+            attendance: r.attendance,
+          })),
+        ...helperRows.filter((r) => r.stationId === s.id).map(helperAssignment),
+      ].sort(
+        (a, b) => a.startsAt.localeCompare(b.startsAt) || a.fullName.localeCompare(b.fullName),
+      ),
       gearCoverage: coverage.get(s.id) ?? [],
     })),
     requests: canManage
@@ -587,4 +668,134 @@ export async function coordinatorEmails(db: Db, eventId: string) {
       ),
     );
   return rows.map((r) => r.email);
+}
+
+/** Each helper's gear as short names ("2 × Battery"), by helper (FR-11.11). */
+async function helperGearByHelper(db: Db, helperIds: string[]) {
+  const result = new Map<string, string[]>();
+  if (helperIds.length === 0) return result;
+  const rows = await db
+    .select({
+      helperId: helperGear.helperId,
+      name: gearCategories.name,
+      description: helperGear.description,
+      quantity: helperGear.quantity,
+    })
+    .from(helperGear)
+    .innerJoin(gearCategories, eq(gearCategories.id, helperGear.categoryId))
+    .where(inArray(helperGear.helperId, helperIds))
+    .orderBy(asc(gearCategories.name));
+  for (const r of rows) {
+    const text = `${r.quantity > 1 ? `${r.quantity} × ` : ''}${r.description ?? r.name}`;
+    result.set(r.helperId, [...(result.get(r.helperId) ?? []), text]);
+  }
+  return result;
+}
+
+/**
+ * FR-11.4, FR-11.10: a helper's own overlapping assignments (helpers have no
+ * request, so overlaps are the only warning). Another event's name only when
+ * the viewer manages it too (TR-5.21).
+ */
+export async function helperWarnings(
+  db: Db,
+  viewer: Actor,
+  event: Event,
+  stationId: string,
+  shifts: Map<string, Interval>,
+  exceptAssignmentId?: string,
+): Promise<Map<string, AssignmentWarning[]>> {
+  const ids = [...shifts.keys()];
+  const result = new Map<string, AssignmentWarning[]>(ids.map((id) => [id, []]));
+  if (ids.length === 0) return result;
+  const rows = await db
+    .select({
+      helperId: assignments.helperId,
+      startsAt: assignments.startsAt,
+      endsAt: assignments.endsAt,
+      number: stations.number,
+      name: stations.name,
+      eventId: events.id,
+      eventName: events.name,
+      timeZone: events.timeZone,
+    })
+    .from(assignments)
+    .innerJoin(stations, eq(stations.id, assignments.stationId))
+    .innerJoin(events, eq(events.id, assignments.eventId))
+    .where(
+      and(
+        inArray(assignments.helperId, ids),
+        ne(assignments.stationId, stationId),
+        exceptAssignmentId ? ne(assignments.id, exceptAssignmentId) : undefined,
+      ),
+    );
+  for (const o of rows) {
+    const theirs = { start: o.startsAt, end: o.endsAt };
+    const shift = shifts.get(o.helperId!);
+    if (!shift || !overlaps(theirs, shift)) continue;
+    const mine = o.eventId === event.id || managedEventIds(viewer).has(o.eventId);
+    result.get(o.helperId!)?.push({
+      kind: 'overlap',
+      message: mine
+        ? `Already at ${twoDigits(o.number)} ${o.name}${o.eventId === event.id ? '' : ` (${o.eventName})`}, ${stationHours(theirs.start, theirs.end, o.timeZone)}.`
+        : `Already working another event, ${stationHours(theirs.start, theirs.end, event.timeZone)}.`,
+    });
+  }
+  return result;
+}
+
+/** FR-11.10: helpers of the manager's groups who could work a station. */
+export async function helperCandidates(
+  db: Database,
+  viewer: Actor,
+  event: Event,
+  station: StationRow,
+  wanted: Interval,
+): Promise<HelperCandidate[]> {
+  const rows = await db
+    .select({
+      id: helpers.id,
+      fullName: helpers.fullName,
+      callsign: helpers.callsign,
+      groupName: groups.name,
+    })
+    .from(helpers)
+    .leftJoin(groups, eq(groups.id, helpers.groupId))
+    .where(assignableHelpersWhere(viewer))
+    .orderBy(asc(helpers.fullName));
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const needed = await db
+    .select({ categoryId: stationGear.categoryId, name: gearCategories.name })
+    .from(stationGear)
+    .innerJoin(gearCategories, eq(gearCategories.id, stationGear.categoryId))
+    .where(eq(stationGear.stationId, station.id));
+  const brings = needed.length
+    ? await db
+        .select({ helperId: helperGear.helperId, categoryId: helperGear.categoryId })
+        .from(helperGear)
+        .where(inArray(helperGear.helperId, ids))
+    : [];
+  const here = await db
+    .select({ helperId: assignments.helperId })
+    .from(assignments)
+    .where(and(eq(assignments.stationId, station.id), inArray(assignments.helperId, ids)));
+  const warnings = await helperWarnings(
+    db,
+    viewer,
+    event,
+    station.id,
+    new Map(ids.map((id) => [id, wanted])),
+  );
+  return rows.map((r) => ({
+    helperId: r.id,
+    fullName: r.fullName,
+    callsign: r.callsign,
+    groupName: r.groupName,
+    warnings: warnings.get(r.id) ?? [],
+    gearMatches: needed
+      .filter((g) => brings.some((b) => b.helperId === r.id && b.categoryId === g.categoryId))
+      .map((g) => g.name),
+    assignedHere: here.some((h) => h.helperId === r.id),
+  }));
 }

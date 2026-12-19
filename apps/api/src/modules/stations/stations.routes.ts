@@ -337,7 +337,7 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         const dropped = adjusted.filter((a) => a.next === null);
         for (const a of dropped) {
           await tx.delete(assignments).where(eq(assignments.id, a.id));
-          await syncRequestStatus(tx, event.id, a.userId);
+          if (a.userId) await syncRequestStatus(tx, event.id, a.userId);
         }
         await tx.delete(stationGear).where(eq(stationGear.stationId, stationId));
         const gear = gearRows(stationId, request.body);

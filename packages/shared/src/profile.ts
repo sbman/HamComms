@@ -108,7 +108,8 @@ export const optionalPhone = z
  */
 export const profileUpdateSchema = z.object({
   fullName: fullNameSchema.optional(),
-  callsign: callsignSchema.optional(),
+  /** Empty clears it: allowed for Event Organizers, whose callsign is optional (FR-7.19). */
+  callsign: z.union([callsignSchema, z.literal('')]).optional(),
   mobilePhone: optionalPhone.optional(),
   secondaryPhone: optionalPhone.optional(),
   mailingAddress: optionalText(500).optional(),

@@ -60,11 +60,18 @@ const scheduleSchema = z.object({
       isNetControl: z.boolean(),
       operators: z.array(
         z.object({
-          userId: z.string(),
+          userId: z.string().nullable(),
           fullName: z.string(),
           callsign: z.string().nullable(),
           phone: z.string().nullable(),
           email: z.string().nullable(),
+          helper: z
+            .object({
+              id: z.string(),
+              notes: z.string().nullable(),
+              gear: z.array(z.string()).nullable(),
+            })
+            .nullable(),
           startsAt: z.string(),
           endsAt: z.string(),
         }),
@@ -205,7 +212,7 @@ export const scheduleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db
         for (const o of s.operators)
           rows.push([
             ...station,
-            o.fullName,
+            o.helper ? `${o.fullName} (not on HamComms)` : o.fullName,
             o.callsign,
             local(o.startsAt, tz),
             local(o.endsAt, tz),

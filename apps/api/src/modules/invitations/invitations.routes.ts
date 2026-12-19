@@ -25,6 +25,7 @@ import {
   users,
 } from '../../db/schema/index.ts';
 import { currentAgreement } from '../../auth/standing.ts';
+import { noteHelperMatch } from '../helpers/helpers.service.ts';
 import { roundCoordinate } from '../profile/profile.service.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { authRateLimit, type RouteDeps } from '../../lib/deps.ts';
@@ -319,6 +320,9 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             expiresAt: z.string(),
             /** For the T-shirt size choice on the profile screen (FR-7.3). */
             tshirtSizes: z.array(z.string()),
+            /** FR-16.2: from an import, offered on the profile screen. */
+            fullName: z.string().nullable(),
+            callsign: z.string().nullable(),
           }),
           404: errorResponseSchema,
         },
@@ -337,6 +341,8 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         organizationName,
         events: eventsById.get(invitation.id) ?? [],
         expiresAt: invitation.expiresAt.toISOString(),
+        fullName: invitation.fullName,
+        callsign: invitation.callsign,
       };
     },
   );
@@ -426,7 +432,9 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         .where(eq(sql`lower(${users.email})`, invitation.email.toLowerCase()));
       if (taken)
         throw conflict('An account with this email address already exists. Sign in instead.');
-      if (isOperator && callsign) {
+      // FR-7.2, FR-7.19: a callsign, required for operators and optional for Event
+      // Organizers, is unique.
+      if (callsign) {
         const [sameCallsign] = await db
           .select({ id: users.id })
           .from(users)
@@ -464,7 +472,7 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
             kind: isOperator ? 'operator' : 'organizer',
             isAdmin: invitation.role === 'administrator',
             fullName,
-            callsign: isOperator ? callsign : null,
+            callsign: callsign || null,
             mobilePhone: isOperator ? mobilePhone : null,
             contactSharing: isOperator ? (contactSharing ?? false) : false,
             groupContactSharing: isOperator ? (groupContactSharing ?? false) : false,
@@ -539,6 +547,8 @@ export const invitationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, de
         return created;
       });
 
+      // FR-14.7: a helper's callsign? Their group's managers are asked to confirm.
+      await noteHelperMatch(deps, user);
       // FR-3.8: active immediately; sign the new user in.
       const sessionUser = await signIn(db, config, request, reply, user);
       return reply.status(201).send({ user: sessionUser });

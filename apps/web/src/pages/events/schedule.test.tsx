@@ -116,6 +116,7 @@ const schedule = (manage: boolean): EventSchedule => ({
       operators: [
         {
           userId: 'u1',
+          helper: null,
           fullName: 'Quinn Operator',
           callsign: 'N3OPB',
           phone: '555-0102',

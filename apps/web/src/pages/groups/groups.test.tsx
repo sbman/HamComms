@@ -106,6 +106,66 @@ describe('the group directory (FR-17.8)', () => {
 });
 
 describe('a group’s page (FR-17.5–FR-17.12)', () => {
+  it('FR-11.8 FR-11.9 FR-14.7 Group Managers add helpers and confirm a match; members see helpers', async () => {
+    const manager = {
+      myMembership: { role: 'manager' as const, status: 'active' as const, notifyEvents: false },
+      permissions: { manage: true, administer: false, viewMembers: true },
+    };
+    const api = fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({ group: detail(manager) }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+      [`GET /api/v1/groups/${GROUP_ID}/members`]: json({ members: [] }),
+      [`GET /api/v1/groups/${GROUP_ID}/helpers`]: json({
+        helpers: [
+          {
+            id: 'h1',
+            fullName: 'Jordan Helper',
+            callsign: 'N0HELP',
+            mobilePhone: '(555) 010-0190',
+            notes: 'Sets up the canopy.',
+            gear: [{ categoryId: 'c1', categoryName: 'Battery', description: null, quantity: 2 }],
+          },
+        ],
+      }),
+      [`GET /api/v1/groups/${GROUP_ID}/helper-matches`]: json({
+        matches: [
+          {
+            id: 'm1',
+            helper: { id: 'h1', fullName: 'Jordan Helper', callsign: 'N0HELP' },
+            member: { id: 'u9', fullName: 'Jordan Newmember', callsign: 'N0HELP' },
+            createdAt: '2026-12-19T00:00:00.000Z',
+          },
+        ],
+      }),
+      [`POST /api/v1/groups/${GROUP_ID}/helper-matches/m1`]: json({ moved: 1 }),
+      [`POST /api/v1/groups/${GROUP_ID}/helpers`]: json({ id: 'h2' }, 201),
+      'GET /api/v1/gear-categories': json({ categories: [] }),
+    });
+    const { container } = renderApp(`/groups/${GROUP_ID}`);
+    const panel = await screen.findByRole('region', { name: 'Helpers not on HamComms' });
+    const list = await within(panel).findByRole('list', { name: /Helpers of/ });
+    expect(list).toHaveTextContent('Jordan Helper');
+    expect(list).toHaveTextContent('Brings: 2 × Battery');
+    await expectNoAxeViolations(container);
+
+    await userEvent.click(await within(panel).findByRole('button', { name: /Same person/ }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'POST', '/helper-matches/m1')).toEqual({ confirm: true }),
+    );
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Add a helper' }));
+    const form = within(panel).getByRole('form', { name: 'Add a helper' });
+    await userEvent.type(within(form).getByLabelText('Name'), 'Casey Setup');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add helper' }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'POST', `/groups/${GROUP_ID}/helpers`)).toMatchObject({
+        fullName: 'Casey Setup',
+        gear: [],
+      }),
+    );
+  });
+
   it('FR-17.22 a team’s Group Manager finds becoming a verified club at the top of the page', async () => {
     const manager = {
       myMembership: { role: 'manager' as const, status: 'active' as const, notifyEvents: false },

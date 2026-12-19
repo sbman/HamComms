@@ -24,6 +24,7 @@ import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
 import { EventCard, Section } from '../events/event-parts.tsx';
 import { ClubApplicationForm, GroupForm } from './group-forms.tsx';
+import { HelpersPanel } from './HelpersPanel.tsx';
 import { VerifiedClubTag } from './group-parts.tsx';
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'That didn’t work.');
@@ -680,6 +681,12 @@ export function GroupPage() {
           <MembersSection group={g} />
           {g.permissions.manage && g.myMembership?.role === 'manager' && (
             <MessageSection group={g} />
+          )}
+          {/* FR-11.9: members (and Administrators) see the group's helpers. */}
+          {(g.permissions.manage ||
+            g.permissions.administer ||
+            g.myMembership?.status === 'active') && (
+            <HelpersPanel group={g} canManage={g.permissions.manage || g.permissions.administer} />
           )}
           {g.permissions.manage && <ManageSection group={g} />}
           {g.permissions.administer && <AdministrationSection group={g} />}

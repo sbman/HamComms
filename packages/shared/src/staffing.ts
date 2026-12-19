@@ -30,9 +30,19 @@ const shiftRule = (v: { startsAt: string | null; endsAt: string | null }, ctx: z
 };
 
 /** Assign an operator to a station, for all or part of its window (FR-11.2). */
+/** A member (`userId`) or a helper who isn't on HamComms (`helperId`, FR-11.10): exactly one. */
 export const assignSchema = z
-  .object({ stationId: z.uuid(), userId: z.uuid(), ...shiftFields })
-  .superRefine(shiftRule);
+  .object({
+    stationId: z.uuid(),
+    userId: z.uuid().optional(),
+    helperId: z.uuid().optional(),
+    ...shiftFields,
+  })
+  .superRefine(shiftRule)
+  .refine((v) => !!v.userId !== !!v.helperId, {
+    path: ['userId'],
+    error: 'Choose one person to assign.',
+  });
 
 /** Move an assignment to another station, or change its hours (FR-11.2). */
 export const updateAssignmentSchema = z
@@ -73,7 +83,8 @@ export interface AssignmentWarning {
 
 /** A person as event managers see them, with full contact details (FR-7.7). */
 export interface StaffMember {
-  userId: string;
+  /** Null for a helper who isn't on HamComms (FR-11.10). */
+  userId: string | null;
   fullName: string;
   callsign: string | null;
   /** Present only when the viewer may see them (TR-5.11). */
@@ -83,6 +94,11 @@ export interface StaffMember {
 
 export interface StaffAssignment extends StaffMember {
   id: string;
+  /**
+   * FR-11.11: a helper who isn't on HamComms. Their notes and gear are given
+   * only to the event's managers and the helper's group's members (null otherwise).
+   */
+  helper: { id: string; notes: string | null; gear: string[] | null } | null;
   /** Marked after the event (FR-14.4); null until then. */
   attendance: Attendance | null;
   /** The hours they work (UTC ISO), within the station's window. */
@@ -106,6 +122,8 @@ export interface StaffedStation extends Station {
 
 /** A request as event managers review it (FR-11.1). */
 export interface RequestReview extends StaffMember {
+  /** Always a member. */
+  userId: string;
   id: string;
   availability: Availability;
   status: RequestStatus;
@@ -136,6 +154,8 @@ export interface Staffing {
 
 /** Someone who could be assigned to a station, with what the manager should know (FR-11.2, FR-11.4, FR-6.5). */
 export interface AssignmentCandidate extends StaffMember {
+  /** Always a member. */
+  userId: string;
   /** Their request for this event, if any. */
   request: {
     id: string;
@@ -186,7 +206,9 @@ export interface EventTeam {
     opensAt: string;
     closesAt: string;
     slots: number;
-    members: (StaffMember & Shift & { assignmentId: string; attendance: Attendance | null })[];
+    members: (StaffMember &
+      Shift &
+      Pick<StaffAssignment, 'helper'> & { assignmentId: string; attendance: Attendance | null })[];
   }[];
 }
 
@@ -373,7 +395,7 @@ export interface EventSchedule {
     slots: number;
     notes: string | null;
     isNetControl: boolean;
-    operators: (StaffMember & Shift)[];
+    operators: (StaffMember & Shift & Pick<StaffAssignment, 'helper'>)[];
     /** Required gear against what was offered; event managers only (FR-12.7). */
     gear: GearCoverage[] | null;
   }[];

@@ -5,6 +5,7 @@ import type { Database } from '../../db/client.ts';
 import { callsignChanges, users, type User } from '../../db/schema/index.ts';
 import type { EmailMessage } from '../../email/mailer.ts';
 import { callsignChangedEmail } from '../../email/templates/request-emails.ts';
+import { noteHelperMatch } from '../helpers/helpers.service.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { checkLicence, type LicenceSource } from '../../licences/licences.ts';
 
@@ -27,6 +28,8 @@ export async function recordCallsignChange(
   by: Who,
 ): Promise<void> {
   const { db, config, sendEmail } = deps;
+  // FR-14.7: a callsign a helper has (including a first one, FR-7.19) is offered as a match.
+  if (after.callsign && before.callsign !== after.callsign) await noteHelperMatch(deps, after);
   if (!before.callsign || !after.callsign || before.callsign === after.callsign) return;
   const [change] = await db
     .insert(callsignChanges)

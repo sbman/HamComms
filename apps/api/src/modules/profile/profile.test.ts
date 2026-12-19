@@ -103,22 +103,37 @@ describe('profiles (FR-7)', () => {
     expect((await get(me)).json().profile.email).toBe(user.email);
   });
 
-  it('FR-1.8 ignores operator-only fields for Event Organizers', async () => {
+  it('FR-1.8 FR-7.19 ignores operator-only fields for Event Organizers, but keeps a callsign', async () => {
     const me = await signIn(t.app, (await createUser(t.db, { kind: 'organizer' })).email);
 
     const res = await patch(me, {
       fullName: 'Oakley Organizer',
-      callsign: 'N0PE',
+      callsign: 'n0pe',
       tshirtSize: 'M',
       mobilePhone: '(555) 010-0177',
     });
 
     expect(res.json().profile).toMatchObject({
       fullName: 'Oakley Organizer',
-      callsign: null,
+      callsign: 'N0PE',
       tshirtSize: null,
       mobilePhone: '(555) 010-0177',
     });
+    // FR-7.19: an Event Organizer may remove it again.
+    expect((await patch(me, { callsign: '' })).json().profile.callsign).toBeNull();
+  });
+
+  it('FR-7.19 FR-7.2 an Event Organizer’s callsign is unique; operators can’t remove theirs', async () => {
+    await createUser(t.db, { callsign: 'N0TAKEN' });
+    const organizer = await signIn(t.app, (await createUser(t.db, { kind: 'organizer' })).email);
+    const taken = await patch(organizer, { callsign: 'N0TAKEN' });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().error.fields).toHaveProperty('callsign');
+
+    const operator = await signIn(t.app, (await createUser(t.db, { callsign: 'N0MINE' })).email);
+    const cleared = await patch(operator, { callsign: '' });
+    expect(cleared.statusCode).toBe(400);
+    expect(cleared.json().error.fields).toHaveProperty('callsign');
   });
 
   it('validates phone numbers', async () => {

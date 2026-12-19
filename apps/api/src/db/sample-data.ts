@@ -6,6 +6,8 @@ import {
   agreements,
   assignments,
   gearCategories,
+  helperGear,
+  helpers,
   gearItems,
   organizationSettings,
   eventContacts,
@@ -503,6 +505,23 @@ export async function insertSampleData(
       powerWatts: g.powerWatts ?? null,
     })),
   );
+  // A helper who isn't on HamComms (FR-11.8), kept by the club: placeholder details.
+  const [helper] = await db
+    .insert(helpers)
+    .values({
+      groupId: club!.id,
+      fullName: 'Jordan Helper',
+      callsign: 'N0HELP',
+      mobilePhone: '(555) 010-0190',
+      notes: 'Sets up the canopy and tables; not a licensed operator for voice traffic.',
+      createdBy: eventAdmin1!.id,
+    })
+    .returning();
+  await db.insert(helperGear).values({
+    helperId: helper!.id,
+    categoryId: categoryId('Battery'),
+    description: 'Deep-cycle battery',
+  });
   // Stations and their required gear (FR-5, FR-6) for the sample event, in event-local time.
   const at = (time: string) => zonedToUtc(time, event.timeZone);
   const sampleStations = [

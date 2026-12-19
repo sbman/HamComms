@@ -58,7 +58,7 @@ export function ProfileForm({
     defaultValues: {
       email: profile.email,
       fullName: profile.fullName,
-      callsign: profile.callsign ?? undefined,
+      callsign: profile.callsign ?? '',
       mobilePhone: profile.mobilePhone ?? '',
       secondaryPhone: profile.secondaryPhone ?? '',
       mailingAddress: profile.mailingAddress ?? '',
@@ -105,22 +105,21 @@ export function ProfileForm({
           error={errors.fullName?.message}
           {...form.register('fullName')}
         />
-        {isOperator && (
-          <CallsignInput
-            label="Callsign"
-            hint={
-              <>
-                {profile.previousCallsigns.length > 0 && (
-                  <>Formerly {profile.previousCallsigns.join(', ')}. </>
-                )}
-                A change is recorded and emailed to the account’s address; U.S. callsigns are
-                checked against the FCC’s licence data.
-              </>
-            }
-            error={errors.callsign?.message}
-            {...form.register('callsign')}
-          />
-        )}
+        <CallsignInput
+          label={isOperator ? 'Callsign' : 'Callsign (optional)'}
+          hint={
+            <>
+              {profile.previousCallsigns.length > 0 && (
+                <>Formerly {profile.previousCallsigns.join(', ')}. </>
+              )}
+              {isOperator
+                ? 'A change is recorded and emailed to the account’s address; U.S. callsigns are checked against the FCC’s licence data.'
+                : 'If you are a licensed amateur radio operator. A change is recorded and emailed to the account’s address.'}
+            </>
+          }
+          error={errors.callsign?.message}
+          {...form.register('callsign')}
+        />
         <DisplayField
           label="Mobile phone"
           type="tel"

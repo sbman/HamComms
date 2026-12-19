@@ -18,7 +18,8 @@ export type AuditEntity =
   | 'group'
   | 'club-application'
   | 'invitation-request'
-  | 'member-report';
+  | 'member-report'
+  | 'helper';
 
 export interface AuditEntry {
   action: AuditAction;

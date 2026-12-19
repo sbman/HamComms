@@ -149,6 +149,38 @@ describe('staffing (FR-11)', () => {
     expect((await assign(ridgeTop.id, stranger.id)).statusCode).toBe(201);
   });
 
+  it('FR-11.2 the event’s managers can be assigned by any of its managers, themselves included', async () => {
+    const owner = (await t.db.select().from(users).where(eq(users.id, event.ownerId!)))[0]!;
+    const second = await createUser(t.db, { fullName: 'Robin Coordinator' });
+    await giveEventRole(t.db, second.id, event.id, 'coordinator');
+    const names = async (as: SignedIn) =>
+      (await call(as, 'GET', `/events/${event.id}/stations/${ridgeTop.id}/candidates`))
+        .json()
+        .candidates.map((c: { fullName: string }) => c.fullName);
+    // Neither asked to work the event nor shares a group with the Coordinator.
+    expect(await names(coordinator)).toEqual(
+      expect.arrayContaining([owner.fullName, 'Robin Coordinator']),
+    );
+    expect((await assign(ridgeTop.id, second.id)).statusCode).toBe(201);
+    // The Event Administrator assigns themselves.
+    const asOwner = await signIn(t.app, owner.email);
+    const self = await call(asOwner, 'POST', `/events/${event.id}/assignments`, {
+      stationId: dawn.id,
+      userId: owner.id,
+      confirmWarnings: false,
+    });
+    expect(self.statusCode).toBe(201);
+    // Managers of another event aren't assignable here.
+    const elsewhere = await createUser(t.db, { fullName: 'Avery Elsewhere' });
+    await giveEventRole(
+      t.db,
+      elsewhere.id,
+      (await createEvent(t.db, 'Canyon 50')).id,
+      'coordinator',
+    );
+    expect(await names(coordinator)).not.toContain('Avery Elsewhere');
+  });
+
   it('TR-4.6 never overfills a station, even when two managers assign at once', async () => {
     const results = await Promise.all([
       assign(lookout.id, parker.id),

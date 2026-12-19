@@ -294,10 +294,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </ul>
         <p>
           Choose <strong>Save profile</strong> to keep changes. Event Organizers have a shorter
-          profile: name and mobile phone. Details also has the <strong>Event Administrator</strong>{' '}
-          card: the upgrade for members who don’t have those rights, or a note that you have them
-          (Administrators have them without holding the role, so they aren’t offered the upgrade).
-          The sign-in email isn’t shown here; it is under Security and data.
+          profile: name, mobile phone and, if they have one, a callsign (optional for them, and also
+          offered when they accept their invitation). Details also has the{' '}
+          <strong>Event Administrator</strong> card: the upgrade for members who don’t have those
+          rights, or a note that you have them (Administrators have them without holding the role,
+          so they aren’t offered the upgrade). The sign-in email isn’t shown here; it is under
+          Security and data.
         </p>
         <h3>Security and data</h3>
         <p>
@@ -823,6 +825,27 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <strong>Withdraw the application</strong>. A verified club’s name and callsign are
           protected, and changing them needs an Administrator’s approval.
         </p>
+        <h3>Helpers not on HamComms</h3>
+        <p>
+          Some people help at stations without a HamComms account: setting up, cleaning up,
+          supporting, or operating. A group keeps them under{' '}
+          <strong>Helpers not on HamComms</strong> on its page. Group Managers (and Administrators)
+          choose <strong>Add a helper</strong>: a name, and optionally a callsign, a mobile phone
+          (only with the person’s permission), notes and the gear they bring. A helper’s callsign
+          can’t be one a member has. The group’s members see its helpers; <strong>History</strong>{' '}
+          lists the events each has worked.
+        </p>
+        <p>
+          <strong>Remove</strong> deletes a helper’s phone, notes and gear and their future
+          assignments; the events they worked stay in the history under their name.
+        </p>
+        <p>
+          When someone joins HamComms with a helper’s callsign, the group’s Group Managers are
+          emailed and see <strong>Is this one of your helpers?</strong> on the group page.{' '}
+          <strong>Same person</strong> moves the helper’s last 60 days of helping, and any future
+          assignments, to the new member, and removes the helper. <strong>Not the same</strong>{' '}
+          leaves both as they are. The new member isn’t told about the match.
+        </p>
       </>
     ),
   },
@@ -1127,10 +1150,19 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Assign an operator</strong>: set the hours to fill, then choose{' '}
             <strong>Assign</strong> next to a person. The list shows people who requested the event;
             search by name or callsign, or choose <strong>Include my groups</strong> to add the
-            members of the groups you manage or belong to. You can assign only these people: to
-            staff anyone else, invite them to the event (see{' '}
+            members of the groups you manage or belong to. The event’s own managers (its Event
+            Administrator and Coordinators) can always be assigned, so you can assign yourself. You
+            can assign only these people: to staff anyone else, invite them to the event (see{' '}
             <a href="#event-invitations">Event invitations</a>) and assign them once they ask to
             work it. Each person gets those hours cut to what they said they can work.
+          </li>
+          <li>
+            <strong>Helpers not on HamComms</strong> of your groups (see{' '}
+            <a href="#groups">Groups</a>) are listed below the operators. Assign them the same way:
+            they fill a slot, the gear they bring counts toward the station’s gear, and they get no
+            email. They show as <strong>Not on HamComms</strong> on the station, Team page and
+            schedule; their phone, notes and gear are shown only to the event’s managers and their
+            group’s members.
           </li>
         </ul>
         <h3>Warnings and capacity</h3>
@@ -1410,6 +1442,36 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <strong>Link login</strong> add an existing Event Organizer;{' '}
           <strong>Invite a new Event Organizer</strong> opens the Invitations page.
         </p>
+      </>
+    ),
+  },
+  {
+    id: 'import-people',
+    title: 'Importing people',
+    content: (
+      <>
+        <p>
+          <strong>Administration › Import people</strong> invites many people at once from a CSV
+          file, for example a club’s roster. The file’s first row names the columns:{' '}
+          <strong>Name</strong>, <strong>Email</strong> and, if you have them,{' '}
+          <strong>Callsign</strong>, in any order. Up to 500 people a file, 1 MB at most.
+        </p>
+        <ol>
+          <li>
+            Choose the file, and optionally a <strong>Group to join</strong>: each person joins it
+            when they accept.
+          </li>
+          <li>
+            <strong>Check the file</strong> lists every row and what will happen to it: invited, or
+            skipped because the person already has an account or an open invitation, is listed
+            twice, or the row needs fixing (for example a missing name or a mistyped address).
+          </li>
+          <li>
+            <strong>Send</strong> sends each person an Operator invitation, approved by you. Their
+            name and callsign are filled in when they accept; a callsign a member already has isn’t
+            offered. Each invitation is recorded in the audit log.
+          </li>
+        </ol>
       </>
     ),
   },

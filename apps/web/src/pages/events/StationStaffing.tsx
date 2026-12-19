@@ -19,6 +19,7 @@ import { ApiError } from '../../lib/api.ts';
 import { formatOpenHours, formatTime } from '../../lib/format.ts';
 import { useCandidates, useStaffingActions, withWarnings } from '../../lib/staffing.ts';
 import { gapsOf, levelOf, stationLabel } from './coverage-utils.ts';
+import { HelperDetails, NotOnHamComms } from './event-parts.tsx';
 
 const smallKey =
   'focus-ring key-face h-11 px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase disabled:cursor-not-allowed disabled:opacity-50';
@@ -175,7 +176,12 @@ export function StationStaffing({
     }
   };
 
-  const shown = (candidates.data ?? []).filter((c) => {
+  const shownHelpers = (candidates.data?.helpers ?? []).filter(
+    (h) =>
+      !h.assignedHere &&
+      (!filter || `${h.fullName} ${h.callsign ?? ''}`.toLowerCase().includes(filter.toLowerCase())),
+  );
+  const shown = (candidates.data?.candidates ?? []).filter((c) => {
     if (c.assignedHere) return false;
     const text = `${c.fullName} ${c.callsign ?? ''}`.toLowerCase();
     if (filter) return text.includes(filter.toLowerCase());
@@ -365,7 +371,7 @@ export function StationStaffing({
               message="Couldn't load operators."
               onRetry={() => void candidates.refetch()}
             />
-          ) : shown.length === 0 ? (
+          ) : shown.length === 0 && shownHelpers.length > 0 ? null : shown.length === 0 ? (
             <p className="text-text-soft">
               {filter
                 ? 'Nobody matches that search.'
@@ -440,6 +446,64 @@ export function StationStaffing({
               })}
             </ul>
           )}
+          {shownHelpers.length > 0 && query && (
+            <div className="flex flex-col gap-2">
+              <h3 className="label-caps">Helpers not on HamComms</h3>
+              <ul aria-label="Helpers who could be assigned" className="flex flex-col gap-2">
+                {shownHelpers.slice(0, 40).map((h) => (
+                  <li
+                    key={h.helperId}
+                    className="flex flex-wrap items-start gap-3 rounded border border-line-subtle p-3"
+                  >
+                    <span className="flex min-w-48 flex-1 flex-col gap-1">
+                      <span>
+                        {h.fullName}
+                        {h.callsign && (
+                          <span className="ml-2 font-readout text-accent-text">{h.callsign}</span>
+                        )}{' '}
+                        <NotOnHamComms />
+                      </span>
+                      {h.groupName && <span className="label-caps">{h.groupName}</span>}
+                      <span className="font-readout text-sm">
+                        Hours: {hoursText(query.from, query.until, timeZone)}
+                      </span>
+                      {h.gearMatches.length > 0 && (
+                        <span className="text-sm">Brings: {h.gearMatches.join(', ')}</span>
+                      )}
+                      {h.warnings.map((w) => (
+                        <span key={w.kind + w.message} className="text-sm text-alert">
+                          <span aria-hidden="true">⚠ </span>
+                          {w.message}
+                        </span>
+                      ))}
+                    </span>
+                    <button
+                      type="button"
+                      className={`${smallKey} border-accent-fill`}
+                      disabled={actions.assign.isPending || candidates.isPlaceholderData}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            withWarnings((confirmWarnings) =>
+                              actions.assign.mutateAsync({
+                                stationId: station.id,
+                                helperId: h.helperId,
+                                startsAt: utcToZoned(query.from, timeZone),
+                                endsAt: utcToZoned(query.until, timeZone),
+                                confirmWarnings,
+                              }),
+                            ),
+                          `${h.fullName} assigned, ${hoursText(query.from, query.until, timeZone)}.`,
+                        )
+                      }
+                    >
+                      Assign <span className="sr-only">{h.fullName}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -477,12 +541,19 @@ function AssignedRow({
           <span>
             {a.fullName}
             {a.callsign && <span className="ml-2 font-readout text-accent-text">{a.callsign}</span>}
+            {a.helper && (
+              <>
+                {' '}
+                <NotOnHamComms />
+              </>
+            )}
           </span>
           <span className="font-readout text-sm">
             {hoursText(a.startsAt, a.endsAt, timeZone)}
             {whole && ' (all hours)'}
           </span>
           <Contact phone={a.phone} email={a.email} />
+          <HelperDetails helper={a.helper} />
         </span>
         {canManage && (
           <span className="flex flex-wrap items-end gap-2">

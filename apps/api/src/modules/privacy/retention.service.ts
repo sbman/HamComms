@@ -216,8 +216,14 @@ export async function removeEvent(deps: RetentionDeps, event: Event, by: Who) {
       .from(assignments)
       .innerJoin(stations, eq(stations.id, assignments.stationId))
       .where(eq(assignments.eventId, event.id));
+    // Helpers who aren't on HamComms have no account to keep history on (FR-11.13).
     const kept =
-      event.status === 'completed' ? worked.filter((w) => w.attendance !== 'no_show') : [];
+      event.status === 'completed'
+        ? worked.filter(
+            (w): w is typeof w & { userId: string } =>
+              w.userId !== null && w.attendance !== 'no_show',
+          )
+        : [];
     if (kept.length)
       await tx.insert(historyEntries).values(
         kept.map((w) => ({

@@ -39,6 +39,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 26 | Menus, status, passwords and clubs | Complete |
 | 27 | Section keys for Home and Groups | Complete |
 | 28 | Top bar on small phones | Complete |
+| 29 | Helpers, self-assignment, organizer callsigns and CSV import | Built and tested; to be checked on hamcomms.org after deploying |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -54,7 +55,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs ─▶ 27 Section keys for Home and Groups ─▶ 28 Top bar on small phones
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs ─▶ 27 Section keys for Home and Groups ─▶ 28 Top bar on small phones ─▶ 29 Helpers and imports
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -618,6 +619,48 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ---
 
+## Phase 29 — Helpers, Self-Assignment, Organizer Callsigns and CSV Import
+
+**Goal:** groups keep the helpers who staff stations without an account, and event managers assign them, and themselves, like members; Event Organizers can record a callsign; Administrators invite people in bulk from a CSV file.
+
+**Tasks — self-assignment**
+- [x] `assignableWhere()` also lets an event's managers (its Event Administrator, including an Administrator who owns it, and its Coordinators) be assigned by any of its managers, themselves included; the candidate list shows them; FR-11.4 warnings as for anyone (FR-11.2)
+
+**Tasks — helpers who aren't on HamComms**
+- [x] Schema: `helpers` (group, name, callsign unique among helpers and never a member's, mobile phone, notes, removed-at) and `helper_gear`; assignments name either a member or a helper (`user_id` or `helper_id`, never both, checked in the database); migration, sample data and seed (one helper in the Ridgeline club, placeholder details) (FR-11.8)
+- [x] API: a group's helpers (list, add, edit, remove) for its Group Managers and Administrators, visible to its members (FR-11.8, FR-11.9); `can` rules and the permission-matrix test; audited
+- [x] Staffing: helpers of the manager's groups in the candidate list; assign, move and remove under the same locks, capacity check and warnings; coverage and gear coverage count them; no emails to helpers (FR-11.10)
+- [x] Schedule, print, PDF, CSV and Team page show helpers' name and callsign marked not on HamComms; phone, notes and gear only for the event's managers and the helper's group's members (FR-11.11, TR-5.11)
+- [x] Attendance and history for helpers; removing a helper keeps past assignments as history under their name and deletes contact details and notes; retention covers them (FR-11.12, FR-11.13)
+- [x] Callsign match: when an account gets a helper's callsign (accepting an invitation, an approved request to join, or a callsign change), the helper's Group Managers are emailed to confirm on the group page; confirming moves the last 60 days of the helper's assignments into the member's history and future assignments to the member, then removes the helper; declining keeps both. The member isn't told until it's confirmed (FR-14.7, NFR-2.9)
+- [x] Web: a **Helpers** panel on the group page (Group Managers edit, members view), helpers in the staffing candidate list and on station, schedule and team views with a "Not on HamComms" tag, the match confirmation for Group Managers
+
+**Tasks — Event Organizers' callsign**
+- [x] Optional callsign on the Event Organizer's invitation profile step and profile; uniqueness, upper case, `recordCallsignChange()` and the email as for operators, no licence check (FR-7.19)
+
+**Tasks — CSV import**
+- [x] Administration › Import people: upload a CSV (name, email, optional callsign; UTF-8, a header row, up to 500 rows), a preview of who will be invited and who is skipped and why, an optional group to join on accepting, then send: Operator invitations recorded as imported by the Administrator (`approvalMethod`), audited; CSV parsing guarded against formulas and oversized files (FR-16.2, FR-3.13, TR-5)
+
+**Tasks — guide and tests**
+- [x] User guide (helpers, assigning yourself, Event Organizers' callsign, importing people), Help mappings, Deployment/Administrator notes as needed
+- [x] Tests: self-assignment rules; helpers' permissions and visibility (who sees names, who sees phone and gear), assigning and coverage with helpers, history and removal, the callsign match (confirm, decline, nobody else told); the Event Organizer callsign; the CSV import (preview, skipped rows, invitations, group joining, bad files); accessibility; browser tests
+
+**Exit criteria**
+- [x] A Group Manager adds a helper with gear and assigns them to a station, where they fill a slot and their gear counts; the schedule shows them as not on HamComms; an event manager assigns themselves; an Event Organizer adds a callsign; an Administrator imports a CSV and invitations go out; a new member with a helper's callsign gets the helper's history once a Group Manager confirms; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- **Built (2026-12-19):**
+  - **Self-assignment:** `assignableWhere()` also admits the event's owner, its owning group's managers and its Coordinators, so any manager can assign any of them, themselves included.
+  - **Helpers:** migration `0021_helpers`: `helpers` (group, name, callsign unique among active helpers and checked against members, phone, notes, `removed_at`, `merged_into_user_id`), `helper_gear`, `helper_matches`; `assignments.user_id` is now nullable with `helper_id` beside it and a check that exactly one is set, so coverage, capacity (`stationShifts`), open positions and the station-full lock count helpers without other changes. `modules/helpers/` (routes under `/groups/:id/helpers`, `/helper-matches`; `can.manageHelpers`/`can.viewHelpers` in the permission matrix; audited as entity `helper`). Staffing: `helperCandidates()` and `helperWarnings()` (overlaps only), `POST /assignments` takes `userId` or `helperId`, move and remove work for both, no emails to helpers; `loadStaffing()` adds helpers with `helper: { id, notes, gear }`, phone/notes/gear only for the event's managers and the group's members (`seesHelperDetails`), which feeds the staffing screens, Team page, schedule, print, PDF and CSV ("(not on HamComms)" in the exports); helper gear counts in gear coverage. Removing keeps past assignments, deletes contact details, gear and future assignments. `noteHelperMatch()` runs when an invitation is accepted and on any callsign change (`recordCallsignChange`); confirming moves the helper's assignments in events ending in the last 60 days, and later ones, to the member (`mergeHelper`). Retention keeps history entries only for members. Seed: Jordan Helper (N0HELP) in the Ridgeline club; the seed clears sample helpers.
+  - **Event Organizer callsign:** optional on the invitation's profile step and in the profile (`Callsign (optional)`); empty clears it for organizers, operators can't clear theirs; uniqueness as for operators.
+  - **CSV import:** the browser reads the file with `importRowsFromCsv()` (shared parser, header-named columns, 500 rows, 1 MB); `POST /api/v1/invitations/import` (Administrators) previews each row (invite, member, invited, duplicate, invalid) and, with `send`, creates Operator invitations approved by the Administrator, with the group to join and the name and callsign stored on the invitation (new `invitations.full_name`/`callsign`) to prefill the acceptance form; a callsign a member holds isn't offered. Administration › Import people.
+  - **Web:** helpers below the operators in the station panel, "Not on HamComms" tags and helper details on station, Team and schedule views; the group page's **Helpers not on HamComms** panel (add, change with gear rows, remove, history, match confirmation); guide sections for helpers, assigning yourself, the Event Organizer callsign and importing people.
+- **Checks:** `pnpm check` passes (665 API, 231 web, 26 shared tests); browser tests 70 passed in development (new: the club's helpers on its page; the import page in the accessibility check) and 66 against the production build. The role-preview journey now accepts `/events` opening My Events (a timing-dependent check left over from Phase 25).
+- Decided with the owner (2026-12-19): the two last backlog items (helpers who aren't on HamComms; Event Organizers without a callsign), plus the CSV import (FR-16.2) and self-assignment for event managers (a new request: managers couldn't assign themselves without asking to work their own event). Event Organizers already join by invitation without a callsign, so that item became an *optional* callsign under operators' rules. Helpers fill slots and count toward coverage; a callsign match moves history only after a Group Manager confirms; helpers' names are shown to everyone who sees the event's schedule, their phone, notes and gear only to managers and the group; a helper's record holds name, callsign, mobile phone and notes; any of an event's managers can be assigned by any of its managers; the CSV import is for Administrators, with an optional group to join.
+- Settled by Claude, open to change: removing a helper keeps their history but deletes their contact details; helpers receive no email; the import limit of 500 rows a file; summary reports (FR-14.5) left in the backlog.
+
+---
+
 ## Backlog
 
 Could-have items and anything moved out of a phase. Pull items into a phase when there is time.
@@ -626,11 +669,8 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] iCalendar export and feed (C) (FR-9.4, TR-8.4)
 - [ ] Earlier years' reports for a station of a recurring event (C) (FR-13.8); Phase 16 links copies to their originals
 - [ ] Summary reports: events per operator, volunteers per event (C) (FR-14.5)
-- [ ] Import operators from CSV, sending invitations (C) (FR-16.2)
 - [ ] Licence checks for other countries (C) (FR-18.12)
 - [ ] Maps for events and stations, if a map source can be served without third-party requests from the browser (NFR-2.10)
 - [ ] Translation of the interface (Assumption 7)
 - [ ] Additional icons: GPS/APRS tracker, lantern, general app icons, event types (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
-- [ ] Add the ability to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.  If a callsign is provided for the non-user, add the history of staffing that happened before the non-user signed up when they do sign up, for the last 60 days.  All non-users that are setup for staffing should be added to a group by Administrators or Event Administrators and only be visible to group members with a clear indication that the non-user is not part of the site.
-- [ ] Can event organizers sign up without a call sign? Event organizers should be allowed to sign up by invitation only and without a callsign

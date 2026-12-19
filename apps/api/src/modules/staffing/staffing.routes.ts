@@ -21,6 +21,7 @@ import {
   assignments,
   eventRequests,
   events,
+  helpers,
   stations,
   users,
   type Event,
@@ -37,11 +38,14 @@ import { recordAudit } from '../../lib/audit.ts';
 import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, forbidden, notFound } from '../../lib/errors.ts';
 import { loadManagedEvent, loadEvent } from '../events/events.service.ts';
+import { assignableHelpersWhere } from '../helpers/helpers.service.ts';
 import { listStations, stationResponseSchema } from '../stations/stations.routes.ts';
 import {
   assignableWhere,
   assignmentCandidates,
   assignmentWarnings,
+  helperCandidates,
+  helperWarnings,
   loadStaffing,
   lockStation,
   intersect,
@@ -62,7 +66,7 @@ const eventParams = z.object({ id: z.uuid() });
 const ok = z.object({ ok: z.literal(true) });
 
 const memberSchema = z.object({
-  userId: z.string(),
+  userId: z.string().nullable(),
   fullName: z.string(),
   callsign: z.string().nullable(),
   phone: z.string().nullable(),
@@ -81,6 +85,13 @@ const staffingSchema = z.object({
       assignments: z.array(
         memberSchema.extend({
           id: z.string(),
+          helper: z
+            .object({
+              id: z.string(),
+              notes: z.string().nullable(),
+              gear: z.array(z.string()).nullable(),
+            })
+            .nullable(),
           startsAt: z.string(),
           endsAt: z.string(),
           attendance: z.enum(ATTENDANCE).nullable(),
@@ -124,6 +135,15 @@ const staffingSchema = z.object({
     .nullable(),
 });
 
+const helperCandidateSchema = z.object({
+  helperId: z.string(),
+  fullName: z.string(),
+  callsign: z.string().nullable(),
+  groupName: z.string().nullable(),
+  warnings: z.array(warningSchema),
+  gearMatches: z.array(z.string()),
+  assignedHere: z.boolean(),
+});
 const candidateSchema = memberSchema.extend({
   request: z
     .object({
@@ -183,6 +203,19 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       throw new AppError(400, 'NOT_ASSIGNABLE', message, { userId: message });
     }
     return user;
+  }
+
+  /** FR-11.10: a helper of one of this manager's groups. */
+  async function assignableHelper(actor: Actor, helperId: string) {
+    const [helper] = await db
+      .select({ id: helpers.id, fullName: helpers.fullName })
+      .from(helpers)
+      .where(and(eq(helpers.id, helperId), assignableHelpersWhere(actor)));
+    if (!helper) {
+      const message = 'You can assign helpers of the groups you manage or belong to.';
+      throw new AppError(400, 'NOT_ASSIGNABLE', message, { helperId: message });
+    }
+    return helper;
   }
 
   app.get(
@@ -268,7 +301,13 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           from: z.iso.datetime().optional(),
           until: z.iso.datetime().optional(),
         }),
-        response: { 200: z.object({ candidates: z.array(candidateSchema) }), ...errors },
+        response: {
+          200: z.object({
+            candidates: z.array(candidateSchema),
+            helpers: z.array(helperCandidateSchema),
+          }),
+          ...errors,
+        },
       },
     },
     async (request) => {
@@ -280,7 +319,11 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const wanted =
         (from && until && intersect({ start: new Date(from), end: new Date(until) }, window)) ||
         window;
-      return { candidates: await assignmentCandidates(db, actor, event, station, wanted) };
+      return {
+        candidates: await assignmentCandidates(db, actor, event, station, wanted),
+        // FR-11.10: helpers who aren't on HamComms, from the manager's groups.
+        helpers: await helperCandidates(db, actor, event, station, wanted),
+      };
     },
   );
 
@@ -299,9 +342,12 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async (request, reply) => {
       const actor = requireActor(request);
       const event = await loadManagedEvent(db, actor, request.params.id);
-      const { stationId, userId, confirmWarnings } = request.body;
-      const operator = await assignableOperator(actor, event.id, userId);
-      const theirRequest = await requestOf(event.id, userId);
+      const { stationId, userId, helperId, confirmWarnings } = request.body;
+      // FR-11.10: a helper who isn't on HamComms, from one of the manager's groups.
+      const person = userId
+        ? { kind: 'member' as const, ...(await assignableOperator(actor, event.id, userId)) }
+        : { kind: 'helper' as const, ...(await assignableHelper(actor, helperId!)) };
+      const theirRequest = userId ? await requestOf(event.id, userId) : undefined;
 
       const { id, station, shift } = await db.transaction(async (tx) => {
         // TR-4.6: the lock makes two managers wait for each other, so a station can't overfill.
@@ -317,15 +363,27 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         const [already] = await tx
           .select({ id: assignments.id })
           .from(assignments)
-          .where(and(eq(assignments.stationId, stationId), eq(assignments.userId, userId)));
+          .where(
+            and(
+              eq(assignments.stationId, stationId),
+              userId ? eq(assignments.userId, userId) : eq(assignments.helperId, helperId!),
+            ),
+          );
         if (already)
           throw new AppError(409, 'ALREADY_ASSIGNED', 'They are already assigned to this station.');
         if (!shiftFits(await stationShifts(tx, stationId), shift, station.slots))
           throw full(station);
+        const key = (userId ?? helperId)!;
         const warnings =
-          (await assignmentWarnings(tx, actor, event, stationId, new Map([[userId, shift]]))).get(
-            userId,
-          ) ?? [];
+          (
+            await (userId ? assignmentWarnings : helperWarnings)(
+              tx,
+              actor,
+              event,
+              stationId,
+              new Map([[key, shift]]),
+            )
+          ).get(key) ?? [];
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         const [row] = await tx
@@ -333,47 +391,61 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           .values({
             eventId: event.id,
             stationId,
-            userId,
+            userId: userId ?? null,
+            helperId: helperId ?? null,
             startsAt: shift.start,
             endsAt: shift.end,
             assignedBy: actor.userId,
           })
           .returning({ id: assignments.id });
-        await syncRequestStatus(tx, event.id, userId);
+        if (userId) await syncRequestStatus(tx, event.id, userId);
         await recordAudit(tx, actor, {
           action: 'create',
           entityType: 'assignment',
           eventId: event.id,
           entityId: row!.id,
-          label: `${event.name}: ${operator.fullName} at ${label(station)}`,
+          label: `${event.name}: ${person.fullName}${person.kind === 'helper' ? ' (not on HamComms)' : ''} at ${label(station)}`,
           changes: { hours: hoursText(shift, event.timeZone) },
         });
         return { id: row!.id, station, shift };
       });
 
-      await sendEmail({
-        to: operator.email,
-        ...assignedEmail({
-          eventName: event.name,
-          timeZone: event.timeZone,
-          url: mineUrl,
-          station: stationInfo(station, shift),
-        }),
-      });
+      // Helpers aren't on HamComms, so they get no email (FR-11.11).
+      if (person.kind === 'member')
+        await sendEmail({
+          to: person.email,
+          ...assignedEmail({
+            eventName: event.name,
+            timeZone: event.timeZone,
+            url: mineUrl,
+            station: stationInfo(station, shift),
+          }),
+        });
       return reply.status(201).send({ id });
     },
   );
 
   const assignmentParams = z.object({ id: z.uuid(), assignmentId: z.uuid() });
 
+  /** An assignment with the member's email, or for a helper (FR-11.10) no email. */
   async function loadAssignment(eventId: string, assignmentId: string) {
     const [row] = await db
-      .select({ assignment: assignments, email: users.email, fullName: users.fullName })
+      .select({
+        assignment: assignments,
+        email: users.email,
+        memberName: users.fullName,
+        helperName: helpers.fullName,
+      })
       .from(assignments)
-      .innerJoin(users, eq(users.id, assignments.userId))
+      .leftJoin(users, eq(users.id, assignments.userId))
+      .leftJoin(helpers, eq(helpers.id, assignments.helperId))
       .where(and(eq(assignments.id, assignmentId), eq(assignments.eventId, eventId)));
     if (!row) throw notFound('Assignment not found.');
-    return row;
+    return {
+      assignment: row.assignment,
+      email: row.email,
+      fullName: row.memberName ?? row.helperName ?? 'Someone',
+    };
   }
 
   app.put(
@@ -398,7 +470,10 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const { stationId, confirmWarnings } = request.body;
       const moving = stationId !== assignment.stationId;
       const current = { start: assignment.startsAt, end: assignment.endsAt };
-      const theirRequest = await requestOf(event.id, assignment.userId);
+      const theirRequest = assignment.userId
+        ? await requestOf(event.id, assignment.userId)
+        : undefined;
+      const key = (assignment.userId ?? assignment.helperId)!;
 
       const result = await db.transaction(async (tx) => {
         const to = await lockStation(tx, event.id, stationId);
@@ -417,7 +492,12 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             .select({ id: assignments.id })
             .from(assignments)
             .where(
-              and(eq(assignments.stationId, stationId), eq(assignments.userId, assignment.userId)),
+              and(
+                eq(assignments.stationId, stationId),
+                assignment.userId
+                  ? eq(assignments.userId, assignment.userId)
+                  : eq(assignments.helperId, assignment.helperId!),
+              ),
             );
           if (already)
             throw new AppError(
@@ -430,15 +510,15 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           throw full(to);
         const warnings =
           (
-            await assignmentWarnings(
+            await (assignment.userId ? assignmentWarnings : helperWarnings)(
               tx,
               actor,
               event,
               stationId,
-              new Map([[assignment.userId, shift]]),
+              new Map([[key, shift]]),
               assignment.id,
             )
-          ).get(assignment.userId) ?? [];
+          ).get(key) ?? [];
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         await tx
@@ -463,7 +543,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         !moving &&
         result.shift.start.getTime() === current.start.getTime() &&
         result.shift.end.getTime() === current.end.getTime();
-      if (!unchanged)
+      if (!unchanged && email)
         await sendEmail({
           to: email,
           ...movedEmail({
@@ -499,7 +579,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const station = await db.transaction(async (tx) => {
         const station = (await lockStation(tx, event.id, assignment.stationId))!;
         await tx.delete(assignments).where(eq(assignments.id, assignment.id));
-        await syncRequestStatus(tx, event.id, assignment.userId);
+        if (assignment.userId) await syncRequestStatus(tx, event.id, assignment.userId);
         await recordAudit(tx, actor, {
           action: 'delete',
           entityType: 'assignment',
@@ -509,15 +589,16 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         });
         return station;
       });
-      await sendEmail({
-        to: email,
-        ...unassignedEmail({
-          eventName: event.name,
-          timeZone: event.timeZone,
-          url: eventUrl(event),
-          station: stationInfo(station, { start: assignment.startsAt, end: assignment.endsAt }),
-        }),
-      });
+      if (email)
+        await sendEmail({
+          to: email,
+          ...unassignedEmail({
+            eventName: event.name,
+            timeZone: event.timeZone,
+            url: eventUrl(event),
+            station: stationInfo(station, { start: assignment.startsAt, end: assignment.endsAt }),
+          }),
+        });
       return { ok: true as const };
     },
   );
@@ -630,6 +711,13 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
                 slots: z.number(),
                 members: z.array(
                   memberSchema.extend({
+                    helper: z
+                      .object({
+                        id: z.string(),
+                        notes: z.string().nullable(),
+                        gear: z.array(z.string()).nullable(),
+                      })
+                      .nullable(),
                     startsAt: z.string(),
                     endsAt: z.string(),
                     assignmentId: z.string(),

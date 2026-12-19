@@ -35,6 +35,7 @@ const PAGES = [
   '/profile/security',
   '/admin',
   '/admin/invitations',
+  '/admin/import',
   '/admin/requests',
   '/admin/users',
   '/admin/operators',

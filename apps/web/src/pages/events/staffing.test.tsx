@@ -7,7 +7,7 @@ import type {
   StaffedStation,
   Staffing,
 } from '@hamcomms/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe.ts';
@@ -100,6 +100,7 @@ const station = (overrides: Partial<StaffedStation>): StaffedStation => ({
     {
       id: 'a1',
       userId: AVERY,
+      helper: null,
       fullName: 'Avery Volunteer',
       callsign: 'N5OPD',
       phone: '555-0105',
@@ -271,6 +272,52 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     ]);
   });
 
+  it('FR-11.10 FR-11.11 assigns a helper who isn’t on HamComms, marked as such', async () => {
+    const sent: unknown[] = [];
+    fakeApi(
+      handlers(true, {
+        [`GET /api/v1/events/${EVENT_ID}/stations/${RIDGE}/candidates`]: json({
+          candidates: [],
+          helpers: [
+            {
+              helperId: 'h1',
+              fullName: 'Jordan Helper',
+              callsign: 'N0HELP',
+              groupName: 'Ridgeline Amateur Radio Club',
+              warnings: [],
+              gearMatches: ['Battery'],
+              assignedHere: false,
+            },
+          ],
+        }),
+        [`POST /api/v1/events/${EVENT_ID}/assignments`]: (body) => {
+          sent.push(body);
+          return Response.json({ id: 'a3' }, { status: 201 });
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = renderApp(`/events/${EVENT_ID}/coverage`);
+    await user.click(await screen.findByRole('button', { name: /02 Ridge Top, 07:00/ }));
+    const panel = screen.getByRole('region', { name: '02 Ridge Top' });
+    const list = await within(panel).findByRole('list', { name: 'Helpers who could be assigned' });
+    expect(list).toHaveTextContent('Not on HamComms');
+    expect(list).toHaveTextContent('Brings: Battery');
+    await expectNoAxeViolations(container);
+    await user.click(within(list).getByRole('button', { name: 'Assign Jordan Helper' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          stationId: RIDGE,
+          helperId: 'h1',
+          startsAt: '2099-06-14T07:00',
+          endsAt: '2099-06-14T14:00',
+          confirmWarnings: false,
+        },
+      ]),
+    );
+  });
+
   it('FR-11.3 shows the hours still needed and fills them with someone’s limited hours', async () => {
     // Ridge Top (07:00–14:00, 1 slot): Avery covers 07:00–10:00; Quinn can work 10:00–12:00.
     const partly = {
@@ -280,6 +327,7 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
         {
           id: 'a9',
           userId: AVERY,
+          helper: null,
           fullName: 'Avery Volunteer',
           callsign: 'N5OPD',
           phone: null,
@@ -473,6 +521,7 @@ describe('the event team and my assignment (FR-10.3, FR-11.5)', () => {
           members: [
             {
               userId: AVERY,
+              helper: null,
               fullName: 'Avery Volunteer',
               callsign: 'N5OPD',
               phone: '555-0105',
@@ -484,6 +533,7 @@ describe('the event team and my assignment (FR-10.3, FR-11.5)', () => {
             },
             {
               userId: QUINN,
+              helper: null,
               fullName: 'Quinn Operator',
               callsign: 'N3OPB',
               phone: null,

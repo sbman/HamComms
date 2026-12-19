@@ -5,9 +5,10 @@ import { id, timestamps, timestamptz } from '../columns.ts';
 import { users } from './auth.ts';
 import { stations } from './event-details.ts';
 import { events } from './events.ts';
+import { helpers } from './helpers.ts';
 
 /**
- * An operator assigned to a slot at a station (FR-11.2), for a shift within the
+ * An operator, or a helper who isn't on HamComms (FR-11.10), assigned to a slot at a station (FR-11.2), for a shift within the
  * station's open window. Shifts may share a slot as long as no more than the
  * station's slots overlap at any moment. `eventId` is kept for simple event-wide
  * queries; it always matches the station's event.
@@ -22,9 +23,9 @@ export const assignments = pgTable(
     stationId: uuid()
       .notNull()
       .references(() => stations.id, { onDelete: 'cascade' }),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /** A member, or (FR-11.10) a helper who isn't on HamComms: exactly one of the two. */
+    userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
+    helperId: uuid().references(() => helpers.id),
     startsAt: timestamptz().notNull(),
     endsAt: timestamptz().notNull(),
     /** Marked by an event manager after the event (FR-14.4); null until then. */
@@ -35,6 +36,9 @@ export const assignments = pgTable(
   },
   (t) => [
     uniqueIndex('assignments_station_user_unique').on(t.stationId, t.userId),
+    uniqueIndex('assignments_station_helper_unique').on(t.stationId, t.helperId),
+    index('assignments_helper_id').on(t.helperId),
+    check('assignments_person', sql`(${t.userId} IS NULL) <> (${t.helperId} IS NULL)`),
     index('assignments_event_id').on(t.eventId),
     index('assignments_user_id').on(t.userId),
     check('assignments_shift', sql`${t.endsAt} > ${t.startsAt}`),

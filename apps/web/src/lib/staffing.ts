@@ -1,5 +1,6 @@
 import type {
   AssignmentCandidate,
+  HelperCandidate,
   MyAssignment,
   EventTeam,
   eventMessageSchema,
@@ -37,12 +38,11 @@ export function useCandidates(
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const query = hours ? `?${new URLSearchParams(hours).toString()}` : '';
-      return (
-        await api<{ candidates: AssignmentCandidate[] }>(
-          `/api/v1/events/${eventId}/stations/${stationId}/candidates${query}`,
-          { signal },
-        )
-      ).candidates;
+      // FR-11.10: helpers who aren't on HamComms come as their own list.
+      return api<{ candidates: AssignmentCandidate[]; helpers: HelperCandidate[] }>(
+        `/api/v1/events/${eventId}/stations/${stationId}/candidates${query}`,
+        { signal },
+      );
     },
   });
 }
@@ -87,7 +87,11 @@ export function useStaffingActions(eventId: string) {
   return {
     assign: useMutation({
       mutationFn: (
-        input: { stationId: string; userId: string; confirmWarnings?: boolean } & ShiftInput,
+        input: {
+          stationId: string;
+          confirmWarnings?: boolean;
+        } & ({ userId: string } | { helperId: string }) &
+          ShiftInput,
       ) => api<{ id: string }>(`${base}/assignments`, { method: 'POST', body: input }),
       onSuccess: refresh,
     }),

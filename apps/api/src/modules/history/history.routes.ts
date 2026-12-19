@@ -15,6 +15,7 @@ import {
   eventRequests,
   historyEntries,
   events,
+  helpers,
   stations,
   users,
 } from '../../db/schema/index.ts';
@@ -341,10 +342,15 @@ export const historyRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         .update(assignments)
         .set({ attendance: request.body.attendance })
         .where(eq(assignments.id, assignment.id));
-      const [who] = await db
-        .select({ fullName: users.fullName })
-        .from(users)
-        .where(eq(users.id, assignment.userId));
+      const [who] = assignment.userId
+        ? await db
+            .select({ fullName: users.fullName })
+            .from(users)
+            .where(eq(users.id, assignment.userId))
+        : await db
+            .select({ fullName: helpers.fullName })
+            .from(helpers)
+            .where(eq(helpers.id, assignment.helperId!));
       await recordAudit(db, requireActor(request), {
         action: 'update',
         entityType: 'assignment',

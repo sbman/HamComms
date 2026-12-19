@@ -549,6 +549,28 @@ describe('groups and Group visibility (FR-17, FR-4.19, TR-5.12)', () => {
       },
     ],
     [
+      'keep group G’s helpers (FR-11.8)',
+      (a) => can.manageHelpers(a, GROUP),
+      {
+        administrator: true,
+        managerOfG: true,
+        memberOfG: false,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+    [
+      'see group G’s helpers (FR-11.9)',
+      (a) => can.viewHelpers(a, GROUP),
+      {
+        administrator: true,
+        managerOfG: true,
+        memberOfG: true,
+        eventAdmin: false,
+        operator: false,
+      },
+    ],
+    [
       'suspend and delete groups, verify clubs (FR-17.13, FR-17.17)',
       (a) => can.superviseGroups(a),
       {

@@ -97,6 +97,7 @@ export function adminSections(user: SessionUser | null | undefined): NavSection[
       items: [
         { to: '/admin/invitations', label: 'Invitations' },
         { to: '/admin/requests', label: 'Requests to join' },
+        { to: '/admin/import', label: 'Import people' },
         { to: '/admin/users', label: 'Users' },
         { to: '/admin/operators', label: 'Operators' },
         { to: '/admin/member-reports', label: 'Reports from members' },

@@ -118,9 +118,9 @@ function ScheduleDocument({ data, size }: { data: EventSchedule; size: 'LETTER' 
               )}
               {s.operators.map((o) => (
                 <Row
-                  key={o.userId + o.startsAt}
+                  key={(o.userId ?? o.helper?.id) + o.startsAt}
                   cells={[
-                    o.fullName,
+                    o.helper ? `${o.fullName} (not on HamComms)` : o.fullName,
                     o.callsign,
                     hours(o.startsAt, o.endsAt, tz),
                     o.phone,

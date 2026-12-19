@@ -82,6 +82,23 @@ describe('profile details (FR-7)', () => {
     expect(await screen.findByRole('region', { name: 'Location and search' })).toBeInTheDocument();
   });
 
+  it('FR-7.19 Event Organizers may add a callsign', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser({ kind: 'organizer', callsign: null })),
+      'GET /api/v1/profile': json({ profile: profile({ kind: 'organizer', callsign: null }) }),
+      'GET /api/v1/settings': settings,
+      'PATCH /api/v1/profile': (body) =>
+        Response.json({ profile: { ...profile({ kind: 'organizer' }), ...(body as object) } }),
+    });
+    renderApp('/profile');
+    const field = await screen.findByLabelText('Callsign (optional)');
+    await userEvent.type(field, 'n0org');
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() =>
+      expect(bodyOf(api, 'PATCH', '/api/v1/profile')).toMatchObject({ callsign: 'N0ORG' }),
+    );
+  });
+
   it('FR-7.17 Event Organizers have Details and Security and data', async () => {
     fakeApi({
       ...signedInAs(testUser({ kind: 'organizer', callsign: null })),

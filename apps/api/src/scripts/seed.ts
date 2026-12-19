@@ -1,6 +1,6 @@
 // `pnpm db:seed`: development test data (TR-12.4). Safe to run repeatedly: it
 // replaces the seeded users and sample event each time. Refuses to run in production.
-import { eq, inArray, like, or } from 'drizzle-orm';
+import { eq, inArray, isNull, like, or } from 'drizzle-orm';
 import { hashRecoveryCode, sealSecret } from '../auth/mfa.ts';
 import { hashPassword } from '../auth/passwords.ts';
 import { loadConfig, loadDotEnv } from '../config.ts';
@@ -9,6 +9,7 @@ import {
   events,
   files,
   groups,
+  helpers,
   invitationRequests,
   invitations,
   mfaRecoveryCodes,
@@ -71,10 +72,18 @@ try {
     .innerJoin(events, eq(events.id, files.eventId))
     .where(replaced);
   await db.delete(events).where(replaced);
-  // The sample groups, and groups the browser tests create (named "E2E …").
+  // The sample groups, and groups the browser tests create (named "E2E …"), with
+  // their helpers (FR-11.8), and helpers left without a group by earlier runs.
+  const replacedGroups = or(inArray(groups.name, SAMPLE_GROUP_NAMES), like(groups.name, 'E2E %'));
+  const groupIds = (await db.select({ id: groups.id }).from(groups).where(replacedGroups)).map(
+    (g) => g.id,
+  );
   await db
-    .delete(groups)
-    .where(or(inArray(groups.name, SAMPLE_GROUP_NAMES), like(groups.name, 'E2E %')));
+    .delete(helpers)
+    .where(
+      or(isNull(helpers.groupId), groupIds.length ? inArray(helpers.groupId, groupIds) : undefined),
+    );
+  await db.delete(groups).where(replacedGroups);
   const storage = createStorage(config);
   for (const { key } of stored) await storage.delete(key);
 

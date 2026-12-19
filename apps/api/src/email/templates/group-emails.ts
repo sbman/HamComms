@@ -177,3 +177,15 @@ export function clubStatusRemovedEmail(d: { groupName: string; reason: string; u
     { label: 'Reason given:', text: d.reason },
   );
 }
+
+/** FR-14.7: a new member has one of the group's helpers' callsigns. */
+export function helperMatchEmail(d: { groupName: string; helper: string; url: string }) {
+  return simpleEmail(
+    `Is a new member one of ${d.groupName}'s helpers?`,
+    [
+      `Someone has joined HamComms with the callsign of ${d.helper}, one of ${d.groupName}'s helpers who isn't on HamComms.`,
+      'If it is the same person, confirm it on the group’s page: their last 60 days of helping become part of their history, and their future assignments become theirs. If not, decline it.',
+    ],
+    { url: d.url, label: `Open ${d.groupName}` },
+  );
+}

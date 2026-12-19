@@ -78,6 +78,9 @@ export async function createInvitation(
     approvedBy?: string | null;
     /** FR-3.13: a group they join on accepting. */
     groupId?: string | null;
+    /** FR-16.2: from an import, offered when they accept. */
+    fullName?: string | null;
+    callsign?: string | null;
   },
 ): Promise<{ invitation: Invitation; token: string }> {
   const token = randomToken();
@@ -91,6 +94,8 @@ export async function createInvitation(
         tokenHash: hashToken(token),
         invitedBy: input.invitedBy,
         expiresAt,
+        fullName: input.fullName ?? null,
+        callsign: input.callsign ?? null,
         approvalMethod: input.approvalMethod ?? 'invitation',
         approvedBy: input.approvedBy === undefined ? input.invitedBy : input.approvedBy,
         groupId: input.groupId ?? null,
