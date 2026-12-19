@@ -50,62 +50,82 @@ export const canSeeOperators = (user: SessionUser) => user.isAdmin || managesEve
 /** The user guide is written for the people who run events and the system. */
 export const canSeeHelp = (user: SessionUser) => user.isAdmin || user.isEventAdmin;
 
+export type NavSection = { heading: string; items: NavItem[] };
+
+/** Keeps the sections that have something in them. */
+const nonEmpty = (sections: NavSection[]) => sections.filter((s) => s.items.length > 0);
+
 /**
- * Pages for running events (Event Administrators and event managers); their
- * events themselves are under Events › My Events (FR-19.6). When the user is
- * also an Administrator, the shared pages are listed under Administration
- * instead.
+ * The Manage page's keys (FR-22.11): pages for running events, for Event
+ * Administrators and event managers; their events themselves are under Events
+ * › My Events (FR-19.6). An Administrator finds the shared pages under
+ * Administration instead.
  */
-export function manageNav(user: SessionUser | null | undefined): NavItem[] {
-  if (!user) return [];
-  return [
-    ...(!user.isAdmin && runsEvents(user)
-      ? [{ to: '/admin/invitations', label: 'Invitations' }]
-      : []),
-    ...(!user.isAdmin && canSeeOperators(user)
-      ? [{ to: '/admin/operators', label: 'Operators' }]
-      : []),
+export function manageSections(user: SessionUser | null | undefined): NavSection[] {
+  if (!user || user.isAdmin) return [];
+  return nonEmpty([
+    {
+      heading: 'People',
+      items: [
+        ...(runsEvents(user) ? [{ to: '/admin/invitations', label: 'Invitations' }] : []),
+        ...(canSeeOperators(user) ? [{ to: '/admin/operators', label: 'Operators' }] : []),
+      ],
+    },
     // FR-15.1, FR-15.4, FR-16.4: their own events' archive and audit entries.
-    ...(!user.isAdmin && user.isEventAdmin
-      ? [
-          { to: '/admin/archive', label: 'Archive' },
-          { to: '/admin/audit', label: 'Audit log' },
-        ]
-      : []),
-    ...(!user.isAdmin && canSeeHelp(user) ? [{ to: '/help', label: 'Help' }] : []),
-  ];
+    {
+      heading: 'Records',
+      items: user.isEventAdmin
+        ? [
+            { to: '/admin/archive', label: 'Archive' },
+            { to: '/admin/audit', label: 'Audit log' },
+          ]
+        : [],
+    },
+    { heading: 'Help', items: canSeeHelp(user) ? [{ to: '/help', label: 'User guide' }] : [] },
+  ]);
 }
 
-/** System administration pages (Administrators, FR-1.19). The API enforces the same rules. */
-export function adminNav(user: SessionUser | null | undefined): NavItem[] {
+/** The Administration page's keys (Administrators, FR-1.19, FR-22.11). The API enforces the same rules. */
+export function adminSections(user: SessionUser | null | undefined): NavSection[] {
   if (!user?.isAdmin) return [];
   return [
-    { to: '/admin/invitations', label: 'Invitations' },
-    { to: '/admin/requests', label: 'Requests to join' },
-    { to: '/admin/users', label: 'Users' },
-    { to: '/admin/clubs', label: 'Club applications' },
-    { to: '/admin/operators', label: 'Operators' },
-    { to: '/admin/event-types', label: 'Event types' },
-    { to: '/admin/gear-categories', label: 'Gear categories' },
-    { to: '/admin/archive', label: 'Archive' },
-    { to: '/admin/retention', label: 'Retention' },
-    { to: '/admin/usage', label: 'Usage' },
-    { to: '/admin/member-reports', label: 'Reports from members' },
-    { to: '/admin/audit', label: 'Audit log' },
-    { to: '/admin/agreement', label: 'Agreement' },
-    { to: '/admin/terms', label: 'Terms of use' },
-    { to: '/admin/privacy', label: 'Privacy policy' },
-    { to: '/admin/settings', label: 'Settings' },
-    { to: '/admin/preview', label: 'Role preview' },
-    // The user guide; also opened per page from the top bar's Help button.
-    { to: '/help', label: 'Help' },
+    {
+      heading: 'People',
+      items: [
+        { to: '/admin/invitations', label: 'Invitations' },
+        { to: '/admin/requests', label: 'Requests to join' },
+        { to: '/admin/users', label: 'Users' },
+        { to: '/admin/operators', label: 'Operators' },
+        { to: '/admin/member-reports', label: 'Reports from members' },
+      ],
+    },
+    {
+      heading: 'Events and groups',
+      items: [
+        { to: '/admin/clubs', label: 'Club applications' },
+        { to: '/admin/event-types', label: 'Event types' },
+        { to: '/admin/gear-categories', label: 'Gear categories' },
+        { to: '/admin/archive', label: 'Archive' },
+        { to: '/admin/retention', label: 'Retention' },
+      ],
+    },
+    {
+      heading: 'Policies',
+      items: [
+        { to: '/admin/agreement', label: 'Agreement' },
+        { to: '/admin/terms', label: 'Terms of use' },
+        { to: '/admin/privacy', label: 'Privacy policy' },
+      ],
+    },
+    {
+      heading: 'System',
+      items: [
+        { to: '/admin/usage', label: 'Usage' },
+        { to: '/admin/audit', label: 'Audit log' },
+        { to: '/admin/settings', label: 'Settings' },
+        { to: '/admin/preview', label: 'Role preview' },
+        { to: '/help', label: 'User guide' },
+      ],
+    },
   ];
-}
-
-/** The side navigation's role sections, in order. */
-export function roleNavSections(user: SessionUser | null | undefined) {
-  return [
-    { heading: 'Manage', items: manageNav(user) },
-    { heading: 'Administration', items: adminNav(user) },
-  ].filter((section) => section.items.length > 0);
 }

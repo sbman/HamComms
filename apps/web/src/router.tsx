@@ -53,6 +53,7 @@ import { EventRequestPage } from './pages/events/EventRequestPage.tsx';
 import { EventSearchPage } from './pages/events/EventSearchPage.tsx';
 import { EventsLayout, EventsStart, MovedTo } from './pages/events/EventsLayout.tsx';
 import { MyEventsPage } from './pages/events/MyEventsPage.tsx';
+import { AdministrationPage, ManagePage } from './pages/NavSectionsPage.tsx';
 import { StationsPage } from './pages/events/StationsPage.tsx';
 
 // Loaded on demand and only in development, so it never ships to production.
@@ -180,9 +181,11 @@ export const routes: RouteObject[] = [
                   { path: 'reports/new', element: <NewReportPage /> },
                 ],
               },
-              // The calendar's and the managed-events list's old addresses (FR-19.5).
+              // The calendar's old address (FR-19.5).
               { path: 'calendar', element: <MovedTo to="/events/calendar" /> },
-              { path: 'manage', element: <MovedTo to="/events/mine" /> },
+              // FR-22.11: the profile menu's Manage and Administration pages.
+              { path: 'manage', element: <ManagePage /> },
+              { path: 'admin', element: <AdministrationPage /> },
               {
                 path: 'profile',
                 element: <ProfileLayout />,

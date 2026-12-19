@@ -135,3 +135,10 @@ export async function waitForEmail(
   }
   throw new Error(`No email to ${to} arrived in Mailpit.`);
 }
+
+/** FR-22.11: opens Administration (or Manage) from the top bar's profile menu. */
+export async function openFromProfileMenu(page: Page, entry: 'Administration' | 'Manage') {
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await page.getByRole('banner').getByRole('link', { name: entry }).click();
+  await expect(page.getByRole('heading', { level: 1, name: entry })).toBeVisible();
+}

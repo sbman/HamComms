@@ -329,11 +329,17 @@ describe('navigation for Event Administrators (FR-15.4, FR-16.4)', () => {
       ...signedInAs(testUser({ isEventAdmin: true })),
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
-    renderApp('/home');
-    const nav = within((await screen.findAllByRole('navigation', { name: 'Main' }))[0]!);
-    expect(nav.getByRole('link', { name: 'Archive' })).toHaveAttribute('href', '/admin/archive');
-    expect(nav.getByRole('link', { name: 'Audit log' })).toHaveAttribute('href', '/admin/audit');
-    expect(nav.queryByRole('link', { name: 'Retention' })).not.toBeInTheDocument();
-    expect(nav.queryByRole('link', { name: 'Reports from members' })).not.toBeInTheDocument();
+    renderApp('/manage');
+    const records = within(await screen.findByRole('region', { name: 'Records' }));
+    expect(records.getByRole('link', { name: 'Archive' })).toHaveAttribute(
+      'href',
+      '/admin/archive',
+    );
+    expect(records.getByRole('link', { name: 'Audit log' })).toHaveAttribute(
+      'href',
+      '/admin/audit',
+    );
+    expect(screen.queryByRole('link', { name: 'Retention' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Reports from members' })).not.toBeInTheDocument();
   });
 });

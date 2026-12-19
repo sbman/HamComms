@@ -38,6 +38,7 @@ const PAGES = [
   '/profile',
   '/profile/gear',
   '/profile/security',
+  '/admin',
   '/admin/users',
   '/admin/settings',
   '/admin/audit',

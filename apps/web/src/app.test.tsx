@@ -89,32 +89,62 @@ describe('app shell', () => {
     expect(names(phone!)).toEqual(['Home', 'Events', 'Profile']);
   });
 
-  it('shows the user, their role, and administration links only to those who may use them', async () => {
+  it('FR-22.11 Administrators open Administration from the profile menu, a page of keys', async () => {
     fakeApi(signedInAs(testUser({ isAdmin: true, fullName: 'Avery Admin', callsign: 'N0ADM' })));
-    renderApp('/home');
+    const { router, container } = renderApp('/home');
 
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
+    // The side menu holds only the main items.
+    expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Administration')).not.toBeInTheDocument();
     // Who is signed in is in the top bar's profile menu.
     await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0ADM' }));
     expect(screen.getByRole('banner')).toHaveTextContent('Avery Admin');
     expect(screen.getByRole('banner')).toHaveTextContent('Administrator');
-    expect(within(nav).getByRole('link', { name: /Help/ })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: /Users/ })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
+    // Administrators have the shared pages under Administration, so no Manage entry.
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Manage' })).toBeNull();
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Administration' }),
+    );
+    expect(router.state.location.pathname).toBe('/admin');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Administration' }),
+    ).toBeInTheDocument();
+    const people = screen.getByRole('region', { name: 'People' });
+    expect(within(people).getByRole('link', { name: 'Users' })).toHaveAttribute(
+      'href',
+      '/admin/users',
+    );
+    expect(within(people).getByRole('link', { name: 'Invitations' })).toBeInTheDocument();
+    const system = screen.getByRole('region', { name: 'System' });
+    expect(within(system).getByRole('link', { name: 'User guide' })).toHaveAttribute(
+      'href',
+      '/help',
+    );
+    await expectNoAxeViolations(container);
   });
 
-  it('Event Coordinators see Invitations but not Users; operators see neither', async () => {
-    fakeApi(signedInAs(testUser({ coordinatorEventIds: ['event-1'] })));
+  it('FR-22.11 Event Coordinators open Manage with Invitations but not Users; operators have neither', async () => {
+    fakeApi(signedInAs(testUser({ coordinatorEventIds: ['event-1'], callsign: 'N0CRD' })));
     const { unmount } = renderApp('/home');
-    const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    expect(within(nav).getByRole('link', { name: /Invitations/ })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0CRD' }));
+    const banner = screen.getByRole('banner');
+    expect(within(banner).queryByRole('link', { name: 'Administration' })).toBeNull();
+    await userEvent.click(within(banner).getByRole('link', { name: 'Manage' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Manage' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Invitations' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     unmount();
 
-    fakeApi(signedInAs(testUser()));
-    renderApp('/home');
-    const operatorNav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    expect(within(operatorNav).queryByText('Administration')).not.toBeInTheDocument();
+    fakeApi(signedInAs(testUser({ callsign: 'N0OPR' })));
+    const { router } = renderApp('/home');
+    await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0OPR' }));
+    const operatorBanner = screen.getByRole('banner');
+    expect(within(operatorBanner).queryByRole('link', { name: 'Manage' })).toBeNull();
+    expect(within(operatorBanner).queryByRole('link', { name: 'Administration' })).toBeNull();
+    // /manage used to be the managed-events list: without Manage pages it opens My Events.
+    await router.navigate('/manage');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/events/mine'));
   });
 
   it('does not show administration pages to other roles', async () => {

@@ -35,7 +35,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 22 | Release process and go-live at hamcomms.org | In progress: repository tasks done; the owner's set-up and the Render set-up are next |
 | 23 | Usage and plan limits | Complete (`56b9dfc`), live on hamcomms.org |
 | 24 | Home page and panels | Complete |
-| 25 | UI layout updates | Built and tested; to be checked on hamcomms.org after deploying |
+| 25 | UI layout updates | Complete |
+| 26 | Menus, status, passwords and clubs | Built and tested; to be checked on hamcomms.org after deploying |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -51,7 +52,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -523,9 +524,47 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **My Events:** `GET /api/v1/events?mine=true`: the visible list (TR-5.21) narrowed to events the member owns (or their group owns), coordinates, is linked to as Event Organizer, is assigned to, asked to work (not withdrawn) or is invited to; event summaries now carry `assigned`. The page shows upcoming events with what connects the member to each ("You run this", "Your group runs this", "You coordinate", "You’re its Event Organizer", "You’re assigned", "You asked to work this", the Invited tag), past events and archived events folded away, transfer offers and New event. The Calendar keeps its Month, List and Mine views.
 - **Profile:** section keys Details, Gear, Location and search, Security and data (`/profile`, `/profile/gear`, `/profile/location`, `/profile/security`); Event Organizers have Details and Security and data. Details has the account, the form (without the sign-in email), the Event Administrator card and Sign out; the read-only email field and its "ask an Administrator" hint are gone (Administrators editing someone on Operators still change it there). Links to two-step sign-in, the email change and the home location point at their sections. The Event Administrator card and page tell Administrators who don't hold the role that they already have the rights, without the agreement or the upgrade button.
 - **Docs:** guide sections Getting started, Profile, Events (tabs, My Events, Event Search, Calendar) and Event Administrators; Style Guide §8 and its phone reference images (regenerated); README needed no change.
+- **Live (2026-12-19):** deployed (`cb6ce46`); the owner checked the navigation, the Events tabs, the profile sections and the Event Administrator card on hamcomms.org.
 - **Checks:** `pnpm check` passes (644 API, 216 web, 23 shared tests); browser tests 61 passed in development (the accessibility check now covers the three Events tabs and the profile's Location and search and Security and data) and 57 against the production build.
 - Decided with the owner (2026-12-19): the Manage section stays for its other pages (and may later hold Administrator pages); only "Events I manage" leaves it. Phone bar: Home, Events, Groups, Profile. Events opens on My Events, or on Event Search when the member has none. My Events includes events managed, assigned, requested and invited to. Settled by Claude, open to change: the profile section names (Details, Gear, Location and search, Security and data), the sign-in email under Security and data, Groups left off Event Organizers' phone bar, and Administrators shown a note instead of the upgrade.
 - Found while reviewing the item: the second email entry is the Details form's read-only "Email (sign-in)" field, left over from before members could change their own sign-in email (FR-7.5), with an out-of-date hint; "Become an Event Administrator" showed for Administrators because the card only checks whether the role is held, not whether the rights apply (FR-1.20).
+
+---
+
+## Phase 26 — Menus, Status, Passwords and Clubs
+
+**Goal:** the pages for running events and the system are one tap away in the profile menu, an event's status changes where it is shown, passwords can be checked while typing, and teams find how to become a verified club.
+
+**Tasks — Manage and Administration**
+- [x] Profile menu (top bar) entries **Manage** (Event Administrators and event managers who aren't Administrators, as today's Manage section) and **Administration** (Administrators), on every screen size (FR-22.11)
+- [x] `/manage` and `/admin` pages listing their pages as keys, grouped by purpose (for Administration, for example People, Events and groups, Policies, System), with Help; built from `manageNav()`/`adminNav()` so the lists stay in one place. `/manage` was My Events' old address (Phase 25): it becomes the Manage page, and anyone without Manage pages is sent to My Events (FR-22.11, FR-19.5)
+- [x] Side menu holds only the main items; the Profile page's phone-only Manage and Administration links go (FR-22.10, FR-22.11)
+
+**Tasks — event status**
+- [x] `PUT /api/v1/events/:id/status`: only the status, with the edit form's rules (event managers; only the Event Administrator cancels; un-cancelling as today), the same emails and audit entry as a status change through the form (FR-4.24, FR-4.1, FR-4.2)
+- [x] The status in the event's header and on event cards (My Events, Event Search, Calendar list) becomes a status chooser for members who may change it: choose the new status and save in place; cancelling asks for confirmation; others see the plain tag. Event lists know who may change it from `myRoles` (owner or coordinator) (FR-4.24)
+
+**Tasks — passwords**
+- [x] A `PasswordField` in `components/ui` (DisplayField plus a **Show password** toggle button with `aria-pressed`, hidden again when the form is sent), with a test and a gallery specimen; used for every password field: sign-in, password reset, accepting an invitation, change password, change email, two-step sign-in, security keys, closing the account (FR-2.10)
+
+**Tasks — clubs**
+- [x] On a team's page, Group Managers see **Become a verified club** in its own panel at the top (or the pending application's state, with Withdraw); verified clubs keep "Change the name or callsign" where it is; the Groups page points Group Managers of teams to it (FR-17.22)
+
+**Tasks — guide and tests**
+- [x] User guide (navigation, Manage and Administration pages, changing status, show password, becoming a club), Help mappings for `/manage` and `/admin`, Style Guide (§6 PasswordField, §8 navigation)
+- [x] Tests: the menu entries per role and screen size, the two pages and their keys, the side menu, `/manage` for someone without Manage pages; the status route (who may, cancelling, emails, audit) and the in-place chooser (shown only to those who may, confirmation for cancelling); PasswordField (toggle, hidden on submit, accessibility, password managers still see `type="password"` on submit); the club panel; browser tests updated
+
+**Exit criteria**
+- [x] Manage and Administration open from the profile menu on desktop and phone and list their pages; the side menu has only the main items; an Event Administrator changes an event's status from its header and from My Events; every password field can be shown; a team's Group Manager sees how to become a verified club at the top of its page; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- **Built (2026-12-19):** the profile menu has **Manage** (members with Manage pages who aren't Administrators) and **Administration** (Administrators); `/manage` and `/admin` (`pages/NavSectionsPage.tsx`) show their pages as keys in panels: Manage has People (Invitations, Operators), Records (Archive, Audit log) and Help (User guide); Administration has People, Events and groups, Policies and System. `/manage` sends members without Manage pages to My Events, so Phase 25's redirect still works for them. The side menu is the main items only, and the Profile page's phone-only links are gone.
+- **Status:** `PUT /api/v1/events/:id/status` (event managers; only the Event Administrator cancels or un-cancels; opening tells the groups as before; audited; assigned operators emailed on cancelling or un-cancelling). `EventStatusControl` is a disclosure button in the tag's style ("Planned (change the status of …)") opening the other statuses as keys; cancelling asks first. It is in the event's header (from the event's permissions, not while archived) and on event cards and the Calendar list (from `myRoles`, not while suspended, not on the archived list). The edit form's helper that sends the email is shared (`tellAssigned`).
+- **Passwords:** `PasswordField` with a Show key (toggle button, `aria-pressed`, an LED), hidden again in a capture-phase submit listener so the input is `type="password"` before React's handler runs; used for all 12 password inputs on 7 pages.
+- **Clubs:** the club application moved out of "Manage the group" into **Become a verified club**, a panel at the top of a team's page for its Group Managers (with the pending application and Withdraw); verified clubs keep "Change the name or callsign" under Manage the group. The Groups page tells Group Managers of teams where to find it.
+- **Checks:** `pnpm check` passes (645 API, 222 web, 23 shared tests); browser tests 61 passed in development (the accessibility check covers the Administration page; the journeys open Manage and Administration from the profile menu, change a new event's status from its header, and show a password on the sign-in page) and 57 against the production build.
+- Decided with the owner (2026-12-19): all three of the last backlog items, plus the club item (applying already exists under "Manage the group", so the work is making it easy to find); **Manage** and **Administration** as two profile-menu entries, each opening its own page of keys; the side menu keeps only the main items, so these pages are reached from the profile menu on every screen size; status changed in place rather than through the edit form.
+- Settled by Claude, open to change: the page addresses `/manage` and `/admin`; the Administration groups; the status chooser on event cards as well as the header; the confirmation only for cancelling; a separate status route (the edit route takes the whole form).
 
 ---
 
@@ -543,6 +582,4 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] Translation of the interface (Assumption 7)
 - [ ] Additional icons: GPS/APRS tracker, lantern, general app icons, event types (Style Guide §5.3)
 - [ ] VFO knob reused for stepping through calendar months
-- [ ] Show password icon to toggle visibility of password on all password fields
 - [ ] Add the ability to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.  If a callsign is provided for the non-user, add the history of staffing that happened before the non-user signed up when they do sign up, for the last 60 days.  All non-users that are setup for staffing should be added to a group by Administrators or Event Administrators and only be visible to group members with a clear indication that the non-user is not part of the site.
- - [ ] When clicking on the status of an event, if the user can modify the status (like an Event Administrator) navigate them to the place that they can make this update

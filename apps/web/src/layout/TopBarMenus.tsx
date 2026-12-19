@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { AppIcon } from '../components/ui/index.ts';
 import { useSession, useSignOut } from '../lib/auth.ts';
 import { helpSectionFor } from '../pages/help/help-sections.ts';
-import { canSeeHelp } from './nav.ts';
+import { canSeeHelp, manageSections } from './nav.ts';
 
 const TOP_BAR_KEY =
   'focus-ring flex h-11 items-center gap-2 rounded border border-accent-text px-3 font-display text-xs font-semibold tracking-[0.1em] text-accent-text uppercase';
@@ -50,7 +50,8 @@ const MENU_ITEM =
   'focus-ring key-face flex h-11 w-full items-center px-4 font-display text-xs font-semibold tracking-[0.1em] text-text uppercase';
 
 /**
- * Who is signed in, with Profile and Sign out. A disclosure (a button that
+ * Who is signed in, with Profile, Manage and Administration (FR-22.11, for
+ * those who have them) and Sign out. A disclosure (a button that
  * shows and hides a panel of ordinary links), so it works the same with
  * keyboard, touch and screen readers. Closes on Escape, on a click outside,
  * and when an item is chosen.
@@ -116,6 +117,20 @@ export function ProfileMenu() {
                 Profile
               </Link>
             </li>
+            {manageSections(user).length > 0 && (
+              <li>
+                <Link to="/manage" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                  Manage
+                </Link>
+              </li>
+            )}
+            {user.isAdmin && (
+              <li>
+                <Link to="/admin" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                  Administration
+                </Link>
+              </li>
+            )}
             <li>
               <button
                 type="button"

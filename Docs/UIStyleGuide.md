@@ -239,6 +239,7 @@ An on/off toggle drawn as a sliding lit block inside a display field. Used for s
 Text inputs, selects and readouts all share the "LCD window" style: `--ro-lcd` background, 1 px `--ro-line` border, and a 2 px `--ro-accent-fill` bottom border on editable fields.
 
 - **Callsign field:** readout font, 22–24 px, uppercase, +0.12em spacing.
+- **Password field** (`PasswordField`, FR-2.10): a display field with a small **Show** key inside its right end. The key is a toggle button named "Show password" with `aria-pressed`; its LED lights while the password is visible. The password is hidden again when the form is sent.
 - **Labels:** always visible above the field in label style. Never use placeholder text as a label.
 - **Errors:** the field border changes to `--ro-alert`, and a message appears below, linked with `aria-describedby` and announced to screen readers (TR-9.4).
 
@@ -253,6 +254,8 @@ Minus key, readout window, plus key, used for small counts such as slots needed 
 ### 6.7 Status Tags
 
 Readout font, 13–14 px, uppercase, 2 px radius, 4 × 10 px padding. Outline style for station status, filled for ASSIGNED, dashed for ARCHIVED (see §2.3).
+
+An event's status is a disclosure button in the same tag style, with a ▾, for members who may change it (FR-4.24): it opens a small panel of the other statuses as keys, and choosing one saves it. Its name says what it does ("Planned (change the status of …)"). Everyone else sees the plain tag.
 
 ### 6.8 S-meter and Slot Meter
 
@@ -356,7 +359,7 @@ The operator's phone experience centers on **My Assignment**:
 2. **Assignment display:** an LCD panel with the event, station number and name, open–close times (Readout XL), date, countdown, a team slot meter, and team status.
 3. **Function keys:** a 2 × 2 grid of softkeys (Directions, Station docs, My team, Submit AAR), each at least 58 px tall. Submit AAR stays disabled until event day (FR-13.3), with the reason shown.
 4. **Bring list:** the station's required gear (FR-6.3) as checklist rows (at least 48 px tall) with gear icons. Ticking items is a personal packing aid only.
-5. **Bottom navigation:** Home, Events, Groups, Profile (Home, Events, Profile for Event Organizers; FR-22.10). Each item is at least 62 px tall. The current item has amber text, a 3 px `--ro-accent-fill` top bar, and `aria-current="page"`.
+5. **Bottom navigation:** Home, Events, Groups, Profile (Home, Events, Profile for Event Organizers; FR-22.10). Manage and Administration are in the top bar's profile menu on every screen size (FR-22.11). Each item is at least 62 px tall. The current item has amber text, a 3 px `--ro-accent-fill` top bar, and `aria-current="page"`.
 
 **Breakpoints** (Tailwind defaults): under 640 px is the phone layout above; 640–1023 px is a tablet layout with a two-column grid and bottom navigation; 1024 px and up is the desktop layout with a top bar and side navigation. Every layout must work at 360 px width (NFR-1.2).
 

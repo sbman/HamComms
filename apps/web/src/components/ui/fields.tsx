@@ -1,4 +1,5 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Led } from './Led.tsx';
 
 interface FieldFrameProps {
   id: string;
@@ -72,6 +73,71 @@ export function DisplayField({
         } ${className}`}
         {...props}
       />
+    </FieldFrame>
+  );
+}
+
+/**
+ * A password input with a Show key (FR-2.10, Style Guide §6.5). The key is a
+ * toggle button: its name stays "Show password" and `aria-pressed` says
+ * whether the password is visible; its LED lights while it is. The password
+ * is hidden again when its form is sent, before anything reads the form.
+ */
+export function PasswordField({
+  label,
+  hint,
+  error,
+  id,
+  className = '',
+  ref,
+  ...props
+}: Omit<DisplayFieldProps, 'type' | 'readout'>) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  const [shown, setShown] = useState(false);
+  const input = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const hide = () => {
+      if (input.current) input.current.type = 'password';
+      setShown(false);
+    };
+    form.addEventListener('submit', hide, { capture: true });
+    return () => form.removeEventListener('submit', hide, { capture: true });
+  }, []);
+
+  return (
+    <FieldFrame id={inputId} label={label} hint={hint} error={error}>
+      <div className="relative">
+        <input
+          id={inputId}
+          ref={(node) => {
+            input.current = node;
+            if (typeof ref === 'function') ref(node);
+            else if (ref) ref.current = node;
+          }}
+          type={shown ? 'text' : 'password'}
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, hint, error)}
+          className={`${WINDOW} ${WINDOW_BORDER(error)} h-12 pr-28 text-base text-text ${className}`}
+          {...props}
+        />
+        <button
+          type="button"
+          aria-pressed={shown}
+          aria-controls={inputId}
+          disabled={props.disabled}
+          onClick={() => setShown((s) => !s)}
+          className="focus-ring key-face absolute top-1 right-1 flex h-10 items-center gap-2 px-3 font-display text-xs font-semibold tracking-[0.08em] uppercase"
+        >
+          <Led on={shown} />
+          Show <span className="sr-only">password</span>
+        </button>
+      </div>
     </FieldFrame>
   );
 }

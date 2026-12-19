@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import {
   Button,
   DisplayField,
+  PasswordField,
   FormMessage,
   LoadingState,
   Panel,
@@ -318,10 +319,9 @@ function AddKeyForm({
         error={error?.name}
       />
       <input type="hidden" autoComplete="username" value={email} readOnly />
-      <DisplayField
+      <PasswordField
         label="Password to add a key"
         hint="Adding a way to sign in needs your password."
-        type="password"
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -399,9 +399,8 @@ function ConfirmWithPassword({
       {pending.isError && !passwordError && (
         <FormMessage tone="error">{errorText(pending.error)}</FormMessage>
       )}
-      <DisplayField
+      <PasswordField
         label="Your password"
-        type="password"
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}

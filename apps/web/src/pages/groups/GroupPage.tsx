@@ -332,19 +332,85 @@ function MessageSection({ group }: { group: GroupDetail }) {
 }
 
 /** Group Managers: details, logo and the club application (FR-17.1, FR-17.16, FR-17.20). */
-function ManageSection({ group }: { group: GroupDetail }) {
-  const [editing, setEditing] = useState(false);
+/**
+ * Applying to be a verified club (FR-17.16), or for a club, changing its name or
+ * callsign (FR-17.20): the pending application with Withdraw, the form, or the
+ * key that opens it.
+ */
+function ClubApplication({ group }: { group: GroupDetail }) {
   const [applying, setApplying] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  const logoId = useId();
-  const save = useGroupChange(group.id, (input: unknown) =>
-    api(`/api/v1/groups/${group.id}`, { method: 'PUT', body: input }),
-  );
+  const [message, setMessage] = useState<string | null>(null);
   const apply = useGroupChange(group.id, (input: unknown) =>
     api(`/api/v1/groups/${group.id}/club-application`, { method: 'POST', body: input }),
   );
   const withdraw = useGroupChange(group.id, () =>
     api(`/api/v1/groups/${group.id}/club-application`, { method: 'DELETE' }),
+  );
+  const club = group.kind === 'club';
+  return (
+    <div className="flex flex-col gap-4">
+      {message && <FormMessage tone="success">{message}</FormMessage>}
+      {group.pendingApplication ? (
+        <Panel variant="item" as="div">
+          <p>
+            {group.pendingApplication.kind === 'new'
+              ? 'Your application to be a verified club is waiting for an Administrator, who will confirm it with the club’s representative.'
+              : 'Your change to the club’s name or callsign is waiting for an Administrator.'}
+          </p>
+          <div>
+            <Button
+              variant="secondary"
+              disabled={withdraw.isPending}
+              onClick={() => withdraw.mutate(undefined)}
+            >
+              Withdraw the application
+            </Button>
+          </div>
+        </Panel>
+      ) : applying ? (
+        <ClubApplicationForm
+          group={group}
+          submitLabel={club ? 'Ask for the change' : 'Send application'}
+          onSave={async (input) => {
+            await apply.mutateAsync(input);
+            setApplying(false);
+            setMessage('Sent to the Administrators.');
+          }}
+        />
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-text-soft">
+            {club
+              ? 'A verified club’s name and callsign change only with an Administrator’s approval.'
+              : 'Represent an established club? Apply, and an Administrator will confirm with the club’s representative before showing this group as a verified club.'}
+          </p>
+          <Button variant="secondary" onClick={() => setApplying(true)}>
+            {club ? 'Change the name or callsign' : 'Apply to be a verified club'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * FR-17.22: a team's Group Managers find becoming a verified club at the top of
+ * its page.
+ */
+function BecomeClubPanel({ group }: { group: GroupDetail }) {
+  return (
+    <Panel heading="Become a verified club" className="mb-10 max-w-5xl">
+      <ClubApplication group={group} />
+    </Panel>
+  );
+}
+
+function ManageSection({ group }: { group: GroupDetail }) {
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const logoId = useId();
+  const save = useGroupChange(group.id, (input: unknown) =>
+    api(`/api/v1/groups/${group.id}`, { method: 'PUT', body: input }),
   );
   const logo = useGroupChange(group.id, async (file: File | null) => {
     if (!file) return api(`/api/v1/groups/${group.id}/logo`, { method: 'DELETE' });
@@ -352,8 +418,6 @@ function ManageSection({ group }: { group: GroupDetail }) {
     body.append('file', file);
     return api(`/api/v1/groups/${group.id}/logo`, { method: 'POST', body });
   });
-  const club = group.kind === 'club';
-
   return (
     <Section title="Manage the group">
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
@@ -401,45 +465,8 @@ function ManageSection({ group }: { group: GroupDetail }) {
           </div>
         )}
       </div>
-      {group.pendingApplication ? (
-        <Panel variant="item" as="div">
-          <p>
-            {group.pendingApplication.kind === 'new'
-              ? 'Your application to be a verified club is waiting for an Administrator, who will confirm it with the club’s representative.'
-              : 'Your change to the club’s name or callsign is waiting for an Administrator.'}
-          </p>
-          <div>
-            <Button
-              variant="secondary"
-              disabled={withdraw.isPending}
-              onClick={() => withdraw.mutate(undefined)}
-            >
-              Withdraw the application
-            </Button>
-          </div>
-        </Panel>
-      ) : applying ? (
-        <ClubApplicationForm
-          group={group}
-          submitLabel={club ? 'Ask for the change' : 'Send application'}
-          onSave={async (input) => {
-            await apply.mutateAsync(input);
-            setApplying(false);
-            setMessage({ tone: 'success', text: 'Sent to the Administrators.' });
-          }}
-        />
-      ) : (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-text-soft">
-            {club
-              ? 'A verified club’s name and callsign change only with an Administrator’s approval.'
-              : 'Represent an established club? Apply, and an Administrator will confirm with the club’s representative before showing this group as a verified club.'}
-          </p>
-          <Button variant="secondary" onClick={() => setApplying(true)}>
-            {club ? 'Change the name or callsign' : 'Apply to be a verified club'}
-          </Button>
-        </div>
-      )}
+      {/* FR-17.20: a verified club's name and callsign change by application. Teams apply at the top of the page (FR-17.22). */}
+      {group.kind === 'club' && <ClubApplication group={group} />}
     </Section>
   );
 }
@@ -572,6 +599,7 @@ export function GroupPage() {
           </FormMessage>
         </div>
       )}
+      {g.permissions.manage && g.kind !== 'club' && <BecomeClubPanel group={g} />}
       <div className="grid max-w-5xl gap-10 xl:grid-cols-2">
         <div className="flex flex-col gap-10">
           {g.hasLogo && (

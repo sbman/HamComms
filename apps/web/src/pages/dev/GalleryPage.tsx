@@ -3,6 +3,7 @@ import {
   Button,
   CallsignInput,
   DisplayField,
+  PasswordField,
   EmptyState,
   ErrorState,
   GEAR_ICONS,
@@ -109,6 +110,7 @@ function Specimens({ themeName }: { themeName: string }) {
             hint="Shared only if you opt in."
           />
           <DisplayField label="Station name" defaultValue="" error="Enter a station name." />
+          <PasswordField label="Password" hint="At least 12 characters." autoComplete="off" />
           <div className="sm:col-span-2">
             <TextAreaField label="Mailing address" defaultValue={'12 Ridge Road\nSomewhere'} />
           </div>

@@ -217,9 +217,7 @@ describe('My Events (FR-19.6)', () => {
       }),
       'POST /api/v1/events/canyon/transfer/accept': json({ ok: true }),
     });
-    const { container, router } = renderApp('/manage');
-    // FR-19.5: the old address opens My Events.
-    await waitFor(() => expect(router.state.location.pathname).toBe('/events/mine'));
+    const { container } = renderApp('/events/mine');
     const run = await screen.findByRole('list', { name: 'Upcoming events' });
     expect(within(run).getByText('Ridgeline 100K')).toBeInTheDocument();
     expect(run).toHaveTextContent('You run this');
@@ -336,17 +334,19 @@ describe('the event’s Event Administrator and Administrators (FR-4.16, FR-4.17
 });
 
 describe('navigation for each role', () => {
-  it('Event Administrators get Manage (without Events I manage) and Help', async () => {
+  it('FR-22.11 Event Administrators’ Manage page has Invitations, Operators, records and the guide', async () => {
     fakeApi({
       ...signedInAs(testUser({ isEventAdmin: true, ownedEventIds: [EVENT_ID] })),
       'GET /api/v1/assignments/mine': json({ assignments: [] }),
       'GET /api/v1/requests/mine': json({ requests: [] }),
     });
-    renderApp('/home');
-    const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    expect(within(nav).queryByRole('link', { name: 'Events I manage' })).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Invitations' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Help' })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+    const { container } = renderApp('/manage');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Manage' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Invitations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Operators' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'User guide' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Events I manage' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 });

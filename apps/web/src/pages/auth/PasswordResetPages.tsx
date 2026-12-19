@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
-import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  PasswordField,
+  FormMessage,
+  Panel,
+} from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { PageHeader } from '../PageHeader.tsx';
@@ -111,17 +117,15 @@ export function ResetPasswordPage() {
             className="flex flex-col gap-5"
           >
             {message && <FormMessage tone="error">{message}</FormMessage>}
-            <DisplayField
+            <PasswordField
               label="New password"
-              type="password"
               autoComplete="new-password"
               hint="At least 12 characters. A short phrase is easy to remember."
               error={errors.password?.message}
               {...form.register('password')}
             />
-            <DisplayField
+            <PasswordField
               label="Confirm new password"
-              type="password"
               autoComplete="new-password"
               error={errors.confirm?.message}
               {...form.register('confirm')}

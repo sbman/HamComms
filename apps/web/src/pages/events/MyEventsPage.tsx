@@ -16,11 +16,19 @@ import { useMyEvents } from '../../lib/events.ts';
 import { formatEventDates } from '../../lib/format.ts';
 import { EventCard } from './event-parts.tsx';
 
-function EventList({ label, events }: { label: string; events: EventSummary[] }) {
+function EventList({
+  label,
+  events,
+  readOnly = false,
+}: {
+  label: string;
+  events: EventSummary[];
+  readOnly?: boolean;
+}) {
   return (
     <ul aria-label={label} className="grid max-w-5xl gap-3 lg:grid-cols-2">
       {events.map((event) => (
-        <EventCard key={event.id} event={event} />
+        <EventCard key={event.id} event={event} statusEditable={!readOnly} />
       ))}
     </ul>
   );
@@ -175,7 +183,7 @@ export function MyEventsPage() {
             </summary>
             <div className="mt-4 flex flex-col gap-3">
               <p className="text-text-soft">Read-only. Open one to unarchive it.</p>
-              <EventList label="Archived events" events={myArchived} />
+              <EventList label="Archived events" events={myArchived} readOnly />
             </div>
           </details>
         </Panel>

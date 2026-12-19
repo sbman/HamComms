@@ -78,6 +78,46 @@ describe('the group directory (FR-17.8)', () => {
 });
 
 describe('a group’s page (FR-17.5–FR-17.12)', () => {
+  it('FR-17.22 a team’s Group Manager finds becoming a verified club at the top of the page', async () => {
+    const manager = {
+      myMembership: { role: 'manager' as const, status: 'active' as const, notifyEvents: false },
+      permissions: { manage: true, administer: false, viewMembers: true },
+    };
+    fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({ group: detail(manager) }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+      [`GET /api/v1/groups/${GROUP_ID}/members`]: json({ members: [] }),
+      'GET /api/v1/groups': json({ groups: [summary(manager)] }),
+    });
+    const { container, unmount } = renderApp(`/groups/${GROUP_ID}`);
+    const panel = await screen.findByRole('region', { name: 'Become a verified club' });
+    expect(
+      within(panel).getByRole('button', { name: 'Apply to be a verified club' }),
+    ).toBeInTheDocument();
+    // It comes before the rest of the page, and isn't repeated under Manage the group.
+    expect(screen.getAllByRole('region')[0]).toBe(panel);
+    expect(screen.getAllByRole('button', { name: 'Apply to be a verified club' })).toHaveLength(1);
+    await expectNoAxeViolations(container);
+    unmount();
+
+    renderApp('/groups');
+    expect(
+      await screen.findByText(/Does a team you manage represent an established club/),
+    ).toBeInTheDocument();
+  });
+
+  it('FR-17.22 members who don’t manage the team, and verified clubs, have no such panel', async () => {
+    fakeApi({
+      ...signedInAs(testUser()),
+      [`GET /api/v1/groups/${GROUP_ID}`]: json({ group: detail() }),
+      [`GET /api/v1/groups/${GROUP_ID}/events`]: json({ events: [] }),
+    });
+    renderApp(`/groups/${GROUP_ID}`);
+    expect(await screen.findByRole('region', { name: 'About' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Become a verified club' })).toBeNull();
+  });
+
   it('FR-17.5 an operator asks to join', async () => {
     const api = fakeApi({
       ...signedInAs(testUser()),

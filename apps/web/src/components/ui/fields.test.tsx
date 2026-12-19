@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe.ts';
-import { CallsignInput, DisplayField, Select } from './fields.tsx';
+import { CallsignInput, DisplayField, PasswordField, Select } from './fields.tsx';
 import { SlotMeter, SMeter } from './meters.tsx';
 import { Readout, ReadoutItem } from './Readout.tsx';
 
@@ -28,6 +28,42 @@ describe('DisplayField', () => {
     expect(input).toHaveAccessibleDescription('Enter a station name.');
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a station name.');
     await expectNoAxeViolations(container);
+  });
+});
+
+describe('PasswordField', () => {
+  it('FR-2.10 shows and hides the password with a named toggle key', async () => {
+    const { container } = render(<PasswordField label="Password" hint="At least 12 characters." />);
+    const input = screen.getByLabelText('Password');
+    const key = screen.getByRole('button', { name: 'Show password' });
+    expect(input).toHaveAttribute('type', 'password');
+    expect(key).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.type(input, 'radio-check');
+    await userEvent.click(key);
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveValue('radio-check');
+    expect(key).toHaveAttribute('aria-pressed', 'true');
+    expect(input).toHaveAccessibleDescription('At least 12 characters.');
+    await expectNoAxeViolations(container);
+    await userEvent.click(key);
+    expect(input).toHaveAttribute('type', 'password');
+  });
+
+  it('FR-2.10 hides the password again when the form is sent', async () => {
+    render(
+      <form onSubmit={(e) => e.preventDefault()}>
+        <PasswordField label="Password" />
+        <button type="submit">Sign in</button>
+      </form>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });
 

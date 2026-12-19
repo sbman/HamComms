@@ -11,7 +11,8 @@ import {
   OTHER_EVENT_TYPE,
   type TestContext,
 } from '../../../test/helpers.ts';
-import { invitations, type Event } from '../../db/schema/index.ts';
+import { eq } from 'drizzle-orm';
+import { assignments, auditLog, events, invitations, type Event } from '../../db/schema/index.ts';
 
 describe('events (FR-4)', () => {
   let t: TestContext;
@@ -172,6 +173,46 @@ describe('events (FR-4)', () => {
     expect((await request(coordinator, 'PUT', `/events/${event.id}`, details)).statusCode).toBe(
       403,
     );
+  });
+
+  it('FR-4.24 the status changes on its own, under the same rules as editing', async () => {
+    const status = (as: SignedIn, value: string) =>
+      request(as, 'PUT', `/events/${event.id}/status`, { status: value });
+    const stored = async () =>
+      (await t.db.select({ status: events.status }).from(events).where(eq(events.id, event.id)))[0]!
+        .status;
+    expect((await status(operator, 'open')).statusCode).toBe(403);
+    expect((await status(organizer, 'open')).statusCode).toBe(403);
+    expect((await status(admin, 'open')).statusCode).toBe(403);
+    expect((await status(coordinator, 'open')).statusCode).toBe(200);
+    expect(await stored()).toBe('open');
+    const [entry] = await t.db.select().from(auditLog).where(eq(auditLog.entityId, event.id));
+    expect(entry).toMatchObject({
+      action: 'update',
+      changes: { status: [expect.any(String), 'open'] },
+    });
+
+    // FR-4.1: only the Event Administrator cancels, and brings it back.
+    const refused = await status(coordinator, 'cancelled');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.fields).toHaveProperty('status');
+
+    // FR-11.6: assigned operators are told it was cancelled.
+    const station = await createStation(t.db, event.id);
+    const worker = await createUser(t.db, { fullName: 'Parker Operator' });
+    await t.db.insert(assignments).values({
+      eventId: event.id,
+      stationId: station.id,
+      userId: worker.id,
+      startsAt: station.opensAt,
+      endsAt: station.closesAt,
+    });
+    expect((await status(owner, 'cancelled')).statusCode).toBe(200);
+    const told = t.emails.filter((e) => e.to === worker.email);
+    expect(told.at(-1)?.text).toContain('The event has been cancelled.');
+    expect((await status(coordinator, 'planned')).statusCode).toBe(403);
+    expect((await status(owner, 'planned')).statusCode).toBe(200);
+    expect(await stored()).toBe('planned');
   });
 
   it('FR-4.9 operators see every event; Event Organizers only their linked events', async () => {

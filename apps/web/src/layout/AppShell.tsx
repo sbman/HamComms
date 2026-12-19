@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession } from '../lib/auth.ts';
-import { mainNav, phoneNav, roleNavSections } from './nav.ts';
+import { mainNav, phoneNav } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
@@ -33,12 +33,10 @@ function SideLink({ to, label }: { to: string; label: string }) {
 /**
  * Page frame: top bar, then side navigation on desktop (1024 px and up) or a
  * bottom navigation bar on phones and tablets (Style Guide §8). The top bar's
- * profile menu has Profile and Sign out; on phones the Manage and
- * Administration links are on the Profile page.
+ * profile menu has Profile, Manage and Administration (FR-22.11) and Sign out.
  */
 export function AppShell() {
   const { data: user } = useSession();
-  const sections = roleNavSections(user);
   const phoneItems = phoneNav(user);
   useThemeFromProfile();
 
@@ -77,19 +75,6 @@ export function AppShell() {
               </li>
             ))}
           </ul>
-
-          {sections.map((section) => (
-            <div key={section.heading}>
-              <p className="label-caps mb-2">{section.heading}</p>
-              <ul className="flex flex-col gap-2">
-                {section.items.map((item) => (
-                  <li key={item.to}>
-                    <SideLink {...item} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
 
           <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4 text-sm">
             <NavLink to="/about" className="focus-ring text-accent-text underline">

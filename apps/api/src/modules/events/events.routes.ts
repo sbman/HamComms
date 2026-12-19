@@ -1,6 +1,7 @@
 import {
   callsignSchema,
   EVENT_DOCUMENT_KINDS,
+  EVENT_STATUSES,
   eventContactSchema,
   eventCopySchema,
   eventCreateSchema,
@@ -68,7 +69,12 @@ const onlyOwnerCancels = () =>
   new AppError(403, 'FORBIDDEN', CANCEL_MESSAGE, { status: CANCEL_MESSAGE });
 
 /** Event details that matter to assigned operators, described when they change (FR-11.6). */
-function eventChanges(before: Event, after: z.output<typeof eventSchema>): string[] {
+type EventChangeFields = Pick<
+  z.output<typeof eventSchema>,
+  'name' | 'startDate' | 'endDate' | 'timeZone' | 'venue' | 'status'
+>;
+
+function eventChanges(before: Event, after: EventChangeFields): string[] {
   const changes: string[] = [];
   if (before.name !== after.name) changes.push(`The event is now called ${after.name}.`);
   if (before.startDate !== after.startDate || before.endDate !== after.endDate)
@@ -258,6 +264,21 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
     },
   );
 
+  /** FR-11.6: tells assigned operators about changes that affect them. */
+  async function tellAssigned(before: Event, after: EventChangeFields) {
+    const changes = eventChanges(before, after);
+    if (changes.length === 0) return;
+    for (const person of await assignedPeople(db, before.id))
+      await sendEmail({
+        to: person.email,
+        ...eventUpdateEmail({
+          eventName: after.name,
+          url: new URL(`/events/${before.id}`, config.APP_URL).toString(),
+          changes,
+        }),
+      });
+  }
+
   app.put(
     '/:id',
     {
@@ -314,18 +335,45 @@ export const eventRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, deps) =
           'trackingMethod',
         ]),
       });
-      // FR-11.6: tell assigned operators about changes that affect them.
-      const changes = eventChanges(event, request.body);
-      if (changes.length > 0)
-        for (const person of await assignedPeople(db, event.id))
-          await sendEmail({
-            to: person.email,
-            ...eventUpdateEmail({
-              eventName: request.body.name,
-              url: new URL(`/events/${event.id}`, config.APP_URL).toString(),
-              changes,
-            }),
-          });
+      await tellAssigned(event, request.body);
+      return { ok: true as const };
+    },
+  );
+
+  app.put(
+    '/:id/status',
+    {
+      config: { access: 'authenticated' },
+      schema: {
+        tags: ['events'],
+        summary:
+          'Change only the event’s status, under the same rules as editing it (FR-4.24, FR-4.1, FR-4.2)',
+        params: idParams,
+        body: z.object({ status: z.enum(EVENT_STATUSES) }),
+        response: { 200: ok, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const event = await loadManagedEvent(db, actor, request.params.id);
+      const { status } = request.body;
+      if (status === event.status) return { ok: true as const };
+      // FR-4.1, FR-1.7: cancelling, and undoing it, is the Event Administrator's decision.
+      if (
+        (event.status === 'cancelled' || status === 'cancelled') &&
+        !can.administerEvent(actor, event.id)
+      )
+        throw onlyOwnerCancels();
+      await db.update(events).set({ status }).where(eq(events.id, event.id));
+      if (status === 'open') await notifyGroupsOfOpening(deps, event);
+      await recordAudit(db, actor, {
+        action: 'update',
+        entityType: 'event',
+        entityId: event.id,
+        label: event.name,
+        changes: diff(event, { status }, ['status']),
+      });
+      await tellAssigned(event, { ...event, status });
       return { ok: true as const };
     },
   );

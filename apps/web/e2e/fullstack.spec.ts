@@ -1,6 +1,7 @@
 import { devices, expect, test } from '@playwright/test';
 import {
   expectAccessible,
+  openFromProfileMenu,
   PRODUCTION_BUILD,
   SEED_PASSWORD,
   SEEDED,
@@ -43,9 +44,13 @@ test('a wrong password shows an error and keeps the visitor signed out', async (
   await page.goto('/login');
   await page.getByLabel('Email').fill(SEEDED.operator);
   await page.getByLabel('Password').fill('definitely-not-it');
+  // FR-2.10: the password can be shown, and is hidden again when the form is sent.
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(page.getByLabel('Password')).toHaveAttribute('type', 'text');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Email or password is incorrect');
+  await expect(page.getByLabel('Password')).toHaveAttribute('type', 'password');
 });
 
 test('FR-3 an Administrator invites an operator, who accepts and is signed in', async ({
@@ -57,7 +62,8 @@ test('FR-3 an Administrator invites an operator, who accepts and is signed in', 
   const callsign = `N${Date.now().toString(36).slice(-4).toUpperCase()}`;
 
   await signInWithForm(page, SEEDED.admin);
-  await page.getByRole('link', { name: 'Invitations' }).click();
+  await openFromProfileMenu(page, 'Administration');
+  await page.getByRole('main').getByRole('link', { name: 'Invitations' }).click();
   await page.getByLabel('Email addresses').fill(email);
   await page.getByRole('button', { name: 'Send invitations' }).click();
   await expect(page.getByText('1 invitation sent.')).toBeVisible();
@@ -126,7 +132,8 @@ test('FR-18.1 FR-18.2 FR-18.7 a visitor asks to join, confirms by email, and an 
   await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   await signInWithForm(page, SEEDED.admin);
-  await page.getByRole('link', { name: 'Requests to join' }).click();
+  await openFromProfileMenu(page, 'Administration');
+  await page.getByRole('main').getByRole('link', { name: 'Requests to join' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Requests to join' })).toBeVisible();
   const card = page.getByRole('listitem', { name: new RegExp(`Riley Asker ${callsign}`) });
   // The request is decided by a queued job, which may not have run yet.
@@ -230,8 +237,12 @@ test('TR-12.5 the development role switcher signs in as each role', async ({ pag
   const nav = page.getByRole('navigation', { name: 'Main' });
   const account = page.getByRole('button', { name: /^Account menu/ });
   await expect(account).toContainText('N1CRD');
-  await expect(nav.getByRole('link', { name: /Invitations/ })).toBeVisible();
-  await expect(nav.getByRole('link', { name: /Users/ })).toHaveCount(0);
+  // FR-22.11: Manage is in the profile menu, not the side menu.
+  await expect(nav.getByRole('link', { name: /Invitations/ })).toHaveCount(0);
+  await account.click();
+  await page.getByRole('banner').getByRole('link', { name: 'Manage' }).click();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Invitations' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Users' })).toHaveCount(0);
 
   // Switch straight to another role without signing out.
   await expect(switcher).toContainText('N1CRD');
@@ -281,7 +292,8 @@ test('FR-7.5 FR-8.4 an operator updates their profile and adds gear', async ({ p
 
 test('FR-8.5 an Administrator finds operators by gear', async ({ page }) => {
   await signInWithForm(page, SEEDED.admin);
-  await page.getByRole('link', { name: 'Operators' }).click();
+  await openFromProfileMenu(page, 'Administration');
+  await page.getByRole('main').getByRole('link', { name: 'Operators' }).click();
 
   await page.getByLabel('Has gear').selectOption('HF radio');
   const table = page.getByRole('table', { name: 'Operators' });
@@ -309,6 +321,10 @@ test('FR-4.1 FR-5.1 FR-4.7 an Event Administrator sets up an event with stations
   await page.getByLabel('Time zone').selectOption('America/Denver');
   await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  // FR-4.24: the new Draft's status changes from the header.
+  await page.getByRole('button', { name: /^Draft \(change the status/ }).click();
+  await page.getByRole('button', { name: 'Planned', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Planned \(change the status/ })).toBeVisible();
 
   // A station open overnight, with required gear (FR-4.4, FR-6.1).
   await page.getByRole('link', { name: /Stations/ }).click();
@@ -577,7 +593,7 @@ test('FR-13 FR-14 after an event is marked complete, an operator files a report 
   await page.getByRole('button', { name: 'Edit details' }).click();
   await page.getByLabel('Status').selectOption('Completed');
   await page.getByRole('button', { name: 'Save details' }).click();
-  await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Completed \(change the status/ })).toBeVisible();
   await page.getByRole('link', { name: /Team/ }).click();
   await page.getByRole('button', { name: 'Mark everyone worked' }).click();
   await expect(page.getByText('3 marked as worked.')).toBeVisible();
@@ -767,7 +783,8 @@ test('FR-1.13 an Administrator previews roles with live and sample data, in both
   page,
 }) => {
   await signInWithForm(page, SEEDED.admin);
-  await page.getByRole('link', { name: 'Role preview' }).click();
+  await openFromProfileMenu(page, 'Administration');
+  await page.getByRole('main').getByRole('link', { name: 'Role preview' }).click();
   await page.getByLabel('Role', { exact: true }).selectOption('organizer');
   const event = page.getByLabel('Event');
   const ridgeline = await event
@@ -801,7 +818,10 @@ test('FR-1.13 an Administrator previews roles with live and sample data, in both
   await banner.getByRole('button', { name: 'End preview' }).click();
   await expect(banner).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Account menu/ })).toContainText('N0ADM');
-  await expect(nav.getByText('Administration')).toBeVisible();
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'Administration' }),
+  ).toBeVisible();
 });
 
 test('an Administrator opens the user guide from Administration, and at the right section from Help', async ({
@@ -809,7 +829,12 @@ test('an Administrator opens the user guide from Administration, and at the righ
   context,
 }) => {
   await signInWithForm(page, SEEDED.admin);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Help' }).click();
+  // FR-22.11: Administration opens from the profile menu, as a page of keys.
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Administration' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Administration' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('main').getByRole('link', { name: 'User guide' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'User guide' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Contents' })).toBeVisible();
   await expectAccessible(page);

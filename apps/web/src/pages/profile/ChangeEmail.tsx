@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import {
   Button,
   DisplayField,
+  PasswordField,
   FormMessage,
   LoadingState,
   Panel,
@@ -86,9 +87,8 @@ export function ChangeEmail({ email }: { email: string }) {
           error={errors.newEmail?.message}
           {...form.register('newEmail')}
         />
-        <DisplayField
+        <PasswordField
           label="Your password"
-          type="password"
           autoComplete="current-password"
           error={errors.password?.message}
           {...form.register('password')}

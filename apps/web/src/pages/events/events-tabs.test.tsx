@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe.ts';
 import { eventSummary } from '../../test/event-fixtures.ts';
@@ -95,5 +96,57 @@ describe('the Events page’s tabs (FR-19.5, FR-19.6)', () => {
     expect(item('Invited event')).toHaveTextContent('Invited');
     expect(item('Coordinated')).toHaveTextContent('You coordinate');
     expect(screen.getByRole('link', { name: 'New event' })).toBeInTheDocument();
+  });
+});
+
+describe('changing an event’s status where it is shown (FR-4.24)', () => {
+  it('FR-4.24 the Event Administrator chooses a new status on My Events; cancelling asks first', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const api = fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      'GET /api/v1/events': json({
+        events: [eventSummary({ myRoles: ['owner'], status: 'planned' })],
+      }),
+      'GET /api/v1/events/transfer-offers': json({ offers: [] }),
+      [`PUT /api/v1/events/${eventSummary().id}/status`]: json({ ok: true }),
+    });
+    const { container } = renderApp('/events/mine');
+    const list = await screen.findByRole('list', { name: 'Upcoming events' });
+    const status = within(list).getByRole('button', { name: /Planned \(change the status/ });
+    await userEvent.click(status);
+    expect(status).toHaveAttribute('aria-expanded', 'true');
+    await expectNoAxeViolations(container);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelled' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(api.mock.calls.some(([url]) => String(url).endsWith('/status'))).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open for requests' }));
+    await waitFor(() => {
+      const sent = api.mock.calls.find(([url]) => String(url).endsWith('/status'));
+      expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ status: 'open' });
+    });
+  });
+
+  it('FR-4.24 a Coordinator can’t cancel; operators see a plain tag', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ coordinatorEventIds: [eventSummary().id] })),
+      'GET /api/v1/events': json({ events: [eventSummary({ myRoles: ['coordinator'] })] }),
+      'GET /api/v1/events/transfer-offers': json({ offers: [] }),
+    });
+    const { unmount } = renderApp('/events/mine');
+    const list = await screen.findByRole('list', { name: 'Upcoming events' });
+    await userEvent.click(within(list).getByRole('button', { name: /change the status/ }));
+    expect(screen.queryByRole('button', { name: 'Cancelled' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Staffed' })).toBeInTheDocument();
+    unmount();
+
+    fakeApi({
+      ...signedInAs(testUser()),
+      'GET /api/v1/events': json({ events: [eventSummary({ assigned: true })] }),
+      'GET /api/v1/events/transfer-offers': json({ offers: [] }),
+    });
+    renderApp('/events/mine');
+    await screen.findByRole('list', { name: 'Upcoming events' });
+    expect(screen.queryByRole('button', { name: /change the status/ })).toBeNull();
   });
 });

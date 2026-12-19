@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
+import { Button, FormMessage, Panel, PasswordField } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 
 /**
@@ -82,9 +82,8 @@ export function YourDataSection({ email }: { email: string }) {
             </FormMessage>
           )}
           <input type="hidden" autoComplete="username" value={email} readOnly />
-          <DisplayField
+          <PasswordField
             label="Your password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

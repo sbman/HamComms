@@ -21,6 +21,7 @@ import {
   Button,
   CallsignInput,
   DisplayField,
+  PasswordField,
   ErrorState,
   FormMessage,
   LedSwitch,
@@ -194,17 +195,15 @@ function PasswordStep({
           error={errors.email?.message}
           {...form.register('email')}
         />
-        <DisplayField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           hint="At least 12 characters. A short phrase is easy to remember."
           error={errors.password?.message}
           {...form.register('password')}
         />
-        <DisplayField
+        <PasswordField
           label="Confirm password"
-          type="password"
           autoComplete="new-password"
           error={errors.confirm?.message}
           {...form.register('confirm')}

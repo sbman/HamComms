@@ -2,7 +2,7 @@
 export { AppIcon } from './AppIcon.tsx';
 export { APP_ICONS, type AppIconName } from './app-icons.ts';
 export { Button, type ButtonVariant } from './Button.tsx';
-export { CallsignInput, DisplayField, Select, TextAreaField } from './fields.tsx';
+export { CallsignInput, DisplayField, PasswordField, Select, TextAreaField } from './fields.tsx';
 export { GearIcon } from './GearIcon.tsx';
 export { GEAR_ICONS, type GearIconName } from './gear-icons.ts';
 export { Led } from './Led.tsx';

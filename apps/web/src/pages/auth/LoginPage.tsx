@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage, Panel } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  PasswordField,
+  FormMessage,
+  Panel,
+} from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, safeNext, useSession, useSetSignedInUser } from '../../lib/auth.ts';
 import { securityKeyProblem, securityKeysSupported, signInWithSecurityKey } from '../../lib/mfa.ts';
@@ -81,9 +87,8 @@ export function LoginPage() {
             error={errors.email?.message}
             {...form.register('email')}
           />
-          <DisplayField
+          <PasswordField
             label="Password"
-            type="password"
             autoComplete="current-password"
             error={errors.password?.message}
             {...form.register('password')}

@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.12 (Draft)
+**Version:** 2.13 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -26,6 +26,7 @@
 | 2.10 | 2026-12-18 | FR-16.5–FR-16.7: a Usage page for Administrators, with limits, warnings and optional Cloudflare R2 analytics (owner request). |
 | 2.11 | 2026-12-18 | FR-22.1–FR-22.9: the Home page replaces Mine (assignments, invitations received and sent, events managed, requests, groups; system status for Administrators only). NFR-1.7: panels throughout the interface (owner request). |
 | 2.12 | 2026-12-19 | UI layout (owner request): FR-1.21 no upgrade offered to members who already have Event Administrator rights; FR-7.17, FR-7.18 the profile's four sections and one sign-in email; FR-19.5, FR-19.6 the Events page's tabs (My Events, Calendar, Event Search); FR-22.10 Home first in the navigation, the phone bar, and Calendar and the managed-events list leaving the navigation. |
+| 2.13 | 2026-12-19 | UI updates (owner request): FR-2.10 a show-password button on every password field; FR-4.24 changing an event's status from the status itself; FR-17.22 applying to be a verified club easy to find; FR-22.11 Manage and Administration reached from the profile menu as pages of buttons, the side menu holding only the main items (FR-22.10 updated). |
 
 ---
 
@@ -123,6 +124,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-2.7 | The system shall end a session after a configurable period of inactivity (default 30 minutes). | M |
 | FR-2.8 | Users shall be able to log out explicitly, which ends their session. | M |
 | FR-2.9 | The system shall support multi-factor authentication with an authenticator app (TOTP), security keys (e.g. a YubiKey), or both, with one-time recovery codes. It shall be optional for Operators and required for Event Administrators (FR-1.14) and Administrators. | M |
+| FR-2.10 | Every password field shall have a **Show password** button that shows the typed password and hides it again, named for screen readers and showing whether the password is visible. The password shall be hidden again when the form is sent. | S |
 
 ### 3.2 Invitations
 
@@ -190,6 +192,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-4.21 | Invited operators shall be able to see and request to work an event whatever its visibility, so invitations also work for Public and Group events (e.g. to add someone outside the group). Event managers shall see the list of invitations with their status (Invited, Requested, Declined, Withdrawn). | M |
 | FR-4.22 | Operators who have requested to work an event, or are assigned to it, shall keep seeing it if its visibility later narrows; everyone else shall lose access at once. Event managers, its Event Organizers and Administrators always see it. When a group used for visibility is deleted, its events shall become Invite only, and their managers shall be emailed. | M |
 | FR-4.23 | A Public event shall show a public summary on the landing page (FR-20.2) unless its event managers choose to keep it off the public page. Group and Invite only events shall never appear on the public page, in another group's listings, or in search results for people they don't include. | S |
+| FR-4.24 | Where an event's status is shown (the event's own header and the event lists), a member who may change it shall be able to choose a new status right there, without opening the event's edit form, under the same rules as editing (FR-4.2; only the event's Event Administrator cancels, FR-4.1). Cancelling shall ask for confirmation. Members who can't change the status shall see it as plain text. | S |
 
 ### 4.2 Station Details
 
@@ -244,6 +247,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-17.19 | An Administrator shall be able to decline a club application, with a reason emailed to the applicant, and to remove a group's club status later (e.g. when the club withdraws its support), with a reason emailed to its Group Managers. | M |
 | FR-17.20 | Club names and club callsigns shall be unique among clubs, and no team shall use the exact name or callsign of a verified club. Changing a club's name or callsign shall need an Administrator's approval. | M |
 | FR-17.21 | Administrators shall see a list of pending club applications, and be emailed when one arrives. | M |
+| FR-17.22 | A team's Group Managers shall find applying to be a verified club (FR-17.16) at the top of the group's page, with its pending application's state there too; the Groups page shall point Group Managers of teams to it. | S |
 
 ---
 
@@ -325,7 +329,8 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-22.7 | Home shall show the groups the member belongs to, with each group's kind (team or verified club) and the member's role; Group Managers shall also see how many requests to join are waiting. | S |
 | FR-22.8 | Each list on Home should show its five most relevant items (soonest, or newest) with a link to the full list, and every item should open its own details. | S |
 | FR-22.9 | The system status (the API and database check) shall be shown on Home only to Administrators. | S |
-| FR-22.10 | Home shall be the first item of the main navigation. The main navigation shall be Home, Events, Groups (operators), Reports (operators) and Profile; the phone's bottom bar Home, Events, Groups and Profile (Home, Events and Profile for Event Organizers). The calendar and the managed-events list shall no longer be separate navigation items (FR-19.5); the Manage section keeps its other pages. | S |
+| FR-22.10 | Home shall be the first item of the main navigation. The main navigation shall be Home, Events, Groups (operators), Reports (operators) and Profile; the phone's bottom bar Home, Events, Groups and Profile (Home, Events and Profile for Event Organizers). The calendar and the managed-events list shall no longer be separate navigation items (FR-19.5); the pages for running events and administering the system are reached as in FR-22.11. | S |
+| FR-22.11 | The pages for running events (Manage: Invitations, Operators, Archive, Audit log, Help) and for administering the system (Administration) shall be reached from the profile menu in the top bar, as **Manage** and **Administration** entries shown only to members who have those pages, on every screen size. Each shall open a page listing its pages as keys, grouped by purpose, like the profile's section keys. The side menu shall hold only the main items (FR-22.10), and the Profile page shall no longer list these pages. | S |
 
 ---
 

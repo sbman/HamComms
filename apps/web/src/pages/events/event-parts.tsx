@@ -27,15 +27,8 @@ import { useEventTypes, usePlaceLookup } from '../../lib/events.ts';
 import { useManagedGroups } from '../../lib/groups.ts';
 import { formatEventDates, TIME_ZONES } from '../../lib/format.ts';
 import { eventFormSchema, type EventFormInput } from './event-form.ts';
-
-const STATUS_STYLES: Record<EventStatus, string> = {
-  draft: 'border border-dashed border-text-soft text-text-soft',
-  planned: 'border border-label text-label',
-  open: 'border border-accent-text text-accent-text',
-  staffed: 'border border-ok text-ok',
-  completed: 'border border-dashed border-label text-label',
-  cancelled: 'border border-alert text-alert',
-};
+import { EventStatusControl } from './event-status.tsx';
+import { STATUS_STYLES, statusRights } from './event-status-rules.ts';
 
 /** Event status as text in a tag (FR-4.3); color always comes with words. */
 export function EventStatusTag({ status }: { status: EventStatus }) {
@@ -79,7 +72,16 @@ function roleText(event: EventSummary): string | null {
 }
 
 /** One event in a list: name, status, dates, venue, size and the viewer's role. */
-export function EventCard({ event, unit }: { event: EventSummary; unit?: DistanceUnit }) {
+export function EventCard({
+  event,
+  unit,
+  statusEditable = true,
+}: {
+  event: EventSummary;
+  unit?: DistanceUnit;
+  /** Off for read-only lists, such as archived events (FR-15.6). */
+  statusEditable?: boolean;
+}) {
   const role = roleText(event);
   return (
     <Panel variant="item" as="li" className="gap-2">
@@ -100,7 +102,12 @@ export function EventCard({ event, unit }: { event: EventSummary; unit?: Distanc
               Suspended
             </span>
           )}
-          <EventStatusTag status={event.status} />
+          <EventStatusControl
+            eventId={event.id}
+            eventName={event.name}
+            status={event.status}
+            {...(statusEditable ? statusRights(event) : { canChange: false, canCancel: false })}
+          />
         </span>
       </div>
       <p className="font-readout text-text">{formatEventDates(event.startDate, event.endDate)}</p>

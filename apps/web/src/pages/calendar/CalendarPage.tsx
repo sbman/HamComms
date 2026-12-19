@@ -22,7 +22,8 @@ import {
 } from '../../lib/calendar.ts';
 import { formatEventDates } from '../../lib/format.ts';
 import { useEvents } from '../../lib/events.ts';
-import { EventStatusTag } from '../events/event-parts.tsx';
+import { EventStatusControl } from '../events/event-status.tsx';
+import { statusRights } from '../events/event-status-rules.ts';
 import { RequestStatusTag } from '../requests/request-parts.tsx';
 
 type View = 'month' | 'list' | 'mine';
@@ -291,7 +292,12 @@ function EventGroup({
                     >
                       {event.name}
                     </Link>
-                    <EventStatusTag status={event.status} />
+                    <EventStatusControl
+                      eventId={event.id}
+                      eventName={event.name}
+                      status={event.status}
+                      {...statusRights(event)}
+                    />
                   </div>
                   <p className="font-readout text-text">
                     {formatEventDates(event.startDate, event.endDate)}

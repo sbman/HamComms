@@ -9,7 +9,8 @@ import { NotFoundPage } from '../NotFoundPage.tsx';
 import { PageHeader } from '../PageHeader.tsx';
 import { GroupLink } from '../groups/group-parts.tsx';
 import { EventNotices } from './event-ownership.tsx';
-import { EventStatusTag, Tag } from './event-parts.tsx';
+import { Tag } from './event-parts.tsx';
+import { EventStatusControl } from './event-status.tsx';
 
 /** One event, with its sections switched by softkeys (Style Guide §6.2). */
 export function EventLayout() {
@@ -53,7 +54,13 @@ export function EventLayout() {
             {formatEventDates(r.startDate, r.endDate)} ·{' '}
             {timeZoneAbbreviation(r.timeZone, r.startDate)}
           </span>
-          <EventStatusTag status={r.status} />
+          <EventStatusControl
+            eventId={r.id}
+            eventName={r.name}
+            status={r.status}
+            canChange={r.permissions.manage && !r.archived}
+            canCancel={r.permissions.administer && !r.archived}
+          />
           {r.visibility === 'invite' && <Tag>Invite only</Tag>}
           {r.invited && <Tag tone="accent">Invited</Tag>}
         </span>

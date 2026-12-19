@@ -26,13 +26,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <p>
           This guide is for <strong>Event Administrators</strong>, who create and run events, and{' '}
-          <strong>Administrators</strong>, who run HamComms itself. Event Administrators find their
-          pages under <strong>Manage</strong> in the side menu, Administrators under{' '}
-          <strong>Administration</strong>. On a phone, these links are on the{' '}
-          <strong>Profile</strong> page.
+          <strong>Administrators</strong>, who run HamComms itself. Their pages open from the
+          profile menu (the button with your callsign in the top bar), on every screen size:{' '}
+          <strong>Manage</strong> for Event Administrators and event managers (Invitations,
+          Operators, Archive, Audit log and this guide) and <strong>Administration</strong> for
+          Administrators. Each opens a page of keys, grouped by purpose. Administrators find the
+          shared pages under Administration, so they have no Manage entry.
         </p>
         <p>
-          The side menu starts with <strong>Home</strong>, <strong>Events</strong>,{' '}
+          The side menu holds only <strong>Home</strong>, <strong>Events</strong>,{' '}
           <strong>Groups</strong>, <strong>Reports</strong> and <strong>Profile</strong> (Event
           Organizers have Home, Events and Profile). On a phone, the bar at the bottom has Home,
           Events, Groups and Profile; Reports is reached from Home.
@@ -90,8 +92,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Using this guide</h3>
         <p>
           The <strong>Help</strong> button in the top bar opens this guide at the section for the
-          page you are on. The whole guide is under <strong>Help</strong> in the side menu. Links
-          inside the guide take you to related sections.
+          page you are on. The whole guide is the <strong>User guide</strong> key on the Manage and
+          Administration pages. Links inside the guide take you to related sections.
         </p>
       </>
     ),
@@ -182,6 +184,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           Everyone signs in with their email address and password. Accounts are by invitation only:
           a member invites someone, or they ask for an invitation from the sign-in page (see{' '}
           <a href="#requests-to-join">Requests to join</a>).
+        </p>
+        <p>
+          Every password field has a <strong>Show</strong> key that shows what you typed, to check
+          it; its light is on while the password is visible. The password is hidden again when the
+          form is sent.
         </p>
         <h3>Forgotten passwords</h3>
         <p>
@@ -536,6 +543,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Status</strong>: new events start as a <strong>Draft</strong>, which only the
             event’s managers can see. Change it to Planned or Open for requests when it’s ready.
+            Event managers can also change the status without opening the form: select the status
+            next to the event’s name (on its page, or on its card in My Events, Event Search or the
+            Calendar list) and choose the new one. Only the event’s Event Administrator can cancel
+            it or bring it back, and cancelling asks first, since its assigned operators are
+            emailed.
           </li>
           <li>
             <strong>Who can see it</strong>: <strong>Public</strong> (every operator can see it and
@@ -792,10 +804,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           A group is shown as a <strong>Verified club</strong> only after an Administrator has
           confirmed with the club’s representative that the club is involved. Apply with{' '}
-          <strong>Apply for a club</strong> on Groups, or{' '}
-          <strong>Apply to be a verified club</strong> on a team you manage; it works as a team
-          until approved. A verified club’s name and callsign are protected, and changing them needs
-          an Administrator’s approval.
+          <strong>Apply for a club</strong> on Groups (a new group), or for a team you manage, under{' '}
+          <strong>Become a verified club</strong> at the top of its page, choose{' '}
+          <strong>Apply to be a verified club</strong>. It works as a team until approved, and the
+          panel shows the application while it waits, with <strong>Withdraw the application</strong>
+          . A verified club’s name and callsign are protected, and changing them needs an
+          Administrator’s approval.
         </p>
       </>
     ),
@@ -1644,13 +1658,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Events</strong>: by the event’s Event Administrator, from its Overview (
             <strong>Archive event</strong>; they unarchive it from there too, finding it under
             Archived on My Events), or several at once on the <strong>Archive</strong> page: Event
-            Administrators see their own events there (under Manage), Administrators everything.
-            There, <strong>Archive events</strong> lists events not yet archived; enter a date in{' '}
-            <strong>Completed events that ended before</strong> to list only those, tick them (or{' '}
-            <strong>Select all listed</strong>) and choose <strong>Archive selected</strong>. A
-            event’s stations, requests, assignments and reports go with it and become read-only. Its
-            Event Administrator and the Administrators can still open an archived event; nobody else
-            can.
+            Administrators see their own events there (on the Manage page), Administrators
+            everything. There, <strong>Archive events</strong> lists events not yet archived; enter
+            a date in <strong>Completed events that ended before</strong> to list only those, tick
+            them (or <strong>Select all listed</strong>) and choose{' '}
+            <strong>Archive selected</strong>. A event’s stations, requests, assignments and reports
+            go with it and become read-only. Its Event Administrator and the Administrators can
+            still open an archived event; nobody else can.
           </li>
           <li>
             <strong>Accounts</strong>: from the <a href="#users">Users</a> page. The person is
@@ -1781,7 +1795,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <p>
           Administrators see all of it. Event Administrators see the entries for the events and
-          groups they run (under Manage). Narrow it with <strong>What</strong>,{' '}
+          groups they run (on the Manage page). Narrow it with <strong>What</strong>,{' '}
           <strong>Action</strong>, <strong>From</strong> and <strong>Until</strong>. Removals and
           closings record only the name and counts. Entries are kept for the period in Settings (3
           years to start with), then removed by whoever runs the server with the{' '}

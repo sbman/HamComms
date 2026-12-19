@@ -45,6 +45,12 @@ export function GroupsPage() {
               <GroupCard key={group.id} group={group} />
             ))}
           </ul>
+          {mine.data.some((g) => g.kind !== 'club' && g.myMembership?.role === 'manager') && (
+            <p className="text-sm text-text-soft">
+              Does a team you manage represent an established club? Open it and choose{' '}
+              <strong>Apply to be a verified club</strong>, at the top of its page.
+            </p>
+          )}
         </Panel>
       )}
 
