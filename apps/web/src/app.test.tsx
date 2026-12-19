@@ -94,9 +94,12 @@ describe('app shell', () => {
     const { router, container } = renderApp('/home');
 
     const nav = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
-    // The side menu holds only the main items.
+    // The side menu has the main items and, for Administrators, Administration.
     expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
-    expect(within(nav).queryByText('Administration')).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Administration' })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
     // Who is signed in is in the top bar's profile menu.
     await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0ADM' }));
     expect(screen.getByRole('banner')).toHaveTextContent('Avery Admin');
@@ -122,6 +125,11 @@ describe('app shell', () => {
       '/help',
     );
     await expectNoAxeViolations(container);
+
+    // Each Administration page links back.
+    await userEvent.click(within(people).getByRole('link', { name: 'Users' }));
+    await userEvent.click(await screen.findByRole('link', { name: '← Administration' }));
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('FR-22.11 Event Coordinators open Manage with Invitations but not Users; operators have neither', async () => {

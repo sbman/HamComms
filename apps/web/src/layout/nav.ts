@@ -129,3 +129,19 @@ export function adminSections(user: SessionUser | null | undefined): NavSection[
     },
   ];
 }
+
+/**
+ * FR-22.11: the Manage or Administration page a section page belongs to, for
+ * its link back; null for any other page. Administrators' shared pages belong
+ * to Administration.
+ */
+export function sectionHomeFor(
+  user: SessionUser | null | undefined,
+  pathname: string,
+): NavItem | null {
+  const listed = (sections: NavSection[]) =>
+    sections.some((s) => s.items.some((item) => item.to === pathname));
+  if (listed(adminSections(user))) return { to: '/admin', label: 'Administration' };
+  if (listed(manageSections(user))) return { to: '/manage', label: 'Manage' };
+  return null;
+}

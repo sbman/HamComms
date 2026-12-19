@@ -30,11 +30,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           profile menu (the button with your callsign in the top bar), on every screen size:{' '}
           <strong>Manage</strong> for Event Administrators and event managers (Invitations,
           Operators, Archive, Audit log and this guide) and <strong>Administration</strong> for
-          Administrators. Each opens a page of keys, grouped by purpose. Administrators find the
-          shared pages under Administration, so they have no Manage entry.
+          Administrators. Each opens a page of keys, grouped by purpose, and every page opened from
+          it has a <strong>← Manage</strong> or <strong>← Administration</strong> link back at the
+          top. On larger screens, Administrators also have <strong>Administration</strong> in the
+          side menu. Administrators find the shared pages under Administration, so they have no
+          Manage entry.
         </p>
         <p>
-          The side menu holds only <strong>Home</strong>, <strong>Events</strong>,{' '}
+          The side menu holds <strong>Home</strong>, <strong>Events</strong>,{' '}
           <strong>Groups</strong>, <strong>Reports</strong> and <strong>Profile</strong> (Event
           Organizers have Home, Events and Profile). On a phone, the bar at the bottom has Home,
           Events, Groups and Profile; Reports is reached from Home.

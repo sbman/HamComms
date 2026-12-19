@@ -169,7 +169,10 @@ test('FR-19.1 an operator finds open events within 50 miles that need gear they 
   // operator1 lives in Golden (seeded) and has a battery and a mobile radio.
   await signInWithForm(page, SEEDED.operator);
   await page.getByRole('link', { name: 'Events', exact: true }).first().click();
+  // /events first opens one of its tabs; then switch to Event Search.
+  await expect(page).toHaveURL(/\/events\/(mine|search)$/);
   await page.getByRole('link', { name: /Event Search/ }).click();
+  await expect(page).toHaveURL(/\/events\/search$/);
   const filters = page.getByRole('form', { name: 'Event filters' });
   await filters.getByLabel('Within (miles)').selectOption('50');
   const myGear = filters.getByRole('checkbox', { name: 'Needs gear I have' });

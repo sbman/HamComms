@@ -341,5 +341,12 @@ describe('navigation for Event Administrators (FR-15.4, FR-16.4)', () => {
     );
     expect(screen.queryByRole('link', { name: 'Retention' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Reports from members' })).not.toBeInTheDocument();
+    // Their pages link back to Manage; Event Administrators have no Administration item.
+    await userEvent.click(records.getByRole('link', { name: 'Archive' }));
+    expect(await screen.findByRole('link', { name: '← Manage' })).toHaveAttribute(
+      'href',
+      '/manage',
+    );
+    expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull();
   });
 });

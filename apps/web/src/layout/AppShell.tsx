@@ -1,8 +1,8 @@
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Led } from '../components/ui/index.ts';
 import { DevTools } from '../dev/DevTools.tsx';
 import { useSession } from '../lib/auth.ts';
-import { mainNav, phoneNav } from './nav.ts';
+import { mainNav, phoneNav, sectionHomeFor } from './nav.ts';
 import { useThemeFromProfile } from '../theme/use-theme-from-profile.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { Brand } from './Brand.tsx';
@@ -33,11 +33,14 @@ function SideLink({ to, label }: { to: string; label: string }) {
 /**
  * Page frame: top bar, then side navigation on desktop (1024 px and up) or a
  * bottom navigation bar on phones and tablets (Style Guide §8). The top bar's
- * profile menu has Profile, Manage and Administration (FR-22.11) and Sign out.
+ * profile menu has Profile, Manage and Administration (FR-22.11) and Sign out;
+ * the side menu also has Administration, and each of their pages links back.
  */
 export function AppShell() {
   const { data: user } = useSession();
   const phoneItems = phoneNav(user);
+  const { pathname } = useLocation();
+  const sectionHome = sectionHomeFor(user, pathname);
   useThemeFromProfile();
 
   return (
@@ -76,6 +79,15 @@ export function AppShell() {
             ))}
           </ul>
 
+          {/* FR-22.11: on larger screens, Administration is in the side menu too. */}
+          {user?.isAdmin && (
+            <ul className="flex flex-col gap-2 border-t border-line pt-4">
+              <li>
+                <SideLink to="/admin" label="Administration" />
+              </li>
+            </ul>
+          )}
+
           <div className="mt-auto flex flex-col gap-2 border-t border-line pt-4 text-sm">
             <NavLink to="/about" className="focus-ring text-accent-text underline">
               About HamComms
@@ -98,6 +110,13 @@ export function AppShell() {
           tabIndex={-1}
           className="min-w-0 flex-1 px-4 py-6 pb-24 outline-none lg:px-8 lg:pb-8 print:p-0"
         >
+          {sectionHome && (
+            <p className="mb-2 print:hidden">
+              <Link to={sectionHome.to} className="focus-ring text-sm text-accent-text underline">
+                ← {sectionHome.label}
+              </Link>
+            </p>
+          )}
           <Outlet />
         </main>
       </div>
