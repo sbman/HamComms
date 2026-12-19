@@ -5,6 +5,7 @@ import { AppIcon } from '../components/ui/index.ts';
 import { useSession, useSignOut } from '../lib/auth.ts';
 import { helpSectionFor } from '../pages/help/help-sections.ts';
 import { canSeeHelp, manageSections } from './nav.ts';
+import { ThemeSwitch } from './ThemeSwitch.tsx';
 
 const TOP_BAR_KEY =
   'focus-ring flex h-11 items-center gap-2 rounded border border-accent-text px-3 font-display text-xs font-semibold tracking-[0.1em] text-accent-text uppercase';
@@ -25,7 +26,8 @@ export function HelpLink() {
       className={TOP_BAR_KEY}
     >
       <span aria-hidden="true">?</span>
-      Help <span className="sr-only">(opens in a new tab)</span>
+      <span className="sr-only sm:not-sr-only">Help</span>{' '}
+      <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }
@@ -97,13 +99,13 @@ export function ProfileMenu() {
         className={TOP_BAR_KEY}
       >
         <span className="sr-only">Account menu,</span>{' '}
-        <span className="max-w-[12ch] truncate normal-case">{shortName}</span>
+        <span className="max-w-[9ch] truncate normal-case sm:max-w-[12ch]">{shortName}</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
       {open && (
         <div
           id={panelId}
-          className="absolute right-0 z-40 mt-2 w-64 rounded border border-line bg-panel p-4 shadow-lg"
+          className="absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded border border-line bg-panel p-4 shadow-lg"
         >
           {user.callsign && (
             <p className="font-readout text-lg text-accent-text">{user.callsign}</p>
@@ -131,6 +133,11 @@ export function ProfileMenu() {
                 </Link>
               </li>
             )}
+            {/* NFR-1.9: on small screens the theme choice is here instead of the top bar. */}
+            <li className="sm:hidden">
+              <p className="label-caps mb-2">Theme</p>
+              <ThemeSwitch className="w-full [&>button]:flex-1" />
+            </li>
             <li>
               <button
                 type="button"

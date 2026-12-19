@@ -240,3 +240,49 @@ test('NFR-1.8 profile keys with two-line labels fit and line up', async ({ page 
     rows.set(Math.round(b.top), [...(rows.get(Math.round(b.top)) ?? []), b.height]);
   for (const heights of rows.values()) expect(new Set(heights.map(Math.round)).size).toBe(1);
 });
+
+for (const width of [393, 360]) {
+  test(`NFR-1.9 the top bar stays on one row at ${width} px, its menu on screen with the theme keys`, async ({
+    page,
+  }) => {
+    // An Administrator has the most top-bar controls (Help as well as About).
+    await fakeSession(page, {
+      ...OPERATOR,
+      isAdmin: true,
+      fullName: 'Avery Administrator',
+      callsign: 'N0ADMIN',
+    });
+    await page.setViewportSize({ width, height: 786 });
+    await page.goto('/home');
+    const header = page.getByRole('banner');
+    const account = header.getByRole('button', { name: /^Account menu/ });
+    await expect(account).toBeVisible();
+    // One row: every control sits within one line's height, and the account menu is at the right.
+    const headerBox = (await header.boundingBox())!;
+    expect(headerBox.height).toBeLessThan(70);
+    const accountBox = (await account.boundingBox())!;
+    expect(accountBox.x + accountBox.width).toBeGreaterThan(width - 30);
+    // The theme buttons aren't in the top bar at this width.
+    await expect(header.getByRole('group', { name: 'Theme' })).toHaveCount(0);
+
+    await account.click();
+    const theme = header.getByRole('group', { name: 'Theme' });
+    await expect(theme).toBeVisible();
+    const panel = page.locator(`#${await account.getAttribute('aria-controls')}`);
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await theme.getByRole('button', { name: 'Light' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expectAccessible(page);
+  });
+}
+
+test('NFR-1.9 wider screens keep the theme buttons in the top bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/home');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('group', { name: 'Theme' })).toBeVisible();
+  await header.getByRole('button', { name: /^Account menu/ }).click();
+  await expect(header.getByRole('group', { name: 'Theme' })).toHaveCount(1);
+});

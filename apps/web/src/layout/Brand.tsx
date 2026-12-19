@@ -11,7 +11,7 @@ export function Brand() {
         // Decorative: the organization's name is shown as text beside it.
         <img src="/api/v1/branding/logo" alt="" className="h-8 w-auto max-w-24 object-contain" />
       )}
-      <span className="font-display text-lg font-bold tracking-[0.12em] text-accent-text">
+      <span className="font-display text-base font-bold tracking-[0.12em] text-accent-text sm:text-lg">
         HAMCOMMS
       </span>
       {named && (

@@ -55,13 +55,17 @@ export function AppShell() {
       <PreviewBanner />
       <RoleSetupBanner />
 
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:px-6 print:hidden">
-        <Brand />
-        <div className="flex flex-wrap items-center gap-2">
+      {/* NFR-1.9: under 640 px one row, with the account menu at the right end; the theme
+          choice is inside the account menu there. */}
+      <header className="flex flex-nowrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2 sm:flex-wrap sm:gap-3 lg:px-6 print:hidden">
+        <div className="min-w-0">
+          <Brand />
+        </div>
+        <div className="flex shrink-0 items-center gap-2 sm:flex-wrap">
           <DevTools />
           <HelpLink />
           <AboutLink />
-          <ThemeSwitch />
+          <ThemeSwitch className="hidden sm:flex" />
           <ProfileMenu />
         </div>
       </header>

@@ -8,8 +8,11 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Auto' },
 ];
 
-/** Compact Dark / Light / Auto selector for the top bar (Style Guide §2.5). */
-export function ThemeSwitch() {
+/**
+ * Compact Dark / Light / Auto selector (Style Guide §2.5): in the top bar, and
+ * on small screens inside the account menu (NFR-1.9).
+ */
+export function ThemeSwitch({ className = '' }: { className?: string }) {
   const { preference, setPreference } = useTheme();
   const { data: user } = useSession();
   const updateProfile = useUpdateProfile();
@@ -24,7 +27,7 @@ export function ThemeSwitch() {
     <div
       role="group"
       aria-label="Theme"
-      className="flex overflow-hidden rounded border border-accent-text"
+      className={`flex overflow-hidden rounded border border-accent-text ${className}`}
     >
       {OPTIONS.map((option, i) => {
         const on = preference === option.value;

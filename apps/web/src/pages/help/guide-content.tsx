@@ -369,7 +369,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           The <strong>Dark</strong>, <strong>Light</strong> and <strong>Auto</strong> buttons in the
           top bar choose the colors. Auto follows your device’s setting. Your choice is saved to
-          your profile, so it follows you to other devices.
+          your profile, so it follows you to other devices. On a small phone the top bar has no room
+          for them: they are under <strong>Theme</strong> in the profile menu (the button with your
+          callsign) instead, and Help and About show as icons.
         </p>
         <h3>The profile menu</h3>
         <p>

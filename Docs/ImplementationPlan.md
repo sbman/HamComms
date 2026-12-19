@@ -38,7 +38,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 25 | UI layout updates | Complete |
 | 26 | Menus, status, passwords and clubs | Complete |
 | 27 | Section keys for Home and Groups | Complete |
-| 28 | Top bar on small phones | Not started |
+| 28 | Top bar on small phones | Built and tested; to be checked on hamcomms.org after deploying |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -600,16 +600,18 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Goal:** on the smallest phones the top bar stays on one row with the callsign menu at the right, and its menu is always fully on screen.
 
 **Tasks**
-- [ ] Signed-in top bar under 640 px: one row, no wrapping; the wordmark can shrink, Help shows as its "?" icon (as About already does), names kept for screen readers (NFR-1.9)
-- [ ] Theme: the Dark / Light / Auto buttons hidden from the signed-in top bar under 640 px and shown as a "Theme" group of the same three keys inside the account menu, which keeps saving the choice to the profile (not during a role preview); 640 px and up unchanged; signed-out pages keep the buttons (NFR-1.9, Style Guide §2.5)
-- [ ] The account menu's panel stays within the screen: right-aligned to the screen edge on small screens, no wider than the screen less a margin, scrolling if taller (NFR-1.9, NFR-1.2)
-- [ ] Guide (the top bar and theme), Style Guide §2.5 and §8 (done with the requirement)
-- [ ] Tests: the theme keys in the account menu (choosing saves to the profile, pressed state, no request during a preview), the top bar's controls at 360 and 393 px on one row with the menu inside the viewport (browser tests at a Pixel 3's size), accessibility in both themes
+- [x] Signed-in top bar under 640 px: one row, no wrapping; the wordmark can shrink, Help shows as its "?" icon (as About already does), names kept for screen readers (NFR-1.9)
+- [x] Theme: the Dark / Light / Auto buttons hidden from the signed-in top bar under 640 px and shown as a "Theme" group of the same three keys inside the account menu, which keeps saving the choice to the profile (not during a role preview); 640 px and up unchanged; signed-out pages keep the buttons (NFR-1.9, Style Guide §2.5)
+- [x] The account menu's panel stays within the screen: right-aligned to the screen edge on small screens, no wider than the screen less a margin, scrolling if taller (NFR-1.9, NFR-1.2)
+- [x] Guide (the top bar and theme), Style Guide §2.5 and §8 (done with the requirement)
+- [x] Tests: the theme keys in the account menu (choosing saves to the profile, pressed state, no request during a preview), the top bar's controls at 360 and 393 px on one row with the menu inside the viewport (browser tests at a Pixel 3's size), accessibility in both themes
 
 **Exit criteria**
-- [ ] On a Pixel 3 (393 px) and at 360 px the top bar is one row, the callsign menu opens fully on screen and holds the theme choice; wider screens are unchanged; `pnpm check`, browser tests and production-build tests pass
+- [x] On a Pixel 3 (393 px) and at 360 px the top bar is one row, the callsign menu opens fully on screen and holds the theme choice; wider screens are unchanged; `pnpm check`, browser tests and production-build tests pass
 
 **Notes**
+- **Built (2026-12-19):** the signed-in header is `flex-nowrap` under 640 px (`sm:flex-wrap` above), the wordmark a size smaller there and allowed to shrink, the controls `shrink-0`; Help shows only its "?" under 640 px (its name stays for screen readers, as About's does); the callsign is cut at 9 characters there (12 above). `ThemeSwitch` takes a class: `hidden sm:flex` in the top bar, and a full-width copy in the account menu's "Theme" item (`sm:hidden`), so exactly one shows at any width; both save to the profile as before. The menu's panel is limited to the screen's width less 2 rem and its height, scrolling if needed. Signed-out layouts are unchanged.
+- **Checks:** `pnpm check` passes (645 API, 226 web, 23 shared tests); browser tests 69 passed in development (new: at 393 px, a Pixel 3's width, and at 360 px, signed in as an Administrator, the header is one row with the account button at the right, its menu fully on screen with the theme keys, and the accessibility check passes; at 1024 px the theme buttons stay in the top bar) and 65 against the production build.
 - Decided with the owner (2026-12-19): the theme choice moves into the callsign menu, below 640 px. Found on the owner's Pixel 3: the top bar wrapped, the callsign button fell to the second row at the left, and its right-aligned menu opened off the left edge of the screen.
 - Settled by Claude, open to change: Help as an icon on small screens like About; signed-out pages keep the theme buttons (they have no account menu and room for them).
 

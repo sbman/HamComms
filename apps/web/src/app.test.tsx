@@ -205,6 +205,36 @@ describe('app shell', () => {
     expect(document.documentElement).not.toHaveAttribute('data-theme');
   });
 
+  it('NFR-1.9 the account menu has the theme keys (shown there on small screens) and saves the choice', async () => {
+    const api = fakeApi({
+      ...signedInAs(testUser({ callsign: 'N0OPR' })),
+      'PATCH /api/v1/profile': json({ profile: {} }),
+    });
+    const { container } = renderApp('/home');
+    await userEvent.click(await screen.findByRole('button', { name: 'Account menu, N0OPR' }));
+    const groups = within(screen.getByRole('banner')).getAllByRole('group', { name: 'Theme' });
+    // jsdom has no CSS: the top bar's group and the menu's are both present here; the
+    // browser shows one or the other by screen width (checked in the browser tests).
+    expect(groups).toHaveLength(2);
+    const menuTheme = groups[1]!;
+    expect(menuTheme.closest('li')).toHaveClass('sm:hidden');
+    expect(groups[0]).toHaveClass('hidden', 'sm:flex');
+    await userEvent.click(within(menuTheme).getByRole('button', { name: 'Light' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(within(menuTheme).getByRole('button', { name: 'Light' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(
+          ([url, init]) => String(url).endsWith('/api/v1/profile') && init?.method === 'PATCH',
+        ),
+      ).toBe(true),
+    );
+    await expectNoAxeViolations(container);
+  });
+
   it('shows a not-found page for unknown addresses', async () => {
     fakeApi(signedInAs(null));
     renderApp('/no/such/page');
