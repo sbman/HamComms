@@ -55,7 +55,7 @@ function detail(overrides: Partial<GroupDetail> = {}): GroupDetail {
 }
 
 describe('the group directory (FR-17.8)', () => {
-  it('lists your groups and all groups, verified clubs marked', async () => {
+  it('FR-17.23 opens on My Groups; Find Groups lists all groups, verified clubs marked', async () => {
     fakeApi({
       ...signedInAs(testUser({ isEventAdmin: true })),
       // The fake ignores the query, so "your groups" gets the same list.
@@ -66,14 +66,42 @@ describe('the group directory (FR-17.8)', () => {
         ],
       }),
     });
-    const { container } = renderApp('/groups');
+    const { container, router } = renderApp('/groups');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/groups/mine'));
+    const keys = await screen.findByRole('group', { name: 'Groups sections' });
+    expect(
+      within(keys)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['F1My Groups', 'F2Find Groups', 'F3New Group']);
+    expect(await screen.findByRole('list', { name: 'Your groups' })).toBeInTheDocument();
+    // FR-17.16: no separate club application; clubs start as groups.
+    expect(screen.queryByRole('link', { name: 'Apply for a club' })).toBeNull();
+
+    await userEvent.click(within(keys).getByRole('link', { name: /Find Groups/ }));
     const list = await screen.findByRole('list', { name: 'All groups' });
     expect(within(list).getByText('Ridgeline ARC')).toBeInTheDocument();
     expect(list).toHaveTextContent('Verified club');
     expect(list).toHaveTextContent('Jefferson County, Colorado, US · 3 members');
-    expect(screen.getByRole('link', { name: 'New group' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Apply for a club' })).toBeInTheDocument();
+    // The part has no page title of its own.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     await expectNoAxeViolations(container);
+  });
+
+  it('FR-17.23 a member in no group opens on Find Groups, without New Group; the old club page opens New Group', async () => {
+    fakeApi({ ...signedInAs(testUser()), 'GET /api/v1/groups': json({ groups: [] }) });
+    const { router, unmount } = renderApp('/groups');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/groups/find'));
+    const keys = await screen.findByRole('group', { name: 'Groups sections' });
+    expect(within(keys).queryByRole('link', { name: /New Group/ })).toBeNull();
+    unmount();
+
+    fakeApi({
+      ...signedInAs(testUser({ isEventAdmin: true })),
+      'GET /api/v1/groups': json({ groups: [] }),
+    });
+    const second = renderApp('/groups/apply-club');
+    await waitFor(() => expect(second.router.state.location.pathname).toBe('/groups/new'));
   });
 });
 
@@ -101,7 +129,7 @@ describe('a group’s page (FR-17.5–FR-17.12)', () => {
     await expectNoAxeViolations(container);
     unmount();
 
-    renderApp('/groups');
+    renderApp('/groups/mine');
     expect(
       await screen.findByText(/Does a team you manage represent an established club/),
     ).toBeInTheDocument();

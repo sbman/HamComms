@@ -2,8 +2,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { Led } from './Led.tsx';
 
+// NFR-1.8: a key grows to fit a label that wraps; the grid row stretches every key to the
+// tallest one, and the LED line and label sit at the top so wrapped and single-line keys line up.
 const KEY_CLASSES =
-  'key-face focus-ring flex h-14 min-w-24 flex-col items-start justify-center gap-1 px-3 text-left text-text';
+  'key-face focus-ring flex h-full min-h-14 min-w-24 flex-col items-start justify-start gap-1 px-3 py-2 text-left text-text';
 
 function KeyLabel({ fkey, label, active }: { fkey?: string; label: ReactNode; active: boolean }) {
   return (
@@ -13,7 +15,7 @@ function KeyLabel({ fkey, label, active }: { fkey?: string; label: ReactNode; ac
         {/* F-key labels are decorative; no real keyboard shortcuts (Style Guide §6.2). */}
         {fkey && <span aria-hidden="true">{fkey}</span>}
       </span>
-      <span className="font-display text-[13px] font-semibold tracking-wider uppercase">
+      <span className="font-display text-[13px] leading-tight font-semibold tracking-wider break-words uppercase">
         {label}
       </span>
     </>

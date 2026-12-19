@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Button, EmptyState, ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useMyHistory, useMyHistoryChange } from '../../lib/history.ts';
 import { EntryForm } from '../admin/OperatorHistory.tsx';
@@ -13,11 +12,6 @@ export function HistoryPage() {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <p className="mb-2">
-        <Link to="/home" className="focus-ring text-sm text-accent-text underline">
-          ← Home
-        </Link>
-      </p>
       <PageHeader title="My history">Events you’ve worked, newest first.</PageHeader>
       <div className="flex max-w-3xl flex-col gap-4">
         {adding ? (

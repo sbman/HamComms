@@ -1151,7 +1151,7 @@ test('FR-17.5 FR-17.11 a group-only event: members see it, and joining the club 
   await signInWithForm(page, SEEDED.requester);
   await page.goto('/events/search');
   await expect(page.getByRole('list', { name: 'Events' })).not.toContainText('Club Field Day');
-  await page.goto('/groups');
+  await page.goto('/groups/find');
   await page
     .getByRole('list', { name: 'All groups' })
     .getByRole('link', { name: 'Ridgeline Amateur Radio Club' })
@@ -1164,7 +1164,7 @@ test('FR-17.5 FR-17.11 a group-only event: members see it, and joining the club 
   // The club's Group Manager approves the request.
   const manager = await (await browser.newContext()).newPage();
   await signInWithForm(manager, SEEDED.eventAdmin);
-  await manager.goto('/groups');
+  await manager.goto('/groups/mine');
   await manager
     .getByRole('list', { name: 'Your groups' })
     .getByRole('link', { name: 'Ridgeline Amateur Radio Club' })

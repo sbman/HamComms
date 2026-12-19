@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from './test/axe.ts';
-import { fakeApi, signedInAs, testUser } from './test/fake-api.ts';
+import { fakeApi, json, signedInAs, testUser } from './test/fake-api.ts';
 import { renderApp } from './test/render-app.tsx';
 
 afterEach(() => {
@@ -31,6 +31,36 @@ describe('app shell', () => {
     fakeApi(signedInAs(testUser({ isAdmin: true })));
     renderApp('/');
     expect(await screen.findByText('ONLINE')).toBeInTheDocument();
+  });
+
+  it('FR-22.12 Home has keys for Home, My History and Invite People, shown underneath', async () => {
+    fakeApi({
+      ...signedInAs(testUser({ callsign: 'N0OPR' })),
+      'GET /api/v1/history/mine': json({ entries: [] }),
+    });
+    const { router, container } = renderApp('/home');
+    const keys = await screen.findByRole('group', { name: 'Home sections' });
+    expect(
+      within(keys)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['F1Home', 'F2My History', 'F3Invite People']);
+    // Reports are in the side menu, not on Home.
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: /reports/i })).toBeNull();
+    await userEvent.click(within(keys).getByRole('link', { name: /My History/ }));
+    expect(router.state.location.pathname).toBe('/home/history');
+    expect(await screen.findByText(/Events you’ve worked, newest first/)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
+      'Home',
+    ]);
+    await expectNoAxeViolations(container);
+  });
+
+  it('FR-22.12 Event Organizers have Home without keys', async () => {
+    fakeApi(signedInAs(testUser({ kind: 'organizer', callsign: null })));
+    renderApp('/home');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Home sections' })).toBeNull();
   });
 
   it('FR-22.1 old /mine addresses open their new places', async () => {

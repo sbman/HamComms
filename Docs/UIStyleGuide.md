@@ -216,7 +216,8 @@ Physical-looking keys with an indicator LED and a function label (`F1`, `F2`…)
 - **Markup:** a `<button>` with `aria-pressed`, or a link with `aria-current="page"` when it navigates.
 - **Active key:** the LED is lit (`--ro-accent-fill`, with glow in dark mode). Inactive LEDs use `--ro-off`.
 - **Function labels:** decorative only. Don't bind real F1–F12 keyboard shortcuts, since browsers and assistive technology already use them.
-- **Size:** at least 44 px tall; 56 px when the key shows two lines.
+- **Size:** at least 44 px tall; 56 px when the key shows two lines. A label that wraps grows the key instead of spilling out of it; every key in a row takes the tallest key's height, with the LED and F-label at the top and the label under it, so wrapped and single-line keys line up (NFR-1.8).
+- **Section keys on a page** (profile, Events, Home, Groups): a row of key links above the content, each at its own address; the chosen part loads underneath, without its own page title.
 
 ### 6.3 Rotary Band Switch
 

@@ -220,3 +220,23 @@ test('unknown addresses show the not-found page', async ({ page }) => {
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'No signal' })).toBeVisible();
 });
+
+test('NFR-1.8 profile keys with two-line labels fit and line up', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/profile');
+  const keys = page.getByRole('group', { name: 'Profile sections' }).getByRole('link');
+  await expect(keys).toHaveCount(4);
+  const boxes = await keys.evaluateAll((links) =>
+    links.map((l) => ({
+      top: l.getBoundingClientRect().top,
+      height: l.getBoundingClientRect().height,
+      overflow: l.scrollHeight - l.clientHeight,
+    })),
+  );
+  for (const box of boxes) expect(box.overflow).toBeLessThanOrEqual(0);
+  // Keys on the same row are the same height.
+  const rows = new Map<number, number[]>();
+  for (const b of boxes)
+    rows.set(Math.round(b.top), [...(rows.get(Math.round(b.top)) ?? []), b.height]);
+  for (const heights of rows.values()) expect(new Set(heights.map(Math.round)).size).toBe(1);
+});

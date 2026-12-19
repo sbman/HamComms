@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.13 (Draft)
+**Version:** 2.14 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -27,6 +27,7 @@
 | 2.11 | 2026-12-18 | FR-22.1–FR-22.9: the Home page replaces Mine (assignments, invitations received and sent, events managed, requests, groups; system status for Administrators only). NFR-1.7: panels throughout the interface (owner request). |
 | 2.12 | 2026-12-19 | UI layout (owner request): FR-1.21 no upgrade offered to members who already have Event Administrator rights; FR-7.17, FR-7.18 the profile's four sections and one sign-in email; FR-19.5, FR-19.6 the Events page's tabs (My Events, Calendar, Event Search); FR-22.10 Home first in the navigation, the phone bar, and Calendar and the managed-events list leaving the navigation. |
 | 2.13 | 2026-12-19 | UI updates (owner request): FR-2.10 a show-password button on every password field; FR-4.24 changing an event's status from the status itself; FR-17.22 applying to be a verified club easy to find; FR-22.11 Manage and Administration reached from the profile menu as pages of buttons, each page linking back; the side menu holds the main items and, on larger screens, Manage or Administration (FR-22.10 updated). |
+| 2.14 | 2026-12-19 | Section keys (owner request): FR-22.12 Home's keys (Home, My History, Invite People) with the chosen part shown underneath, and Reports no longer linked from Home; FR-17.23 the Groups page's keys (My Groups, Find Groups, New Group); FR-17.16 a club is applied for by creating a group first, then applying to make it a verified club; NFR-1.8 section keys keep two-line labels inside the key, lined up with one-line keys. |
 
 ---
 
@@ -241,13 +242,14 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-17.13 | Administrators shall be able to edit, suspend and delete any group. A group that owns events can be deleted only after its events are transferred or archived. | M |
 | FR-17.14 | Members should be able to choose to be emailed when a group they belong to opens an event for requests. | S |
 | FR-17.15 | A club is a group that represents an established amateur radio club or similar organization (e.g. an emergency communications unit). A group shall be a club only after an Administrator approves it (FR-17.17), and shall then be shown as a verified club on its page and its events. | M |
-| FR-17.16 | An Event Administrator shall be able to apply to create a club, or to make a team they manage a club, giving: the club's name, website, club callsign (if any), region, and the name, role (e.g. president or secretary) and contact details of the person responsible for representing the club, with an optional note. Until approved, the group works as a team. | M |
+| FR-17.16 | An Event Administrator shall be able to apply to make a team they manage a verified club, giving: the club's name, website, club callsign (if any), region, and the name, role (e.g. president or secretary) and contact details of the person responsible for representing the club, with an optional note. A club that isn't yet on HamComms is created as a group first (FR-17.2), then applied for. Until approved, the group works as a team. | M |
 | FR-17.17 | Administrators shall review club applications. Before approving, an Administrator shall confirm with the club's representative that the club is involved in creating the group, using contact details from an independent public source (e.g. the club's own website or a national association's club listing), not only those given in the application. The system shall record who verified the club, how, when, and any notes. | M |
 | FR-17.18 | The system should help with verification by sending a confirmation request to an address the Administrator enters; the representative confirms or denies the club's involvement with a link, and the answer is recorded with the application. | S |
 | FR-17.19 | An Administrator shall be able to decline a club application, with a reason emailed to the applicant, and to remove a group's club status later (e.g. when the club withdraws its support), with a reason emailed to its Group Managers. | M |
 | FR-17.20 | Club names and club callsigns shall be unique among clubs, and no team shall use the exact name or callsign of a verified club. Changing a club's name or callsign shall need an Administrator's approval. | M |
 | FR-17.21 | Administrators shall see a list of pending club applications, and be emailed when one arrives. | M |
 | FR-17.22 | A team's Group Managers shall find applying to be a verified club (FR-17.16) at the top of the group's page, with its pending application's state there too; the Groups page shall point Group Managers of teams to it. | S |
+| FR-17.23 | The Groups page shall have section keys like the profile's (FR-7.17), each at its own address, with the chosen part shown underneath: **My Groups** (the member's groups), **Find Groups** (the directory and its search, FR-17.8) and **New Group** (creating a group, FR-17.2; only for Event Administrators). It shall open on My Groups, or on Find Groups for a member in no group. | S |
 
 ---
 
@@ -331,6 +333,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-22.9 | The system status (the API and database check) shall be shown on Home only to Administrators. | S |
 | FR-22.10 | Home shall be the first item of the main navigation. The main navigation shall be Home, Events, Groups (operators), Reports (operators) and Profile; the phone's bottom bar Home, Events, Groups and Profile (Home, Events and Profile for Event Organizers). The calendar and the managed-events list shall no longer be separate navigation items (FR-19.5); the pages for running events and administering the system are reached as in FR-22.11. | S |
 | FR-22.11 | The pages for running events (Manage: Invitations, Operators, Archive, Audit log, Help) and for administering the system (Administration) shall be reached from the profile menu in the top bar, as **Manage** and **Administration** entries shown only to members who have those pages, on every screen size. Each shall open a page listing its pages as keys, grouped by purpose, like the profile's section keys, and each of those pages shall link back to it. The side menu shall hold the main items (FR-22.10) and, on larger screens, **Manage** or **Administration** for those who have them; the Profile page shall no longer list these pages. | S |
+| FR-22.12 | Home shall have section keys like the profile's (FR-7.17), each at its own address, with the chosen part shown underneath: **Home** (the panels of FR-22.2–FR-22.9), **My History** (FR-14) and **Invite People** (FR-3.12), the last two for operators. After-action reports are reached from the main navigation, not from Home. | S |
 
 ---
 
@@ -473,6 +476,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-1.5 | Time-based information shall display in the event's local time zone. | M |
 | NFR-1.6 | Addresses, phone numbers, distances and dates shall work for any country (Section 1.2). | M |
 | NFR-1.7 | Related information shall be grouped in panels throughout the interface (Style Guide §6.11): each section of a page, and each item in a list of separate things (assignments, requests, events, invitations, groups), sits in its own panel, so it is clear what belongs together. | S |
+| NFR-1.8 | Section keys (Style Guide §6.2) shall fit labels that wrap onto two lines inside the key, and every key in a row shall be the same height with its indicator and label lined up with the others. | S |
 
 ### 16.2 Security and Privacy
 

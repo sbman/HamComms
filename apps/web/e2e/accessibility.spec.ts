@@ -21,6 +21,10 @@ const EVENT_PAGES = [
 const PAGES = [
   '/home',
   '/home/history',
+  '/home/invite',
+  '/groups/mine',
+  '/groups/find',
+  '/groups/new',
   '/events/mine',
   '/events/calendar',
   '/events/search',

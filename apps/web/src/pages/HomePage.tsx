@@ -19,7 +19,6 @@ import { useVouchRequests } from '../lib/invitation-requests.ts';
 import { useMyRequests } from '../lib/requests.ts';
 import { useMyAssignments } from '../lib/staffing.ts';
 import { AssignmentDisplay } from './assignments/AssignmentDisplay.tsx';
-import { PageHeader } from './PageHeader.tsx';
 import { RequestStatusTag } from './requests/request-parts.tsx';
 
 function SystemStatus() {
@@ -403,21 +402,7 @@ export function HomePage() {
   const managesEvents = (home.data?.eventsManaged.total ?? 0) > 0 || !!user?.isEventAdmin;
   return (
     <>
-      <PageHeader title="Home" />
       <div className="flex max-w-3xl flex-col gap-6">
-        {operator && (
-          <nav aria-label="More of mine" className="flex flex-wrap gap-2">
-            <Link to="/home/history" className={moreLink}>
-              My history
-            </Link>
-            <Link to="/reports" className={moreLink}>
-              After-action reports
-            </Link>
-            <Link to="/admin/invitations" className={moreLink}>
-              Invite people
-            </Link>
-          </nav>
-        )}
         {operator && <ToAnswer data={home.data?.invitationsReceived} />}
         <Panel heading="My assignments">
           <MyAssignments />

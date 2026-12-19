@@ -37,6 +37,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 24 | Home page and panels | Complete |
 | 25 | UI layout updates | Complete |
 | 26 | Menus, status, passwords and clubs | Built and tested; to be checked on hamcomms.org after deploying |
+| 27 | Section keys for Home and Groups | Built and tested; to be checked on hamcomms.org after deploying |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -52,7 +53,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 ### Order and Dependencies
 
 ```
-14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs
+14 Rename ─▶ 15 Roles ─▶ 16 Events ─▶ 17 Groups ─▶ 18 Invitation requests ─▶ 19 Finding events ─▶ 20 Privacy and retention ─▶ 21 Hardening ─▶ 22 Go-live ─▶ 23 Usage and plan limits ─▶ 24 Home page and panels ─▶ 25 UI layout ─▶ 26 Menus, status, passwords and clubs ─▶ 27 Section keys for Home and Groups
 ```
 
 - Roles (15) come before everything else that's new, because every later permission check is written against them.
@@ -569,6 +570,28 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 ---
 
+## Phase 27 — Section Keys for Home and Groups
+
+**Goal:** Home and Groups switch their parts with the same section keys as the profile, the keys fit two-line labels, and clubs are applied for from a group.
+
+**Tasks**
+- [x] Softkeys fit two-line labels: the key grows instead of overflowing, keys in a row share the tallest height, LED and label aligned at the top (NFR-1.8, Style Guide §6.2)
+- [x] Pages shown under section keys don't repeat a page title: `PageHeader` inside a section layout shows only its description
+- [x] Home: keys **Home**, **My History**, **Invite People** (operators) at `/home`, `/home/history`, `/home/invite`; the Home panels under the first; the "After-action reports" link leaves Home (Reports stays in the side menu) (FR-22.12)
+- [x] Groups: keys **My Groups**, **Find Groups**, **New Group** (Event Administrators) at `/groups/mine`, `/groups/find`, `/groups/new`; `/groups` opens My Groups, or Find Groups for a member in no group; the "Apply for a club" key and page go (`/groups/apply-club` opens New Group) (FR-17.23, FR-17.16)
+- [x] Guide (Home, Groups, clubs), Help mappings, tests (the keys and addresses per role, the redirects, two-line keys, accessibility) and browser tests
+
+**Exit criteria**
+- [x] Home and Groups switch parts with section keys, content underneath; two-line keys look right on the profile; a club is applied for from a group's page; `pnpm check`, browser tests and production-build tests pass
+
+**Notes**
+- **Built (2026-12-19):** softkeys are `min-h-14 h-full` with the LED line and label at the top (`justify-start`, `py-2`, `leading-tight`), so a wrapped label grows the key and every key in a row matches the tallest. `InsideSectionKeys` (`pages/section-keys.ts`) tells `PageHeader` it is inside a section layout, so the part shows only its description. `HomeLayout` (keys for operators; Event Organizers have none) with `/home`, `/home/history` and `/home/invite` (the Invitations page, lazy-loaded); the Home page's link row is gone. `GroupsLayout` with `GroupsStart`, `MyGroupsPage`, `FindGroupsPage` and `GroupCreatePage` (Event Administrators only); `ClubApplyPage` removed and `/groups/apply-club` redirects to `/groups/new`. The API's `POST /club-applications` (a new club in one step) is left in place, unused by the web app.
+- **Checks:** `pnpm check` passes (645 API, 225 web, 23 shared tests); browser tests 63 passed in development (new: two-line profile keys fit and line up at 360 px; the accessibility check covers Home's and Groups' new parts) and 59 against the production build.
+- Decided with the owner (2026-12-19): Home's keys are Home, My History and Invite People, with Reports left in the side menu and taken off Home; Groups' keys are My Groups, Find Groups and New Group, with New Group hidden from members who can't create groups; "Apply for a club" goes: people create a group, then apply to make it a verified club.
+- Consequence to watch: on phones, after-action reports were reached from Home; they are now reached from each event's Reports page, as the phone bar has no Reports.
+
+---
+
 ## Backlog
 
 Could-have items and anything moved out of a phase. Pull items into a phase when there is time.
@@ -585,5 +608,4 @@ Could-have items and anything moved out of a phase. Pull items into a phase when
 - [ ] VFO knob reused for stepping through calendar months
 - [ ] Add the ability to add a name and gear for staffing a station that is being staffed by operators that are not on the site, including non-hams that may be assisting with a station by bringing gear or doing setup, cleanup or providing support.  If a callsign is provided for the non-user, add the history of staffing that happened before the non-user signed up when they do sign up, for the last 60 days.  All non-users that are setup for staffing should be added to a group by Administrators or Event Administrators and only be visible to group members with a clear indication that the non-user is not part of the site.
 - [ ] Can event organizers sign up without a call sign? Event organizers should be allowed to sign up by invitation only and without a callsign
-* [ ] The home page's buttons should be the same UI elements as the Profile's buttons.  The content should load under the buttons
-* [ ] The groups page should have the same UI concept with the buttons from profile. They should be 'My Groups', 'New Group'. We can eliminate the 'Apply for a club' button, and just make people create a group first and then apply to upgrade it.
+- [ ] The buttons on the bottom bar when in 'phone' view should be Home, Events, Groups, Reports as appropriate for the role that is logged in. The current 'Profile' is available at the top in phone view.

@@ -21,9 +21,15 @@ import {
 } from './pages/join/RequestInvitationPages.tsx';
 import { VouchPage } from './pages/join/VouchPage.tsx';
 import { ClubConfirmationPage } from './pages/groups/ClubConfirmationPage.tsx';
-import { ClubApplyPage, GroupCreatePage } from './pages/groups/GroupNewPages.tsx';
+import { GroupCreatePage } from './pages/groups/GroupNewPages.tsx';
 import { GroupPage } from './pages/groups/GroupPage.tsx';
-import { GroupsPage } from './pages/groups/GroupsPage.tsx';
+import {
+  FindGroupsPage,
+  GroupsLayout,
+  GroupsStart,
+  MyGroupsPage,
+} from './pages/groups/GroupsPage.tsx';
+import { HomeLayout } from './pages/HomeLayout.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { CalendarPage } from './pages/calendar/CalendarPage.tsx';
 import { GearPage } from './pages/profile/GearPage.tsx';
@@ -125,9 +131,29 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { path: 'home', element: <HomePage /> },
+              // FR-22.12: Home's section keys.
+              {
+                path: 'home',
+                element: <HomeLayout />,
+                children: [
+                  { index: true, element: <HomePage /> },
+                  { path: 'history', element: <HistoryPage /> },
+                  {
+                    path: 'invite',
+                    lazy: async () => {
+                      const { InvitationsPage } = await import('./pages/admin/InvitationsPage.tsx');
+                      return {
+                        Component: () => (
+                          <RequireRole allow={canSeeInvitations}>
+                            <InvitationsPage />
+                          </RequireRole>
+                        ),
+                      };
+                    },
+                  },
+                ],
+              },
               { path: 'home/assignments/:assignmentId', element: <MyAssignmentPage /> },
-              { path: 'home/history', element: <HistoryPage /> },
               // FR-22.1: the old addresses (bookmarks, links in earlier emails) still work.
               { path: 'mine', element: <Navigate to="/home" replace /> },
               { path: 'mine/history', element: <Navigate to="/home/history" replace /> },
@@ -197,23 +223,26 @@ export const routes: RouteObject[] = [
                   { path: 'event-admin', element: <EventAdminPage /> },
                 ],
               },
-              { path: 'groups', element: <GroupsPage /> },
+              // FR-17.23: the Groups page's section keys.
               {
-                path: 'groups/new',
-                element: (
-                  <RequireRole allow={(u) => u.isEventAdmin}>
-                    <GroupCreatePage />
-                  </RequireRole>
-                ),
+                path: 'groups',
+                element: <GroupsLayout />,
+                children: [
+                  { index: true, element: <GroupsStart /> },
+                  { path: 'mine', element: <MyGroupsPage /> },
+                  { path: 'find', element: <FindGroupsPage /> },
+                  {
+                    path: 'new',
+                    element: (
+                      <RequireRole allow={(u) => u.isEventAdmin}>
+                        <GroupCreatePage />
+                      </RequireRole>
+                    ),
+                  },
+                ],
               },
-              {
-                path: 'groups/apply-club',
-                element: (
-                  <RequireRole allow={(u) => u.isEventAdmin}>
-                    <ClubApplyPage />
-                  </RequireRole>
-                ),
-              },
+              // FR-17.16: a club is a group first; the old new-club page opens New Group.
+              { path: 'groups/apply-club', element: <Navigate to="/groups/new" replace /> },
               { path: 'groups/:id', element: <GroupPage /> },
               // Administration pages load on demand: most users never open them (TR-2.12).
               {

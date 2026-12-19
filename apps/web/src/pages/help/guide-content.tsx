@@ -40,7 +40,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           The side menu holds <strong>Home</strong>, <strong>Events</strong>,{' '}
           <strong>Groups</strong>, <strong>Reports</strong> and <strong>Profile</strong> (Event
           Organizers have Home, Events and Profile). On a phone, the bar at the bottom has Home,
-          Events, Groups and Profile; Reports is reached from Home.
+          Events, Groups and Profile; on a phone, after-action reports are on each event’s Reports
+          page.
         </p>
         <h3>First steps for a new Event Administrator</h3>
         <ol>
@@ -388,7 +389,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           <strong>Home</strong> is each person’s own page and where they land after signing in. Each
           part is in its own panel; lists show five items, with <strong>Show all</strong> for the
-          rest, and every item opens its own page.
+          rest, and every item opens its own page. Operators switch between three parts with the
+          keys at the top: <strong>Home</strong> (the panels below), <strong>My History</strong>{' '}
+          (see <a href="#history">Participation history</a>) and <strong>Invite People</strong> (see{' '}
+          <a href="#invitations">Invitations</a>). After-action reports are under{' '}
+          <strong>Reports</strong> in the side menu, and on each event’s Reports page.
         </p>
         <ul>
           <li>
@@ -415,10 +420,6 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>My groups</strong>, with each group’s kind and your role; Group Managers also
             see how many requests to join are waiting.
-          </li>
-          <li>
-            Links to <strong>My history</strong> (see <a href="#history">Participation history</a>),
-            <strong>After-action reports</strong> and <strong>Invite people</strong>.
           </li>
           <li>
             <strong>System status</strong>, for Administrators only: whether HamComms’s server and
@@ -764,10 +765,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           group can own events, which all its Group Managers run, and an event can be limited to a
           group’s members.
         </p>
+        <p>
+          The Groups page has three keys: <strong>My Groups</strong> (yours),{' '}
+          <strong>Find Groups</strong> (every group you can see, searchable by name or region) and,
+          for Event Administrators, <strong>New Group</strong>. It opens on My Groups, or on Find
+          Groups if you aren’t in one.
+        </p>
         <h3>Starting and running a group</h3>
         <ul>
           <li>
-            Event Administrators choose <strong>New group</strong> on <strong>Groups</strong>, and
+            Event Administrators choose <strong>New Group</strong> on <strong>Groups</strong>, and
             become its first <strong>Group Manager</strong>. Choose how people join:{' '}
             <strong>anyone can join</strong>, a Group Manager <strong>approves each request</strong>
             , or <strong>invite only</strong>. An invite-only group is hidden from the directory and
@@ -806,13 +813,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <h3>Verified clubs</h3>
         <p>
           A group is shown as a <strong>Verified club</strong> only after an Administrator has
-          confirmed with the club’s representative that the club is involved. Apply with{' '}
-          <strong>Apply for a club</strong> on Groups (a new group), or for a team you manage, under{' '}
-          <strong>Become a verified club</strong> at the top of its page, choose{' '}
-          <strong>Apply to be a verified club</strong>. It works as a team until approved, and the
-          panel shows the application while it waits, with <strong>Withdraw the application</strong>
-          . A verified club’s name and callsign are protected, and changing them needs an
-          Administrator’s approval.
+          confirmed with the club’s representative that the club is involved. Start the club as a
+          group with <strong>New Group</strong> if it isn’t on HamComms yet; then, as its Group
+          Manager, choose <strong>Apply to be a verified club</strong> under{' '}
+          <strong>Become a verified club</strong> at the top of its page. It works as a team until
+          approved, and the panel shows the application while it waits, with{' '}
+          <strong>Withdraw the application</strong>. A verified club’s name and callsign are
+          protected, and changing them needs an Administrator’s approval.
         </p>
       </>
     ),
@@ -1253,8 +1260,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           An event’s reports are read by its managers, the operators assigned to it and the members
           of the group that owns it, and by everyone when its Event Administrator shares them. Event
-          Organizers can’t read them. <strong>Reports</strong> in the side menu (reached from Home
-          on a phone) lists the reports you can read, newest first. Search with{' '}
+          Organizers can’t read them. <strong>Reports</strong> in the side menu (on a phone, each
+          event’s Reports page) lists the reports you can read, newest first. Search with{' '}
           <strong>Search the text</strong>, which also finds related word forms (“battery” finds
           “batteries”), and filter by Event, Station, Author and event dates.
         </p>
@@ -1271,7 +1278,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Each operator’s <strong>My history</strong> (linked from Home) lists the events they have
+          Each operator’s <strong>My History</strong> (a key on Home) lists the events they have
           worked, newest first. Administrators see anyone’s history on their{' '}
           <a href="#operators">Operators</a> page, and event managers see the history of operators
           who asked to work their events there.
