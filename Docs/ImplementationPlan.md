@@ -36,8 +36,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 23 | Usage and plan limits | Complete (`56b9dfc`), live on hamcomms.org |
 | 24 | Home page and panels | Complete |
 | 25 | UI layout updates | Complete |
-| 26 | Menus, status, passwords and clubs | Built and tested; to be checked on hamcomms.org after deploying |
-| 27 | Section keys for Home and Groups | Built and tested; to be checked on hamcomms.org after deploying |
+| 26 | Menus, status, passwords and clubs | Complete |
+| 27 | Section keys for Home and Groups | Complete |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -564,6 +564,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Passwords:** `PasswordField` with a Show key (toggle button, `aria-pressed`, an LED), hidden again in a capture-phase submit listener so the input is `type="password"` before React's handler runs; used for all 12 password inputs on 7 pages.
 - **Clubs:** the club application moved out of "Manage the group" into **Become a verified club**, a panel at the top of a team's page for its Group Managers (with the pending application and Withdraw); verified clubs keep "Change the name or callsign" under Manage the group. The Groups page tells Group Managers of teams where to find it.
 - **Owner's follow-up (2026-12-19):** after the first deploy, every Manage and Administration page got a link back ("← Manage" or "← Administration", from `sectionHomeFor()` in the shell, on the exact address so detail pages keep their own back links), and Administrators got **Administration** in the desktop side menu, below the main items, and members with Manage pages **Manage** (FR-22.11 updated). The phone bar is unchanged.
+- **Live (2026-12-19):** deployed (`be92022`, then `3f515ed` and `a978f17` with the links back and the side-menu Manage and Administration items); the owner checked it on hamcomms.org.
 - **Checks:** `pnpm check` passes (645 API, 222 web, 23 shared tests); browser tests 61 passed in development (the accessibility check covers the Administration page; the journeys open Manage and Administration from the profile menu, change a new event's status from its header, and show a password on the sign-in page) and 57 against the production build.
 - Decided with the owner (2026-12-19): all three of the last backlog items, plus the club item (applying already exists under "Manage the group", so the work is making it easy to find); **Manage** and **Administration** as two profile-menu entries, each opening its own page of keys; the side menu keeps only the main items, so these pages are reached from the profile menu on every screen size; status changed in place rather than through the edit form.
 - Settled by Claude, open to change: the page addresses `/manage` and `/admin`; the Administration groups; the status chooser on event cards as well as the header; the confirmation only for cancelling; a separate status route (the edit route takes the whole form).
@@ -586,6 +587,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Notes**
 - **Built (2026-12-19):** softkeys are `min-h-14 h-full` with the LED line and label at the top (`justify-start`, `py-2`, `leading-tight`), so a wrapped label grows the key and every key in a row matches the tallest. `InsideSectionKeys` (`pages/section-keys.ts`) tells `PageHeader` it is inside a section layout, so the part shows only its description. `HomeLayout` (keys for operators; Event Organizers have none) with `/home`, `/home/history` and `/home/invite` (the Invitations page, lazy-loaded); the Home page's link row is gone. `GroupsLayout` with `GroupsStart`, `MyGroupsPage`, `FindGroupsPage` and `GroupCreatePage` (Event Administrators only); `ClubApplyPage` removed and `/groups/apply-club` redirects to `/groups/new`. The API's `POST /club-applications` (a new club in one step) is left in place, unused by the web app.
+- **Live (2026-12-19):** deployed (`45367d3`, then `e4d9776` with the phone bar); the owner checked Home's and Groups' keys, the two-line profile keys and the phone bar on hamcomms.org.
 - **Checks:** `pnpm check` passes (645 API, 225 web, 23 shared tests); browser tests 63 passed in development (new: two-line profile keys fit and line up at 360 px; the accessibility check covers Home's and Groups' new parts) and 59 against the production build.
 - Decided with the owner (2026-12-19): Home's keys are Home, My History and Invite People, with Reports left in the side menu and taken off Home; Groups' keys are My Groups, Find Groups and New Group, with New Group hidden from members who can't create groups; "Apply for a club" goes: people create a group, then apply to make it a verified club.
 - **Phone bar (owner's follow-up, 2026-12-19):** Home, Events, Groups and Reports for operators, Home and Events for Event Organizers; Profile is reached from the top bar's profile menu. This also gives phones a way to after-action reports now that Home doesn't link them (FR-22.10).
