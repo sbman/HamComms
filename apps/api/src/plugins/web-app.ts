@@ -20,7 +20,7 @@ export function inlineScriptHashes(html: string): string[] {
  * when their hash is listed. `'wasm-unsafe-eval'` lets the PDF library run its
  * WebAssembly layout engine; it doesn't allow JavaScript `eval`.
  */
-export function pageCsp(html: string): string {
+export function pageCsp(html: string, mapOrigin: string | null = null): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'wasm-unsafe-eval' ${inlineScriptHashes(html).join(' ')}`.trim(),
@@ -28,7 +28,8 @@ export function pageCsp(html: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     // data: for the PDF library's WebAssembly, which it loads from a data: URL.
-    "connect-src 'self' data:",
+    // TR-13.13: map data from the deployment's own bucket, when maps use one.
+    `connect-src 'self' data:${mapOrigin ? ` ${mapOrigin}` : ''}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
@@ -53,9 +54,13 @@ function filesIn(root: string): Set<string> {
  * cached for a year; every other path that isn't a file or an API route gets
  * index.html, and the browser's router takes it from there.
  */
-export async function registerWebApp(app: FastifyInstance, root: string): Promise<void> {
+export async function registerWebApp(
+  app: FastifyInstance,
+  root: string,
+  mapOrigin: string | null = null,
+): Promise<void> {
   const indexHtml = readFileSync(path.join(root, 'index.html'), 'utf8');
-  const csp = pageCsp(indexHtml);
+  const csp = pageCsp(indexHtml, mapOrigin);
   const files = filesIn(root);
 
   await app.register(fastifyStatic, { root, serve: false });

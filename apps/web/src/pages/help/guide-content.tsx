@@ -327,8 +327,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <ul>
           <li>
             <strong>Home location</strong>: look up a town, or a postal code with its country, and
-            choose the match. It’s used only to measure distances to events, stored to about 1 km,
-            and never shown to anyone else.
+            choose the match; where maps are available, check it on the map (or choose it there
+            instead) and choose <strong>Use this place</strong>. It’s used only to measure distances
+            to events, stored to about 1 km, and never shown to anyone else.
           </li>
           <li>
             <strong>Show distances in</strong> miles or kilometres (automatic follows your browser’s
@@ -490,8 +491,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Near</strong> your home location, or <strong>a place</strong> you look up, and{' '}
-            <strong>Within</strong> a distance (in miles or kilometres, as chosen in your profile).
+            <strong>Near</strong> your home location, or <strong>a place</strong> you look up or
+            choose on the map, and <strong>Within</strong> a distance (in miles or kilometres, as
+            chosen in your profile).
           </li>
           <li>
             <strong>Type</strong>, <strong>Run by</strong> (one of your groups),{' '}
@@ -546,6 +548,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             find events near them.
           </li>
           <li>
+            <strong>The map</strong> (where your HamComms has maps): the place’s point is shown on
+            it. Click or tap the map, or drag the marker, to move the point; without a mouse, move
+            the map with the arrow keys and choose <strong>Use the map’s centre</strong>.{' '}
+            <strong>Find the address</strong> looks up what is at the point, and{' '}
+            <strong>Use this address</strong> fills in the place, region and time zone from it.
+          </li>
+          <li>
             <strong>Time zone</strong>: station times are entered and shown in this zone.
           </li>
           <li>
@@ -582,7 +591,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           Inside an event, keys switch between Overview, Stations, Frequencies, Docs and Guidelines,
           and then, depending on your part in the event, Coverage, Requests, Team, Schedule, Reports
-          and My request.
+          and Request to Work.
         </p>
         <h3>The Overview</h3>
         <ul>
@@ -859,6 +868,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           control. Administrators and the event’s Coordinators add, edit and remove them; everyone
           who can see the event can read them.
         </p>
+        <p>
+          Where your HamComms has maps, the stations with a point are shown on a map above the list,
+          marked with their numbers, Net Control ringed. Mobile stations have no fixed place and
+          appear only in the list. Zoom with the + and − keys (or the keyboard’s + and −), and drag
+          or use the arrow keys to move around.
+        </p>
         <h3>Adding a station</h3>
         <p>
           Choose <strong>Add station</strong> and fill in:
@@ -881,7 +896,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           <li>
             <strong>Location</strong>, <strong>Latitude</strong> and <strong>Longitude</strong>{' '}
             (optional). With coordinates, the station shows a <strong>Map</strong> link, and
-            operators get Directions on their assignment.
+            operators get Directions on their assignment. Where maps are available, set the point on
+            the map below the fields, which starts at the event’s place and shows the other stations
+            faintly: click, tap or drag the marker, or use the map’s centre. Then{' '}
+            <strong>Find the address</strong> and <strong>Use this address</strong> to fill in the
+            Location.
           </li>
           <li>
             <strong>Mobile</strong>: for a station that moves along the course, such as a sag
@@ -1018,9 +1037,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Operators (including Coordinators and Administrators) ask to work an event from the
-          event’s <strong>My request</strong> page, or with <strong>Request to work</strong> on the
-          calendar’s list. Each operator has one request per event.
+          Operators (including Coordinators and Administrators) ask to work an event with the
+          <strong>Request to Work</strong> key on the event’s Overview, which opens the request form
+          right there, from the event’s <strong>Request to Work</strong> page, or with{' '}
+          <strong>Request to work</strong> on the calendar’s list. Once sent, the Overview and the
+          Request to Work page both show the request, with Change request and Withdraw. Each
+          operator has one request per event.
         </p>
         <h3>What a request says</h3>
         <ul>
@@ -1115,7 +1137,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
             <strong>Open</strong>.
           </li>
           <li>
-            The <strong>Scope</strong> charts operators on duty against needed for every hour.
+            The <strong>Scope</strong> charts operators on duty against needed for every hour. Click
+            an hour to move the time cursor (the blue line) to it.
           </li>
           <li>
             The <strong>Waterfall</strong> has one row per station across its open hours; brighter
@@ -1130,7 +1153,15 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           do the same.
         </p>
         <h3>Staffing a station</h3>
-        <p>Select a station to open its staffing panel:</p>
+        <p>
+          Select a station to open its staffing panel below: its bar or name in the waterfall, its
+          chip under the time cursor, its card on a phone, or <strong>Open</strong> in the table.
+          Stations light up under the pointer to show they can be chosen. This is also where you
+          assign yourself to one of your events: choose <strong>Assign myself</strong> above the
+          search. It isn’t available while you’re assigned somewhere else at the same time; the note
+          under it says where.
+        </p>
+        <p>The panel has:</p>
         <ul>
           <li>
             <strong>Still needed</strong> lists the times the station is short. Selecting one fills

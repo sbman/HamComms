@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.4 (Draft)
+**Version:** 2.5 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -14,6 +14,7 @@
 | 2.2 | 2026-12-18 | TR-4.14: version 1's data isn't moved; no migration script. |
 | 2.3 | 2026-12-18 | TR-13.3 withdrawn and TR-13.4, TR-11.7 updated: no local FCC licence copy. |
 | 2.4 | 2026-12-18 | TR-13.9–TR-13.11: usage figures (Section 14.3). |
+| 2.5 | 2026-12-20 | Maps: TR-2.14 places may be chosen or confirmed on a map; TR-13.6 adds reverse lookups; TR-13.12–TR-13.15 self-hosted vector map tiles (Section 14.4), passed through by the app from a private bucket so they load from the deployment's own domain. |
 
 ---
 
@@ -86,7 +87,7 @@ HamComms is a **modular monolith**: one backend application, one database, and o
 | TR-2.11 | Dates and times shall be formatted with the event's IANA time zone using the browser `Intl` API (or date-fns-tz). | NFR-1.5 |
 | TR-2.12 | The production bundle should use route-based code splitting, keeping the initial JavaScript load under 250 KB gzipped. | NFR-3.1 |
 | TR-2.13 | The user interface shall follow [UIStyleGuide.md](UIStyleGuide.md): its color tokens (dark and light), typography, icon set and component specifications. | NFR-1.2, NFR-1.3 |
-| TR-2.14 | Places (an event's location, a member's home location, a search's starting point) shall be entered as text and looked up when the form is submitted, then confirmed by the user from the matches. There shall be no lookup while typing (TR-13.6). Maps shall not be shown in the first release; distances and regions are shown as text. | FR-4.14, FR-7.11, FR-19.1, NFR-2.10 |
+| TR-2.14 | Places (an event's location, a station's location, a member's home location, a search's starting point) shall be entered as text and looked up when asked, then confirmed by the user from the matches, or chosen on a map (TR-13.12). There shall be no lookup while typing or while a map point is being dragged: a reverse lookup runs only when the member asks for the address of a chosen point (TR-13.6). | FR-4.14, FR-4.25, FR-7.11, FR-19.1, NFR-2.10 |
 | TR-2.15 | Public pages (landing page, public summaries, invitation request, policies) shall be part of the same SPA, reachable without signing in, and load no more JavaScript than they need (their own route chunks). | FR-20.1, NFR-3.1 |
 
 ---
@@ -300,7 +301,7 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (each call reserves the next one-second slot in the database, so the limit holds across processes); no lookup while typing (TR-2.14); no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
+| TR-13.6 | Places shall be looked up with Nominatim (OpenStreetMap's geocoder), following its usage policy (operations.osmfoundation.org/policies/nominatim): at most one request per second for the whole application (each call reserves the next one-second slot in the database, so the limit holds across processes); no lookup while typing or dragging (TR-2.14); reverse lookups (a point to an address) only when the member asks, through the same limit and cache; no regular or bulk re-geocoding; results cached in the database; and the attribution "© OpenStreetMap contributors" shown wherever a looked-up result is shown. The address of the Nominatim service shall be configurable, so a self-hosted copy can use its own Nominatim or another compatible service. | FR-4.14, FR-7.11, FR-19.1 |
 | TR-13.7 | Requests to outside services shall send a `User-Agent` naming the application, its version and the deployment's address (e.g. `HamComms/2.0 (+https://hamcomms.org)`). | TR-13.1, TR-13.6 |
 | TR-13.8 | A looked-up event location shall record its point and place: country code, first-level division (name and ISO 3166-2 code), county or district (Nominatim's `county`, or `state_district` where there is no county), and city or town (`city`, `town`, `village` or `municipality`). Event managers can correct them; a manual entry is allowed when the lookup fails. | FR-4.14, NFR-3.7 |
 
@@ -311,6 +312,15 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 | TR-13.9 | The app shall measure its own usage without outside credentials: the database size (`pg_database_size`), stored uploads (the sum of the `files` table's sizes), stored backups (a listing of the backup store, total size and count), emails sent per calendar month (a counter the email worker increments, since the job queue deletes finished jobs after a few days), and record counts. Listings of storage shall be cached for at least an hour. | FR-16.5 |
 | TR-13.10 | R2 figures, when configured, shall come from Cloudflare's GraphQL Analytics API (`r2StorageAdaptiveGroups`, `r2OperationsAdaptiveGroups`) with an account ID and an API token limited to reading account analytics, cached for at least an hour, with a 10-second timeout; anything unexpected counts as unavailable and the page says so (NFR-3.7). | FR-16.7 |
 | TR-13.11 | No credential that can change the hosting (for example a Render API key, which can delete services) shall be stored in the app's configuration. CPU, memory and bandwidth stay in the hosting provider's dashboard. | FR-16.7, NFR-2.4 |
+
+### 14.4 Maps
+
+| ID | Requirement | Satisfies |
+|---|---|---|
+| TR-13.12 | Maps shall be drawn in the browser with MapLibre GL JS (BSD-3-Clause), loaded on demand only on pages that show a map, from vector tiles in the PMTiles format (one file read with HTTP range requests through the `pmtiles` library) built from OpenStreetMap data (Protomaps' daily builds), with the Protomaps basemap styles in light and dark flavours coloured from the `--ro-*` tokens. The attribution "© OpenStreetMap contributors" shall be shown on every map. | FR-4.25, FR-5.8, NFR-2.10 |
+| TR-13.13 | The tiles, map fonts (glyphs) and symbols (sprites) shall reach browsers only from the deployment's own domain: passed through by the app at `/api/map-data/` from a private S3-compatible bucket (on hamcomms.org: a Cloudflare R2 bucket, read with a read-only token; `MAP_TILES_S3_*`), or served by the app from a file on its own disk (`MAP_TILES_FILE`), in both cases range requests included and nothing but the tile file, `fonts/` and `sprites/`; or, where the operator controls a domain served by the storage itself, from that public bucket (`MAP_TILES_URL`, whose origin alone is added to the page CSP's `connect-src`, with a CORS rule for the app's origin). With none set, maps are off and every place is entered as text. MapLibre's worker shall be served from the app, with no `blob:` or `eval` allowance beyond the existing ones. | NFR-2.4, NFR-2.10, NFR-3.7 |
+| TR-13.14 | Tests shall never fetch map data from outside: API tests use a small tile file made for the tests, web tests replace the map with a stand-in (jsdom has no WebGL), and browser tests use a small regional extract or maps off. Development uses a regional extract downloaded once into a git-ignored folder. | TR-10 |
+| TR-13.15 | Map data shall be refreshed by the owner, occasionally, by replacing the tile file; nothing downloads it on a schedule. | NFR-3.4 |
 
 ---
 

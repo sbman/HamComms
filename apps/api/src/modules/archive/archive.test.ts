@@ -391,6 +391,7 @@ describe('organization settings (NFR-3.5)', () => {
       hasLogo: false,
       donationUrl: null,
       sourceUrl: 'https://github.com/sbman/HamComms',
+      map: null,
     });
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
     const log = (

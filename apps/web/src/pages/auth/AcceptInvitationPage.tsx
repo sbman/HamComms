@@ -31,6 +31,7 @@ import {
 } from '../../components/ui/index.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { applyServerErrors, useSetSignedInUser } from '../../lib/auth.ts';
+import { useInvitationPlaceReverse, useMapSource } from '../../lib/maps.ts';
 import { toHomeLocation, useInvitationPlaceLookup } from '../../lib/search.ts';
 import { PageHeader } from '../PageHeader.tsx';
 import { PlacePicker } from '../places/PlacePicker.tsx';
@@ -305,6 +306,8 @@ function ProfileStep({
   const navigate = useNavigate();
   // FR-3.7, FR-7.11: looked up with the invitation's link, since they aren't signed in yet.
   const placeLookup = useInvitationPlaceLookup(token);
+  const placeReverse = useInvitationPlaceReverse(token);
+  const mapSource = useMapSource();
   const [home, setHome] = useState<PlaceMatch | null>(null);
   const setUser = useSetSignedInUser();
   const [message, setMessage] = useState<string | null>(null);
@@ -439,6 +442,11 @@ function ProfileStep({
                 <PlacePicker
                   label="Town, or postal code with country"
                   lookup={placeLookup}
+                  map={{
+                    source: mapSource,
+                    reverse: placeReverse,
+                    hint: 'Or choose it on the map. Only a point about 1 km across is kept.',
+                  }}
                   onChoose={setHome}
                 />
               )}

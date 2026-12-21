@@ -462,6 +462,12 @@ export const placeLookupSchema = z.object({
     .max(200, { error: 'Use at most 200 characters.' }),
 });
 
+/** A point chosen on a map, for the address there (FR-4.25). */
+export const placeReverseSchema = z.object({
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+});
+
 /** Nominatim's data licence requires this wherever its results are shown (TR-13.6). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 

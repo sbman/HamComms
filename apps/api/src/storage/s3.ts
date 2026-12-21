@@ -20,6 +20,21 @@ export interface S3Settings {
   secretAccessKey: string;
 }
 
+export interface ObjectRange {
+  body: Readable;
+  /** True when only part was sent (HTTP 206). */
+  partial: boolean;
+  contentRange: string | null;
+  contentLength: number | null;
+  contentType: string | null;
+  etag: string | null;
+}
+
+/** A Range the storage couldn't satisfy (HTTP 416). */
+export const isBadRange = (err: unknown) =>
+  (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 416 ||
+  (err as { name?: string }).name === 'InvalidRange';
+
 export interface ObjectInfo {
   key: string;
   sizeBytes: number;
@@ -76,6 +91,30 @@ export class S3Objects {
     const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     if (!(res.Body instanceof Readable)) throw new Error(`No content for ${key}`);
     return res.Body;
+  }
+
+  /**
+   * Part or all of an object, as an HTTP `Range` asks (e.g. `bytes=0-16383`),
+   * for passing straight through to a browser (TR-13.13). Null if it's missing.
+   */
+  async getRange(key: string, range?: string): Promise<ObjectRange | null> {
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: range }),
+      );
+      if (!(res.Body instanceof Readable)) throw new Error(`No content for ${key}`);
+      return {
+        body: res.Body,
+        partial: Boolean(res.ContentRange),
+        contentRange: res.ContentRange ?? null,
+        contentLength: res.ContentLength ?? null,
+        contentType: res.ContentType ?? null,
+        etag: res.ETag ?? null,
+      };
+    } catch (err) {
+      if (isMissing(err)) return null;
+      throw err;
+    }
   }
 
   async delete(key: string): Promise<void> {

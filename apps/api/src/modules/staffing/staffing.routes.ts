@@ -9,6 +9,7 @@ import {
   eventMessageSchema,
   REQUEST_STATUSES,
   requestDecisionSchema,
+  type AssignmentWarning,
   type MyAssignment,
   type EventTeam,
 } from '@hamcomms/shared';
@@ -175,6 +176,25 @@ const hoursText = (shift: Interval, timeZone: string) =>
 
 const warningsError = (messages: string[]) =>
   new AppError(409, 'ASSIGNMENT_WARNINGS', `Check before assigning: ${messages.join(' ')}`);
+
+/**
+ * FR-11.14: managers may confirm warnings for others, but can't put themselves
+ * in two places at once.
+ */
+function refuseSelfClash(
+  actor: { userId: string },
+  userId: string | null,
+  warnings: AssignmentWarning[],
+) {
+  if (userId !== actor.userId) return;
+  const clashes = warnings.filter((w) => w.kind === 'overlap');
+  if (clashes.length > 0)
+    throw new AppError(
+      409,
+      'SELF_CLASH',
+      `You’re already assigned elsewhere at that time. ${clashes.map((w) => w.message).join(' ')}`,
+    );
+}
 
 /** Staffing an event: assignments, request review and messages (FR-11, FR-6.4, FR-6.5). */
 export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
@@ -384,6 +404,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
               new Map([[key, shift]]),
             )
           ).get(key) ?? [];
+        refuseSelfClash(actor, userId ?? null, warnings);
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         const [row] = await tx
@@ -519,6 +540,7 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
               assignment.id,
             )
           ).get(key) ?? [];
+        refuseSelfClash(actor, assignment.userId, warnings);
         if (warnings.length > 0 && !confirmWarnings)
           throw warningsError(warnings.map((w) => w.message));
         await tx

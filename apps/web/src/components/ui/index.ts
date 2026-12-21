@@ -18,3 +18,4 @@ export { Stepper } from './Stepper.tsx';
 export { VfoKnob } from './VfoKnob.tsx';
 export { FormMessage } from './FormMessage.tsx';
 export { ToggleChip } from './ToggleChip.tsx';
+export { MapPointPicker, PointsMap, type LatLon, type MapMarker, type MapSource } from './maps.tsx';

@@ -310,6 +310,16 @@ A panel groups information that belongs together (NFR-1.7): a section of a page,
 - Inputs, readouts and meters inside a panel keep their own display-field styles (§6.5, §6.10).
 - In React, use `Panel` from `components/ui` rather than repeating the utilities, so every panel looks the same.
 
+### 6.12 Maps
+
+Maps (FR-4.25, FR-5.8) show places; they never replace the text that names them (NFR-1.10).
+
+- **Frame:** 288 px tall (`h-72`), the full width of its panel, a 1 px `--ro-line` outline and 4 px corners on `--ro-screen` while loading. "Loading map…" while the engine loads; if the device can't draw it, a sentence saying the place can still be entered as text.
+- **Base map:** Protomaps' light or dark style, following the page's theme as it changes, with the ground (`background`, `earth`) taken from `--ro-bg`. The attribution "© OpenStreetMap contributors" is always visible in the corner. Zoom keys only (no compass): maps stay north-up.
+- **Markers:** round, `--ro-accent` fill with `--ro-on-accent` text in `Share Tech Mono`, showing a station number. Net Control is `--ro-ok`, ringed in `--ro-accent`. Places shown only for reference (the other stations while placing one) are smaller and faded. The point being chosen is a pin in `--ro-alert` outlined in `--ro-panel`, draggable. Markers are hidden from screen readers; the list or the latitude and longitude fields carry the same information.
+- **Point picker:** a centre mark (a thin `--ro-text` cross) sits over the middle of the map, and **Use the map's centre** sets the point there, the way to choose without a pointer. Below the map: the chosen point as text in a status line, and where the page offers it, **Find the address** and then the address with **Use this address**.
+- In React, use `MapPointPicker` and `PointsMap` from `components/ui`; they load the map engine (`map-engine.ts`) on demand and render nothing when maps are off.
+
 ## 7. Data Displays
 
 ### 7.1 Coordinator Coverage Screen
@@ -331,7 +341,8 @@ The main staffing screen for Administrators and Event Coordinators. It is shown 
 - The time axis runs from 1 hour before the first station opens to 1 hour after the last station closes, labelled every 2 hours.
 - The scope has `role="img"` with a text summary. The waterfall is a list whose bars are buttons (each named with the station, times, count and status) that open the station's staffing; the chips in the tuner row do the same. A table version of the same data (station, times, filled/needed) must be available, for example behind a "Show as table" toggle, so screen-reader and keyboard users get the same information.
 - **On narrow screens (under 768 px):** the scope scrolls sideways in its own container, the waterfall becomes a stacked list of station cards, and the knob is replaced by step buttons (−1H, −15M, +15M, +1H).
-- **Cursor:** moves in 15-minute steps. Selecting a station (bar, chip, card or table row) opens a staffing panel below the screen: the times still needed (choose one to fill it), who's on duty and when (change hours, move, remove), required gear against what was offered, and operators who could fill the chosen hours, best matches first, each with their hours cut to their availability and any warnings.
+- **Pointer:** every station that opens the staffing panel (waterfall bar, chip, card, table row) lights up under the pointer: a 2 px `--ro-accent-fill` outline and a brighter face (`brightness-125`), with the pointer cursor. A station's name beside its waterfall bar also opens it (a larger target for the pointer; the bar stays the button for the keyboard). Clicking an hour of the scope moves the time cursor to the start of that hour, with a faint `--ro-ok` highlight on the hour under the pointer; the knob and step buttons remain the keyboard way. A line under each heading says what clicking does.
+- **Cursor:** moves in 15-minute steps. Selecting a station (bar, name, chip, card or table row) opens a staffing panel below the screen: the times still needed (choose one to fill it), who's on duty and when (change hours, move, remove), required gear against what was offered, and operators who could fill the chosen hours, best matches first, each with their hours cut to their availability and any warnings.
 
 **Waterfall bar fills:** Brightness comes from an amber ramp. Text color is chosen per step so labels stay readable:
 

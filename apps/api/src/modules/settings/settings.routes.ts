@@ -1,3 +1,4 @@
+import { mapSource } from '../../maps/map-data.ts';
 import multipart from '@fastify/multipart';
 import { settingsSchema } from '@hamcomms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -81,6 +82,8 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             hasLogo: z.boolean(),
             donationUrl: z.string().nullable(),
             sourceUrl: z.string(),
+            /** TR-13.13: where maps come from; null when maps are off. */
+            map: z.object({ tilesUrl: z.string(), assetsUrl: z.string() }).nullable(),
           }),
         },
       },
@@ -88,7 +91,13 @@ export const settingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     async () => {
       const { organizationName, hasLogo, donationUrl } = await view();
       // AGPL-3.0 §13: everyone using the site can find its source.
-      return { organizationName, hasLogo, donationUrl, sourceUrl: config.SOURCE_CODE_URL };
+      return {
+        organizationName,
+        hasLogo,
+        donationUrl,
+        sourceUrl: config.SOURCE_CODE_URL,
+        map: mapSource(config),
+      };
     },
   );
 

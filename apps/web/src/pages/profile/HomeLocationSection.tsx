@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, FormMessage, LedSwitch, Panel, Select } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { usePlaceLookup } from '../../lib/events.ts';
+import { useMapSource, usePlaceReverse } from '../../lib/maps.ts';
 import { useUpdateProfile } from '../../lib/profile.ts';
 import { browserDistanceUnit, toHomeLocation } from '../../lib/search.ts';
 import { PlacePicker } from '../places/PlacePicker.tsx';
@@ -15,6 +16,8 @@ import { PlacePicker } from '../places/PlacePicker.tsx';
 export function HomeLocationSection({ profile }: { profile: Profile }) {
   const update = useUpdateProfile();
   const lookup = usePlaceLookup();
+  const mapSource = useMapSource();
+  const reverse = usePlaceReverse();
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const save = (changes: Parameters<typeof update.mutate>[0], done: string) => {
@@ -46,6 +49,11 @@ export function HomeLocationSection({ profile }: { profile: Profile }) {
           <PlacePicker
             label="Town, or postal code with country"
             lookup={lookup}
+            map={{
+              source: mapSource,
+              reverse,
+              hint: 'Or choose it on the map. Only a point about 1 km across is kept.',
+            }}
             onChoose={(place) => {
               setChanging(false);
               save({ homeLocation: toHomeLocation(place) }, 'Home location saved.');

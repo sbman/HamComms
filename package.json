@@ -33,7 +33,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:licenses": "node tools/check-licenses.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm check:licenses"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm check:licenses",
+    "maps:dev-tiles": "bash tools/fetch-map-data.sh",
+    "maps:download": "bash tools/upload-map-data.sh --download-only",
+    "maps:copy": "node tools/map-copy-worker/copy.mjs",
+    "maps:upload": "bash tools/upload-map-data.sh",
+    "maps:worker": "cd tools/map-copy-worker && pnpm dlx wrangler@4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

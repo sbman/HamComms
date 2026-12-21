@@ -17,19 +17,30 @@ import { RequestForm } from '../requests/RequestForm.tsx';
 import { useCurrentEvent } from './event-context.ts';
 import { Section } from './event-parts.tsx';
 
-/** An operator's own request to work this event (FR-10.1–10.7). */
+/** An operator's own request to work this event (FR-10.1–10.7), the Request to Work page. */
 export function EventRequestPage() {
+  return <RequestToWork />;
+}
+
+/**
+ * The request and its form. On the overview (`onOverview`, FR-10.9) it starts
+ * as a Request to Work key that opens the form in place, and shows nothing
+ * while loading or when the operator can't ask.
+ */
+export function RequestToWork({ onOverview = false }: { onOverview?: boolean }) {
   const event = useCurrentEvent();
   const mine = useMyRequest(event.id);
   const stations = useStations(event.id);
   const gear = useGear();
   const { save, withdraw } = useRequestChange(event.id);
   const [editing, setEditing] = useState(false);
+  const [opened, setOpened] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
 
-  if (mine.isPending || stations.isPending || gear.isPending) return <LoadingState />;
+  if (mine.isPending || stations.isPending || gear.isPending)
+    return onOverview ? null : <LoadingState />;
   if (mine.isError || stations.isError || gear.isError)
-    return (
+    return onOverview ? null : (
       <ErrorState
         message="Couldn't load your request."
         onRetry={() => void Promise.all([mine.refetch(), stations.refetch(), gear.refetch()])}
@@ -63,16 +74,22 @@ export function EventRequestPage() {
         setMessage(null);
         await save.mutateAsync(input);
         setEditing(false);
+        setOpened(false);
         setMessage({ tone: 'success', text: active ? 'Request updated.' : 'Request sent.' });
       }}
-      onCancel={active ? () => setEditing(false) : undefined}
+      onCancel={active ? () => setEditing(false) : onOverview ? () => setOpened(false) : undefined}
     />
   );
+
+  // The overview stays quiet unless there is a request to show or one can be sent.
+  if (onOverview && !active && !canEdit && !message) return null;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       {message && <FormMessage tone={message.tone}>{message.text}</FormMessage>}
-      {rules.reason && !canEdit && <FormMessage tone="error">{rules.reason}</FormMessage>}
+      {rules.reason && !canEdit && !onOverview && (
+        <FormMessage tone="error">{rules.reason}</FormMessage>
+      )}
 
       {active && !editing ? (
         <Section
@@ -181,6 +198,24 @@ export function EventRequestPage() {
         </Section>
       ) : active && editing ? (
         <Section title="Change your request">{form}</Section>
+      ) : canEdit && onOverview && !opened ? (
+        <Section title="Request to work">
+          <p className="text-text-soft">
+            {request?.status === 'withdrawn'
+              ? 'You withdrew your earlier request. You can send a new one.'
+              : 'This event is open for requests. Say when you’re available, which stations you’d like and what gear you can bring.'}
+          </p>
+          <div>
+            <Button
+              onClick={() => {
+                setMessage(null);
+                setOpened(true);
+              }}
+            >
+              Request to Work <span className="sr-only">{event.name}</span>
+            </Button>
+          </div>
+        </Section>
       ) : canEdit ? (
         <Section title="Request to work this event">
           {request?.status === 'withdrawn' && (

@@ -97,6 +97,35 @@ const configSchema = z.object({
    */
   GEOCODER_URL: z.union([z.literal('off'), z.url()]).default('https://nominatim.openstreetmap.org'),
   /**
+   * Map data (TR-13.12, TR-13.13): the address of a PMTiles file in a bucket on
+   * the deployment's own domain (e.g. https://tiles.hamcomms.org/planet.pmtiles),
+   * with the map fonts in `fonts/` and symbols in `sprites/` beside it. The
+   * bucket must allow range requests from APP_URL (CORS).
+   */
+  MAP_TILES_URL: z.url().optional(),
+  /**
+   * Or a PMTiles file on the app's own disk (development, self-hosting), served
+   * by the app at /api/map-data/ with `fonts/` and `sprites/` beside it. With
+   * neither set, maps are off and places are entered as text (NFR-1.10).
+   */
+  MAP_TILES_FILE: z.string().optional(),
+  /**
+   * Or a private S3-compatible bucket (e.g. Cloudflare R2) holding the PMTiles
+   * file and `fonts/` and `sprites/`, passed through by the app at
+   * /api/map-data/, so browsers fetch everything from the app's own domain
+   * (TR-13.13). The token needs only Object Read.
+   */
+  MAP_TILES_S3_ENDPOINT: z.url().optional(),
+  MAP_TILES_S3_REGION: z.string().default('auto'),
+  MAP_TILES_S3_BUCKET: z.string().optional(),
+  MAP_TILES_S3_ACCESS_KEY_ID: z.string().optional(),
+  MAP_TILES_S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** The tile file's name in that bucket. */
+  MAP_TILES_S3_KEY: z
+    .string()
+    .regex(/^[\w.-]+\.pmtiles$/)
+    .default('planet.pmtiles'),
+  /**
    * The live licence check for U.S. callsigns in invitation requests
    * (TR-13.1): callook.info, or `off` for no licence check (requests then go
    * to vouching or Administrator review).
@@ -139,6 +168,18 @@ const refinedConfigSchema = configSchema.superRefine((c, ctx) => {
       path: [missing],
       message: 'is needed with the other Cloudflare setting',
     });
+  }
+  // Map tiles from a bucket: all four settings, or none.
+  if (S3_SETTINGS.some((name) => c[`MAP_TILES_S3_${name}`])) {
+    for (const name of S3_SETTINGS) {
+      const key = `MAP_TILES_S3_${name}` as const;
+      if (!c[key])
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'is needed with the other map settings',
+        });
+    }
   }
   // Each S3 setting is required when its driver is chosen.
   for (const [driver, prefix] of [

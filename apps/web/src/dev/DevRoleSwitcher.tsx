@@ -2,7 +2,7 @@ import { primaryRoleLabel } from '@hamcomms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../lib/api.ts';
+import { api, ApiError } from '../lib/api.ts';
 import { useSession, useSetSignedInUser, useSignOut } from '../lib/auth.ts';
 import type { SessionUser } from '@hamcomms/shared';
 
@@ -29,11 +29,23 @@ export default function DevRoleSwitcher() {
     queryKey: ['dev', 'personas'],
     queryFn: ({ signal }) => api<{ personas: Persona[] }>('/api/dev/personas', { signal }),
     retry: false,
-    staleTime: Infinity,
   });
+  const loginAs = (userId: string) =>
+    api<{ user: SessionUser }>('/api/dev/login-as', { method: 'POST', body: { userId } });
   const switchTo = useMutation({
-    mutationFn: (userId: string) =>
-      api<{ user: SessionUser }>('/api/dev/login-as', { method: 'POST', body: { userId } }),
+    // `pnpm db:seed` (also run by the browser tests) gives the test users new
+    // ids, so a list loaded earlier can be stale: reload it and find them by email.
+    mutationFn: async (persona: Persona) => {
+      try {
+        return await loginAs(persona.id);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 404) throw e;
+        const fresh = (await personas.refetch()).data?.personas ?? [];
+        const same = fresh.find((p) => p.email === persona.email);
+        if (!same) throw e;
+        return loginAs(same.id);
+      }
+    },
     onSuccess: ({ user }) => {
       setUser(user);
       if (panel.current) panel.current.open = false;
@@ -45,7 +57,13 @@ export default function DevRoleSwitcher() {
   const current = session.data;
 
   return (
-    <details ref={panel} className="relative">
+    <details
+      ref={panel}
+      className="relative"
+      onToggle={(e) => {
+        if (e.currentTarget.open) void personas.refetch();
+      }}
+    >
       <summary className="focus-ring flex h-11 cursor-pointer list-none items-center gap-2 rounded border border-dashed border-ok px-3 font-readout text-xs text-ok uppercase">
         <span aria-hidden="true">Dev</span>
         <span className="sr-only">Development role switcher. Signed in as</span>
@@ -64,7 +82,7 @@ export default function DevRoleSwitcher() {
                   type="button"
                   aria-current={active ? 'true' : undefined}
                   disabled={switchTo.isPending}
-                  onClick={() => switchTo.mutate(p.id)}
+                  onClick={() => switchTo.mutate(p)}
                   className={`focus-ring flex w-full items-center justify-between gap-2 rounded px-2 py-2 text-left ${
                     active ? 'bg-lcd text-accent-text' : 'text-text hover:bg-lcd'
                   }`}

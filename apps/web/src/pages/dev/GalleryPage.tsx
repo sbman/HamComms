@@ -13,7 +13,10 @@ import {
   GearIcon,
   LedSwitch,
   LoadingState,
+  MapPointPicker,
+  PointsMap,
   Readout,
+  type LatLon,
   ReadoutItem,
   RotarySwitch,
   Select,
@@ -27,6 +30,7 @@ import {
   ToggleChip,
   VfoKnob,
 } from '../../components/ui/index.ts';
+import { useMapSource } from '../../lib/maps.ts';
 import { PageHeader } from '../PageHeader.tsx';
 
 // Development only: every shared component, side by side in both themes
@@ -253,6 +257,41 @@ function Specimens({ themeName }: { themeName: string }) {
   );
 }
 
+/** Maps follow the page's theme, not a panel's, so they are shown once. */
+function MapSpecimens() {
+  const source = useMapSource();
+  const [point, setPoint] = useState<LatLon | null>({ latitude: 39.5501, longitude: -105.7821 });
+  if (!source)
+    return (
+      <p className="text-text-soft">
+        Maps are off: run <code>pnpm maps:dev-tiles</code> and set <code>MAP_TILES_FILE</code>.
+      </p>
+    );
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <MapPointPicker
+        source={source}
+        value={point}
+        onChange={setPoint}
+        label="Point picker specimen"
+        hint="MapPointPicker: click, drag, or use the centre."
+        context={[
+          { id: 'nc', kind: 'faint', label: '00', latitude: 39.5503, longitude: -105.7801 },
+        ]}
+      />
+      <PointsMap
+        source={source}
+        label="Points map specimen"
+        markers={[
+          { id: '0', kind: 'net', label: '00', latitude: 39.5503, longitude: -105.7801 },
+          { id: '1', kind: 'station', label: '01', latitude: 39.5712, longitude: -105.7398 },
+          { id: '3', kind: 'station', label: '03', latitude: 39.5205, longitude: -105.8104 },
+        ]}
+      />
+    </div>
+  );
+}
+
 export function GalleryPage() {
   return (
     <>
@@ -272,6 +311,12 @@ export function GalleryPage() {
             <Specimens themeName={theme} />
           </div>
         ))}
+      </div>
+      <div className="mt-6 rounded-md border border-line bg-bg p-5 text-text">
+        <h2 className="mb-4 font-display text-xl font-bold tracking-[0.06em] text-accent-text uppercase">
+          Maps
+        </h2>
+        <MapSpecimens />
       </div>
     </>
   );

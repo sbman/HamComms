@@ -42,3 +42,10 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 Docs/policies/publish/
+
+# Map data (pnpm maps:dev-tiles)
+/data/
+
+# The map-copy Worker's local state and development secret
+/tools/map-copy-worker/.wrangler/
+/tools/map-copy-worker/.dev.vars

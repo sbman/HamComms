@@ -27,13 +27,19 @@ const DENVER: CachedPlace = {
 /** A fake geocoder that records when it was called. */
 function fakeGeocoder(answer: () => CachedPlace[]) {
   const calls: { query: string; at: number }[] = [];
+  const reverseCalls: [number, number][] = [];
   const geocoder: Geocoder = {
     search: async (query) => {
       calls.push({ query, at: Date.now() });
       return answer();
     },
+    reverse: async (latitude, longitude) => {
+      reverseCalls.push([latitude, longitude]);
+      // Nothing at sea (east of 0°), an address on land.
+      return longitude > 0 ? null : { ...DENVER, label: '1437 Bannock St, Denver' };
+    },
   };
-  return { geocoder, calls };
+  return { geocoder, calls, reverseCalls };
 }
 
 describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
@@ -48,6 +54,7 @@ describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
   beforeEach(async () => {
     await resetDatabase();
     fake.calls.length = 0;
+    fake.reverseCalls.length = 0;
     as = await signIn(t.app, (await createUser(t.db)).email);
   });
 
@@ -66,6 +73,52 @@ describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
       { ...DENVER, county: null, locality: null, timeZone: 'America/Denver' },
     ]);
     expect((await lookup('Denver', null)).statusCode).toBe(401);
+  });
+
+  const reverse = (latitude: number, longitude: number, who: SignedIn | null = as) =>
+    t.app.inject({
+      method: 'POST',
+      url: '/api/v1/places/reverse',
+      headers: who?.headers ?? {},
+      payload: { latitude, longitude },
+    });
+
+  it('FR-4.25 finds the address at a chosen point, keeping the point itself', async () => {
+    const res = await reverse(39.73928, -104.99031);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().place).toEqual({
+      ...DENVER,
+      label: '1437 Bannock St, Denver',
+      latitude: 39.73928,
+      longitude: -104.99031,
+      county: null,
+      locality: null,
+      timeZone: 'America/Denver',
+    });
+    expect((await reverse(39.7, -104.9, null)).statusCode).toBe(401);
+    expect((await reverse(95, 0)).statusCode).toBe(400);
+  });
+
+  it('FR-4.25 answers null where there is no address, and caches points within about 10 m', async () => {
+    expect((await reverse(10, 10)).json().place).toBeNull();
+    await reverse(10.00001, 10.00002);
+    await reverse(39.73928, -104.99031);
+    await reverse(39.73931, -104.99034);
+    expect(fake.reverseCalls).toEqual([
+      [10, 10],
+      [39.73928, -104.99031],
+    ]);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('FR-3.7 the reverse lookup while accepting an invitation needs a valid link', async () => {
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/places/reverse-for-invitation',
+      payload: { latitude: 39.7, longitude: -104.9, token: 'not-a-token' },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(fake.reverseCalls).toEqual([]);
   });
 
   it('TR-13.6 caches results: the same text, however typed, is looked up once', async () => {
@@ -98,7 +151,10 @@ describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
 
   it('NFR-3.7 says so when the service is unavailable, so the region can be typed instead', async () => {
     const down = await createTestApp({
-      geocoder: { search: () => Promise.reject(new GeocoderUnavailable('down')) },
+      geocoder: {
+        search: () => Promise.reject(new GeocoderUnavailable('down')),
+        reverse: () => Promise.reject(new GeocoderUnavailable('down')),
+      },
     });
     const who = await signIn(down.app, (await createUser(down.db)).email);
     const res = await down.app.inject({
@@ -109,6 +165,13 @@ describe('place lookup (TR-2.14, TR-13.6, TR-13.8)', () => {
     });
     expect(res.statusCode).toBe(503);
     expect(res.json().error.code).toBe('LOOKUP_UNAVAILABLE');
+    const back = await down.app.inject({
+      method: 'POST',
+      url: '/api/v1/places/reverse',
+      headers: who.headers,
+      payload: { latitude: 1, longitude: 1 },
+    });
+    expect(back.statusCode).toBe(503);
     await down.close();
   });
 });
@@ -189,6 +252,39 @@ describe('Nominatim geocoder (TR-13.6, TR-13.7)', () => {
       expect(await geocoder.search('x')).toEqual([
         expect.objectContaining({ label: 'Somewhere', regionName: null, county: 'Ok' }),
       ]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('FR-4.25 reverse: asks /reverse at the point, null where Nominatim finds nothing', async () => {
+    const original = globalThis.fetch;
+    const seen: string[] = [];
+    let reply: () => Response = () =>
+      Response.json({
+        lat: '39.7393',
+        lon: '-104.9903',
+        display_name: '1437 Bannock St, Denver, Colorado, United States',
+        address: { city: 'Denver', state: 'Colorado', country_code: 'us' },
+      });
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      seen.push(String(input));
+      return reply();
+    }) as typeof fetch;
+    const geocoder = createNominatimGeocoder(
+      'https://nominatim.example.org',
+      'https://hamcomms.example.org',
+    );
+    try {
+      expect(await geocoder.reverse(39.7393, -104.9903)).toEqual(
+        expect.objectContaining({ locality: 'Denver', countryCode: 'US' }),
+      );
+      expect(seen[0]).toContain('https://nominatim.example.org/reverse?');
+      expect(seen[0]).toContain('lat=39.739300');
+      reply = () => Response.json({ error: 'Unable to geocode' });
+      expect(await geocoder.reverse(0, 0)).toBeNull();
+      reply = () => Response.json({ lat: 'x' });
+      await expect(geocoder.reverse(0, 0)).rejects.toBeInstanceOf(GeocoderUnavailable);
     } finally {
       globalThis.fetch = original;
     }

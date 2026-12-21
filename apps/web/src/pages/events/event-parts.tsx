@@ -21,11 +21,19 @@ import { useState, type ReactNode } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { z } from 'zod';
-import { Button, DisplayField, FormMessage, Panel, Select } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  FormMessage,
+  MapPointPicker,
+  Panel,
+  Select,
+} from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { useEventTypes, usePlaceLookup } from '../../lib/events.ts';
 import { useManagedGroups } from '../../lib/groups.ts';
+import { coordinateText, pointFrom, useMapSource, usePlaceReverse } from '../../lib/maps.ts';
 import { formatEventDates, TIME_ZONES } from '../../lib/format.ts';
 import { eventFormSchema, type EventFormInput } from './event-form.ts';
 import { EventStatusControl } from './event-status.tsx';
@@ -235,6 +243,12 @@ function PlaceFields({ form }: { form: UseFormReturn<EventFormInput, unknown, Ev
   const [note, setNote] = useState<string | null>(null);
   const { errors } = form.formState;
   const geocoded = useWatch({ control: form.control, name: 'geocoded' });
+  const mapSource = useMapSource();
+  const reverse = usePlaceReverse();
+  const point = pointFrom(
+    useWatch({ control: form.control, name: 'latitude' }),
+    useWatch({ control: form.control, name: 'longitude' }),
+  );
 
   const find = () => {
     setNote(null);
@@ -312,6 +326,23 @@ function PlaceFields({ form }: { form: UseFormReturn<EventFormInput, unknown, Ev
           <p className="text-xs text-text-soft">{OSM_ATTRIBUTION}</p>
         </div>
       )}
+      {/* FR-4.25: the place on the map, to confirm or set by hand. */}
+      <MapPointPicker
+        source={mapSource}
+        value={point}
+        label="Map for the event’s place"
+        hint="Check the point on the map. Click or tap, or drag the marker, to move it; find the address there to fill in the place."
+        onChange={(p) => {
+          form.setValue('latitude', coordinateText(p.latitude), { shouldDirty: true });
+          form.setValue('longitude', coordinateText(p.longitude), { shouldDirty: true });
+          form.setValue('geocoded', false);
+        }}
+        findAddress={(p) => reverse.mutateAsync(p)}
+        onUseAddress={(place) => {
+          form.setValue('location', place.label.slice(0, 300), { shouldDirty: true });
+          choose(place);
+        }}
+      />
       <div className="grid gap-5 sm:grid-cols-[8rem_1fr_9rem]">
         <DisplayField
           label="Country code"

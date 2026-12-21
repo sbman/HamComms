@@ -85,10 +85,62 @@ export async function lookupPlaces(
         set: { results: places, createdAt: sql`now()` },
       });
   }
-  return places.map((p) => ({
+  return places.map(withTimeZone);
+}
+
+function withTimeZone(p: CachedPlace): PlaceMatch {
+  return {
     ...p,
     county: p.county ?? null,
     locality: p.locality ?? null,
     timeZone: timeZoneAt(p.latitude, p.longitude),
-  }));
+  };
+}
+
+/**
+ * Points within about 10 m share a cache entry. The key can't clash with a
+ * text lookup's, which never starts with a space.
+ */
+export const reverseKey = (latitude: number, longitude: number) =>
+  ` reverse ${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+
+/**
+ * The address at a point chosen on a map (FR-4.25): asked for by the member,
+ * never while a marker moves (TR-2.14); cached and limited like a text lookup
+ * (TR-13.6). The match keeps the chosen point, not the address's own, so
+ * using the address doesn't move the marker.
+ */
+export async function reversePlace(
+  db: Database,
+  geocoder: Geocoder,
+  latitude: number,
+  longitude: number,
+): Promise<PlaceMatch | null> {
+  const key = reverseKey(latitude, longitude);
+  const [cached] = await db
+    .select({ results: geocodeCache.results })
+    .from(geocodeCache)
+    .where(
+      and(
+        eq(geocodeCache.query, key),
+        gt(geocodeCache.createdAt, sql`now() - make_interval(days => ${CACHE_DAYS})`),
+      ),
+    );
+  let places: CachedPlace[];
+  if (cached) {
+    places = cached.results;
+  } else {
+    await waitForSlot(db);
+    const place = await geocoder.reverse(latitude, longitude);
+    places = place ? [place] : [];
+    await db
+      .insert(geocodeCache)
+      .values({ query: key, results: places })
+      .onConflictDoUpdate({
+        target: geocodeCache.query,
+        set: { results: places, createdAt: sql`now()` },
+      });
+  }
+  const [place] = places;
+  return place ? withTimeZone({ ...place, latitude, longitude }) : null;
 }

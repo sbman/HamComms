@@ -16,6 +16,13 @@ import {
   stationLabel,
 } from './coverage-utils.ts';
 
+/**
+ * Stations open their staffing panel when chosen: a pointer over one lights
+ * it up (an outline and a brighter face), so it's clear it can be clicked.
+ */
+const STATION_HOVER =
+  'cursor-pointer transition-[filter,outline-color] hover:outline-2 hover:outline-offset-1 hover:outline-accent-fill hover:brightness-125';
+
 const HOUR = 3_600_000;
 
 export interface Axis {
@@ -29,18 +36,22 @@ const pct = (value: number, axis: Axis) => ((value - axis.start) / (axis.end - a
 /**
  * Operators on duty against needed, hour by hour (Style Guide §7.1). The
  * dashed outline is needed; the solid bar is on duty; the cursor's hour is
- * drawn in the "ok" color.
+ * drawn in the "ok" color. Clicking an hour moves the time cursor to it; the
+ * knob and step keys do the same from the keyboard.
  */
 export function CoverageScope({
   stations,
   axis,
   cursor,
   timeZone,
+  onPick,
 }: {
   stations: StaffedStation[];
   axis: Axis;
   cursor: number;
   timeZone: string;
+  /** Moves the time cursor to the start of the hour clicked. */
+  onPick?: (time: number) => void;
 }) {
   const hours = hourlyCoverage(stations.map(cover), axis.start, axis.hours);
   const peak = Math.max(1, ...hours.map((h) => h.needed));
@@ -113,6 +124,21 @@ export function CoverageScope({
           vectorEffect="non-scaling-stroke"
         />
         <rect x={cursorX - 1} y={0} width={2} height={H} className="fill-ok" />
+        {onPick &&
+          hours.map((h, i) => (
+            <rect
+              key={`pick-${h.from}`}
+              data-hour={h.from}
+              x={i * W}
+              y={0}
+              width={W}
+              height={H + 20}
+              className="cursor-pointer fill-transparent hover:fill-ok/15"
+              onClick={() => onPick(h.from)}
+            >
+              <title>{at(h)}</title>
+            </rect>
+          ))}
       </svg>
     </div>
   );
@@ -179,7 +205,11 @@ export function StationWaterfall({
         const labelLevel = first ? segmentLevel(first.onDuty, s.slots) : level;
         return (
           <li key={s.id} className="grid grid-cols-[11rem_1fr] items-center gap-3">
-            <span className="truncate">
+            {/* A larger target for the pointer; the bar is the button for the keyboard. */}
+            <span
+              className="cursor-pointer truncate rounded-[2px] px-1 hover:bg-lcd hover:text-accent-text"
+              onClick={() => onSelect(s.id)}
+            >
               <span className="font-readout text-accent-text">
                 {String(s.number).padStart(2, '0')}
               </span>{' '}
@@ -190,7 +220,7 @@ export function StationWaterfall({
                 type="button"
                 aria-pressed={selectedId === s.id}
                 onClick={() => onSelect(s.id)}
-                className={`focus-ring absolute top-1 bottom-1 overflow-hidden rounded-[2px] border text-left font-readout text-xs whitespace-nowrap ${BORDERS[level]} ${selectedId === s.id ? 'outline-2 outline-offset-1 outline-accent-fill' : ''}`}
+                className={`focus-ring ${STATION_HOVER} absolute top-1 bottom-1 overflow-hidden rounded-[2px] border text-left font-readout text-xs whitespace-nowrap ${BORDERS[level]} ${selectedId === s.id ? 'outline-2 outline-offset-1 outline-accent-fill' : ''}`}
                 style={{ left: `${left}%`, width: `${width}%` }}
               >
                 {segmentsOf(s).map((seg) => (
@@ -254,7 +284,7 @@ export function OpenStationChips({
             <button
               type="button"
               onClick={() => onSelect(s.id)}
-              className={`focus-ring rounded-[3px] border px-2 py-1 font-readout text-sm uppercase ${BORDERS[level]}`}
+              className={`focus-ring ${STATION_HOVER} rounded-[3px] border px-2 py-1 font-readout text-sm uppercase ${BORDERS[level]}`}
             >
               {String(s.number).padStart(2, '0')} {s.name} {onDuty}/{s.slots}{' '}
               <span className="sr-only">on duty, {LEVEL_WORDS[level]}</span>
@@ -299,7 +329,7 @@ export function CoverageTable({
             const level = levelOf(s);
             const shortGear = s.gearCoverage.filter((g) => g.offered < g.required);
             return (
-              <tr key={s.id} className="border-b border-line-subtle">
+              <tr key={s.id} className="border-b border-line-subtle hover:bg-lcd">
                 <th scope="row" className="p-3 text-left font-normal">
                   {stationLabel(s)}
                 </th>
@@ -359,7 +389,7 @@ export function StationStack({
               type="button"
               aria-pressed={selectedId === s.id}
               onClick={() => onSelect(s.id)}
-              className={`focus-ring flex w-full flex-col gap-2 rounded border border-l-4 bg-lcd p-3 text-left ${BORDERS[level]}`}
+              className={`focus-ring ${STATION_HOVER} flex w-full flex-col gap-2 rounded border border-l-4 bg-lcd p-3 text-left ${BORDERS[level]} ${selectedId === s.id ? 'outline-2 outline-offset-1 outline-accent-fill' : ''}`}
             >
               <span className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="font-display font-bold tracking-[0.04em] uppercase">

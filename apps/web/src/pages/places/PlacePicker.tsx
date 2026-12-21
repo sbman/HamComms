@@ -1,12 +1,37 @@
 import { OSM_ATTRIBUTION, type PlaceMatch } from '@hamcomms/shared';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Button, DisplayField } from '../../components/ui/index.ts';
+import {
+  Button,
+  DisplayField,
+  MapPointPicker,
+  type LatLon,
+  type MapSource,
+} from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
+
+/** A point with no address found: its coordinates stand in for the name. */
+function pointOnly(point: LatLon): PlaceMatch {
+  return {
+    label: `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`,
+    latitude: point.latitude,
+    longitude: point.longitude,
+    countryCode: null,
+    regionName: null,
+    regionCode: null,
+    county: null,
+    locality: null,
+    timeZone: null,
+  };
+}
 
 /**
  * Text, looked up when asked (never while typing, TR-2.14), then chosen from
  * the matches. Shows OpenStreetMap's attribution with the results (TR-13.6).
+ *
+ * With `map` (FR-4.25), a chosen match is shown on a map to confirm, and the
+ * point can be moved, or chosen on the map without looking anything up; the
+ * address at a moved point is found when the place is used.
  */
 export function PlacePicker({
   label,
@@ -14,17 +39,42 @@ export function PlacePicker({
   buttonLabel = 'Look up',
   lookup,
   onChoose,
+  map,
 }: {
   label: string;
   hint?: string;
   buttonLabel?: string;
   lookup: UseMutationResult<PlaceMatch[], Error, string>;
   onChoose: (place: PlaceMatch) => void;
+  map?: {
+    source: MapSource | null;
+    reverse: UseMutationResult<PlaceMatch | null, Error, LatLon>;
+    /** E.g. that a home location is stored only roughly. */
+    hint?: string;
+  };
 }) {
   const [text, setText] = useState('');
   const [matches, setMatches] = useState<PlaceMatch[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const listId = useId();
+  const withMap = Boolean(map?.source);
+  /** The match being confirmed on the map, and the point there (moved or not). */
+  const [pending, setPending] = useState<PlaceMatch | null>(null);
+  const [point, setPoint] = useState<LatLon | null>(null);
+
+  const use = () => {
+    if (!point || !map) return;
+    if (pending && pending.latitude === point.latitude && pending.longitude === point.longitude) {
+      onChoose(pending);
+      return;
+    }
+    setNote(null);
+    map.reverse.mutate(point, {
+      onSuccess: (place) => onChoose(place ?? pointOnly(point)),
+      // The point is what matters; the address is only its name.
+      onError: () => onChoose(pointOnly(point)),
+    });
+  };
 
   const find = () => {
     setNote(null);
@@ -79,7 +129,10 @@ export function PlacePicker({
                   onClick={() => {
                     setMatches(null);
                     setText('');
-                    onChoose(place);
+                    if (withMap) {
+                      setPending(place);
+                      setPoint({ latitude: place.latitude, longitude: place.longitude });
+                    } else onChoose(place);
                   }}
                 >
                   {place.label}
@@ -89,6 +142,26 @@ export function PlacePicker({
           </ul>
           <p className="text-xs text-text-soft">{OSM_ATTRIBUTION}</p>
         </div>
+      )}
+      {map && withMap && (
+        <>
+          <MapPointPicker
+            source={map.source}
+            value={point}
+            onChange={setPoint}
+            label={`Map: ${label}`}
+            hint={
+              pending
+                ? `${pending.label}. Move the point if it isn’t quite right, then use it.`
+                : (map.hint ?? 'Or choose the place on the map.')
+            }
+          />
+          <div>
+            <Button disabled={!point || map.reverse.isPending} onClick={use}>
+              {map.reverse.isPending ? 'Finding the address…' : 'Use this place'}
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );
