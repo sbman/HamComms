@@ -152,11 +152,8 @@ export function StationStaffing({
         until: zonedToUtc(hours.until, timeZone).toISOString(),
       }
     : null;
-  const candidates = useCandidates(
-    eventId,
-    canManage && gaps.length > 0 ? station.id : null,
-    query,
-  );
+  // FR-11.15: a full station can still be overstaffed, so candidates load either way.
+  const candidates = useCandidates(eventId, canManage ? station.id : null, query);
 
   // The panel is keyed by station, so it starts fresh for each one; move focus to it.
   useEffect(() => {
@@ -354,9 +351,15 @@ export function StationStaffing({
         </div>
       )}
 
-      {canManage && gaps.length > 0 && (
+      {canManage && (
         <div className="flex flex-col gap-3">
           <h3 className="label-caps">Assign an operator</h3>
+          {gaps.length === 0 && (
+            <p className="text-sm text-text-soft">
+              {station.name} is fully staffed. Anyone you assign now overstaffs it, after you
+              confirm.
+            </p>
+          )}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm text-text-soft">
               Hours to fill (event time). Each person gets these hours, cut to what they said they

@@ -33,6 +33,7 @@ describe('staffing (FR-11)', () => {
   let lookout: StationRow; // 14:00–22:00 UTC, 1 slot (overlaps Ridge Top)
   let dawn: StationRow; // 04:00–08:00 UTC, 1 slot (no overlap)
   let coordinator: SignedIn;
+  let coordinatorId: string;
   let parker: User;
   let quinn: User;
   let asParker: SignedIn;
@@ -64,6 +65,7 @@ describe('staffing (FR-11)', () => {
     const c = await createUser(t.db, { fullName: 'Casey Coordinator' });
     await giveEventRole(t.db, c.id, event.id, 'coordinator');
     coordinator = await signIn(t.app, c.email);
+    coordinatorId = c.id;
     parker = await createUser(t.db, { fullName: 'Parker Operator', mobilePhone: '555-0101' });
     quinn = await createUser(t.db, { fullName: 'Quinn Operator', contactSharing: true });
     // FR-11.2: the Coordinator may assign members of their group without a request.
@@ -203,13 +205,15 @@ describe('staffing (FR-11)', () => {
     expect((await assign(lookout.id, parker.id, true)).statusCode).toBe(201);
   });
 
-  it('TR-4.6 never overfills a station, even when two managers assign at once', async () => {
+  it('TR-4.6 never overstaffs by accident, even when two managers assign at once', async () => {
     const results = await Promise.all([
       assign(lookout.id, parker.id),
       assign(lookout.id, quinn.id),
     ]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-    expect(results.find((r) => r.statusCode === 409)!.json().error.code).toBe('STATION_FULL');
+    const refused = results.find((r) => r.statusCode === 409)!.json().error;
+    expect(refused.code).toBe('ASSIGNMENT_WARNINGS');
+    expect(refused.message).toContain('Lookout is full');
   });
 
   it('FR-11.4 warns about overlapping shifts and hours outside availability', async () => {
@@ -300,21 +304,84 @@ describe('staffing (FR-11)', () => {
     expect(station.assignments).toHaveLength(2);
   });
 
-  it('TR-4.6 refuses a shift that would put more than the slots on duty at once', async () => {
-    await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
-      stationId: lookout.id,
-      userId: parker.id,
-      startsAt: '2027-06-14T08:00',
-      endsAt: '2027-06-14T12:00',
-    });
-    const overlapping = await call(coordinator, 'POST', `/events/${event.id}/assignments`, {
-      stationId: lookout.id,
-      userId: quinn.id,
-      startsAt: '2027-06-14T11:00',
-      endsAt: '2027-06-14T16:00',
-    });
-    expect(overlapping.statusCode).toBe(409);
-    expect(overlapping.json().error.code).toBe('STATION_FULL');
+  it('FR-11.15 overstaffs a station only after the manager confirms', async () => {
+    const shift = (userId: string, startsAt: string, endsAt: string, confirmWarnings = false) =>
+      call(coordinator, 'POST', `/events/${event.id}/assignments`, {
+        stationId: lookout.id,
+        userId,
+        startsAt,
+        endsAt,
+        confirmWarnings,
+      });
+    expect((await shift(parker.id, '2027-06-14T08:00', '2027-06-14T12:00')).statusCode).toBe(201);
+    // Lookout has one slot: Quinn's hours overlap Parker's from 11:00 to 12:00.
+    const warned = await shift(quinn.id, '2027-06-14T11:00', '2027-06-14T16:00');
+    expect(warned.statusCode).toBe(409);
+    expect(warned.json().error.code).toBe('ASSIGNMENT_WARNINGS');
+    expect(warned.json().error.message).toMatch(
+      /Lookout is full .*11:00.*12:00.*\(1 of 1 on duty\)/,
+    );
+    const confirmed = await shift(quinn.id, '2027-06-14T11:00', '2027-06-14T16:00', true);
+    expect(confirmed.statusCode).toBe(201);
+
+    // Assign myself works the same way (no SELF_CLASH: they're nowhere else then).
+    const self = await shift(coordinatorId, '2027-06-14T08:00', '2027-06-14T16:00');
+    expect(self.json().error.message).toContain('(2 of 1 on duty)');
+    expect(
+      (await shift(coordinatorId, '2027-06-14T08:00', '2027-06-14T16:00', true)).statusCode,
+    ).toBe(201);
+
+    // Moving someone in, or changing a shift's hours into a full time, warns too.
+    const robin = await createUser(t.db, { fullName: 'Robin Operator' });
+    const [team] = await t.db.select().from(groups);
+    await t.db.insert(groupMembers).values({ groupId: team!.id, userId: robin.id });
+    const { id } = (await assign(ridgeTop.id, robin.id)).json();
+    const move = (confirmWarnings: boolean) =>
+      call(coordinator, 'PUT', `/events/${event.id}/assignments/${id}`, {
+        stationId: lookout.id,
+        startsAt: '2027-06-14T09:00',
+        endsAt: '2027-06-14T10:00',
+        confirmWarnings,
+      });
+    expect((await move(false)).json().error.message).toContain('Lookout is full');
+    expect((await move(true)).statusCode).toBe(200);
+
+    // Everyone is listed; the station counts as fully staffed, never as needing people.
+    const station = (await staffing()).stations.find((s: { id: string }) => s.id === lookout.id);
+    expect(station.assignments).toHaveLength(4);
+    // The schedule (and so print, PDF and CSV) lists everyone (FR-12.1).
+    const schedule = (await call(coordinator, 'GET', `/events/${event.id}/schedule`)).json();
+    expect(
+      schedule.stations.find((s: { id: string }) => s.id === lookout.id).operators,
+    ).toHaveLength(4);
+  });
+
+  it('FR-11.15 slots can’t be lowered below those on duty, but an overstaffed station still saves', async () => {
+    await assign(ridgeTop.id, parker.id);
+    await assign(ridgeTop.id, quinn.id);
+    await assign(ridgeTop.id, coordinatorId, true); // 3 on duty, 2 slots
+    const edit = (changes: object) =>
+      call(coordinator, 'PUT', `/events/${event.id}/stations/${ridgeTop.id}`, {
+        number: ridgeTop.number,
+        name: ridgeTop.name,
+        location: null,
+        latitude: null,
+        longitude: null,
+        opensAt: '2027-06-14T06:00',
+        closesAt: '2027-06-14T14:00',
+        slots: 2,
+        notes: 'Bring a chair',
+        isNetControl: false,
+        isMobile: false,
+        requiredGear: [],
+        ...changes,
+      });
+    const saved = await edit({});
+    expect(saved.statusCode, saved.body).toBe(200);
+    const lowered = await edit({ slots: 1 });
+    expect(lowered.statusCode).toBe(409);
+    expect(lowered.json().error.code).toBe('SLOTS_BELOW_ASSIGNED');
+    expect((await edit({ slots: 3 })).statusCode).toBe(200);
   });
 
   it('keeps shifts within the station’s hours', async () => {

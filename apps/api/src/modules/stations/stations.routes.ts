@@ -302,7 +302,8 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             end: assignments.endsAt,
           })
           .from(assignments)
-          .innerJoin(users, eq(users.id, assignments.userId))
+          // Left join: helpers who aren't on HamComms have shifts too (FR-11.10).
+          .leftJoin(users, eq(users.id, assignments.userId))
           .where(eq(assignments.stationId, stationId));
         const adjusted = shifts.map((shift) => {
           const whole =
@@ -312,7 +313,9 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         });
         const kept = adjusted.filter((a) => a.next !== null);
         const most = maxConcurrent(kept.map((a) => a.next!));
-        if (request.body.slots < most)
+        // FR-11.15: a station may be overstaffed by assigning, but its slots can't be
+        // lowered below those on duty; other changes to it save as usual.
+        if (request.body.slots < most && request.body.slots < before.slots)
           throw fieldError(
             409,
             'SLOTS_BELOW_ASSIGNED',
@@ -376,16 +379,17 @@ export const stationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             ...eventUpdateEmail({ eventName: event.name, url: eventUrl(event), changes }),
           });
       for (const a of dropped)
-        await sendEmail({
-          to: a.email,
-          ...unassignedEmail({
-            eventName: event.name,
-            timeZone: event.timeZone,
-            url: eventUrl(event),
-            station: { ...after, opensAt: a.start, closesAt: a.end },
-            reason: 'The station’s new hours no longer include your shift.',
-          }),
-        });
+        if (a.email)
+          await sendEmail({
+            to: a.email,
+            ...unassignedEmail({
+              eventName: event.name,
+              timeZone: event.timeZone,
+              url: eventUrl(event),
+              station: { ...after, opensAt: a.start, closesAt: a.end },
+              reason: 'The station’s new hours no longer include your shift.',
+            }),
+          });
       return { ok: true as const };
     },
   );

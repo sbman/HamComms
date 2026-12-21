@@ -1,4 +1,3 @@
-import { fitsCapacity } from '@hamcomms/shared';
 import type {
   AssignmentCandidate,
   AssignmentWarning,
@@ -627,15 +626,6 @@ export function maxConcurrent(shifts: Interval[]) {
   return Math.max(
     0,
     ...shifts.map((s) => shifts.filter((o) => o.start <= s.start && s.start < o.end).length),
-  );
-}
-
-/** TR-4.6: whether another shift fits without more than `slots` on duty at once. */
-export function shiftFits(existing: Interval[], added: Interval, slots: number) {
-  return fitsCapacity(
-    existing.map((e) => ({ start: e.start.getTime(), end: e.end.getTime() })),
-    { start: added.start.getTime(), end: added.end.getTime() },
-    slots,
   );
 }
 

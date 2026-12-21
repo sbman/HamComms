@@ -1200,9 +1200,14 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         <p>
           HamComms warns (and asks you to confirm with “Assign anyway?”) when the person is already
           at another station at overlapping times in any event, is available only at other times,
-          said they are not available, or withdrew their request. HamComms refuses an assignment
-          that would put more operators on duty than the station’s slots at any moment, or assign
-          the same person to the same station twice.
+          said they are not available, or withdrew their request. It also asks when the station is
+          already full at some of those hours: confirming <em>overstaffs</em> it, which is fine when
+          you want extra people there. There is no limit, and an overstaffed station shows as fully
+          staffed. A full station’s panel still offers <strong>Assign an operator</strong>,{' '}
+          <strong>Assign myself</strong>, <strong>Move</strong> and <strong>Hours</strong>, all with
+          the same question. HamComms refuses to assign the same person to the same station twice,
+          and a station’s Operator slots can’t be lowered below the number on duty at once (remove
+          or move people first).
         </p>
         <h3>Emails</h3>
         <p>
@@ -1817,6 +1822,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           </li>
         </ul>
         <p>
+          <strong>Cloudflare R2 cost this month (estimate)</strong> works out what R2 will charge:
+          the storage past the free allowance at the price per GB-month, and Class A and Class B
+          operations past their free millions at their price per million, with a total in US
+          dollars. With the Cloudflare analytics token it uses Cloudflare’s own figures; without it,
+          storage is what HamComms measures itself (uploads, backups and the map file) and
+          operations show as not measured. The prices and free allowances are server settings, set
+          to Cloudflare’s current prices; whoever runs the server changes them if Cloudflare does.
+          It’s an estimate: the bill is Cloudflare’s.
+        </p>
+        <p>
           Each figure has a meter; past the warning level (80% unless you change it) it turns red,
           and Administrators are emailed once that month. The monthly summary email includes the
           figures too. Set the limits and the warning level in <a href="#settings">Settings</a>.
@@ -2189,10 +2204,18 @@ export const GUIDE_SECTIONS: GuideSection[] = [
               </td>
             </tr>
             <tr>
-              <td>An assignment is refused because the station is full</td>
+              <td>Assigning asks “Assign anyway?” because the station is full</td>
               <td>
-                The station already has as many operators on duty as its slots during some of those
-                hours. Shorten the hours, move someone, or raise the Operator slots.
+                The station already has as many people on duty as its slots during some of those
+                hours. Confirm to overstaff it, or shorten the hours, move someone, or raise the
+                Operator slots instead.
+              </td>
+            </tr>
+            <tr>
+              <td>A station’s Operator slots can’t be lowered</td>
+              <td>
+                More people are on duty there at once than the new number. Remove or move some, or
+                change their hours, then lower the slots.
               </td>
             </tr>
             <tr>

@@ -124,12 +124,13 @@ describe('helpers who aren’t on HamComms (FR-11.8–FR-11.13, FR-14.7)', () =>
     expect(assigned.statusCode, assigned.body).toBe(201);
     expect(t.emails).toHaveLength(0); // helpers get no email
 
-    // The one slot is full now.
+    // The one slot is full now: assigning more overstaffs it, after confirming (FR-11.15).
     const full = await call(asManager, 'POST', `/events/${event.id}/assignments`, {
       stationId: station.id,
       userId: manager.id,
     });
-    expect(full.json().error.code).toBe('STATION_FULL');
+    expect(full.json().error.code).toBe('ASSIGNMENT_WARNINGS');
+    expect(full.json().error.message).toContain('(1 of 1 on duty)');
 
     const staffing = (await call(asManager, 'GET', `/events/${event.id}/staffing`)).json();
     const s = staffing.stations[0];
@@ -161,6 +162,38 @@ describe('helpers who aren’t on HamComms (FR-11.8–FR-11.13, FR-14.7)', () =>
       phone: null,
       helper: { id: helperId, notes: null, gear: null },
     });
+  });
+
+  it('FR-11.10 a helper’s shift follows the station’s new hours, and counts for its slots', async () => {
+    const helperId = (await addHelper()).json().id;
+    await call(asManager, 'POST', `/events/${event.id}/assignments`, {
+      stationId: station.id,
+      helperId,
+    });
+    const edit = (changes: object) =>
+      call(asManager, 'PUT', `/events/${event.id}/stations/${station.id}`, {
+        number: station.number,
+        name: station.name,
+        location: null,
+        latitude: null,
+        longitude: null,
+        opensAt: '2027-06-14T07:00', // the station was 06:00–14:00 (America/Denver)
+        closesAt: '2027-06-14T13:00',
+        slots: 1,
+        notes: null,
+        isNetControl: false,
+        isMobile: false,
+        requiredGear: [],
+        ...changes,
+      });
+    const saved = await edit({});
+    expect(saved.statusCode, saved.body).toBe(200);
+    const [shift] = (await call(asManager, 'GET', `/events/${event.id}/staffing`)).json()
+      .stations[0].assignments;
+    expect([shift.startsAt, shift.endsAt]).toEqual([
+      '2027-06-14T13:00:00.000Z',
+      '2027-06-14T19:00:00.000Z',
+    ]);
   });
 
   it('FR-11.13 removing a helper keeps past work as history and drops their contact details', async () => {

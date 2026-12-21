@@ -13,6 +13,14 @@ const PRODUCTION = process.env.E2E_TARGET === 'production';
 const PORT = PRODUCTION ? API_PORT : 5180;
 if (PRODUCTION) process.loadEnvFile('../../.env');
 
+// Empty settings count as unset, and .env never overrides what's set here.
+const NO_MAP_BUCKET = {
+  MAP_TILES_S3_ENDPOINT: '',
+  MAP_TILES_S3_BUCKET: '',
+  MAP_TILES_S3_ACCESS_KEY_ID: '',
+  MAP_TILES_S3_SECRET_ACCESS_KEY: '',
+};
+
 const devServers: WebServer[] = [
   {
     // A separate port, so tests can run while `pnpm dev` is running.
@@ -35,6 +43,8 @@ const devServers: WebServer[] = [
       // Tests never call the real place lookup (Nominatim's usage policy, TR-13.6), or callook.info.
       GEOCODER_URL: 'off',
       LICENCE_LOOKUP_URL: 'off',
+      // Map data from the local extract, never a real bucket (TR-13.14).
+      ...NO_MAP_BUCKET,
     },
   },
 ];
@@ -53,6 +63,8 @@ const productionServer: WebServer = {
     AUTH_RATE_LIMIT_PER_MINUTE: '1000',
     GEOCODER_URL: 'off',
     LICENCE_LOOKUP_URL: 'off',
+    // Map data from the local extract, never a real bucket (TR-13.14).
+    ...NO_MAP_BUCKET,
   },
 };
 

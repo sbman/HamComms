@@ -73,6 +73,20 @@ services:
         sync: false
       - key: MAP_TILES_S3_SECRET_ACCESS_KEY
         sync: false
+      # The R2 cost estimate on Administration › Usage (FR-16.8): Cloudflare's
+      # R2 Standard prices in US dollars, and the free allowances.
+      - key: R2_STORAGE_PRICE_PER_GB
+        value: '0.0185'
+      - key: R2_FREE_STORAGE_GB
+        value: '10'
+      - key: R2_CLASS_A_PRICE_PER_MILLION
+        value: '4.50'
+      - key: R2_FREE_CLASS_A_MILLIONS
+        value: '1'
+      - key: R2_CLASS_B_PRICE_PER_MILLION
+        value: '0.36'
+      - key: R2_FREE_CLASS_B_MILLIONS
+        value: '10'
       # Encrypts two-step sign-in secrets (TR-5.8): 32 random bytes, base64.
       - key: MFA_SECRET_KEY
         generateValue: true

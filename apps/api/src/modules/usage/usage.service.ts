@@ -1,4 +1,11 @@
-import { formatUsageAmount, type UsageFigure, type UsageReport } from '@hamcomms/shared';
+import {
+  estimateR2Cost,
+  formatUsageAmount,
+  R2_DEFAULT_PRICES,
+  type R2Prices,
+  type UsageFigure,
+  type UsageReport,
+} from '@hamcomms/shared';
 import { and, count, isNull, sql } from 'drizzle-orm';
 import type { BackupStore } from '../../backups/store.ts';
 import type { Config } from '../../config.ts';
@@ -23,6 +30,10 @@ export interface UsageDeps {
   backupStore: BackupStore | null;
   /** FR-16.7: Cloudflare's R2 figures, or null when not configured. */
   r2: R2Analytics | null;
+  /** FR-16.8, TR-13.17: prices for the R2 cost estimate (default: Cloudflare's). */
+  prices?: R2Prices;
+  /** The map file's size in its bucket, for the estimate without Cloudflare's figures. */
+  mapFileBytes?: (() => Promise<number | null>) | null;
 }
 
 const GB = 1024 ** 3;
@@ -35,11 +46,13 @@ export const monthKey = (now: Date) => now.toISOString().slice(0, 7);
 type Cached<T> = { at: number; value: T };
 let backupsCache: Cached<{ bytes: number; objects: number }> | undefined;
 let r2Cache: Cached<R2Month | { unavailable: string }> | undefined;
+let mapCache: Cached<number | null> | undefined;
 
 /** Forget cached listings (tests, and after changing the stores). */
 export function clearUsageCache() {
   backupsCache = undefined;
   r2Cache = undefined;
+  mapCache = undefined;
 }
 
 async function cached<T>(
@@ -148,6 +161,7 @@ export async function measureUsage(deps: UsageDeps, now = new Date()): Promise<U
   ];
 
   let r2: UsageReport['r2'] = { configured: false, available: false };
+  let cloudflare: R2Month | null = null;
   if (deps.r2) {
     const source = deps.r2;
     r2Cache = await cached(r2Cache, now.getTime(), async () => {
@@ -163,6 +177,7 @@ export async function measureUsage(deps: UsageDeps, now = new Date()): Promise<U
       r2Cache = undefined; // try again next time
     } else {
       r2 = { configured: true, available: true };
+      cloudflare = value;
       figures.push(
         figure(
           {
@@ -201,9 +216,32 @@ export async function measureUsage(deps: UsageDeps, now = new Date()): Promise<U
     }
   }
 
+  // FR-16.8: Cloudflare's figures when there are any; otherwise storage only,
+  // from what the app measures itself, the map file included.
+  const prices = deps.prices ?? R2_DEFAULT_PRICES;
+  let r2Cost: UsageReport['r2Cost'];
+  if (cloudflare) {
+    r2Cost = estimateR2Cost(cloudflare, prices, 'cloudflare');
+  } else {
+    const size = deps.mapFileBytes;
+    mapCache = size
+      ? await cached(mapCache, now.getTime(), () => size().catch(() => null))
+      : undefined;
+    r2Cost = estimateR2Cost(
+      {
+        storageBytes: uploadBytes + (backups?.bytes ?? 0) + (mapCache?.value ?? 0),
+        classAOps: null,
+        classBOps: null,
+      },
+      prices,
+      'measured',
+    );
+  }
+
   return {
     measuredAt: now.toISOString(),
     warnPercent: warn,
+    r2Cost,
     figures,
     counts: {
       members: Number(members?.n ?? 0),

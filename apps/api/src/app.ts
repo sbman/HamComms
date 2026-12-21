@@ -39,7 +39,7 @@ import { invitationRequestRoutes } from './modules/invitation-requests/requests.
 import { privacyRoutes } from './modules/privacy/privacy.routes.ts';
 import { deleteFiles } from './modules/privacy/retention.jobs.ts';
 import { retentionRoutes } from './modules/privacy/retention.routes.ts';
-import { r2AnalyticsFrom, type R2Analytics } from './modules/usage/r2-analytics.ts';
+import { r2AnalyticsFrom, r2PricesFrom, type R2Analytics } from './modules/usage/r2-analytics.ts';
 import { usageRoutes } from './modules/usage/usage.routes.ts';
 import { homeRoutes } from './modules/home/home.routes.ts';
 import { createBackupStore, type BackupStore } from './backups/store.ts';
@@ -69,7 +69,12 @@ import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
 import { registerOpenApi } from './plugins/openapi.ts';
 import { registerWebApp } from './plugins/web-app.ts';
-import { mapConnectOrigin, registerMapData } from './maps/map-data.ts';
+import {
+  mapConnectOrigin,
+  mapFileSize,
+  registerMapData,
+  type MapDataLimits,
+} from './maps/map-data.ts';
 import { createStorage, type FileStorage } from './storage/storage.ts';
 
 export interface AppDeps {
@@ -98,6 +103,8 @@ export interface AppDeps {
   backupStore?: BackupStore | null;
   /** FR-16.7: R2 figures; default from the configuration (null: not configured). */
   r2Analytics?: R2Analytics | null;
+  /** TR-13.16: limits on map data; tests pass small ones. */
+  mapDataLimits?: MapDataLimits;
 }
 
 /** True when the development role switcher should be available (TR-12.7). */
@@ -202,6 +209,8 @@ export async function buildApp(deps: AppDeps) {
           backupStore:
             deps.backupStore !== undefined ? deps.backupStore : createBackupStore(config),
           r2: deps.r2Analytics !== undefined ? deps.r2Analytics : r2AnalyticsFrom(config),
+          prices: r2PricesFrom(config),
+          mapFileBytes: mapFileSize(config),
         },
       });
       await v1.register(eventInvitationRoutes, { ...routeDeps, prefix: '/events' });
@@ -231,7 +240,7 @@ export async function buildApp(deps: AppDeps) {
   }
 
   // Production: the API also serves the built web app (TR-11.1).
-  await registerMapData(app, config);
+  await registerMapData(app, config, deps.mapDataLimits);
   if (config.WEB_DIST_PATH)
     await registerWebApp(app, resolveFromRoot(config.WEB_DIST_PATH), mapConnectOrigin(config));
 

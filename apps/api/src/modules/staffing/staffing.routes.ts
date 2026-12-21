@@ -7,6 +7,7 @@ import {
   zonedToUtc,
   EVENT_STATUSES,
   eventMessageSchema,
+  fullPeriods,
   REQUEST_STATUSES,
   requestDecisionSchema,
   type AssignmentWarning,
@@ -50,7 +51,6 @@ import {
   loadStaffing,
   lockStation,
   intersect,
-  shiftFits,
   stationShifts,
   suggestedShift,
   syncRequestStatus,
@@ -301,12 +301,27 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
     return (fallback && intersect(fallback, window)) ?? window;
   }
 
-  const full = (station: StationRow) =>
-    new AppError(
-      409,
-      'STATION_FULL',
-      `${station.name} already has ${station.slots} ${station.slots === 1 ? 'operator' : 'operators'} on duty during some of those hours.`,
-    );
+  /**
+   * FR-11.15: assigning into hours when the station is already full overstaffs
+   * it; a warning the manager confirms, like the others (FR-11.4).
+   */
+  function fullWarning(
+    station: StationRow,
+    existing: Interval[],
+    shift: Interval,
+    timeZone: string,
+  ) {
+    const ms = (i: Interval) => ({ start: i.start.getTime(), end: i.end.getTime() });
+    const periods = fullPeriods(existing.map(ms), ms(shift), station.slots);
+    if (periods.length === 0) return [];
+    const when = periods
+      .map((p) => stationHours(new Date(p.start), new Date(p.end), timeZone))
+      .join(', ');
+    const most = Math.max(...periods.map((p) => p.onDuty));
+    return [
+      `${station.name} is full ${when} (${most} of ${station.slots} on duty); this overstaffs it.`,
+    ];
+  }
 
   app.get(
     '/events/:id/stations/:stationId/candidates',
@@ -391,8 +406,12 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
           );
         if (already)
           throw new AppError(409, 'ALREADY_ASSIGNED', 'They are already assigned to this station.');
-        if (!shiftFits(await stationShifts(tx, stationId), shift, station.slots))
-          throw full(station);
+        const full = fullWarning(
+          station,
+          await stationShifts(tx, stationId),
+          shift,
+          event.timeZone,
+        );
         const key = (userId ?? helperId)!;
         const warnings =
           (
@@ -405,8 +424,8 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             )
           ).get(key) ?? [];
         refuseSelfClash(actor, userId ?? null, warnings);
-        if (warnings.length > 0 && !confirmWarnings)
-          throw warningsError(warnings.map((w) => w.message));
+        const messages = [...warnings.map((w) => w.message), ...full];
+        if (messages.length > 0 && !confirmWarnings) throw warningsError(messages);
         const [row] = await tx
           .insert(assignments)
           .values({
@@ -527,8 +546,12 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
               'They are already assigned to that station.',
             );
         }
-        if (!shiftFits(await stationShifts(tx, stationId, assignment.id), shift, to.slots))
-          throw full(to);
+        const full = fullWarning(
+          to,
+          await stationShifts(tx, stationId, assignment.id),
+          shift,
+          event.timeZone,
+        );
         const warnings =
           (
             await (assignment.userId ? assignmentWarnings : helperWarnings)(
@@ -541,8 +564,8 @@ export const staffingRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
             )
           ).get(key) ?? [];
         refuseSelfClash(actor, assignment.userId, warnings);
-        if (warnings.length > 0 && !confirmWarnings)
-          throw warningsError(warnings.map((w) => w.message));
+        const messages = [...warnings.map((w) => w.message), ...full];
+        if (messages.length > 0 && !confirmWarnings) throw warningsError(messages);
         await tx
           .update(assignments)
           .set({ stationId, startsAt: shift.start, endsAt: shift.end, assignedBy: actor.userId })
