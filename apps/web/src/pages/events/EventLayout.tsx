@@ -38,7 +38,7 @@ export function EventLayout() {
     ...(r.permissions.viewTeam ? [{ path: '/team', label: 'Team' }] : []),
     ...(r.permissions.viewTeam ? [{ path: '/schedule', label: 'Schedule' }] : []),
     ...(user?.kind === 'operator' ? [{ path: '/reports', label: 'Reports' }] : []),
-    ...(user?.kind === 'operator' ? [{ path: '/request', label: 'My request' }] : []),
+    ...(user?.kind === 'operator' ? [{ path: '/request', label: 'Request to Work' }] : []),
   ];
 
   return (

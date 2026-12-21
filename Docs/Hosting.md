@@ -82,6 +82,7 @@ You push the code or Docker image; the platform runs it, provides HTTPS, and off
 |---|---|---|
 | Domain name (e.g. `hamcomms-yourclub.org`) | $10–20 per **year** | Any registrar (Cloudflare, Porkbun, Namecheap). Required for HTTPS and for reliable email delivery. |
 | Off-site backup storage (TR-11.8) | $0–1 | Backblaze B2 or Cloudflare R2. A few GB of backups costs pennies, and Cloudflare R2 includes 10 GB free. |
+| Map data (TR-13.13) | ~$2 | The world map file (about 140 GB) in a private Cloudflare R2 bucket, passed through by the app, so map views also use the web service's bandwidth. Optional: without it, maps are off. A self-hosted server can keep a regional extract on its own disk instead. |
 | Uptime monitoring (TR-11.12) | $0 | Free tiers from UptimeRobot, Better Stack, or Healthchecks.io. |
 | Error tracking (TR-11.13) | $0 | Sentry free tier, or self-hosted GlitchTip. |
 | HTTPS certificates | $0 | Let's Encrypt, automatic through Caddy or the PaaS. |

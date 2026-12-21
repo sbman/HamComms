@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, Panel } from '../../components/ui/index.ts';
 import { api } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
 import { formatEventDates, timeZoneAbbreviation } from '../../lib/format.ts';
 import { useEventChange } from '../../lib/events.ts';
 import { EventAdminActions } from './event-admin.tsx';
@@ -13,6 +14,7 @@ import { EventForm, PersonLine, Section, type EventInput } from './event-parts.t
 import { useCurrentEvent } from './event-context.ts';
 import { GroupLink } from '../groups/group-parts.tsx';
 import { PublicSummaryPreview } from './PublicSummaryPreview.tsx';
+import { RequestToWork } from './EventRequestPage.tsx';
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -26,6 +28,7 @@ function Detail({ term, children }: { term: string; children: ReactNode }) {
 /** Event details (FR-4.3–4.6), contacts (FR-4.5) and role holders (FR-1.5–1.11). */
 export function EventOverviewPage() {
   const event = useCurrentEvent();
+  const { data: user } = useSession();
   const [editing, setEditing] = useState(false);
   const save = useEventChange(event.id, (details: EventInput) =>
     api(`/api/v1/events/${event.id}`, { method: 'PUT', body: details }),
@@ -36,6 +39,7 @@ export function EventOverviewPage() {
     <div className="grid max-w-5xl gap-10 xl:grid-cols-2">
       <div className="flex flex-col gap-10">
         <InvitationNotice event={event} />
+        {user?.kind === 'operator' && !event.archived && <RequestToWork onOverview />}
         <Section
           title="Details"
           action={

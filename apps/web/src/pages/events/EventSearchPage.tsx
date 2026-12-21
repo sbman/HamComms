@@ -15,6 +15,7 @@ import { usePlaceLookup, useEventTypes } from '../../lib/events.ts';
 import { useGroups } from '../../lib/groups.ts';
 import { useGearCategories, useProfile } from '../../lib/profile.ts';
 import { useDistanceUnit, useEventSearch } from '../../lib/search.ts';
+import { useMapSource, usePlaceReverse } from '../../lib/maps.ts';
 import { PlacePicker } from '../places/PlacePicker.tsx';
 import { EventCard } from './event-parts.tsx';
 
@@ -135,6 +136,8 @@ function Filters({
   const groups = useGroups({ mine: true });
   const categories = useGearCategories();
   const lookup = usePlaceLookup();
+  const mapSource = useMapSource();
+  const reverse = usePlaceReverse();
   const [choosingPlace, setChoosingPlace] = useState(false);
   const near = params.get('near');
   const nearMode = !near ? '' : near === 'home' ? 'home' : 'place';
@@ -262,6 +265,7 @@ function Filters({
             <PlacePicker
               label="Place to search near"
               lookup={lookup}
+              map={{ source: mapSource, reverse }}
               onChoose={(place) => {
                 setChoosingPlace(false);
                 set({

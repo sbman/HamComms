@@ -277,4 +277,6 @@ export interface Branding {
   donationUrl: string | null;
   /** AGPL-3.0 §13: where the running version's source code is published. */
   sourceUrl: string;
+  /** TR-13.13: where maps come from (the PMTiles file and the fonts' and sprites' folder); null when maps are off. */
+  map: { tilesUrl: string; assetsUrl: string } | null;
 }

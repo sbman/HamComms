@@ -7,8 +7,10 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}/apps/api",
-      "program": "${workspaceFolder}/apps/api/src/server.ts",
-      "runtimeArgs": ["--watch", "--import", "tsx"],
+      // The file is given to Node directly, not as "program": the debugger would
+      // otherwise run apps/api/dist/server.js (an earlier `pnpm build`) through
+      // its source map, with old code.
+      "runtimeArgs": ["--watch", "--import", "tsx", "src/server.ts"],
       "preLaunchTask": "Services: start and migrate",
       "console": "integratedTerminal",
       "autoAttachChildProcesses": true,
@@ -49,8 +51,7 @@
       "type": "node",
       "request": "launch",
       "cwd": "${fileDirname}",
-      "program": "${file}",
-      "runtimeArgs": ["--import", "tsx"],
+      "runtimeArgs": ["--import", "tsx", "${file}"],
       "console": "integratedTerminal",
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     }

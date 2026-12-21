@@ -356,6 +356,7 @@ describe('home location and preferences (FR-7.11–FR-7.13, NFR-2.11)', () => {
             },
           ];
         },
+        reverse: async () => null,
       } as never,
     });
     try {

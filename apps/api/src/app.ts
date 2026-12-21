@@ -69,6 +69,7 @@ import { userRoutes } from './modules/users/users.routes.ts';
 import { registerErrorHandler } from './plugins/error-handler.ts';
 import { registerOpenApi } from './plugins/openapi.ts';
 import { registerWebApp } from './plugins/web-app.ts';
+import { mapConnectOrigin, registerMapData } from './maps/map-data.ts';
 import { createStorage, type FileStorage } from './storage/storage.ts';
 
 export interface AppDeps {
@@ -230,7 +231,9 @@ export async function buildApp(deps: AppDeps) {
   }
 
   // Production: the API also serves the built web app (TR-11.1).
-  if (config.WEB_DIST_PATH) await registerWebApp(app, resolveFromRoot(config.WEB_DIST_PATH));
+  await registerMapData(app, config);
+  if (config.WEB_DIST_PATH)
+    await registerWebApp(app, resolveFromRoot(config.WEB_DIST_PATH), mapConnectOrigin(config));
 
   return app;
 }

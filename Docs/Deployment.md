@@ -74,6 +74,9 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `TRUST_PROXY_HOPS` | `0` | Proxies in front of the app: `2` on Render (its Cloudflare-based edge and its load balancer; `render.yaml` sets it), `1` behind Caddy or one nginx (§4.2). Needed for correct client addresses in rate limits and logs: check that the log's `remoteAddress` for your own request is your address |
 | `ERROR_TRACKING_DSN` | — | Sentry or GlitchTip project DSN (§8.2) |
 | `GEOCODER_URL` | `https://nominatim.openstreetmap.org` | Place lookups for event locations (Nominatim, under its usage policy: one request a second for the whole app, results cached). Point it at your own Nominatim, or `off` to have regions typed by hand |
+| `MAP_TILES_S3_ENDPOINT`, `MAP_TILES_S3_BUCKET`, `MAP_TILES_S3_ACCESS_KEY_ID`, `MAP_TILES_S3_SECRET_ACCESS_KEY` | — | Maps (TR-13.13): a private bucket holding the world PMTiles file and `fonts/` and `sprites/`, which the app passes through at `/api/map-data/` (§3.2a). All four together; a read-only token is enough. `MAP_TILES_S3_KEY` names the file (default `planet.pmtiles`), `MAP_TILES_S3_REGION` defaults to `auto` |
+| `MAP_TILES_URL` | — | Instead: the public address of the PMTiles file on a domain served by the storage itself (needs that domain's DNS at the storage provider, e.g. Cloudflare), with `fonts/` and `sprites/` beside it and a CORS rule for the app's origin. Its origin is added to the page's CSP |
+| `MAP_TILES_FILE` | — | Or a PMTiles file on the app's own disk, served by the app with its `fonts/` and `sprites/` beside it (§4.4). With neither set, maps are off and places are entered as text |
 | `LICENCE_LOOKUP_URL` | `https://callook.info` | Live licence check for U.S. callsigns in requests to join (TR-13.1). `off` turns it off; requests then go to vouching or review |
 | `MIGRATE_ON_START` | `true` | Set `false` to run migrations yourself |
 | `UPLOAD_MAX_MB` | `20` | Largest upload |
@@ -106,14 +109,27 @@ This is the "least maintenance" option in [Hosting.md](Hosting.md): about $13–
    - `hamcomms-backups`, for backups.
 
    Leave both private: no public access and no custom domain. Files are served only through the app, which checks permissions (TR-7.4).
-2. Under **R2 › Manage API tokens**, create two tokens with **Object Read & Write**:
-   - one limited to `hamcomms-uploads`;
-   - one limited to `hamcomms-backups`.
+2. Under **R2 › Manage API tokens**, create a token limited to `hamcomms-tiles` with **Object Read only**, for the app (step 5).
+3. Copy the map data into the bucket with the temporary **map-copy Worker** (`tools/map-copy-worker/`). It runs in your Cloudflare account, fetches Protomaps' latest world build (`https://build.protomaps.com/<build>`, listed in `https://build-metadata.protomaps.dev/builds.json`) piece by piece and writes it into the bucket as `planet.pmtiles`, with the fonts and sprites from `protomaps/basemaps-assets` beside it. The 140 GB moves inside Cloudflare, not through your own connection. From a clone of the repository:
 
-   Each gives an Access Key ID and a Secret Access Key.
-3. Note the S3 endpoint, `https://<account-id>.r2.cloudflarestorage.com`. It is shown on the bucket's settings page.
+   ```bash
+   pnpm maps:worker login                   # opens the browser to sign in to Cloudflare
+   pnpm maps:worker deploy                  # prints the Worker's address, https://hamcomms-map-copy.<your-subdomain>.workers.dev
+   (umask 077; openssl rand -hex 32 > data/maps/copy-secret)    # a secret in a file, so nothing is pasted
+   pnpm maps:worker secret put COPY_SECRET < data/maps/copy-secret
+   pnpm maps:copy https://hamcomms-map-copy.<your-subdomain>.workers.dev
+   pnpm maps:worker delete; rm data/maps/copy-secret             # when it's done
+   ```
 
-R2 includes 10 GB free, which covers HamComms for years.
+   `pnpm maps:worker` is Cloudflare's `wrangler` (fetched on demand) in the Worker's folder; the first deploy may ask you to choose a `workers.dev` subdomain. The Worker can only write to `hamcomms-tiles` (its `wrangler.toml`; change `bucket_name` there if yours differs), only copies from Protomaps and `basemaps-assets`, and refuses any request without the secret (pasting it into prompts can add invisible characters, hence the file). `pnpm maps:copy` reads the secret from `data/maps/copy-secret` (or `MAP_COPY_SECRET`, or asks for it), and copies 256 MB parts six at a time; its progress is kept in `data/maps/copy-state.json`, so if it stops, run the same command again and it carries on with the parts not yet copied (R2 drops an unfinished upload after about 7 days). `MAP_BUILD=20261220.pmtiles` picks a build, and `--assets-only` copies only the fonts and sprites. On Workers' free plan each request has a small CPU allowance; the parts are streamed straight through, which should stay within it, but if parts fail with Cloudflare error 1102, the Workers Paid plan ($5 a month, cancel afterwards) lifts it.
+4. Check the bucket in the dashboard: `planet.pmtiles` (about 140 GB), `fonts/` and `sprites/`.
+
+   **Without the Worker:** download the file to your own machine with `pnpm maps:download` (about 140 GB free needed; resumable; checked against the build's checksum), then upload it with `pnpm maps:upload`, which asks for the endpoint and the keys of a second token with **Object Read & Write** on the bucket, and sends 256 MB parts that resume when run again (`<file>.upload.json`), then the fonts and sprites (Docker or `rclone` needed). `--file PATH` uploads a `.pmtiles` file you already have, `--stream` copies from Protomaps through your machine without keeping it (not resumable). This depends on your upload speed: at a few MB/s it takes a day or more.
+5. On Render, set `MAP_TILES_S3_ENDPOINT` (the same `https://<account-id>.r2.cloudflarestorage.com` as the others), `MAP_TILES_S3_BUCKET=hamcomms-tiles`, and the read-only token's `MAP_TILES_S3_ACCESS_KEY_ID` and `MAP_TILES_S3_SECRET_ACCESS_KEY`, then redeploy. A page with a map should show it; the browser's developer tools show range requests to `/api/map-data/` and nothing to any other site.
+
+**Refreshing (TR-13.15):** a few times a year is plenty: run step 3 again (deploy the Worker, `pnpm maps:copy`, delete the Worker), which replaces `planet.pmtiles` with the latest build; the app keeps serving the old file until the new one is complete. Browsers may keep pieces of the old one for up to a day. Nothing downloads it automatically.
+
+**Cost:** about $2 a month for 140 GB of R2 storage; R2 doesn't charge for the app reading it, and each piece a browser asks for is one Class B (read) operation, of which 10 million a month are free. Map data also counts towards the web service's outgoing bandwidth on Render (a map view is typically a few hundred KB to a few MB). If that grows too large, serve the bucket from a domain whose DNS is at Cloudflare instead (`MAP_TILES_URL`, a custom domain on the bucket and a CORS rule for `https://hamcomms.org`), which takes the traffic off Render.
 
 ### 3.3 Email provider
 
@@ -282,6 +298,10 @@ Things to know:
 - **Use HTTPS, even for a test.** In production, sign-in cookies are marked Secure, so over plain HTTP sign-in appears to do nothing.
 - **Outbound access** (for a server in a DMZ): the app needs your SMTP server (port 587 or 465); HTTPS to `api.pwnedpasswords.com` for the breached-password check (skipped if blocked); and HTTPS to R2 or S3 and to error tracking, if you use them. Nothing outside the server needs to reach the app except through nginx.
 - **Check it:** `curl -sI https://hamcomms.example.org/ | grep -i content-security` shows one policy, and `curl -s https://hamcomms.example.org/api/health` answers `ok`.
+
+### 4.4 Maps when self-hosting
+
+Either use a bucket as in §3.2a (any private S3-compatible storage; the app passes it through), or keep the map data beside the app: put the PMTiles file and the `fonts/` and `sprites/` folders in one directory, mount it into the container (for example `./maps:/maps:ro` in `deploy/compose.yml`'s `app` service) and set `MAP_TILES_FILE=/maps/planet.pmtiles`. The app then serves the file in pieces (range requests) at `/api/map-data/`, and nothing else from that directory. A regional extract is much smaller than the world: `pnpm maps:dev-tiles` with `MAP_BBOX=west,south,east,north` makes one (it needs Docker).
 
 ### 4.3 Resetting a test server
 

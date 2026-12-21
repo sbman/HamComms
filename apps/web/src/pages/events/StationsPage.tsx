@@ -6,7 +6,9 @@ import {
   FormMessage,
   LoadingState,
   Panel,
+  PointsMap,
 } from '../../components/ui/index.ts';
+import { useMapSource } from '../../lib/maps.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { timeZoneAbbreviation } from '../../lib/format.ts';
 import { useGearCategories } from '../../lib/profile.ts';
@@ -23,6 +25,7 @@ export function StationsPage() {
   const stations = useStations(event.id);
   const manage = event.permissions.manage;
   const categories = useGearCategories();
+  const mapSource = useMapSource();
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const add = useEventChange(event.id, (input: StationInput) =>
@@ -46,8 +49,14 @@ export function StationsPage() {
     timeZone: event.timeZone,
     defaultDay: event.startDate,
     categories: categories.data ?? [],
+    eventPoint:
+      event.latitude !== null && event.longitude !== null
+        ? { latitude: event.latitude, longitude: event.longitude }
+        : null,
     onCancel: () => setEditing(null),
   };
+  const located = stations.data.filter((s) => s.latitude !== null && s.longitude !== null);
+  const mobileCount = stations.data.filter((s) => s.isMobile).length;
 
   return (
     <Panel
@@ -61,6 +70,31 @@ export function StationsPage() {
         Times are event time ({timeZoneAbbreviation(event.timeZone, event.startDate)}).
       </p>
       {error && <FormMessage tone="error">{error}</FormMessage>}
+      {/* FR-5.8: the stations with points, beside the list that names them all. */}
+      {editing === null && located.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <PointsMap
+            source={mapSource}
+            label={`Map of ${event.name}’s stations`}
+            markers={located.map((s) => ({
+              id: s.id,
+              kind: s.isNetControl ? 'net' : 'station',
+              label: String(s.number).padStart(2, '0'),
+              title: `${String(s.number).padStart(2, '0')} ${s.name}`,
+              latitude: s.latitude!,
+              longitude: s.longitude!,
+            }))}
+          />
+          {mapSource && (
+            <p className="text-sm text-text-soft">
+              {located.length} of {stations.data.length} stations on the map, by number
+              {located.some((s) => s.isNetControl) ? '; Net Control ringed' : ''}.
+              {mobileCount > 0 &&
+                ` ${mobileCount} mobile ${mobileCount === 1 ? 'station has' : 'stations have'} no fixed place.`}
+            </p>
+          )}
+        </div>
+      )}
       {editing === 'new' && (
         <StationForm
           {...formProps}

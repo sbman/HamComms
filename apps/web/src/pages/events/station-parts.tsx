@@ -19,12 +19,16 @@ import {
   Panel,
   GearIcon,
   LedSwitch,
+  MapPointPicker,
   Select,
+  type LatLon,
+  type MapMarker,
   Stepper,
   TextAreaField,
 } from '../../components/ui/index.ts';
 import { applyServerErrors } from '../../lib/auth.ts';
 import { formatOpenHours } from '../../lib/format.ts';
+import { coordinateText, pointFrom, useMapSource, usePlaceReverse } from '../../lib/maps.ts';
 
 /** One station: number, name, hours, slots, location and required gear (FR-5, FR-6.3). */
 export function StationCard({
@@ -147,6 +151,8 @@ interface StationFormProps {
   /** Default opening time for a new station: the event's first morning. */
   defaultDay: string;
   categories: GearCategory[];
+  /** Where the event is, to start the map there (FR-5.12). */
+  eventPoint?: LatLon | null;
   onSave: (station: StationInput) => Promise<unknown>;
   onCancel: () => void;
 }
@@ -158,9 +164,12 @@ export function StationForm({
   timeZone,
   defaultDay,
   categories,
+  eventPoint = null,
   onSave,
   onCancel,
 }: StationFormProps) {
+  const mapSource = useMapSource();
+  const reverse = usePlaceReverse();
   const [message, setMessage] = useState<string | null>(null);
   const form = useForm<FormInput, unknown, StationInput>({
     resolver: zodResolver(stationFormSchema),
@@ -190,6 +199,25 @@ export function StationForm({
   const title = station ? `Edit ${station.name}` : 'Add station';
   const otherNetControl = stations.find((s) => s.isNetControl && s.id !== station?.id);
   const mobile = useWatch({ control: form.control, name: 'isMobile' });
+  const point = pointFrom(
+    useWatch({ control: form.control, name: 'latitude' }),
+    useWatch({ control: form.control, name: 'longitude' }),
+  );
+  // The event's other stations, faintly, to place this one among them.
+  const others: MapMarker[] = stations.flatMap((s) =>
+    s.id !== station?.id && s.latitude !== null && s.longitude !== null
+      ? [
+          {
+            id: s.id,
+            kind: 'faint' as const,
+            label: String(s.number).padStart(2, '0'),
+            title: s.name,
+            latitude: s.latitude,
+            longitude: s.longitude,
+          },
+        ]
+      : [],
+  );
   // A retired category stays available for a station that already lists it.
   const choices = [
     ...categories,
@@ -319,6 +347,24 @@ export function StationForm({
               {...form.register('longitude')}
             />
           </div>
+        )}
+        {!mobile && (
+          <MapPointPicker
+            source={mapSource}
+            value={point}
+            label="Map for the station’s place"
+            hint="Click or tap the map, or drag the marker, to set the station’s point. Find its address to fill in the location."
+            context={others}
+            start={eventPoint}
+            onChange={(p) => {
+              form.setValue('latitude', coordinateText(p.latitude), { shouldDirty: true });
+              form.setValue('longitude', coordinateText(p.longitude), { shouldDirty: true });
+            }}
+            findAddress={(p) => reverse.mutateAsync(p)}
+            onUseAddress={(place) =>
+              form.setValue('location', place.label.slice(0, 300), { shouldDirty: true })
+            }
+          />
         )}
         <TextAreaField
           label="Notes (optional)"

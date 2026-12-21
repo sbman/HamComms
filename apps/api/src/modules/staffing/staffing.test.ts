@@ -181,6 +181,28 @@ describe('staffing (FR-11)', () => {
     expect(await names(coordinator)).not.toContain('Avery Elsewhere');
   });
 
+  it('FR-11.14 a manager can’t assign themselves to two places at once, even confirming', async () => {
+    const [me] = await t.db.select().from(users).where(eq(users.fullName, 'Casey Coordinator'));
+    expect((await assign(ridgeTop.id, me!.id)).statusCode).toBe(201);
+    const clash = await assign(lookout.id, me!.id, true);
+    expect(clash.statusCode).toBe(409);
+    expect(clash.json().error.code).toBe('SELF_CLASH');
+    expect(clash.json().error.message).toContain('Already at 02 Ridge Top');
+    // Moving their own shift into a clash is refused the same way.
+    const { id } = (await assign(dawn.id, me!.id)).json();
+    const moved = await call(coordinator, 'PUT', `/events/${event.id}/assignments/${id}`, {
+      stationId: lookout.id,
+      startsAt: '2027-06-14T08:00',
+      endsAt: '2027-06-14T12:00',
+      confirmWarnings: true,
+    });
+    expect(moved.statusCode).toBe(409);
+    expect(moved.json().error.code).toBe('SELF_CLASH');
+    // Others can still be assigned over a warning once it's confirmed (FR-11.4).
+    expect((await assign(ridgeTop.id, parker.id)).statusCode).toBe(201);
+    expect((await assign(lookout.id, parker.id, true)).statusCode).toBe(201);
+  });
+
   it('TR-4.6 never overfills a station, even when two managers assign at once', async () => {
     const results = await Promise.all([
       assign(lookout.id, parker.id),

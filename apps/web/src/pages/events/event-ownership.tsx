@@ -257,7 +257,7 @@ export function InvitationNotice({ event }: { event: EventDetail }) {
         <p>
           You’re invited to help with communications at this event.
           {event.status === 'open'
-            ? ' Ask to work it from My request.'
+            ? ' Ask to work it with Request to Work.'
             : ' You can ask to work it once it opens for requests.'}
         </p>
         {decline.isError && <FormMessage tone="error">{errorText(decline.error)}</FormMessage>}

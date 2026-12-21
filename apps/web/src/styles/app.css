@@ -385,3 +385,69 @@ img.ProseMirror-separator {
 .ProseMirror-focused .ProseMirror-gapcursor {
   display: block;
 }
+
+/* Maps (TR-13.12, Style Guide §6.12): markers and the centre mark. */
+.map-marker {
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  border: 2px solid var(--ro-on-accent);
+  background: var(--ro-accent);
+  color: var(--ro-on-accent);
+  font: 700 0.75rem/1 var(--font-readout);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+.map-marker-net {
+  background: var(--ro-ok);
+  border-color: var(--ro-on-accent);
+  outline: 3px solid var(--ro-accent);
+}
+.map-marker-faint {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.65rem;
+  /* MapLibre sets the marker's own opacity, so fade its colours instead. */
+  background: color-mix(in srgb, var(--ro-accent) 55%, transparent);
+  border-color: color-mix(in srgb, var(--ro-on-accent) 55%, transparent);
+}
+/* The marker's own transform positions it; the pin shape is drawn inside. */
+.map-marker-point {
+  width: 1.5rem;
+  min-width: 0;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  cursor: grab;
+}
+.map-marker-point::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: var(--ro-alert);
+  border: 2px solid var(--ro-panel);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+.map-centre-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  translate: -50% -50%;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ro-text), var(--ro-text)) center / 2px 100% no-repeat,
+    linear-gradient(var(--ro-text), var(--ro-text)) center / 100% 2px no-repeat;
+  opacity: 0.7;
+}

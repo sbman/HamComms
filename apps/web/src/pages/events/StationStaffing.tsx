@@ -16,6 +16,7 @@ import {
   StatusTag,
 } from '../../components/ui/index.ts';
 import { ApiError } from '../../lib/api.ts';
+import { useSession } from '../../lib/auth.ts';
 import { formatOpenHours, formatTime } from '../../lib/format.ts';
 import { useCandidates, useStaffingActions, withWarnings } from '../../lib/staffing.ts';
 import { gapsOf, levelOf, stationLabel } from './coverage-utils.ts';
@@ -127,6 +128,7 @@ export function StationStaffing({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const actions = useStaffingActions(eventId);
+  const session = useSession();
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [filter, setFilter] = useState('');
   const [everyone, setEveryone] = useState(false);
@@ -175,6 +177,29 @@ export function StationStaffing({
       });
     }
   };
+
+  /** Assigns a member for their suggested hours (or the hours asked about), confirming any warnings. */
+  const assignCandidate = (c: AssignmentCandidate, success: (hours: string) => string) => {
+    if (!query) return;
+    const from = c.suggested?.startsAt ?? query.from;
+    const until = c.suggested?.endsAt ?? query.until;
+    void run(
+      () =>
+        withWarnings((confirmWarnings) =>
+          actions.assign.mutateAsync({
+            stationId: station.id,
+            userId: c.userId,
+            startsAt: utcToZoned(from, timeZone),
+            endsAt: utcToZoned(until, timeZone),
+            confirmWarnings,
+          }),
+        ),
+      success(hoursText(from, until, timeZone)),
+    );
+  };
+  // Event managers can always be assigned to their own events (FR-11.2, FR-11.14).
+  const me = candidates.data?.candidates.find((c) => c.userId === session.data?.id) ?? null;
+  const myClashes = me?.warnings.filter((w) => w.kind === 'overlap') ?? [];
 
   const shownHelpers = (candidates.data?.helpers ?? []).filter(
     (h) =>
@@ -345,6 +370,44 @@ export function StationStaffing({
               error={validHours ? undefined : 'The end must be after the start.'}
             />
           </fieldset>
+          {me && !me.assignedHere && (
+            <div className="flex flex-col gap-2 rounded border border-line-subtle p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className={`${smallKey} border-accent-fill`}
+                  disabled={
+                    myClashes.length > 0 ||
+                    actions.assign.isPending ||
+                    !query ||
+                    candidates.isPlaceholderData
+                  }
+                  onClick={() => assignCandidate(me, (hours) => `You’re assigned, ${hours}.`)}
+                >
+                  Assign myself
+                </button>
+                {me.suggested && myClashes.length === 0 && (
+                  <span className="font-readout text-sm">
+                    Hours: {hoursText(me.suggested.startsAt, me.suggested.endsAt, timeZone)}
+                  </span>
+                )}
+              </div>
+              {myClashes.length > 0 ? (
+                <p className="text-sm text-alert">
+                  <span aria-hidden="true">⚠ </span>
+                  You can’t take these hours: you’re already assigned elsewhere at the same time.{' '}
+                  {myClashes.map((w) => w.message).join(' ')}
+                </p>
+              ) : (
+                me.warnings.map((w) => (
+                  <p key={w.kind + w.message} className="text-sm text-alert">
+                    <span aria-hidden="true">⚠ </span>
+                    {w.message}
+                  </p>
+                ))
+              )}
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <DisplayField
               label="Find an operator"
@@ -420,24 +483,9 @@ export function StationStaffing({
                       className={`${smallKey} border-accent-fill`}
                       // While the list reloads for new hours, its suggestions are for the old ones.
                       disabled={actions.assign.isPending || !query || candidates.isPlaceholderData}
-                      onClick={() => {
-                        if (!query) return;
-                        const from = shift?.startsAt ?? query.from;
-                        const until = shift?.endsAt ?? query.until;
-                        void run(
-                          () =>
-                            withWarnings((confirmWarnings) =>
-                              actions.assign.mutateAsync({
-                                stationId: station.id,
-                                userId: c.userId,
-                                startsAt: utcToZoned(from, timeZone),
-                                endsAt: utcToZoned(until, timeZone),
-                                confirmWarnings,
-                              }),
-                            ),
-                          `${c.fullName} assigned, ${hoursText(from, until, timeZone)}.`,
-                        );
-                      }}
+                      onClick={() =>
+                        assignCandidate(c, (hours) => `${c.fullName} assigned, ${hours}.`)
+                      }
                     >
                       Assign <span className="sr-only">{c.fullName}</span>
                     </button>

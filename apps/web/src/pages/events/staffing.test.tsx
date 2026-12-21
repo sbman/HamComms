@@ -233,6 +233,87 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     expect(within(open).getAllByRole('button')).toHaveLength(2);
   });
 
+  it('clicking an hour on the scope moves the cursor there, and a station’s name opens it', async () => {
+    fakeApi(handlers(true));
+    const user = userEvent.setup();
+    const { container } = renderApp(`/events/${EVENT_ID}/coverage`);
+    const knob = await screen.findByRole('slider', { name: 'Time cursor' });
+    const hour = [...container.querySelectorAll('rect[data-hour]')].find(
+      (r) => r.querySelector('title')?.textContent === '08:00',
+    );
+    await user.click(hour!);
+    expect(knob).toHaveAttribute('aria-valuetext', '08:00, 1 of 3 on duty, 2 stations open');
+
+    const waterfall = screen.getByRole('list', { name: 'Waterfall: station open windows' });
+    await user.click(within(waterfall).getByText('Ridge Top'));
+    expect(screen.getByRole('region', { name: '02 Ridge Top' })).toBeInTheDocument();
+  });
+
+  it('FR-11.14 a manager assigns themselves with one key, without searching', async () => {
+    const sent: unknown[] = [];
+    const me: AssignmentCandidate = {
+      ...candidates[0]!,
+      userId: 'user-1',
+      fullName: 'Parker Operator',
+      callsign: 'N2OPA',
+      request: null,
+      gearMatches: [],
+    };
+    fakeApi(
+      handlers(true, {
+        [`GET /api/v1/events/${EVENT_ID}/stations/${RIDGE}/candidates`]: json({
+          candidates: [...candidates, me],
+          helpers: [],
+        }),
+        [`POST /api/v1/events/${EVENT_ID}/assignments`]: (body) => {
+          sent.push(body);
+          return Response.json({ id: 'a3' }, { status: 201 });
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = renderApp(`/events/${EVENT_ID}/coverage`);
+    await user.click(await screen.findByRole('button', { name: /02 Ridge Top, 07:00/ }));
+    const panel = screen.getByRole('region', { name: '02 Ridge Top' });
+    // Not in the default list (no request), but offered as Assign myself.
+    const list = await within(panel).findByRole('list', {
+      name: 'Operators who could be assigned',
+    });
+    expect(within(list).queryByText('Parker Operator')).not.toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    await user.click(within(panel).getByRole('button', { name: 'Assign myself' }));
+    expect(await within(panel).findByText('You’re assigned, 07:00–14:00.')).toBeInTheDocument();
+    expect(sent).toEqual([expect.objectContaining({ stationId: RIDGE, userId: 'user-1' })]);
+  });
+
+  it('FR-11.14 Assign myself is unavailable, saying where, when already assigned at the same time', async () => {
+    const me: AssignmentCandidate = {
+      ...candidates[0]!,
+      userId: 'user-1',
+      fullName: 'Parker Operator',
+      request: null,
+      warnings: [{ kind: 'overlap', message: 'Already at 00 Net Control, 04:30–14:00.' }],
+    };
+    fakeApi(
+      handlers(true, {
+        [`GET /api/v1/events/${EVENT_ID}/stations/${RIDGE}/candidates`]: json({
+          candidates: [me],
+          helpers: [],
+        }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/events/${EVENT_ID}/coverage`);
+    await user.click(await screen.findByRole('button', { name: /02 Ridge Top, 07:00/ }));
+    const panel = screen.getByRole('region', { name: '02 Ridge Top' });
+    expect(await within(panel).findByRole('button', { name: 'Assign myself' })).toBeDisabled();
+    expect(
+      within(panel).getByText(
+        /already assigned elsewhere at the same time\. Already at 00 Net Control, 04:30–14:00\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('FR-11.2 FR-6.4 FR-6.5 opens a station, shows gear shortfalls and assigns a requester', async () => {
     const sent: unknown[] = [];
     fakeApi(

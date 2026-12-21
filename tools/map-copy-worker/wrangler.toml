@@ -1,0 +1,13 @@
+# The temporary map-copy Worker (worker.js; Deployment.md §3.2a).
+# Deploy from the repository root with `pnpm maps:worker deploy`, set its secret
+# with `pnpm maps:worker secret put COPY_SECRET`, and remove it afterwards with
+# `pnpm maps:worker delete`.
+name = "hamcomms-map-copy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "MAPS"
+# The private map data bucket (change it if yours is named differently).
+bucket_name = "hamcomms-tiles"

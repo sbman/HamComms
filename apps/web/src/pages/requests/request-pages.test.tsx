@@ -380,6 +380,71 @@ describe('request to work (FR-10)', () => {
     expect(screen.queryByRole('form', { name: 'Request to work' })).not.toBeInTheDocument();
   });
 
+  it('FR-10.9 requests to work from the overview, with the same form', async () => {
+    let sent: unknown;
+    const saved: MyEventRequest = {
+      id: 'r1',
+      availability: 'available',
+      status: 'pending',
+      stations: [],
+      anyStation: true,
+      gear: [],
+      availableFrom: null,
+      availableUntil: null,
+      notes: null,
+      updatedAt: '2099-01-01T00:00:00.000Z',
+    };
+    fakeApi(
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({ request: null, window: OPEN }),
+        [`PUT /api/v1/events/${EVENT_ID}/my-request`]: (body: unknown) => {
+          sent = body;
+          return Response.json({ request: saved, window: OPEN });
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = renderApp(`/events/${EVENT_ID}`);
+
+    expect(await screen.findByRole('link', { name: /Request to Work/ })).toBeInTheDocument();
+    const open = await screen.findByRole('button', { name: 'Request to Work Ridgeline 100K' });
+    expect(screen.queryByRole('form', { name: 'Request to work' })).not.toBeInTheDocument();
+    await user.click(open);
+    const form = await screen.findByRole('form', { name: 'Request to work' });
+    await expectNoAxeViolations(container);
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: 'Request to work' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Request to Work Ridgeline 100K' }));
+    const again = await screen.findByRole('form', { name: 'Request to work' });
+    await user.click(within(again).getByRole('switch', { name: 'Any station where I’m needed' }));
+    await user.click(within(again).getByRole('button', { name: 'Send request' }));
+
+    expect(await screen.findByText('Request sent.')).toBeInTheDocument();
+    expect(sent).toMatchObject({ availability: 'available', anyStation: true });
+    const shown = screen.getByRole('region', { name: 'Your request' });
+    expect(within(shown).getByText('Pending')).toBeInTheDocument();
+    expect(within(shown).getByRole('button', { name: 'Change request' })).toBeInTheDocument();
+    // The event's details are still there.
+    expect(screen.getByRole('region', { name: 'Details' })).toBeInTheDocument();
+  });
+
+  it('FR-10.9 the overview offers nothing when requests can’t be made', async () => {
+    fakeApi(
+      eventHandlers({
+        [`GET /api/v1/events/${EVENT_ID}/my-request`]: json({
+          request: null,
+          window: { canCreate: false, canChange: false, reason: 'Requests are closed.' },
+        }),
+      }),
+    );
+    renderApp(`/events/${EVENT_ID}`);
+    await screen.findByRole('region', { name: 'Details' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: /Request to Work/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Requests are closed.')).not.toBeInTheDocument();
+  });
+
   it('only operators get the Request softkey', async () => {
     fakeApi(
       eventHandlers({

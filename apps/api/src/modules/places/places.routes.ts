@@ -1,4 +1,4 @@
-import { placeLookupSchema } from '@hamcomms/shared';
+import { placeLookupSchema, placeReverseSchema } from '@hamcomms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireActor } from '../../auth/auth.hooks.ts';
@@ -6,7 +6,7 @@ import type { RouteDeps } from '../../lib/deps.ts';
 import { AppError, errorResponseSchema, notFound } from '../../lib/errors.ts';
 import { findOpenInvitation } from '../invitations/invitations.service.ts';
 import { GeocoderUnavailable } from '../../places/geocoder.ts';
-import { lookupPlaces } from '../../places/places.service.ts';
+import { lookupPlaces, reversePlace } from '../../places/places.service.ts';
 
 const placeSchema = z.object({
   label: z.string(),
@@ -88,6 +88,70 @@ export const placeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, g
           'Place lookup isn’t available right now. You can add your home location later in your profile.',
         );
       }
+    },
+  );
+
+  /** The address at a point chosen on a map (FR-4.25, TR-13.6): only when asked. */
+  const reverse = async (
+    log: { warn: (o: object, m: string) => void },
+    latitude: number,
+    longitude: number,
+  ) => {
+    try {
+      return { place: await reversePlace(db, geocoder, latitude, longitude) };
+    } catch (err) {
+      if (!(err instanceof GeocoderUnavailable)) throw err;
+      log.warn({ err }, 'Place lookup unavailable');
+      throw new AppError(
+        503,
+        'LOOKUP_UNAVAILABLE',
+        'Finding the address isn’t available right now. The point on the map is kept.',
+      );
+    }
+  };
+
+  app.post(
+    '/places/reverse',
+    {
+      config: { access: 'authenticated', rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['places'],
+        summary: 'The address at a point chosen on a map (FR-4.25), or null where there is none',
+        body: placeReverseSchema,
+        response: {
+          200: z.object({ place: placeSchema.nullable() }),
+          400: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      requireActor(request);
+      return reverse(request.log, request.body.latitude, request.body.longitude);
+    },
+  );
+
+  app.post(
+    '/places/reverse-for-invitation',
+    {
+      config: { access: 'public', rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['places'],
+        summary:
+          'The address at a point chosen on a map while accepting an invitation (FR-3.7, FR-4.25); needs a valid invitation link',
+        body: placeReverseSchema.extend({ token: z.string().min(1) }),
+        response: {
+          200: z.object({ place: placeSchema.nullable() }),
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (!(await findOpenInvitation(db, request.body.token)))
+        throw notFound('This invitation link isn’t valid any more.');
+      return reverse(request.log, request.body.latitude, request.body.longitude);
     },
   );
 };

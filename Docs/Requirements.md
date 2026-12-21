@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.17 (Draft)
+**Version:** 2.20 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -31,6 +31,9 @@
 | 2.15 | 2026-12-19 | FR-22.10: the phone's bottom bar is Home, Events, Groups and Reports (Home and Events for Event Organizers); Profile is in the top bar's profile menu. |
 | 2.16 | 2026-12-19 | NFR-1.9: on screens narrower than 640 px the signed-in top bar stays on one row with the account menu at the right; the theme choice moves into the account menu; menus opened from the top bar stay on screen (owner request, found on a Pixel 3). |
 | 2.17 | 2026-12-19 | Owner request (backlog): FR-7.19 Event Organizers may add an optional callsign; FR-11.8–FR-11.13 helpers who aren't on HamComms, kept by groups and assigned to stations; FR-14.7 their history moved to a new member after a Group Manager confirms; FR-11.2 event managers can assign the event's managers, themselves included, without a request; FR-16.2 Administrators import people from CSV and invite them (now a Should). |
+| 2.18 | 2026-12-20 | Maps (owner request, backlog): FR-4.25 every place picker (event location, station location, home location, a search's starting point) lets the place be chosen or confirmed on a map, with the address offered from a chosen point; FR-5.8 an event's stations shown on a map (was a map link); FR-5.12 a station's point picked on a map; NFR-1.10 maps supplement the text, never replace it; NFR-2.10 map tiles served from HamComms's own storage are allowed. |
+| 2.19 | 2026-12-20 | FR-11.14: an event manager can assign themselves to a station with one key, unavailable (saying where) while they're assigned elsewhere at the same time, and refused by the server (owner request). |
+| 2.20 | 2026-12-20 | FR-10.9: requesting to work from an event's overview; the event's My request page is renamed Request to Work (owner request). |
 
 ---
 
@@ -197,6 +200,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-4.22 | Operators who have requested to work an event, or are assigned to it, shall keep seeing it if its visibility later narrows; everyone else shall lose access at once. Event managers, its Event Organizers and Administrators always see it. When a group used for visibility is deleted, its events shall become Invite only, and their managers shall be emailed. | M |
 | FR-4.23 | A Public event shall show a public summary on the landing page (FR-20.2) unless its event managers choose to keep it off the public page. Group and Invite only events shall never appear on the public page, in another group's listings, or in search results for people they don't include. | S |
 | FR-4.24 | Where an event's status is shown (the event's own header and the event lists), a member who may change it shall be able to choose a new status right there, without opening the event's edit form, under the same rules as editing (FR-4.2; only the event's Event Administrator cancels, FR-4.1). Cancelling shall ask for confirmation. Members who can't change the status shall see it as plain text. | S |
+| FR-4.25 | Every place picker (an event's location, a station's location, a member's home location, a search's starting point) shall show the chosen place on a map and let the member choose or move the point on the map instead of, or after, looking it up by name. When a point is chosen on the map, the system shall offer the address or place found for it (a reverse lookup), which the member may use or ignore. A home location chosen on the map is stored approximately like any other (NFR-2.11). | S |
 
 ### 4.2 Station Details
 
@@ -209,10 +213,11 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-5.5 | Each station shall record the number of operator slots needed. | M |
 | FR-5.6 | Each station should allow optional notes, such as access directions and power availability. | S |
 | FR-5.7 | Station numbers shall be unique within an event. | M |
-| FR-5.8 | The system should show a map link for stations that have coordinates. | C |
+| FR-5.8 | The system should show an event's stations that have map points on a map, marked with their numbers, Net Control picked out, alongside the station list; each station in the list keeps its location text (address) and a map link. Mobile stations are listed as having no fixed place. The map is shown to whoever can see the stations. | S |
 | FR-5.9 | An event manager shall be able to mark one station in an event as Net Control, the station that coordinates the event's communications. Marking another station moves the designation. | M |
 | FR-5.10 | A new station's number shall default to the lowest number not yet used in the event, starting at 00. | M |
 | FR-5.11 | A station may be marked as mobile (e.g. a sag vehicle, a sweep, or a shadow following a participant), with a description of its route or area instead of a fixed location. | S |
+| FR-5.12 | When editing a station, an event manager should be able to set its map point by choosing it on a map (starting from the event's location or the other stations), and fill the station's location text from the address found for that point (FR-4.25). | S |
 
 ### 4.3 Station Required Gear
 
@@ -353,6 +358,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-10.6 | An operator shall be able to change or withdraw their request until the event starts. | M |
 | FR-10.7 | Operators shall be able to submit requests only for events whose status is Open for Requests and whose visibility includes them (FR-4.18, FR-4.21). | M |
 | FR-10.8 | An operator shall be able to view all of their own current and past requests and their status (Pending, Assigned, Not Assigned, Withdrawn). | M |
+| FR-10.9 | An operator shall be able to request to work an event from the event's overview, as well as from its Request to Work page: a Request to Work key there opens the same request form in place, and once sent the overview shows the request with the same choices to change or withdraw it. | S |
 
 ---
 
@@ -373,6 +379,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-11.11 | Everyone who can see an event's schedule or team (FR-12.5) shall see an assigned helper's name and callsign, marked not on HamComms; a helper's phone, notes and gear shall be shown only to the event's managers and the helper's group's members. Helpers receive no email. | S |
 | FR-11.12 | A helper's assignments count as worked or no-show like an operator's (FR-14.4); helpers have their own history, seen by their group's members and Administrators. | S |
 | FR-11.13 | Removing a helper from a group shall keep their past assignments as history under their name, marked not on HamComms; their contact details and notes are deleted. Helpers are covered by the retention policy like events (FR-15). | S |
+| FR-11.14 | In a station's staffing panel, an event manager who can be assigned to the event (FR-11.2) should be able to assign themselves with an **Assign myself** key, without searching for themselves, for the hours being filled (cut to their availability if they asked to work). The key shall be unavailable, with a note naming the station and hours, while they are assigned elsewhere at an overlapping time, and the server shall refuse a manager's assignment or move of themselves into an overlapping time even when warnings are confirmed; other warnings (FR-11.4) are confirmed as for anyone. | S |
 
 ---
 
@@ -489,6 +496,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-1.7 | Related information shall be grouped in panels throughout the interface (Style Guide §6.11): each section of a page, and each item in a list of separate things (assignments, requests, events, invitations, groups), sits in its own panel, so it is clear what belongs together. | S |
 | NFR-1.8 | Section keys (Style Guide §6.2) shall fit labels that wrap onto two lines inside the key, and every key in a row shall be the same height with its indicator and label lined up with the others. | S |
 | NFR-1.9 | On screens narrower than 640 px, the signed-in top bar shall stay on one row, with the account menu (the callsign button) at its right end: Help and About shown as icons with their names kept for screen readers, and the Dark / Light / Auto choice moved into the account menu. Menus opened from the top bar shall stay within the screen at every width down to 360 px (NFR-1.2). Signed-out pages, which have no account menu, keep the theme buttons in the top bar. | S |
+| NFR-1.10 | Maps shall supplement text, never replace it: every place can be entered and read without the map (text lookup, latitude and longitude fields, the station list), the map can be moved and zoomed with the keyboard, and a point can be chosen without a pointer (a "use the map's centre" control with a centre mark). | M |
 
 ### 16.2 Security and Privacy
 
@@ -503,7 +511,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | NFR-2.7 | Uploaded files shall be checked against allowed types and a maximum size (configurable, default 20 MB). | M |
 | NFR-2.8 | Invitation, invitation-request, password-reset and email-change tokens shall be generated randomly with at least 128 bits of entropy, and only a hash of each token shall be stored. | M |
 | NFR-2.9 | Public pages and the invitation request form shall not reveal whether an email address or callsign belongs to a member. | M |
-| NFR-2.10 | Browsers shall load nothing from third parties: services such as geocoding and licence checks shall be called from the server, and no third-party CAPTCHA, analytics, fonts or map tiles shall be used. | M |
+| NFR-2.10 | Browsers shall load nothing from third parties: services such as geocoding and licence checks shall be called from the server, and no third-party CAPTCHA, analytics, fonts or map tiles shall be used. Map tiles, map fonts and map symbols served from HamComms's own storage under its own domain (for example a storage bucket at a subdomain of the deployment's domain) are not third-party. | M |
 | NFR-2.11 | Members' home locations shall be stored at reduced precision (no finer than about 1 km) and used only for distance calculations. | M |
 
 ### 16.3 Performance, Reliability and Maintenance

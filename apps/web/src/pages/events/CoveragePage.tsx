@@ -171,7 +171,14 @@ export function CoveragePage() {
                 ■ On duty ▢ Needed
               </p>
             </div>
-            <CoverageScope stations={stations} axis={axis} cursor={cursor} timeZone={tz} />
+            <p className="text-sm text-text-soft">Click an hour to move the time cursor there.</p>
+            <CoverageScope
+              stations={stations}
+              axis={axis}
+              cursor={cursor}
+              timeZone={tz}
+              onPick={(time) => setStep(Math.round((time - axis.start) / STEP))}
+            />
           </section>
 
           <section aria-labelledby="waterfall-heading" className="flex flex-col gap-3 p-4 pt-0">
@@ -179,6 +186,11 @@ export function CoveragePage() {
               <h3 id="waterfall-heading" className="label-caps">
                 {asTable ? 'Stations' : 'Waterfall · station open windows'}
               </h3>
+              <p className="w-full text-sm text-text-soft md:order-last">
+                {event.permissions.manage
+                  ? 'Choose a station to see who’s on duty and assign people, yourself included.'
+                  : 'Choose a station to see who’s on duty.'}
+              </p>
               <button
                 type="button"
                 aria-pressed={asTable}
