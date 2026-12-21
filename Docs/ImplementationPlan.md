@@ -14,7 +14,7 @@ Each phase ends with working, tested software and a commit. It is a living docum
 ## How to Use This Plan
 
 - **One phase at a time,** in order. A phase is finished when every task is ticked and its exit criteria are met.
-- **Branch:** version 2 is built on `next`. `main` keeps version 1 and gets only fixes the running server needs. `next` is merged into `main` at go-live (Phase 22).
+- **Branch:** each phase (or feature or fix) is built on its own branch from `main` and merged by pull request once CI passes; `main` is protected and is what hamcomms.org runs. (Until go-live, version 2 was built on `next`, now retired.)
 - **Commits are made by the project owner** at the end of each phase (see [Phase Workflow](#phase-workflow)).
 - **Requirement IDs** (`FR-x.y`, `NFR-x.y`, `TR-x.y`) link each task to the requirement it satisfies. Requirements carried over from version 1 that need no change aren't listed; they must keep working, and their tests keep passing. Should-have items are marked **(S)** and may move to the [backlog](#backlog) if time is short. Could-have items start in the backlog.
 - **Notes:** each phase has a *Notes* section for details found during the work. Project-wide decisions go in the decision log in [CLAUDE.md](../CLAUDE.md).
@@ -50,7 +50,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 2. Work through the tasks, ticking each one when done and tested.
 3. Check the exit criteria: `pnpm check` passes, and the browser tests (`pnpm test:e2e`, and `pnpm test:e2e:prod` where the phase touches the production build) pass.
 4. Update this plan (tasks, notes, status), the user guide's sections for anything changed (CLAUDE.md, "User guide and Help"), and record decisions in [CLAUDE.md](../CLAUDE.md).
-5. **The owner reviews and commits on `next`**, with a message such as `Phase 15: Event Administrators and the system Administrator`.
+5. **Commit on the phase's branch** (the owner, or Claude when asked), with a message such as `Phase 31: …`, push it and open a pull request into `main`; the owner merges it once CI passes, and Render deploys it.
 6. Fill in the commit hash in the status table.
 
 ### Order and Dependencies
@@ -666,7 +666,7 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
 **Goal:** every place picker shows the place on a map and lets it be chosen or moved there, with the address offered for a chosen point; an event's stations are shown on a map. Tiles are self-hosted (a Cloudflare R2 bucket on hamcomms.org's own domain), so browsers still load nothing from third parties.
 
-**Branch:** `maps`, from `next` (then the same as `main`). It is merged into `main` by a pull request once it runs well on the owner's development machine; `next` is brought up to date afterwards.
+**Branch:** `maps`, from `next` (then the same as `main`). It is merged into `main` by a pull request once it runs well on the owner's development machine (PR #10).
 
 **Owner tasks (Cloudflare)**
 - [ ] Create a private R2 bucket for map data (`hamcomms-tiles`) with a read-only token for the app (Deployment.md §3.2a); no custom domain or CORS rule (the app passes it through)

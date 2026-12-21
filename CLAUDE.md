@@ -6,7 +6,7 @@ Project notes and decision log for HamComms. Read this first in every session.
 
 A secure, web-based hub for the volunteer amateur (ham) radio operators who provide communications at public events of every kind: foot races, bicycle rides, parades, emergency exercises and more. Operators find events and request to work them; Event Administrators and groups (teams and verified clubs) organize them: stations, requests, staffing, schedules, after-action reports and participation history. One public deployment (hamcomms.org) serves many groups, and nothing may be region-specific.
 
-Version 1, called RaceOrg (one organization's races), is tagged `v1.0.0` on `main`. Version 2 is built on `next` by the plan in [Docs/ImplementationPlan.md](Docs/ImplementationPlan.md).
+Version 1, called RaceOrg (one organization's races), is tagged `v1.0.0` on `main`. Version 2 (`v2.0.0` and later) is on `main`, which hamcomms.org runs, and is built by the plan in [Docs/ImplementationPlan.md](Docs/ImplementationPlan.md).
 
 ## Key Documents
 
@@ -23,6 +23,7 @@ Version 1, called RaceOrg (one organization's races), is tagged `v1.0.0` on `mai
 ## Working Agreements
 
 - **The owner makes all git commits.** Do not run `git commit`, `git push`, `git tag` or anything that rewrites history unless the owner explicitly asks in that conversation. Commits happen at the end of each phase. When a phase is ready, say so and suggest a commit message.
+- **A branch per phase or feature, merged by pull request.** Start each phase or feature on its own branch from `main` (e.g. `phase-31`, `fix-…`); open a pull request into `main` when it's ready, and delete the branch after merging. `main` is protected: it changes only through pull requests whose `check` and `image` CI jobs pass, for administrators too, and is never force-pushed. Render deploys `main` when a pull request is merged. Merging is the owner's decision.
 - **Keep the plan current.** As tasks are finished, tick them in [Docs/ImplementationPlan.md](Docs/ImplementationPlan.md), update the phase status table, and add details under the phase's *Notes*.
 - **Record decisions here.** Any decision about scope, architecture, libraries, conventions or design goes in the [Decision Log](#decision-log) below, with the date and the reason.
 - **Requirements are the source of truth.** If implementation reveals a gap or conflict in the requirements, raise it with the owner and update the requirement documents. Don't silently diverge.
@@ -387,11 +388,11 @@ Newest at the bottom. Add a row for every decision.
 | 2026-12-20 | The app passes map data through from a private R2 bucket (`MAP_TILES_S3_*`) instead of serving the bucket at `tiles.hamcomms.org` | Owner decision: an R2 custom domain needs the domain's DNS at Cloudflare (a CNAME-only setup is a Business-plan feature), and hamcomms.org's DNS stays where it is; everything stays on hamcomms.org. Costs Render bandwidth; if it grows too high, move to a domain under Cloudflare's control (`MAP_TILES_URL`) |
 | 2026-12-20 | Operators can request to work from an event's Overview: a Request to Work key opens the same form in place, and the sent request is shown there with Change and Withdraw; the event's My request page is renamed Request to Work (FR-10.9) | Owner request: members arriving from Event Search land on the Overview and shouldn't have to find another key to ask |
 | 2026-12-20 | The world map file is put into R2 (and refreshed) by a temporary Cloudflare Worker that copies Protomaps' build part by part into the bucket through an R2 binding, driven and resumed from the owner's machine (`pnpm maps:copy`); deployed with `wrangler` fetched on demand, protected by a secret, deleted afterwards. The download-and-upload scripts stay as a fallback | Uploading 140 GB from a home connection ran at 1–3 MB/s with parts timing out (a day and a half); the build is served by Cloudflare with range requests, so the copy can stay inside Cloudflare. A Worker needs no long-lived R2 write token |
+| 2026-12-21 | `next` is retired: work happens on a branch per phase or feature, merged into `main` by pull request (GitHub flow); `main` is protected (pull requests only, `check` and `image` must pass, resolved conversations, no force-push or deletion, administrators included, no approvals since the owner works alone). CI runs on pushes to `main` and on pull requests | Owner decision. `next` held version 2 while version 1 ran on `main`; since go-live it was only a copy of `main`. Replaces the 2026-12-16 branching decision; closes the open item on branch protection |
 
 ## Open Items
 
 - Policy review to-dos (before go-live; listed under Phase 20 in the plan): who runs HamComms, a privacy contact email, the service providers, the minimum age, and a check by someone qualified (GDPR if EU or UK members).
-- Branch protection on `main`: not available for private repositories on GitHub Free. Decided: the repository goes public at go-live (Phase 22), and branch protection is turned on then.
 
 ## Reference
 
