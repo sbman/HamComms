@@ -1,3 +1,4 @@
+import type { R2Prices } from '@hamcomms/shared';
 import { z } from 'zod';
 
 /** The month's R2 figures as Cloudflare counts them (FR-16.7). */
@@ -168,4 +169,23 @@ export function r2AnalyticsFrom(config: {
   return config.CLOUDFLARE_ACCOUNT_ID && config.CLOUDFLARE_ANALYTICS_TOKEN
     ? createR2Analytics(config.CLOUDFLARE_ACCOUNT_ID, config.CLOUDFLARE_ANALYTICS_TOKEN)
     : null;
+}
+
+/** FR-16.8, TR-13.17: the R2 cost estimate's prices, from the configuration. */
+export function r2PricesFrom(config: {
+  R2_STORAGE_PRICE_PER_GB: number;
+  R2_FREE_STORAGE_GB: number;
+  R2_CLASS_A_PRICE_PER_MILLION: number;
+  R2_FREE_CLASS_A_MILLIONS: number;
+  R2_CLASS_B_PRICE_PER_MILLION: number;
+  R2_FREE_CLASS_B_MILLIONS: number;
+}): R2Prices {
+  return {
+    storagePerGb: config.R2_STORAGE_PRICE_PER_GB,
+    freeStorageGb: config.R2_FREE_STORAGE_GB,
+    classAPerMillion: config.R2_CLASS_A_PRICE_PER_MILLION,
+    freeClassAMillions: config.R2_FREE_CLASS_A_MILLIONS,
+    classBPerMillion: config.R2_CLASS_B_PRICE_PER_MILLION,
+    freeClassBMillions: config.R2_FREE_CLASS_B_MILLIONS,
+  };
 }

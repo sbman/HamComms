@@ -1,4 +1,4 @@
-import { formatUsageAmount, type UsageFigure } from '@hamcomms/shared';
+import { formatUsageAmount, type R2CostEstimate, type UsageFigure } from '@hamcomms/shared';
 import { Link } from 'react-router';
 import { ErrorState, LoadingState, Panel } from '../../components/ui/index.ts';
 import { useUsage } from '../../lib/usage.ts';
@@ -61,7 +61,88 @@ function FigurePanel({ figure, warnPercent }: { figure: UsageFigure; warnPercent
   );
 }
 
-/** FR-16.5–FR-16.7: Administration › Usage. */
+const th = 'border-b border-line p-2 text-left label-caps';
+const td = 'border-b border-line-subtle p-2 align-top';
+const dollars = (n: number, digits = 2) => `$${n.toFixed(digits)}`;
+const priceDigits = (n: number) => (n < 0.1 ? 4 : 2);
+
+/** FR-16.8: the month's R2 cost, estimated from Cloudflare's figures or the app's own. */
+function R2CostPanel({ estimate }: { estimate: R2CostEstimate }) {
+  const amount = (used: number, unit: 'GB' | 'million') =>
+    unit === 'GB' ? `${used.toFixed(1)} GB` : `${used.toFixed(2)} million`;
+  return (
+    <Panel heading="Cloudflare R2 cost this month (estimate)">
+      <p className="text-sm">
+        {estimate.source === 'cloudflare'
+          ? 'From Cloudflare’s figures for this month. Storage uses the most stored this month, so it can run slightly high in a month when storage grew.'
+          : 'Cloudflare’s figures aren’t available, so storage is what HamComms measures itself (uploads, backups and the map file); operations aren’t measured.'}
+      </p>
+      <div
+        className="focus-ring overflow-x-auto"
+        tabIndex={0}
+        role="group"
+        aria-label="R2 cost this month"
+      >
+        <table className="w-full border-collapse">
+          <caption className="sr-only">R2 cost this month, estimated</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={th}>
+                Item
+              </th>
+              <th scope="col" className={th}>
+                Used
+              </th>
+              <th scope="col" className={th}>
+                Free
+              </th>
+              <th scope="col" className={th}>
+                Price
+              </th>
+              <th scope="col" className={`${th} text-right`}>
+                Cost
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {estimate.lines.map((line) => (
+              <tr key={line.key}>
+                <th scope="row" className={`${td} text-left font-normal`}>
+                  {line.label}
+                </th>
+                <td className={`${td} font-readout`}>
+                  {line.used === null ? '—' : amount(line.used, line.unit)}
+                </td>
+                <td className={`${td} font-readout`}>{amount(line.free, line.unit)}</td>
+                <td className={`${td} font-readout`}>
+                  {dollars(line.price, priceDigits(line.price))} per{' '}
+                  {line.unit === 'GB' ? 'GB-month' : 'million'}
+                </td>
+                <td className={`${td} text-right font-readout`}>
+                  {line.cost === null ? 'Not measured' : dollars(line.cost)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={4} className="p-2 text-left label-caps">
+                Total
+              </th>
+              <td className="p-2 text-right font-readout text-lg">{dollars(estimate.total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-sm text-text-soft">
+        An estimate in US dollars: the bill is Cloudflare’s. The prices and free allowances are the
+        server’s R2 price settings (see the deployment guide).
+      </p>
+    </Panel>
+  );
+}
+
+/** FR-16.5–FR-16.8: Administration › Usage. */
 export function UsagePage() {
   const usage = useUsage();
   return (
@@ -95,6 +176,7 @@ export function UsagePage() {
                   : `Cloudflare couldn’t be read just now: ${usage.data.r2.note ?? 'no answer'}`}
             </p>
           </Panel>
+          <R2CostPanel estimate={usage.data.r2Cost} />
           <Panel heading="Records">
             <p className="font-readout">
               {usage.data.counts.members.toLocaleString('en-US')} members ·{' '}

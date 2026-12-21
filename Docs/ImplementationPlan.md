@@ -2,7 +2,7 @@
 
 **Version:** 2.0 (Living document)
 **Started:** 2026-12-16
-**Related:** [Requirements.md](Requirements.md) (2.20) · [TechnicalRequirements.md](TechnicalRequirements.md) (2.5) · [UIStyleGuide.md](UIStyleGuide.md) · [Hosting.md](Hosting.md) · [policies/](policies/) · [CLAUDE.md](../CLAUDE.md)
+**Related:** [Requirements.md](Requirements.md) (2.21) · [TechnicalRequirements.md](TechnicalRequirements.md) (2.6) · [UIStyleGuide.md](UIStyleGuide.md) · [Hosting.md](Hosting.md) · [policies/](policies/) · [CLAUDE.md](../CLAUDE.md)
 **Version 1:** RaceOrg, tagged `v1.0.0`; its plan (Phases 0–13) is in [archive/ImplementationPlan-v1.md](archive/ImplementationPlan-v1.md).
 
 This plan turns RaceOrg into HamComms: a hub where Event Administrators and groups organize volunteer communications at any kind of event, and operators find events to work. It builds on version 1's code rather than starting again: most of version 1 (stations, requests, staffing, schedules, reports, history, archiving, the design system, security and deployment) carries over, renamed and widened.
@@ -40,7 +40,8 @@ Each phase ends with working, tested software and a commit. It is a living docum
 | 27 | Section keys for Home and Groups | Complete |
 | 28 | Top bar on small phones | Complete |
 | 29 | Helpers, self-assignment, organizer callsigns and CSV import | Built and tested; to be checked on hamcomms.org after deploying |
-| 30 | Maps | Built on branch `maps`; to be checked on the owner's machine, then merged into `main` by pull request |
+| 30 | Maps | Merged (PR #10, `c932c66`) and deployed; maps on at hamcomms.org from the R2 bucket; to be checked by the owner |
+| 31 | Map data limits, overstaffing and R2 cost | Built and tested on branch `map-data-limits`; to be checked by the owner, then merged by pull request |
 
 Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 
@@ -669,9 +670,9 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 **Branch:** `maps`, from `next` (then the same as `main`). It is merged into `main` by a pull request once it runs well on the owner's development machine (PR #10).
 
 **Owner tasks (Cloudflare)**
-- [ ] Create a private R2 bucket for map data (`hamcomms-tiles`) with a read-only token for the app (Deployment.md §3.2a); no custom domain or CORS rule (the app passes it through)
-- [ ] Upload the world PMTiles file (a Protomaps daily build, about 140 GB, kept at full size) and the basemap fonts and sprites with the map-copy Worker (`pnpm maps:worker login`/`deploy`/`secret put COPY_SECRET`, `pnpm maps:copy <worker-url>`, then `pnpm maps:worker delete`); Deployment.md §3.2a
-- [ ] Set `MAP_TILES_S3_ENDPOINT`, `MAP_TILES_S3_BUCKET`, `MAP_TILES_S3_ACCESS_KEY_ID` and `MAP_TILES_S3_SECRET_ACCESS_KEY` on Render once the branch is merged
+- [x] Create a private R2 bucket for map data (`hamcomms-tiles`) with a read-only token for the app (Deployment.md §3.2a); no custom domain or CORS rule (the app passes it through)
+- [x] Upload the world PMTiles file (a Protomaps daily build, about 140 GB, kept at full size) and the basemap fonts and sprites with the map-copy Worker (`pnpm maps:worker login`/`deploy`/`secret put COPY_SECRET`, `pnpm maps:copy <worker-url>`, then `pnpm maps:worker delete`); Deployment.md §3.2a
+- [x] Set `MAP_TILES_S3_ENDPOINT`, `MAP_TILES_S3_BUCKET`, `MAP_TILES_S3_ACCESS_KEY_ID` and `MAP_TILES_S3_SECRET_ACCESS_KEY` on Render once the branch is merged (endpoint and bucket by Claude, the keys by the owner, 2026-12-21)
 
 **Tasks — map data and serving**
 - [x] Configuration: `MAP_TILES_URL` (the bucket's address) or `MAP_TILES_FILE` (a file on the app's disk, served by the app with range requests, for development and self-hosting); neither means maps are off; the page CSP adds only that origin to `connect-src`; `GET /api/v1/settings/public` (or the existing config endpoint) tells the web app whether maps are on and where the tiles are (TR-13.13)
@@ -713,6 +714,58 @@ Status values: *Not started* · *In progress* · *Complete* (with commit hash).
 - **Checks:** `pnpm check` passes (672 API, 238 web, 26 shared tests); browser tests 72 passed in development and 68 against the production build (the map journeys run where map data is configured, and the production run confirms the page CSP allows the maps).
 - Decided with the owner (2026-12-20): self-hosted tiles in a Cloudflare bucket (keeps NFR-2.10); every place picker can choose or confirm the place on a map; the work happens on a branch merged by pull request once it runs well locally.
 - Settled by Claude, open to change: MapLibre GL JS with Protomaps PMTiles (vector tiles in one file, no tile server); the address from a point only when asked (Nominatim's policy); maps off without configuration, so self-hosters and tests need nothing; no printed map on the schedule (it can follow later); no separate map on each station's card (many maps on one page strain phones' WebGL limits), so FR-5.8 keeps the card's location text and map link; the world file kept at full size (owner).
+
+## Phase 31 — Map Data Limits, Overstaffing and R2 Cost
+
+**Goal:** (1) the map data hamcomms.org passes through from its bucket serves maps on its own pages and can't be downloaded in bulk through it (TR-13.16). Browsers on other sites are already refused (`Cross-Origin-Resource-Policy: same-origin`, no CORS headers, checked on hamcomms.org), but any script could ask `/api/map-data/` directly: there is no limit on requests, and an open range (`bytes=0-`) or a request without a range returns the whole 140 GB file in one answer, all of it counted against Render's outgoing bandwidth. (2) Event managers can overstaff a station by assigning past its slots, after confirming (FR-11.15). (3) With the 140 GB map file, R2 storage is always past the free 10 GB, so the Usage page estimates the month's R2 cost (FR-16.8).
+
+**Branch:** `map-data-limits`, from `main`; merged by pull request.
+
+**Tasks — map data limits**
+- [x] The tile file answers only a single closed range of at most 4 MiB: a request without a range, an open-ended range or a longer one gets 416 (TR-13.16 a), in both the bucket pass-through and the local file (`MAP_TILES_FILE`). Check against the world file that no tile or directory is larger (the largest the maps ask for while browsing dense cities at full zoom), and raise the cap if one is
+- [x] At most 1,200 map data requests a minute per network address, then 429 (TR-13.16 b), with `@fastify/rate-limit` on the map data routes only (keyed by the client address, which `TRUST_PROXY_HOPS` makes the visitor's)
+- [x] At most 1 GB of map data an hour per network address, counted from each answer's length, then 429 until the hour's window moves on (TR-13.16 c); in memory per process, old entries dropped
+- [x] Fonts and sprites keep answering whole files (small), within (b) and (c)
+- [x] API tests: a range over the cap, an open range, no range and multiple ranges are refused; the request and byte limits answer 429 and reset; ordinary map requests are unaffected; the same rules for the local file
+- [x] Deployment.md §3.2a (cost paragraph), CLAUDE.md (Maps convention, decision log)
+
+**Tasks — overstaffing (FR-11.15)**
+- [x] API: assigning or moving into hours when the station is full gives a new assignment warning (kind `full`: "Ridge Top is full 07:00–09:00 (2 of 2 on duty)") instead of 409 `STATION_FULL`, so the assignment goes ahead only with `confirmWarnings`, like the other FR-11.4 warnings; for members and helpers, by any event manager, and for **Assign myself** (the `SELF_CLASH` rule is unchanged)
+- [x] Changing a shift's hours into a full time warns the same way
+- [x] Station edits: `SLOTS_BELOW_ASSIGNED` only when the slots are *lowered* below the most people on duty at once; saving an already overstaffed station with its slots unchanged (or its name, hours, notes…) works. Station hour changes that cut shifts keep their current rules
+- [x] Coverage arithmetic (`stationSegments`, `stationGaps`, `stationLevel`, the waterfall's brightness, `staffingLevel`) treats more people than slots as fully staffed, never more than full or negative; "operators still needed" and public summaries' open positions stay 0 for such times
+- [x] Web: the full-station warning appears in the existing confirmation (`withWarnings()`) for Assign, Assign myself, Move and shift changes; the candidate list doesn't hide or disable anyone because the station is full; an overstaffed station looks like a fully staffed one (FR-11.15 "same as fully staffed"), with everyone on duty listed
+- [x] Schedule, print, PDF and CSV list everyone assigned (no change expected; checked by a test)
+- [x] Guide: "Staffing a station" (overstaffing with the confirmation), the troubleshooting row "An assignment is refused because the station is full" (now a warning; slots can't be lowered below those on duty)
+- [x] Tests: API (warning without confirmation, assigned with it, by a Coordinator, a helper, a move, Assign myself; lowering slots refused, other edits of an overstaffed station saved; coverage counts) and web (the confirmation, an overstaffed station shown as full)
+
+
+**Tasks — R2 cost on the Usage page (FR-16.8, TR-13.17)**
+- [x] Config: `R2_STORAGE_PRICE_PER_GB` (0.0185), `R2_FREE_STORAGE_GB` (10), `R2_CLASS_A_PRICE_PER_MILLION` (4.50), `R2_FREE_CLASS_A_MILLIONS` (1), `R2_CLASS_B_PRICE_PER_MILLION` (0.36), `R2_FREE_CLASS_B_MILLIONS` (10); non-negative numbers, checked at start-up; `.env.example`, `render.yaml` (the same values), Deployment.md's settings table. Already set to the defaults in the owner's `.env` and on Render (2026-12-21, by Claude, without a deploy)
+- [x] `measureUsage()` adds a cost estimate: storage = max(0, GB − free) × price, Class A and Class B = max(0, millions − free) × price, and the total, in US dollars to the cent; with its source: Cloudflare's figures, or (storage only) the app's own measure (uploads + backups + the map file's size from one HEAD request to the map bucket, cached an hour); operations "not measured" without Cloudflare
+- [x] Usage page: a "Cloudflare R2 cost this month (estimate)" panel with the storage, Class A, Class B lines and the total, each showing its amount, the free allowance and the price used, saying where the figures come from and that the bill is Cloudflare's
+- [x] Guide: the Usage section; Deployment.md: the settings, and the cost paragraph in §3.2a pointing to the page
+- [x] Tests: the arithmetic (below the free allowance is $0, rounding), defaults and settings, the Cloudflare and fallback sources (a fake R2 client and S3Mock for the HEAD), the page (axe)
+
+**Exit criteria**
+- [x] `pnpm check` passes; the map browser tests pass against the local file and the bucket pass-through, in development and the production build
+- [ ] An event manager overstaffs a station on the Coverage page after confirming, and it shows as fully staffed
+- [ ] On hamcomms.org, Administration › Usage shows the R2 cost estimate from Cloudflare's figures (about $2.25 a month in storage for the 131 GB map file plus uploads and backups)
+- [ ] On hamcomms.org after deploying: maps still load and pan normally, and `curl -H "Range: bytes=0-" https://hamcomms.org/api/map-data/planet.pmtiles` is refused
+
+**Notes**
+- **Built (2026-12-21):**
+  - **Map data limits:** `withLimits()` in `maps/map-data.ts` registers the map data routes (bucket pass-through or `@fastify/static` for the local file) in their own scope with an `onRequest` hook (429 `MAP_DATA_LIMIT` with `Retry-After`; for the tile file, 416 `BAD_RANGE` unless one closed range of 1 byte to 4 MiB) and an `onResponse` hook adding each answer's `content-length` to the address's hour. `MapDataMeter` keeps fixed one-minute and one-hour windows per `request.ip` (`TRUST_PROXY_HOPS` makes it the visitor's), in memory, forgetting idle addresses each minute. `MAP_DATA_LIMITS` are constants; `buildApp` takes `mapDataLimits` so tests use small ones. **The cap was checked against the world file:** reading all 2,917 leaf directories (355 MB) from R2, the largest of 179 million tiles is 475 KB (0.46 MiB) and the largest directory 161 KB, so 4 MiB is about eight times anything a map asks for.
+  - **Overstaffing:** `fullPeriods()` (shared) finds the times a new shift would find the station full and how many are on duty; `fullWarning()` in `staffing.routes.ts` turns them into "Lookout is full Sat 14 Jun 11:00–12:00 (1 of 1 on duty); this overstaffs it.", added to the FR-11.4 warnings for assigning, moving and changing a shift's hours, so it needs `confirmWarnings` (the station lock, TR-4.6, still means two managers at once can't overstaff by accident). `STATION_FULL` and `shiftFits` are gone. Station edits refuse `SLOTS_BELOW_ASSIGNED` only when the slots are lowered. The coverage functions already cap the number on duty at the slots, so an overstaffed station reads as staffed and never short. The staffing panel now shows **Assign an operator** (and Assign myself) on a full station too, with a line saying it overstaffs it.
+  - **Fixed on the way:** station edits read shifts with an inner join to `users`, which left out helpers: their shifts didn't follow a station's new hours and weren't counted when the slots were lowered. Now a left join (a test covers it).
+  - **R2 cost:** `estimateR2Cost()` (shared) gives the storage, Class A and Class B lines and a total, to the cent; `measureUsage()` uses Cloudflare's month when available, otherwise uploads + backups + the map file's size (`mapFileSize()`, one HEAD through `S3Objects.size()`, cached an hour, a failure leaving it out). Prices come from `r2PricesFrom(config)`. The Usage page's **Cloudflare R2 cost this month (estimate)** panel is a table with the amount used, free allowance, price and cost per line and the total.
+  - **Browser tests** now switch any map bucket off (`NO_MAP_BUCKET` in `playwright.config.ts`), so they use the local extract even when `.env` points at the real bucket (TR-13.14).
+- **Checks:** `pnpm check` passes (686 API, 246 web, 28 shared tests); browser tests 72 passed in development and 68 against the production build, both map journeys included; the map journeys also passed through the bucket pass-through (the Colorado file in S3Mock, the limits in front), where an open range and no range were refused (416) and the map's 16 KB opening read answered (206).
+- **For the owner:** with the 131 GB map file, the Usage page's **R2 storage** figure is far past the default storage limit (`limitStorageGb`, 10 GB), so Administrators would be emailed a warning every month: raise **File storage limit** in Administration › Settings (e.g. to 200 GB) after deploying.
+- Decided with the owner (2026-12-21): close bulk downloading through the app with a per-address limit; Claude found while planning that one open-ended range returns the whole file, so the per-answer cap (a) comes with it. Numbers settled by Claude, open to change: 4 MiB per answer, 1,200 requests a minute and 1 GB an hour per address (well above a member panning around a map, which is typically tens of requests and a few MB a view; a club sharing one address at a meeting stays within them). They are constants, not settings.
+- Decided with the owner (2026-12-21), overstaffing: any event manager (Event Administrators and Coordinators) may overstaff; it's a confirmation when assigning, not a station setting ("by assignment only"); no limit; an overstaffed station looks the same as a fully staffed one. Settled by Claude, open to change: Move, shift changes and Assign myself use the same confirmation; lowering a station's slots below those on duty stays refused; an overstaffed station never counts as needing operators.
+- Decided with the owner (2026-12-21), R2 cost: subtract the free allowances, themselves settings; storage and operations, prices as env settings; without Cloudflare's figures, storage from the app's own measure. Settled by Claude, open to change: operations only from Cloudflare (the app can't count them); GB = 1,024³ bytes as on the rest of the page; Cloudflare's figure is the month's largest stored size, so the estimate can be slightly high in a month when storage grew; amounts in US dollars.
+- Not covered: many addresses together (a distributed scraper) could still download through the app, more slowly; if that ever shows up in the Usage page or Render's bandwidth, move map data to `MAP_TILES_URL` on a domain under Cloudflare, or require a session.
 
 ---
 

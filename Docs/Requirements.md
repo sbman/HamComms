@@ -1,6 +1,6 @@
 # HamComms — Software Requirements Specification
 
-**Version:** 2.20 (Draft)
+**Version:** 2.21 (Draft)
 **Date:** 2026-12-16
 **Source:** Version 1 of this document (RaceOrg, versions 0.1–0.5), extended by the owner's decisions of 2026-12-16 (see CLAUDE.md's decision log)
 
@@ -34,6 +34,7 @@
 | 2.18 | 2026-12-20 | Maps (owner request, backlog): FR-4.25 every place picker (event location, station location, home location, a search's starting point) lets the place be chosen or confirmed on a map, with the address offered from a chosen point; FR-5.8 an event's stations shown on a map (was a map link); FR-5.12 a station's point picked on a map; NFR-1.10 maps supplement the text, never replace it; NFR-2.10 map tiles served from HamComms's own storage are allowed. |
 | 2.19 | 2026-12-20 | FR-11.14: an event manager can assign themselves to a station with one key, unavailable (saying where) while they're assigned elsewhere at the same time, and refused by the server (owner request). |
 | 2.20 | 2026-12-20 | FR-10.9: requesting to work from an event's overview; the event's My request page is renamed Request to Work (owner request). |
+| 2.21 | 2026-12-21 | FR-11.15: event managers may overstaff a station by assigning past its slots, after confirming; FR-11.2 updated. FR-16.8: the Usage page estimates the month's R2 storage and operations cost from configurable prices (owner requests). |
 
 ---
 
@@ -367,7 +368,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-11.1 | An event manager shall be able to view, for the event, all requests including requested stations, availability windows, and the gear each operator offered. | M |
-| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may assign operators who asked to work the event (an invited member accepts by asking), the event's own managers (its Event Administrator and Event Coordinators, themselves included), active members of the groups the manager manages or belongs to even without a request, and helpers who aren't on HamComms (FR-11.8); anyone else must be invited to the event first (FR-4.20). Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment. | M |
+| FR-11.2 | An event manager shall be able to assign an operator to a slot at a station, for all of the station's open hours or for part of them (a shift), and to change the hours of, remove or move an assignment. They may assign operators who asked to work the event (an invited member accepts by asking), the event's own managers (its Event Administrator and Event Coordinators, themselves included), active members of the groups the manager manages or belongs to even without a request, and helpers who aren't on HamComms (FR-11.8); anyone else must be invited to the event first (FR-4.20). Shifts may share a slot as long as no more operators than the station's slots are on duty at any moment, unless the manager chooses to overstaff the station (FR-11.15). | M |
 | FR-11.3 | The system shall show, for each station, whether its slots are filled for all of its open hours, highlight stations that are understaffed, and list the times each station still needs operators and how many. | M |
 | FR-11.4 | The system shall warn the event manager when assigning an operator to overlapping shifts (in any event) or to a time outside the operator's stated availability. When filling a time, the system shall offer each operator's hours cut to their stated availability. | S |
 | FR-11.5 | The system shall show each operator their assignments, including station, location, opening/closing times, required gear, and links to the event documentation. | M |
@@ -380,6 +381,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-11.12 | A helper's assignments count as worked or no-show like an operator's (FR-14.4); helpers have their own history, seen by their group's members and Administrators. | S |
 | FR-11.13 | Removing a helper from a group shall keep their past assignments as history under their name, marked not on HamComms; their contact details and notes are deleted. Helpers are covered by the retention policy like events (FR-15). | S |
 | FR-11.14 | In a station's staffing panel, an event manager who can be assigned to the event (FR-11.2) should be able to assign themselves with an **Assign myself** key, without searching for themselves, for the hours being filled (cut to their availability if they asked to work). The key shall be unavailable, with a note naming the station and hours, while they are assigned elsewhere at an overlapping time, and the server shall refuse a manager's assignment or move of themselves into an overlapping time even when warnings are confirmed; other warnings (FR-11.4) are confirmed as for anyone. | S |
+| FR-11.15 | An event manager shall be able to overstaff a station: assigning or moving an operator or helper (or themselves, FR-11.14) into hours when the station already has as many people on duty as its slots shall warn that the station is full then (naming the hours and how many are on duty) and assign only after the manager confirms, like the other assignment warnings (FR-11.4). There is no limit on how many extra people may be assigned, and no station setting: overstaffing happens only by assigning. An overstaffed station is shown as fully staffed, with everyone on duty listed and counted toward gear coverage (FR-6.4); it never shows as needing operators (FR-11.3, FR-20.2). A station's slots can't be lowered below the number of people on duty at once (remove or move people first), but other changes to an overstaffed station are saved as usual. | S |
 
 ---
 
@@ -466,6 +468,7 @@ Anyone may also run their own independent copy of the software (it is licensed u
 | FR-16.5 | Administrators should have a Usage page showing how much of the hosting plans HamComms uses: database size, stored uploads, stored backups, emails sent this month, and the numbers of members, events and groups, each against its limit where there is one. | S |
 | FR-16.6 | Each limit should be an organization setting, with defaults matching the planned services. The Usage page should warn when a figure passes the warning level (80% of its limit unless changed); Administrators should be emailed once when a figure first passes it in a month, and the monthly summary (FR-15.10) should include the usage. | S |
 | FR-16.7 | When a read-only Cloudflare analytics token is configured, the Usage page could also show the month's R2 storage and operations as Cloudflare counts them. HamComms shall not hold any credential that can change its hosting (NFR-2.4). | C |
+| FR-16.8 | The Usage page should estimate the month's cost of the object storage (Cloudflare R2): storage (the GB stored beyond the free allowance, at the price per GB-month) and operations (Class A and Class B operations beyond their free allowances, at the price per million), each line and the total in US dollars, never below $0. The prices and free allowances shall be configuration settings, defaulting to Cloudflare's current R2 Standard prices ($0.0185 per GB-month with 10 GB free; Class A $4.50 and Class B $0.36 per million, with 1 million and 10 million free). Storage comes from Cloudflare's figures when available (FR-16.7), otherwise from what the app measures itself (uploads, backups and the map file), labelled as an estimate; operations only from Cloudflare's figures, otherwise shown as not measured. The page shall say the figures are estimates and that the bill is Cloudflare's. | S |
 
 ---
 

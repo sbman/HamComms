@@ -1,6 +1,6 @@
 # HamComms — Technical Requirements
 
-**Version:** 2.5 (Draft)
+**Version:** 2.6 (Draft)
 **Date:** 2026-12-16
 **Related:** [Requirements.md](Requirements.md) (functional and non-functional requirements), [Hosting.md](Hosting.md) (hosting options and costs)
 
@@ -15,6 +15,7 @@
 | 2.3 | 2026-12-18 | TR-13.3 withdrawn and TR-13.4, TR-11.7 updated: no local FCC licence copy. |
 | 2.4 | 2026-12-18 | TR-13.9–TR-13.11: usage figures (Section 14.3). |
 | 2.5 | 2026-12-20 | Maps: TR-2.14 places may be chosen or confirmed on a map; TR-13.6 adds reverse lookups; TR-13.12–TR-13.15 self-hosted vector map tiles (Section 14.4), passed through by the app from a private bucket so they load from the deployment's own domain. |
+| 2.6 | 2026-12-21 | TR-13.16: limits on map data passed through by the app (each answer's size, requests and bytes per network address), so it can't be downloaded in bulk through the deployment. TR-13.17: the R2 cost estimate's prices as configuration. |
 
 ---
 
@@ -321,6 +322,8 @@ Every outside service is called from the server, never the browser (NFR-2.10), t
 | TR-13.13 | The tiles, map fonts (glyphs) and symbols (sprites) shall reach browsers only from the deployment's own domain: passed through by the app at `/api/map-data/` from a private S3-compatible bucket (on hamcomms.org: a Cloudflare R2 bucket, read with a read-only token; `MAP_TILES_S3_*`), or served by the app from a file on its own disk (`MAP_TILES_FILE`), in both cases range requests included and nothing but the tile file, `fonts/` and `sprites/`; or, where the operator controls a domain served by the storage itself, from that public bucket (`MAP_TILES_URL`, whose origin alone is added to the page CSP's `connect-src`, with a CORS rule for the app's origin). With none set, maps are off and every place is entered as text. MapLibre's worker shall be served from the app, with no `blob:` or `eval` allowance beyond the existing ones. | NFR-2.4, NFR-2.10, NFR-3.7 |
 | TR-13.14 | Tests shall never fetch map data from outside: API tests use a small tile file made for the tests, web tests replace the map with a stand-in (jsdom has no WebGL), and browser tests use a small regional extract or maps off. Development uses a regional extract downloaded once into a git-ignored folder. | TR-10 |
 | TR-13.15 | Map data shall be refreshed by the owner, occasionally, by replacing the tile file; nothing downloads it on a schedule. | NFR-3.4 |
+| TR-13.16 | Map data the app passes through or serves (`MAP_TILES_S3_*`, `MAP_TILES_FILE`) shall be limited so that it serves maps on the deployment's own pages and can't be downloaded in bulk through the deployment, which would use its bandwidth: (a) the tile file answers only a single closed byte range of at most 4 MiB (no request without a range, no open-ended or multiple ranges), larger than any tile or directory a map asks for; (b) each network address may make at most 1,200 map data requests a minute; (c) each network address may receive at most 1 GB of map data an hour. Answers beyond a limit are 416 (a range too large or open) or 429 (too many requests or bytes) and show as missing map pieces until the limit resets; nothing else in the app is affected. Browsers on other sites are already refused by `Cross-Origin-Resource-Policy: same-origin` and the absence of CORS headers. The limits count per app process (in memory). | NFR-2.4, NFR-2.10, NFR-3.2 |
+| TR-13.17 | The R2 cost estimate (FR-16.8) shall take its prices from configuration, each optional with a default: `R2_STORAGE_PRICE_PER_GB` (0.0185, US dollars per GB-month), `R2_FREE_STORAGE_GB` (10), `R2_CLASS_A_PRICE_PER_MILLION` (4.50), `R2_FREE_CLASS_A_MILLIONS` (1), `R2_CLASS_B_PRICE_PER_MILLION` (0.36) and `R2_FREE_CLASS_B_MILLIONS` (10), checked at start-up as non-negative numbers. A GB is 1,024³ bytes, as elsewhere on the Usage page. Cloudflare's storage figure is the month's largest stored size (`r2StorageAdaptiveGroups`), so the estimate may be slightly high in a month when storage grew; without Cloudflare's figures, storage is the uploads and backups the app already measures (TR-13.9) plus the map file's size (one HEAD request to the map bucket, cached like the other listings, when maps come from a bucket). | FR-16.8 |
 
 ---
 

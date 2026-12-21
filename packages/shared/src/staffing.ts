@@ -298,6 +298,33 @@ export function onDutyAt(s: StationCover, at: number) {
 }
 
 /**
+ * FR-11.15: the times within `added` when the station already has `slots` or
+ * more people on duty, merged, each with the most on duty then. Empty when the
+ * shift fits (the same test as `fitsCapacity`).
+ */
+export function fullPeriods(
+  existing: { start: number; end: number }[],
+  added: { start: number; end: number },
+  slots: number,
+): { start: number; end: number; onDuty: number }[] {
+  const cuts = new Set([added.start, added.end]);
+  for (const e of existing)
+    for (const t of [e.start, e.end]) if (t > added.start && t < added.end) cuts.add(t);
+  const times = [...cuts].sort((a, b) => a - b);
+  const out: { start: number; end: number; onDuty: number }[] = [];
+  for (let i = 0; i < times.length - 1; i++) {
+    const [start, end] = [times[i]!, times[i + 1]!];
+    const onDuty = existing.filter((e) => e.start <= start && start < e.end).length;
+    if (onDuty < slots) continue;
+    const last = out.at(-1);
+    if (last && last.end === start)
+      Object.assign(last, { end, onDuty: Math.max(last.onDuty, onDuty) });
+    else out.push({ start, end, onDuty });
+  }
+  return out;
+}
+
+/**
  * TR-4.6 with shifts: whether one more shift fits without more than `slots`
  * operators on duty at any moment.
  */

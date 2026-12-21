@@ -505,6 +505,49 @@ describe('coverage screen (FR-11.1–11.3, Style Guide §7.1)', () => {
     expect(sent.map((s) => s.confirmWarnings)).toEqual([false, true]);
   });
 
+  it('FR-11.15 overstaffs a full station after the manager confirms', async () => {
+    const sent: { confirmWarnings: boolean }[] = [];
+    fakeApi(
+      handlers(true, {
+        [`GET /api/v1/events/${EVENT_ID}/stations/${NET}/candidates`]: json({
+          candidates: [candidates[0]],
+          helpers: [],
+        }),
+        [`POST /api/v1/events/${EVENT_ID}/assignments`]: (body) => {
+          const b = body as { confirmWarnings: boolean };
+          sent.push(b);
+          return b.confirmWarnings
+            ? Response.json({ id: 'a3' }, { status: 201 })
+            : Response.json(
+                {
+                  error: {
+                    code: 'ASSIGNMENT_WARNINGS',
+                    message:
+                      'Check before assigning: Net Control is full Sat 14 Jun 07:00–14:00 (1 of 1 on duty); this overstaffs it.',
+                  },
+                },
+                { status: 409 },
+              );
+        },
+      }),
+    );
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    const { container } = renderApp(`/events/${EVENT_ID}/coverage`);
+    await user.click(await screen.findByRole('button', { name: /00 Net Control, 04:30/ }));
+    const panel = screen.getByRole('region', { name: '00 Net Control' });
+    // Full, and still offered for assigning (FR-11.15 shows it as fully staffed).
+    expect(within(panel).getByText('Fully staffed for all its hours.')).toBeInTheDocument();
+    expect(
+      within(panel).getByText(/Net Control is fully staffed\. Anyone you assign now overstaffs it/),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    await user.click(await within(panel).findByRole('button', { name: 'Assign Quinn Operator' }));
+    expect(await within(panel).findByText(/Quinn Operator assigned/)).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('this overstaffs it'));
+    expect(sent.map((x) => x.confirmWarnings)).toEqual([false, true]);
+  });
+
   it('offers the same data as a table', async () => {
     fakeApi(handlers(true));
     const user = userEvent.setup();

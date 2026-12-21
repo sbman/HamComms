@@ -21,6 +21,21 @@ const reportSchema = z.object({
   figures: z.array(figureSchema),
   counts: z.object({ members: z.number(), events: z.number(), groups: z.number() }),
   r2: z.object({ configured: z.boolean(), available: z.boolean(), note: z.string().optional() }),
+  r2Cost: z.object({
+    source: z.enum(['cloudflare', 'measured']),
+    lines: z.array(
+      z.object({
+        key: z.enum(['storage', 'classA', 'classB']),
+        label: z.string(),
+        used: z.number().nullable(),
+        unit: z.enum(['GB', 'million']),
+        free: z.number(),
+        price: z.number(),
+        cost: z.number().nullable(),
+      }),
+    ),
+    total: z.number(),
+  }),
 });
 
 /** FR-16.5–FR-16.7: how much of the hosting plans HamComms uses (Administrators). */
@@ -33,7 +48,8 @@ export const usageRoutes: FastifyPluginAsyncZod<
       config: { access: 'admin' },
       schema: {
         tags: ['usage'],
-        summary: 'Usage of the hosting plans against their limits (FR-16.5–FR-16.7)',
+        summary:
+          'Usage of the hosting plans against their limits, and the R2 cost (FR-16.5–FR-16.8)',
         response: { 200: reportSchema },
       },
     },

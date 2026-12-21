@@ -86,6 +86,9 @@ Instead of `DATABASE_APP_PASSWORD`, you can give the app's full connection as `D
 | `LOG_LEVEL` | `info` | JSON logs to standard output (TR-11.11) |
 | `SOURCE_CODE_URL` | `https://github.com/sbman/HamComms` | Where this copy's source code is published, linked from About and every page's footer. The AGPL requires a modified copy run for others to link to its own source |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ANALYTICS_TOKEN` | — | Optional, together: R2 storage and operations on **Administration › Usage** (FR-16.7). See §8.4 for creating a token that can only read analytics |
+| `R2_STORAGE_PRICE_PER_GB`, `R2_FREE_STORAGE_GB` | `0.0185`, `10` | The R2 cost estimate on **Administration › Usage** (FR-16.8): US dollars per GB-month, and the free GB a month. Change them if Cloudflare's prices change |
+| `R2_CLASS_A_PRICE_PER_MILLION`, `R2_FREE_CLASS_A_MILLIONS` | `4.50`, `1` | The same for Class A operations (writes and lists): dollars per million, and the free millions a month |
+| `R2_CLASS_B_PRICE_PER_MILLION`, `R2_FREE_CLASS_B_MILLIONS` | `0.36`, `10` | The same for Class B operations (reads) |
 
 Organization settings (name, logo, time zone, T-shirt sizes, timeouts, invitation limits, retention periods) are not environment variables. Administrators change them on the **Settings** page.
 
@@ -129,7 +132,7 @@ This is the "least maintenance" option in [Hosting.md](Hosting.md): about $13–
 
 **Refreshing (TR-13.15):** a few times a year is plenty: run step 3 again (deploy the Worker, `pnpm maps:copy`, delete the Worker), which replaces `planet.pmtiles` with the latest build; the app keeps serving the old file until the new one is complete. Browsers may keep pieces of the old one for up to a day. Nothing downloads it automatically.
 
-**Cost:** about $2 a month for 140 GB of R2 storage; R2 doesn't charge for the app reading it, and each piece a browser asks for is one Class B (read) operation, of which 10 million a month are free. Map data also counts towards the web service's outgoing bandwidth on Render (a map view is typically a few hundred KB to a few MB). If that grows too large, serve the bucket from a domain whose DNS is at Cloudflare instead (`MAP_TILES_URL`, a custom domain on the bucket and a CORS rule for `https://hamcomms.org`), which takes the traffic off Render.
+**Cost:** about $2.25 a month for the map file's 131 GB of R2 storage past the free 10 GB (**Administration › Usage** shows the month's estimate, FR-16.8); R2 doesn't charge for the app reading it, and each piece a browser asks for is one Class B (read) operation, of which 10 million a month are free. Map data also counts towards the web service's outgoing bandwidth on Render (a map view is typically a few hundred KB to a few MB). Other sites can't use it in their visitors' browsers, and the app limits what any one network address can draw from it: each answer from the tile file is at most 4 MiB (no whole-file downloads), and each address gets at most 1,200 map requests a minute and 1 GB an hour (TR-13.16), so it can't be downloaded in bulk through hamcomms.org. If that grows too large, serve the bucket from a domain whose DNS is at Cloudflare instead (`MAP_TILES_URL`, a custom domain on the bucket and a CORS rule for `https://hamcomms.org`), which takes the traffic off Render.
 
 ### 3.3 Email provider
 

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { formatBytes } from '@hamcomms/shared';
+import { estimateR2Cost, formatBytes, R2_DEFAULT_PRICES } from '@hamcomms/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createTestApp,
@@ -16,7 +16,12 @@ import { LocalBackupStore } from '../../backups/store.ts';
 import { files, usageWarnings } from '../../db/schema/index.ts';
 import type { EmailMessage } from '../../email/mailer.ts';
 import { updateSettings } from '../settings/settings.repository.ts';
-import { createR2Analytics, R2Unavailable, type R2Analytics } from './r2-analytics.ts';
+import {
+  createR2Analytics,
+  r2PricesFrom,
+  R2Unavailable,
+  type R2Analytics,
+} from './r2-analytics.ts';
 import {
   clearUsageCache,
   countEmailSent,
@@ -145,6 +150,101 @@ describe('usage figures (FR-16.5, FR-16.6, TR-13.9)', () => {
       note: 'Cloudflare answered 503.',
     });
     expect(without.figures.map((f) => f.key)).toEqual(['database', 'storage', 'emails']);
+  });
+
+  it('FR-16.8 estimates the month’s R2 cost from Cloudflare’s figures', async () => {
+    const r2: R2Analytics = {
+      month: async () => ({
+        storageBytes: 140 * GB,
+        objectCount: 1_100,
+        classAOps: 3_000_000,
+        classBOps: 4_000_000,
+      }),
+    };
+    const report = await measureUsage({ db: t.db, backupStore: null, r2 });
+    expect(report.r2Cost.source).toBe('cloudflare');
+    expect(report.r2Cost.lines).toEqual([
+      expect.objectContaining({ key: 'storage', used: 140, free: 10, price: 0.0185, cost: 2.4 }),
+      expect.objectContaining({ key: 'classA', used: 3, free: 1, price: 4.5, cost: 9 }),
+      // Under the free 10 million.
+      expect.objectContaining({ key: 'classB', used: 4, free: 10, price: 0.36, cost: 0 }),
+    ]);
+    expect(report.r2Cost.total).toBe(11.4);
+    // Through the route, with the prices from the configuration.
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/usage',
+      headers: admin.headers,
+    });
+    expect(res.json().r2Cost.lines.map((l: { key: string }) => l.key)).toEqual([
+      'storage',
+      'classA',
+      'classB',
+    ]);
+  });
+
+  it('FR-16.8 without Cloudflare: storage from the app’s own measure, the map file included', async () => {
+    await t.db.insert(files).values({
+      originalName: 'map.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 2 * GB,
+      storageKey: 'uploads/2026/map.pdf',
+    });
+    let heads = 0;
+    const deps = {
+      db: t.db,
+      backupStore: null,
+      r2: null,
+      mapFileBytes: async () => {
+        heads += 1;
+        return 130 * GB;
+      },
+    };
+    const report = await measureUsage(deps);
+    expect(report.r2Cost.source).toBe('measured');
+    expect(report.r2Cost.lines.map((l) => [l.key, l.used, l.cost])).toEqual([
+      ['storage', 132, 2.26],
+      ['classA', null, null],
+      ['classB', null, null],
+    ]);
+    expect(report.r2Cost.total).toBe(2.26);
+    await measureUsage(deps);
+    expect(heads).toBe(1); // the map file's size is kept an hour
+    // A bucket that can't answer just leaves the map file out.
+    clearUsageCache();
+    const failing = await measureUsage({
+      ...deps,
+      mapFileBytes: async () => {
+        throw new Error('no answer');
+      },
+    });
+    expect(failing.r2Cost.lines[0]).toMatchObject({ used: 2, cost: 0 });
+  });
+});
+
+describe('R2 cost estimate (FR-16.8, TR-13.17)', () => {
+  it('charges only what is past each free allowance, to the cent, never below $0', () => {
+    const none = estimateR2Cost(
+      { storageBytes: 5 * GB, classAOps: 999_999, classBOps: 0 },
+      R2_DEFAULT_PRICES,
+      'cloudflare',
+    );
+    expect(none.lines.map((l) => l.cost)).toEqual([0, 0, 0]);
+    expect(none.total).toBe(0);
+    const some = estimateR2Cost(
+      { storageBytes: 10.5 * GB, classAOps: null, classBOps: null },
+      { ...R2_DEFAULT_PRICES, storagePerGb: 1 },
+      'measured',
+    );
+    expect(some.lines[0]!.cost).toBe(0.5);
+  });
+
+  it('TR-13.17 takes its prices from the configuration, with Cloudflare’s as defaults', () => {
+    expect(r2PricesFrom(testConfig())).toEqual(R2_DEFAULT_PRICES);
+    expect(
+      r2PricesFrom(testConfig({ R2_STORAGE_PRICE_PER_GB: '0.02', R2_FREE_STORAGE_GB: '0' })),
+    ).toMatchObject({ storagePerGb: 0.02, freeStorageGb: 0 });
+    expect(() => testConfig({ R2_STORAGE_PRICE_PER_GB: '-1' })).toThrow(/R2_STORAGE_PRICE_PER_GB/);
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   coverageAxis,
   fitsCapacity,
+  fullPeriods,
   hourlyCoverage,
   isOpenAt,
   onDutyAt,
@@ -50,6 +51,40 @@ describe('coverage with shifts (FR-11.3)', () => {
     expect(fitsCapacity(existing, { start: at('10:00'), end: at('14:00') }, 1)).toBe(true);
     expect(fitsCapacity(existing, { start: at('09:00'), end: at('14:00') }, 1)).toBe(false);
     expect(fitsCapacity(existing, { start: at('09:00'), end: at('14:00') }, 2)).toBe(true);
+  });
+
+  it('FR-11.15 finds when a station is already full during a new shift, and how full', () => {
+    const existing = [
+      { start: at('06:00'), end: at('10:00') },
+      { start: at('08:00'), end: at('12:00') },
+      { start: at('09:00'), end: at('11:00') },
+    ];
+    expect(fullPeriods(existing, { start: at('07:00'), end: at('13:00') }, 2)).toEqual([
+      { start: at('08:00'), end: at('11:00'), onDuty: 3 },
+    ]);
+    // Fits: nothing full.
+    expect(fullPeriods(existing, { start: at('12:00'), end: at('14:00') }, 1)).toEqual([]);
+    // Two separate full times.
+    expect(
+      fullPeriods(
+        [
+          { start: at('06:00'), end: at('07:00') },
+          { start: at('09:00'), end: at('10:00') },
+        ],
+        { start: at('06:00'), end: at('10:00') },
+        1,
+      ),
+    ).toEqual([
+      { start: at('06:00'), end: at('07:00'), onDuty: 1 },
+      { start: at('09:00'), end: at('10:00'), onDuty: 1 },
+    ]);
+  });
+
+  it('FR-11.15 an overstaffed station counts as fully staffed, never more', () => {
+    const s = station('06:00', '10:00', 1, [shift('06:00', '10:00'), shift('06:00', '10:00')]);
+    expect(stationLevel(s)).toBe('staffed');
+    expect(stationGaps(s)).toEqual([]);
+    expect(onDutyAt(s, at('08:00'))).toBe(1);
   });
 
   it('runs the axis from an hour before the first opening to an hour after the last closing', () => {

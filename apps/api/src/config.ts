@@ -145,6 +145,17 @@ const configSchema = z.object({
     .regex(/^[0-9a-f]{32}$/, 'must be the 32-character account ID')
     .optional(),
   CLOUDFLARE_ANALYTICS_TOKEN: z.string().min(20).optional(),
+  /**
+   * The R2 cost estimate on the Usage page (FR-16.8, TR-13.17): US dollars per
+   * GB-month and per million operations, and the free allowances. Defaults are
+   * Cloudflare's R2 Standard prices.
+   */
+  R2_STORAGE_PRICE_PER_GB: z.coerce.number().min(0).default(0.0185),
+  R2_FREE_STORAGE_GB: z.coerce.number().min(0).default(10),
+  R2_CLASS_A_PRICE_PER_MILLION: z.coerce.number().min(0).default(4.5),
+  R2_FREE_CLASS_A_MILLIONS: z.coerce.number().min(0).default(1),
+  R2_CLASS_B_PRICE_PER_MILLION: z.coerce.number().min(0).default(0.36),
+  R2_FREE_CLASS_B_MILLIONS: z.coerce.number().min(0).default(10),
   /** Development role switcher (TR-12.4–12.7). Never allowed in production. */
   DEV_ROLE_SWITCHER: z.stringbool().default(false),
 });
