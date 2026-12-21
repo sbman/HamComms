@@ -4,7 +4,7 @@ A secure, web-based hub for the volunteer amateur (ham) radio operators who prov
 
 HamComms is a collaboration between Jason Parr (KB3ERS), whose idea it is, and Scott Winn (W9ACW), who built it.
 
-> **Status:** version 1 (RaceOrg, one organization's races) is tagged `v1.0.0`. Version 2, HamComms, is built on the `next` branch and released as `v2.0.0`; see the [implementation plan](Docs/ImplementationPlan.md).
+> **Status:** version 1 (RaceOrg, one organization's races) is tagged `v1.0.0`. Version 2, HamComms, was released as `v2.0.0` and runs at hamcomms.org from `main`; work happens on a branch per phase or feature, merged by pull request (see the [implementation plan](Docs/ImplementationPlan.md)).
 
 ## Documentation
 
